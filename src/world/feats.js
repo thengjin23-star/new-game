@@ -114,6 +114,12 @@ export const FEATS = [
   { id: 'night_summit', name: '中途擱筆', desc: '血月那一夜闖上玉指峰頂，讓那支筆停下來。', test: (s) => !!s.flags.night_summit },
   { id: 'night_all', name: '一個也不少', desc: '血月那一夜過去，名冊上的人都還活著。', test: (s) => nightAll(s) },
   { id: 'finger', name: '指', desc: '在玉指峰頂，了結天外那隻手的指頭。', test: (s) => !!s.flags.finger_done },
+  // (2.0) 無盡海
+  { id: 'sea_out', name: '出海', desc: '順著大江，到了海上。', test: (s) => !!s.flags.wuhai_crossed },
+  { id: 'sea_swim', name: '落水', desc: '在海裡游過一回。', test: (s) => !!s.vars.swam },
+  { id: 'sea_noname', name: '不問來歷', desc: '在望潮城見了城主潮娘。', test: (s) => !!s.flags.chaoniang_met },
+  { id: 'sea_pearl', name: '鮫人的眼淚', desc: '得了阿漣的一顆鮫珠。', test: (s) => !!s.flags.alian_pearl },
+  { id: 'sea_sleep', name: '睡得那麼沉', desc: '命簿寫了你一筆以後，在海上睡了一夜。', test: (s) => !!s.flags.sea_sleep },
   { id: 'reborn', name: '再世', desc: '輪迴轉世，又活了一次。', test: (s) => (s.meta?.life || 1) >= 2 },
 ];
 

@@ -24,6 +24,7 @@ import { SLOTS, STAT_WORD, gearOf, slotOf } from '../core/body.js';
 import { fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
 import { NODES, canSecludeAt, nodeQi, mapOf } from '../world/map.js';
 import { MAPS, CROSSINGS, mapId, wayFrom } from '../world/atlas.js';
+import { pageLine } from '../world/page.js';
 import { WORLD_W, WORLD_H, COLS, ROWS, CELL } from '../world/geo.js';
 import { findPath, regionIdAt, world } from '../world/terrain.js';
 import { heights } from '../world/height.js';
@@ -2861,6 +2862,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         h('p', `剩餘 ${sys.subs} / ${sys.subsMax}`),
         sys.rechargeAt !== null ? h('p.muted.small', `下一次凝聚：${fmtDate(sys.rechargeAt)}`) : null,
       ),
+      // (2.0) what has been written of you (world/page.js)
+      pageLine(s) ? h('section.card', h('h3', '你那一頁'), h('p', pageLine(s))) : null,
       sys.lv >= 2
         ? h('section.card',
             h('h3', '推演'),

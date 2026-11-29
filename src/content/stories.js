@@ -22,7 +22,7 @@ const NIGHT_WHERE = {
   peak: '在天衍城，闖玉指峰', away: '在遠處，看著天', slept: '睡過去了', secl: '在閉關，坐過去了', east: '在東荒的野地裡',
 };
 
-export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州'];
+export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海'];
 
 export const STORIES = [
   // ── 主線 ──
@@ -69,6 +69,22 @@ export const STORIES = [
               : !s.flags.ty_book_seen ? '天驕榜是從哪裡抄出來的？答案在欽天監的抄本閣裡。'
                 : !s.flags.blood_night_done ? '見聞裡的名冊：東荒的人，誰撤，誰躲，託給誰。那一夜你在哪裡，就在哪裡。'
                   : '玉指峰頂：欽天監後面的天梯開了，衛長庚在等你。',
+  },
+  // (2.0) 第三章
+  {
+    id: 'main3', group: '主線', title: '無盡海',
+    start: (s) => !!s.flags.wuhai_crossed || !!s.flags.page_first,
+    steps: [
+      ['順著大江，出海', f('wuhai_crossed')],
+      ['望潮城：不問來歷', (s) => visited(s, 'wangchao')],
+      ['命簿上，你那一頁有了第一筆', f('page_first')],
+      ['海上的夜裡，天上沒有那本書', f('sea_sleep')],
+    ],
+    end: () => null,
+    next: (s) =>
+      !s.flags.wuhai_crossed ? '白鶴渡、鶴歸渡的老船夫，都能載你順江而下；江上的戒嚴解了以後，臨江碼頭也有上官家的樓船。'
+        : !visited(s, 'wangchao') ? '江口往東，沿著海岸走，就是望潮城。'
+          : s.flags.page_first && !s.flags.sea_sleep ? '在海上過一夜。' : null,
   },
   // ── 人物 ──
   {
@@ -555,6 +571,51 @@ export const STORIES = [
       return `東荒的紙上落了${n.total}筆。${lost ? `名冊上，${lost}個人沒有熬過去。` : '名冊上的人，都熬過去了。'}`;
     },
     next: (s) => (s.vars.night && !s.vars.night.done ? '天亮以前，那一夜還沒有完。' : null),
+  },
+  // ── (2.0) 無盡海 ──
+  {
+    id: 'wh_dengsou', group: '無盡海', title: '燈塔底下的老人',
+    start: met('deng_sou'),
+    steps: [
+      ['他忘了自己叫什麼', f('dengsou_met')],
+      ['三百年', f('dengsou_years')],
+      ['有人在寫你了', f('dengsou_ink')],
+      ['他也被寫過', f('dengsou_story')],
+    ],
+    end: (s) => (s.flags.dengsou_story ? '他在秘境門口轉身走了，走到海邊，把戒指扔進了海裡。' : null),
+    next: (s) => (s.flags.dengsou_ink && !s.flags.dengsou_story ? '交情再深一點，他也許會說他自己的事。' : null),
+  },
+  {
+    id: 'wh_chaoniang', group: '無盡海', title: '望潮城的城主',
+    start: met('chao_niang'),
+    steps: [
+      ['不問名字，不問來歷', f('chaoniang_met')],
+      ['她不姓潮', f('chaoniang_name')],
+    ],
+    end: (s) => (s.flags.chaoniang_name ? '她原本叫什麼，她記得，可是她不說。' : null),
+    next: (s) => (!s.flags.chaoniang_name ? '交情再深一點，問問她為什麼叫潮娘。' : null),
+  },
+  {
+    id: 'wh_alian', group: '無盡海', title: '鮫人礁的歌',
+    start: f('alian_seen'),
+    steps: [
+      ['月光下，礁石上有人在唱歌', f('alian_seen')],
+      ['生在海裡的，命簿上都沒有', f('alian_met')],
+      ['一顆鮫珠', f('alian_pearl')],
+    ],
+    end: () => null,
+    next: (s) => (!s.flags.alian_met ? '夜裡再去鮫人礁，站遠一點，等她。' : !s.flags.alian_pearl ? '夜裡去聽她唱歌。' : null),
+  },
+  {
+    id: 'wh_pages', group: '無盡海', title: '江上漂下來的紙',
+    start: f('jk_paper_seen'),
+    steps: [
+      ['江口的漁民撈起的紙', f('jk_paper_seen')],
+      ['收起來', f('torn_pages_kept')],
+      ['放回江裡', f('torn_pages_freed')],
+    ],
+    end: (s) => (s.flags.torn_pages_kept ? '那幾頁紙，你還帶在身上。' : s.flags.torn_pages_freed ? '那幾頁紙，漂到海裡去了。' : null),
+    next: () => null,
   },
   {
     id: 'zz_xiaoqi', group: '中州', title: '鬼市的蕭七',

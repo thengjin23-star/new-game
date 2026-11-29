@@ -8,6 +8,8 @@ import { SECRET_REALMS } from './realms.js';
 import { tideNight, omensOf, OMEN_WHERE } from './happenings.js';
 import { resolveDuel } from './duel.js';
 import { seaRoute } from './searoute.js';
+import { firstStrokeDay } from './page.js';
+import { isScheduled } from '../core/schedule.js';
 
 // The world's own timeline. These beats happen whether or not the player is
 // there; content events let the player witness or change them inside their
@@ -267,6 +269,10 @@ function seaYears(s) {
     f.sea_route_news = true;
     rumor(s, '江上的戒嚴解了。上官家的樓船不往天衍城開了，改走海路：從臨江碼頭順江而下，出了江口，三天就到海上的望潮城。', 'arc');
   }
+  // the first stroke on your page (world/page.js): due on its day, and it waits while you are out on the sea
+  if (f.blood_night_done && !f.page_first && !isScheduled(s, 'page_first')) schedule(s, 'page_first', Math.max(0, firstStrokeDay(s) - s.day));
+  // and after it, the first night you spend on the sea (2.0's last scene)
+  if (f.page_first && !f.sea_sleep && !isScheduled(s, 'sea_sleep')) schedule(s, 'sea_sleep', 0);
 }
 
 /**

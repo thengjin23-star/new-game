@@ -14,6 +14,7 @@ import { RENT, TERMS, rentCost, extendRent, rentUntil } from '../../world/caves.
 import { resolveDuel, duelOf } from '../../world/duel.js';
 import { repOf } from '../../world/factions.js';
 import { papers, paperName, passHint } from './tianyan.js';
+import { seaRoute } from '../../world/searoute.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -716,6 +717,15 @@ export default [
           effects: [['flag', 'xiaoqi_arm'], ['favor', 'xiao_qi', 8], ['insight', 1]],
         },
       },
+      // (2.0) where the 散修 go when 中州 is too much for them
+      {
+        text: '「散修在中州待不下去，都去哪裡？」',
+        show: (s) => flag(s, 'xiaoqi_met') && flag(s, 'blood_night_done') && !flag(s, 'xiaoqi_sea'),
+        out: {
+          text: '「海上。」他說得很快，像是早就想好了。\n\n「江口出去，海邊有一座城，叫望潮。城門上掛著一塊牌子：不問來歷。」他剝了一顆花生，沒有吃，「在那裡，你殺過誰、欠過誰、得罪過哪個世家，都不算數。」\n\n「那你怎麼沒去？」\n\n「年輕的時候，差一點就去了。」他把花生扔進嘴裡，「後來想，去了，我這條胳膊就白丟了。」\n\n他看了你一眼：「你要去，到白鶴渡或鶴歸渡找那個老船夫，讓他順江往下走。江上的戒嚴解了，上官家的樓船也去。」',
+          effects: [['flag', 'xiaoqi_sea'], ['favor', 'xiao_qi', 3], ['discover', 'jiangkou'], ['discover', 'wangchao'], ['sysexp', 8]],
+        },
+      },
       {
         text: '陪他剝一會兒花生。',
         show: (s) => flag(s, 'xiaoqi_met'),
@@ -806,6 +816,15 @@ export default [
         text: '「我聽說……」',
         show: (s) => flag(s, 'lg_job_sg') && (s.flags.lg_side === 'xie' || s.flags.lg_side === 'self'),
         out: { text: (s) => (s.flags.lg_side === 'xie' ? '「你收了謝家的錢，」她說，臉上還是笑著，「把我們的人趕下了山。」\n\n她把茶杯輕輕放下：「上官家記得每一筆帳。請回吧。」' : '「靈眼裡的靈髓，」她說，「是你挖走的。」\n\n她沒有生氣，只是看著你：「中州的散修，大概都是這麼活下來的。」'), effects: [['favor', 'shangguan_jin', -3]] },
+      },
+      // (2.0) her 樓船 out to sea
+      {
+        text: '「聽說你們的樓船改走海路了？」',
+        show: (s) => flag(s, 'sg_met') && seaRoute(s) && !flag(s, 'sg_sea'),
+        out: {
+          text: '「江上的戒嚴解了，天衍城的生意卻還沒起來。」她撥了一下算盤，「海上那座城，鹽、魚乾、鮫珠、鯨骨，中州都缺。順江出海一趟三天，比去天衍城還近。」\n\n「海上的人，」她笑了一下，「不問來歷，也不問帳。可是他們記得誰的船準時。」\n\n「坐我的船，船錢照付。」她把算盤一推，「上官家不白送人情——可是記得。」',
+          effects: [['flag', 'sg_sea'], ['favor', 'shangguan_jin', 6], ['discover', 'wangchao'], ['sysexp', 8]],
+        },
       },
       { text: '喝一杯茶。', show: (s) => flag(s, 'sg_met'), out: { text: '她泡的茶很香。她說，這茶是用東荒的野茶樹做的，一年只得三斤。', effects: [['favor', 'shangguan_jin', 2], ['mind', 1]] } },
       { text: '告辭。', out: {} },

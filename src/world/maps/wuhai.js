@@ -431,7 +431,20 @@ export const WUHAI_PLACES = { STRUCTURES, POIS, BEASTS };
 // ── who lives here ──
 
 /** The people of the sea (world/npcs.js NAMED). Nobody here asks your name. */
-export const WUHAI_PEOPLE = {};
+export const WUHAI_PEOPLE = {
+  deng_sou: {
+    name: '燈叟', title: '燈塔的老人', gender: '男', age: 340, realm: 3, stage: 3, loc: 'dengta',
+    bio: '燈塔底下的老人。沒有人知道他叫什麼，他自己也不記得了。塔上的燈，他點了三百年。',
+  },
+  chao_niang: {
+    name: '潮娘', title: '望潮城的城主', gender: '女', age: 76, realm: 3, stage: 1, loc: 'wangchao',
+    bio: '望潮城的城主，是城裡的散修推出來的。她說她不姓潮，大家叫久了，就這麼叫了。每天早上，她都在望潮樓上看潮。',
+  },
+  a_lian: {
+    name: '阿漣', title: '鮫人礁的鮫人', gender: '女', age: 120, realm: 2, stage: 2, loc: 'jiaoren',
+    bio: '鮫人礁的鮫人，只在夜裡上礁石唱歌。她生在海裡，命簿上沒有她。',
+  },
+};
 
 // ── the rest of how it lives (by region; merged into the tables kept elsewhere) ──
 
@@ -575,4 +588,36 @@ const moods = {
 const salt = Object.fromEntries(Object.keys(WUHAI_NODES).map((id) => [id, true]));
 const misty = { wh_sea: 0.12, jiaotan: 0.1, jiaoren: 0.12, shenlou: 0.2, chenchuan: 0.08, jiangkou: 0.08, wh_river: 0.1 };
 
-export const WUHAI_LAND = { ...WUHAI_LAND_BASE, gather, wanderers, folk, calls, extras, wildlife, encounter, ambient, flavor, loot, routines: {}, spots: {}, moods, salt, misty };
+/** Their days (world/people.js ROUTINES): [from hour, [x, y], what they do]. 阿漣 is on her rocks only after dark ('home': in the sea). */
+const routines = {
+  deng_sou: {
+    dengta: [
+      [0, [4600, 2450], 'home'],
+      [6, [4640, 2470], 'stand'],
+      [18, [4690, 2600], 'stand'],
+    ],
+  },
+  chao_niang: {
+    wangchao: [
+      [0, [2700, 1490], 'home'],
+      [5, [2700, 1490], 'stand'],
+      [20, [2700, 1490], 'home'],
+    ],
+  },
+  a_lian: {
+    jiaoren: [
+      [0, [3740, 3420], 'stand'],
+      [5, [3740, 3420], 'home'],
+      [19.5, [3740, 3420], 'stand'],
+    ],
+  },
+};
+
+/** Where they stand, by the region they are in (places.js NPC_SPOTS). */
+const spots = {
+  deng_sou: { dengta: [4640, 2470] },
+  chao_niang: { wangchao: [2700, 1490] },
+  a_lian: { jiaoren: [3740, 3420] },
+};
+
+export const WUHAI_LAND = { ...WUHAI_LAND_BASE, gather, wanderers, folk, calls, extras, wildlife, encounter, ambient, flavor, loot, routines, spots, moods, salt, misty };

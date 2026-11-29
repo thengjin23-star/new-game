@@ -836,6 +836,7 @@ function intoSea(s, L, why) {
   L.landing = null;
   L.leap = null;
   w.swim = { t: 0 };
+  s.vars.swam = true;
   L.feed.push({ kind: 'bad', text: why === 'tide' ? '潮水漫上來了。腳底下的沙一下子沒了，你一腳踩空，整個人掉進了海裡。' : '你一頭栽進了海裡。海水又冷又鹹，灌了你一嘴。' });
 }
 

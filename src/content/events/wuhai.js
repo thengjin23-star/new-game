@@ -4,6 +4,7 @@
 // CROSSINGS, seaRoute). And what you first see of the sea.
 import { flag, night, variant, favor } from '../helpers.js';
 import { seaRoute } from '../../world/searoute.js';
+import { atSea } from '../../world/page.js';
 
 const LD = ['linjiang_docks'];
 const JK = ['jiangkou'];
@@ -30,7 +31,7 @@ const shipChoices = (way, go) => [
   { text: '改天吧。', show: (s) => seaRoute(s), out: {} },
 ];
 
-export default [
+const WAYS = [
   // ── 臨江碼頭 (中州): once the river is open again, 上官家's 樓船 go out to sea ──
   {
     id: 'ld_seaship',
@@ -158,3 +159,283 @@ export default [
     choices: [{ text: '看了一會兒。', out: { effects: [['discover', 'jiaotan'], ['discover', 'guyu'], ['sysexp', 8]] } }],
   },
 ];
+
+// ── (2.0) the people of the sea, and the first stroke on your page ──
+
+const DT = ['dengta'];
+const JR = ['jiaoren'];
+const SEA_NODES = ['jiangkou', 'baisha', 'yantian', 'wangchao', 'wangchao_port', 'wh_sea', 'longwang', 'chenchuan', 'dengta', 'guyu', 'jiaotan', 'jiaoren', 'shenlou', 'wh_wilds'];
+
+/** Ink on you (the first stroke written, 墨滿 that night, the finger taken): those who can see such things see it. */
+const inked = (s) => flag(s, 'page_first') || flag(s, 'night_ink_full') || flag(s, 'finger_taken');
+
+/**
+ * (2.0) The pages torn out on the night of the blood moon fell into the 大江 and came down it to the sea; the
+ * fishermen at its mouth pull them up. What each still says (the rest washed out by the river's water).
+ */
+const TORN = [
+  ['wang_er', '王二一家', '「平安終老。臨終前，一直望著門口。」——「平安終老」四個字底下，紙被撕開了。'],
+  ['sun_zg', '孫掌櫃', '「回春堂會在血月那年關門。」——這一行寫得很穩。底下，什麼也沒有了。'],
+  ['song_he', '松鶴道人', '「這一筆被人改過。墨跡還是濕的。」——濕的那一筆，被撕掉了一半。'],
+  ['hu_sanniang', '胡三娘', '「再修行一百年，渡雷劫。」——「一百年」只剩下一個「一」字。'],
+  ['shen_qingge', '沈家', '「沈家敗落之後……」——後面的字，被江水泡爛了。'],
+  ['zhao_hu', '趙虎', '「橫死街頭，……」——後半句被撕掉了。'],
+  ['qian_banxian', '錢半仙', '「他說的書，有一半是真的。」——另一半，在撕下來的那一截上。'],
+  ['su_qingyao', '蘇清瑤', '兩段字跡疊在一起。舊的那一段寫著：「天元三千零二十二年七月十五，歿。」新的那一段，才寫了一半。'],
+  ['lin_chen', '林塵', '「與葉孤寒三戰……」——後面的字，被血洇開了。'],
+];
+/** The torn pages there are to pull up: those who did not come through the night (their page torn out, not finished). */
+export const tornPages = (s) => TORN.filter(([id]) => s.npcs[id] && !s.npcs[id].alive && s.npcs[id].nightTorn);
+
+export const PEOPLE_EVENTS = [
+  // ── 燈叟, at the lighthouse ──
+  {
+    id: 'dengsou_talk',
+    trigger: 'visit',
+    npc: 'deng_sou',
+    nodes: DT,
+    title: '燈叟',
+    text: (s) =>
+      flag(s, 'dengsou_met')
+        ? variant(s, [
+            '燈叟坐在燈塔門口的石頭上，看著海。「來了。」',
+            '燈叟在塔頂擦燈罩，擦得很慢。看見你，他從窗口探出頭：「上來坐。」',
+            '燈叟在小屋前曬魚乾，一條一條擺得很整齊。「吃一條？鹹的。」',
+          ])
+        : '燈塔底下的石頭上坐著一個老人，頭髮全白了，鬍子也是白的，被海風吹得往一邊倒。他手裡拿著一塊布，在擦一只燈罩。\n\n他抬頭看了你一眼，又低頭擦燈罩：「新來的。」不是問句。',
+    choices: [
+      {
+        text: '「老人家怎麼稱呼？」',
+        show: (s) => !flag(s, 'dengsou_met'),
+        out: {
+          text: '他擦燈罩的手停了一下，想了很久。\n\n「忘了。」他說，「海上的人都叫我燈叟。你也這麼叫吧。」\n\n「怎麼會忘了？」\n\n「在海上待久了，就會忘。」他把燈罩舉起來，對著太陽看了看，「不是壞事。」',
+          effects: [['meet', 'deng_sou'], ['flag', 'dengsou_met'], ['favor', 'deng_sou', 5], ['sysexp', 10], ['log', '在燈塔底下認識了不記得自己名字的燈叟']],
+        },
+      },
+      {
+        text: '「你在海上多久了？」',
+        show: (s) => flag(s, 'dengsou_met') && !flag(s, 'dengsou_years'),
+        out: {
+          text: '「三百年。」他說，「這座燈塔是我來的那一年蓋的。燈也是那一年點的，沒滅過。」\n\n「三百年前，海上沒有燈。船在夜裡找不到岸，一條一條往沉船灣漂。」他往西邊的海灣努了努嘴，「現在少了。」',
+          effects: [['flag', 'dengsou_years'], ['favor', 'deng_sou', 3], ['discover', 'chenchuan']],
+        },
+      },
+      // with the ink on you, he sees it
+      {
+        text: '（他一直在看你的手。）「怎麼了？」',
+        show: (s) => flag(s, 'dengsou_met') && inked(s) && !flag(s, 'dengsou_ink'),
+        out: {
+          text: (s) =>
+            `他拉過你的手，翻過來，看了看你的手心${flag(s, 'finger_taken') ? '，又看了看你的手腕' : ''}。\n\n「有人在寫你了。」他說。\n\n「寫我？」\n\n「天上那本書。」他把你的手放下，「它寫一個人，不是一下子寫完的。一筆一筆來。每一筆都是一樁好事：一部功法、一門親事、一場大比、一座秘境。你照著走，那一筆就乾了；你不照著走，它就再寫一筆別的。」\n\n他看著海：「在海上，它寫不住。墨一沾水就洇開了。」`,
+          effects: [['flag', 'dengsou_ink'], ['favor', 'deng_sou', 5], ['insight', 2], ['sysexp', 15], ['log', '燈叟說：有人在寫你了。在海上，它寫不住']],
+        },
+      },
+      // his own story, for one he has come to trust
+      {
+        text: '「你也被寫過？」',
+        show: (s) => flag(s, 'dengsou_ink') && favor(s, 'deng_sou') >= 15 && !flag(s, 'dengsou_story'),
+        out: {
+          text: '燈叟很久沒有說話。燈塔上的燈轉過來，照了一下海，又轉過去。\n\n「三百年前，我是一個氣運之子。」他說，「你知道那是什麼。退婚，三年之約，宗門大比，我一樁一樁都走過。每一樁都有人在我耳朵裡說話：一個蒼老的聲音，住在我手上那枚戒指裡。它說，往這邊走。我就往這邊走。」\n\n「寫到秘境奪寶那一筆，我站在秘境門口。那個聲音說：進去，裡頭的東西是你的。」\n\n「我沒有進去。」他說，「我轉身往海邊走，走了三個月。走到海邊，我把戒指扔進了海裡。」\n\n「後來呢？」\n\n「後來，那個聲音就沒了。」他笑了一下，「又過了一百年，我連自己叫什麼都忘了。」\n\n他看著你：「天上那本書寫的，都是好東西。所以才難。」',
+          effects: [['flag', 'dengsou_story'], ['favor', 'deng_sou', 8], ['insight', 3], ['mind', 5], ['sysexp', 25], ['log', '燈叟說了他的事：三百年前，他是一個氣運之子，在秘境門口轉身走了']],
+        },
+      },
+      {
+        text: '陪他看一會兒燈。',
+        show: (s) => flag(s, 'dengsou_met'),
+        out: {
+          text: (s) =>
+            variant(s, [
+              '你們坐在燈塔底下，看著燈光一下一下掃過海面。他不說話，你也不說話。',
+              '他教你怎麼看海上的天：雲往東跑，明天有風；海鳥往岸上飛，夜裡有雨。「天上的事，」他說，「比書上的準。」',
+              '天黑了。燈光掃出去，照見遠處一條漁船。漁船上的人朝燈塔揮了揮手。燈叟也揮了揮手。',
+            ]),
+          effects: [['favor', 'deng_sou', 2], ['mind', 2]],
+        },
+      },
+      { text: '告辭。', out: {} },
+    ],
+  },
+
+  // ── 潮娘, at 望潮樓 ──
+  {
+    id: 'chaoniang_talk',
+    trigger: 'visit',
+    npc: 'chao_niang',
+    nodes: WC,
+    title: '潮娘',
+    text: (s) =>
+      flag(s, 'chaoniang_met')
+        ? variant(s, [
+            '潮娘站在望潮樓下，看著南邊的海。「今天的潮，比昨天高三寸。」',
+            '潮娘在樓下跟幾個船家說話，說完了，船家各自走了。她轉過來：「有事？」',
+          ])
+        : '望潮樓下站著一個中年女人，一身灰布衣裳，袖子挽到手肘，正跟幾個船家說話。船家們聽得很仔細，聽完了，各自點點頭走了。\n\n她轉過來看你：「新來的？」',
+    choices: [
+      {
+        text: '「我是……」',
+        show: (s) => !flag(s, 'chaoniang_met'),
+        out: {
+          text: '「不用說。」她抬手打斷你，「在望潮城，不問名字，不問來歷。你從哪裡來、叫什麼、殺過誰、欠過誰，這裡都不算數。」\n\n「這裡的規矩只有兩條：海上的事，上了岸就不算數；上了岸的事，上了岸再說。」\n\n她指了指樓旁的會館：「找活幹，去散修會館。」又指了指港外：「退潮的時候，有路去孤嶼，島上住的都是散修。」最後，她往東邊的岬角看了一眼：「海上的事，問燈塔底下那個老頭。他比我知道得多。」',
+          effects: [['meet', 'chao_niang'], ['flag', 'chaoniang_met'], ['favor', 'chao_niang', 5], ['discover', 'guyu'], ['discover', 'dengta'], ['discover', 'jiaotan'], ['sysexp', 10], ['log', '在望潮樓下見了城主潮娘：不問名字，不問來歷']],
+        },
+      },
+      {
+        text: '「城主為什麼叫潮娘？」',
+        show: (s) => flag(s, 'chaoniang_met') && favor(s, 'chao_niang') >= 10 && !flag(s, 'chaoniang_name'),
+        out: {
+          text: '「我不姓潮。」她說，「我每天早上看潮，大家叫久了，就這麼叫了。」\n\n「那你原本姓什麼？」\n\n她笑了一下：「我記得。可是我不說。」\n\n她看著海：「四十年前，有一行字寫在我頭上，說我會嫁進中州的一個世家，生三個兒子，活到八十。我不想。我上了一條船，到了這裡。」\n\n「那一行字，在海上待了四十年，淡了。」她說，「我原本叫什麼，就讓它跟那一行字一起淡了吧。」',
+          effects: [['flag', 'chaoniang_name'], ['favor', 'chao_niang', 8], ['mind', 3], ['sysexp', 15]],
+        },
+      },
+      {
+        text: '「我手心這一點墨……」',
+        show: (s) => flag(s, 'chaoniang_met') && flag(s, 'page_first') && !flag(s, 'chaoniang_ink'),
+        out: {
+          text: '她看了一眼，臉上沒有什麼表情。\n\n「在海上待一陣，」她說，「會淡的。」\n\n「多久？」\n\n「看你。」她轉身回樓上去了，走到樓梯口，又說：「也看它。」',
+          effects: [['flag', 'chaoniang_ink'], ['favor', 'chao_niang', 3]],
+        },
+      },
+      {
+        text: '陪她看一會兒潮。',
+        show: (s) => flag(s, 'chaoniang_met'),
+        out: {
+          text: (s) =>
+            variant(s, [
+              '潮水一寸一寸地漲上來，漫過港外的沙路。她說：「看見沒有？路是有的，只是有時候在水底下。」',
+              '她跟你說望潮城的事：哪條船是誰的、哪家客棧不能住、哪個散修欠了誰一條命。「這些事，上了岸再說。」',
+            ]),
+          effects: [['favor', 'chao_niang', 2], ['mind', 2]],
+        },
+      },
+      { text: '告辭。', out: {} },
+    ],
+  },
+
+  // ── 阿漣, on the reef by night ──
+  {
+    id: 'alian_talk',
+    trigger: 'visit',
+    npc: 'a_lian',
+    nodes: JR,
+    title: '鮫人',
+    text: (s) =>
+      !night(s)
+        ? '礁石上沒有人，只有濕漉漉的海藻。海面上，一圈漣漪慢慢散開。\n\n她只在夜裡上來。'
+        : !flag(s, 'alian_seen')
+        ? '礁石上坐著一個人，背對著你，在唱歌。歌聲不像人的，像風從很深的地方吹上來。月光照在她背上，背上一片一片，亮得像魚鱗。\n\n你走近一步，腳下的海藻一滑，啪的一聲。\n\n歌聲停了。她回頭看了你一眼——眼睛是青色的——撲通一聲，鑽進了海裡。'
+        : !flag(s, 'alian_met')
+          ? '她坐在礁石上，沒有唱歌，在看你。你往前一步，她往後一縮；你停下來，她也停下來。\n\n過了很久，她開口了，聲音很輕：「你身上……沒有字。」'
+          : variant(s, [
+              '阿漣坐在礁石上，尾巴泡在水裡，一下一下地拍著。「你來了。」',
+              '阿漣在唱歌。看見你，她沒有停，只是朝你點了點頭。',
+            ]),
+    choices: [
+      { text: '站在那裡，等。', show: (s) => night(s) && !flag(s, 'alian_seen'), out: { text: '海面上的漣漪一圈一圈散開，散完了，什麼也沒有。\n\n可是你覺得，水底下有一雙青色的眼睛，還在看你。', effects: [['flag', 'alian_seen'], ['sysexp', 8], ['log', '鮫人礁的礁石上，有個人在月光下唱歌']] } },
+      {
+        text: '「字？」',
+        show: (s) => night(s) && flag(s, 'alian_seen') && !flag(s, 'alian_met'),
+        out: {
+          text: (s) =>
+            `「你們岸上的人，身上都有字。」她說，「一行一行的，從頭頂一直纏到腳底，像魚網。我們看得見。」\n\n「你身上沒有。」她歪著頭看你，${inked(s) ? '「只有手心上一點點。」她伸出一根手指，隔著很遠，指了指你的手，「那一點，會淡的。在海裡泡一泡。」' : '「跟我們一樣。」'}\n\n「我叫阿漣。」她說，「我們生在海裡的，命簿上都沒有。天上那本書，寫不到海裡來。」`,
+          effects: [['meet', 'a_lian'], ['flag', 'alian_met'], ['favor', 'a_lian', 8], ['sysexp', 20], ['log', '鮫人阿漣說：生在海裡的，命簿上都沒有']],
+        },
+      },
+      {
+        text: '聽她唱完一支歌。',
+        show: (s) => night(s) && flag(s, 'alian_met'),
+        out: {
+          text: (s) =>
+            favor(s, 'a_lian') >= 20 && !flag(s, 'alian_pearl')
+              ? '她唱完了，伸手在臉上抹了一下，攤開手——手心裡有一顆珠子，青青的，自己會發光。\n\n「給你。」她說，「我們哭的時候，眼淚會變成這個。」\n\n「你哭了？」\n\n「沒有。」她把頭轉過去，「歌太長了。」'
+              : variant(s, [
+                  '她唱的是海上的事：哪裡的水暖，哪裡的水冷，哪一年有一條大魚從東邊游過來，游了三天三夜才游過去。',
+                  '你聽不懂她唱的是什麼，可是聽著聽著，就覺得心裡很靜。',
+                ]),
+          effects: (s) => (favor(s, 'a_lian') >= 20 && !flag(s, 'alian_pearl') ? [['flag', 'alian_pearl'], ['item', 'jiaozhu', 1], ['favor', 'a_lian', 3], ['mind', 3], ['log', '阿漣給了你一顆鮫珠']] : [['favor', 'a_lian', 4], ['mind', 3]]),
+        },
+      },
+      { text: '告辭。', out: {} },
+    ],
+  },
+
+  // ── 江口: what the fishermen pull up out of the river ──
+  {
+    id: 'jk_paper',
+    trigger: 'explore',
+    poi: 'jk_nets',
+    nodes: JK,
+    priority: 10,
+    cond: (s) => flag(s, 'blood_night_done') && !flag(s, 'jk_paper_seen'),
+    title: '江上漂下來的紙',
+    text: (s) => {
+      const pages = tornPages(s);
+      if (!pages.length) return '漁網收上來，網底下粘著幾張濕透的紙。紙上的字都被江水洇開了，一個也認不出來。\n\n「這幾年，江上漂下來的紙特別多。」收網的漁民說，「去年七月以後，一下子多了好幾張。可是你看，都是白的。」\n\n他把紙一張一張揭下來，扔回水裡：「上頭的人，都還好好的吧。」';
+      return [
+        '漁網收上來，網底下粘著幾張濕透的紙。漁民一張一張揭下來，鋪在灘上曬。',
+        '「去年七月十五以後，江上漂下來好多這種紙。」他說，「紙上的字，大半被江水洇開了。你看看，有你認得的沒有？」',
+        ...pages.map(([, name, line]) => `${name}：${line}`),
+        '你蹲在灘上看了很久。',
+      ].join('\n\n');
+    },
+    choices: [
+      {
+        text: '把這幾張紙收起來。',
+        show: (s) => tornPages(s).length > 0,
+        out: { text: '你把紙一張一張疊好，收進懷裡。紙是濕的，貼著胸口，冰冰涼涼。', effects: [['flag', 'jk_paper_seen'], ['flag', 'torn_pages_kept'], ['mind', -3], ['sysexp', 15], ['log', '在江口收起了血月那一夜被撕掉的幾頁']] },
+      },
+      {
+        text: '把紙放回江裡，讓它漂到海裡去。',
+        show: (s) => tornPages(s).length > 0,
+        out: { text: '你把紙一張一張放回水裡。紙一沾水，字就一個一個淡了；漂到江水和海水分開的那一道線上，就看不見了。\n\n漁民在旁邊看著，沒有說話。', effects: [['flag', 'jk_paper_seen'], ['flag', 'torn_pages_freed'], ['mind', 3], ['sysexp', 15], ['log', '在江口把血月那一夜被撕掉的幾頁，放回了江裡']] },
+      },
+      { text: '看了一會兒。', show: (s) => !tornPages(s).length, out: { effects: [['flag', 'jk_paper_seen'], ['mind', 2], ['sysexp', 5]] } },
+    ],
+  },
+
+  // ── the first stroke on your page (world/page.js): wherever you are ashore, off the sea, when its day comes ──
+  {
+    id: 'page_first',
+    trigger: 'scheduled',
+    // (ashore off the sea: out on it, the ink will not hold, and it waits)
+    cond: (s) => !flag(s, 'page_first') && !atSea(s),
+    title: '你那一頁',
+    text: (s) =>
+      [
+        '夜裡，你做了一個夢。',
+        '天上那本書又攤開了，就是血月那一夜的那一本。書頁一頁一頁地翻過去，翻到最後，是空白的一頁。',
+        '一隻手伸過來。只有四根指頭。',
+        '它在那一頁的最上面，寫了一筆。',
+        '你醒過來的時候，手心裡有一點墨，黑裡透紅。你拿水洗，洗不掉。',
+        s.sys.lv >= 5
+          ? '叮——偵測到命簿異動：與宿主有關。\n\n命簿殘影：宿主那一頁，有字了。——只有一筆：一個名字的第一筆，寫到一半，墨就洇開了。'
+          : '叮——偵測到異常。本系統……看不清。',
+        flag(s, 'wuhai_crossed') ? '你想起燈塔底下那個老人說過的話：在海上，墨寫不住。' : '',
+      ].filter(Boolean).join('\n\n'),
+    choices: [{ text: '看著手心。', out: { effects: [['flag', 'page_first'], (x) => { x.vars.page_first = x.day; }, ['sysexp', 20], ['log', '命簿上，你那一頁有了第一筆']] } }],
+  },
+
+  // ── 2.0's last scene: a night on the sea, after the first stroke ──
+  {
+    id: 'sea_sleep',
+    trigger: 'scheduled',
+    nodes: SEA_NODES,
+    cond: (s) => flag(s, 'page_first') && !flag(s, 'sea_sleep') && atSea(s) && night(s),
+    title: '海上的夜',
+    text: (s) =>
+      [
+        `夜裡，你在${NODE_NAME(s)}躺下來，抬頭看天。`,
+        '天上有星，有雲，有一彎月亮。沒有那本書。',
+        '海浪一下一下地拍著岸，像有人在很遠的地方，慢慢地數著什麼。',
+        '你攤開手。手心那一點墨，淡了一點。',
+        '你第一次睡得那麼沉。',
+        '叮——命簿訊號微弱。……本系統建議宿主：多待一會兒。',
+      ].join('\n\n'),
+    choices: [{ text: '睡吧。', out: { effects: [['flag', 'sea_sleep'], ['mind', 6], ['sysexp', 20], ['log', '海上的夜裡，天上沒有那本書。你第一次睡得那麼沉']] } }],
+  },
+];
+
+/** Where you are, as a place's name. */
+const NODE_NAME = (s) => NODE_NAMES[s.player.loc] || '海邊';
+const NODE_NAMES = { jiangkou: '江口的蘆葦邊', baisha: '白沙村的吊腳樓底下', yantian: '鹽田的田埂上', wangchao: '望潮城的客棧裡', wangchao_port: '港口的棧橋上', wh_sea: '棧橋的盡頭', longwang: '龍王廟的屋簷下', chenchuan: '一條破船的船艙裡', dengta: '燈塔底下', guyu: '孤嶼的沙灘上', jiaotan: '灘路邊的礁石上', jiaoren: '鮫人礁的礁石上', shenlou: '蜃樓島的白沙上', wh_wilds: '海邊的坡上' };
+
+export default [...WAYS, ...PEOPLE_EVENTS];

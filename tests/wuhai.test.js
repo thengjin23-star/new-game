@@ -18,6 +18,9 @@ import { T, COLS, ROWS, CELL } from '../src/world/geo.js';
 import { SHIP_FARE } from '../src/content/events/wuhai.js';
 import * as A from '../src/core/actions.js';
 import { weatherAt } from '../src/world/weather.js';
+import { NPC_SPOTS } from '../src/world/places.js';
+import { firstStrokeDay, pageLine } from '../src/world/page.js';
+import { nextGoal } from '../src/world/guide.js';
 import { fresh, resolvePending, goToPoi, pickText, finish, waitUntil } from './helpers.js';
 
 /** The world takes a step (a way over, taken, is gone over on the next one). */
@@ -304,6 +307,168 @@ test('a gale off the sea: nothing goes up in it; caught in one up over open wate
     for (let h = 0; h < 360 * 24 * 2; h += 7) if (weatherAt(s, 'wh_sea', h) === 'gale') gales++;
     assert.ok(gales > 10, `gales at sea (${gales})`);
     for (let h = 0; h < 360 * 24 * 2; h += 7) assert.notEqual(weatherAt(s, 'qingshi_town', h), 'gale');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+// ── (2.0) the people of the sea, the torn pages, the first stroke on your page ──
+
+/** Go on (seeing to whatever else comes up, or resting an hour) until an event comes up; it is left open. */
+function untilEvent(s, id, tries = 8) {
+  for (let k = 0; k < tries && s.pending?.id !== id; k++) {
+    if (s.pending) {
+      // (see to it, but stop as soon as the one wanted is up)
+      while (s.pending && s.pending.id !== id) finish(s);
+    } else E.rest(s, 1);
+  }
+  assert.equal(s.pending?.id, id);
+}
+
+/** See to a person on the map you are on, at their spot, until their talk comes up. */
+function visitNpc(s, id, region) {
+  E.placeAt(s, ...NPC_SPOTS[id][region]);
+  resolvePending(s);
+  E.interact(s, { kind: 'npc', id });
+  // (the first time, who they are comes up first)
+  if (s.pending && !s.pending.id) {
+    resolvePending(s);
+    E.interact(s, { kind: 'npc', id });
+  }
+}
+
+test('望潮城\'s master, the old man at the lighthouse, and the 鮫人 on her rocks by night: what each says, and when', () => {
+  const s = atSea(2201);
+  try {
+    s.tod = 9;
+    visitNpc(s, 'chao_niang', 'wangchao');
+    assert.equal(s.pending?.id, 'chaoniang_talk');
+    pickText(s, '我是');
+    finish(s);
+    assert.ok(s.flags.chaoniang_met && s.nodes.dengta.known && s.nodes.guyu.known, 'she points the way to the island and the lighthouse');
+    // the old man: no name; three hundred years; and, the ink on you, he sees it
+    visitNpc(s, 'deng_sou', 'dengta');
+    assert.equal(s.pending?.id, 'dengsou_talk');
+    pickText(s, '怎麼稱呼');
+    finish(s);
+    assert.ok(s.flags.dengsou_met);
+    // (the stroke on your page; its night on the sea is told in its own test)
+    Object.assign(s.flags, { page_first: true, sea_sleep: true });
+    visitNpc(s, 'deng_sou', 'dengta');
+    pickText(s, '怎麼了');
+    assert.match(s.pending.result.text, /有人在寫你了/);
+    finish(s);
+    s.npcs.deng_sou.favor = 20;
+    visitNpc(s, 'deng_sou', 'dengta');
+    pickText(s, '你也被寫過');
+    assert.match(s.pending.result.text, /戒指扔進了海裡/);
+    finish(s);
+    assert.ok(s.flags.dengsou_story);
+    // 阿漣: not by day; by night, gone into the sea the first time — and she talks the next
+    s.tod = 12;
+    E.placeAt(s, ...NPC_SPOTS.a_lian.jiaoren);
+    resolvePending(s);
+    assert.equal(E.peopleInWorld(s).find((p) => p.id === 'a_lian')?.act, 'home', 'not on her rocks by day: in the sea');
+    visitNpc(s, 'a_lian', 'jiaoren');
+    assert.match(s.pending?.text || '', /只在夜裡上來/);
+    finish(s);
+    s.tod = 22;
+    visitNpc(s, 'a_lian', 'jiaoren');
+    assert.equal(s.pending?.id, 'alian_talk');
+    pickText(s, '等');
+    finish(s);
+    visitNpc(s, 'a_lian', 'jiaoren');
+    pickText(s, '字');
+    assert.match(s.pending.result.text, /手心上一點點/, 'she sees the ink on your hand');
+    finish(s);
+    assert.ok(s.flags.alian_met);
+    s.npcs.a_lian.favor = 25;
+    visitNpc(s, 'a_lian', 'jiaoren');
+    pickText(s, '聽她唱完');
+    finish(s);
+    assert.equal(s.player.items.jiaozhu, 1, 'a pearl');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('the pages torn out that night come down the river to its mouth; where nobody was torn out, the paper is blank', () => {
+  const s = atSea(2202);
+  try {
+    s.flags.blood_night_done = true;
+    Object.assign(s.npcs.su_qingyao, { alive: false, nightTorn: true });
+    atPoi(s, 'jk_nets', 'jk_paper');
+    assert.match(s.pending.text, /蘇清瑤：兩段字跡疊在一起/);
+    pickText(s, '收起來');
+    finish(s);
+    assert.ok(s.flags.jk_paper_seen && s.flags.torn_pages_kept);
+    const t = atSea(2203);
+    t.flags.blood_night_done = true;
+    atPoi(t, 'jk_nets', 'jk_paper');
+    assert.match(t.pending.text, /都是白的/);
+    finish(t);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('the first stroke on your page: half a year after the night (a quarter with the ink on you); out on the sea it waits for you ashore; and the first night on the sea after it', () => {
+  const s = jindan(2204);
+  try {
+    s.flags.blood_night_done = true;
+    s.vars.bloodNight = s.day;
+    assert.equal(firstStrokeDay(s), s.day + 180);
+    s.flags.night_ink_full = true;
+    assert.equal(firstStrokeDay(s), s.day + 90, 'sooner with the ink on you');
+    delete s.flags.night_ink_full;
+    // out at sea when its day comes: it waits
+    s.world.cross = 'crane_sea';
+    tick(s);
+    finish(s);
+    waitUntil(s, s.vars.bloodNight + 181);
+    E.rest(s, 2);
+    resolvePending(s);
+    assert.ok(!s.flags.page_first, 'out on the sea the ink will not hold');
+    assert.equal(pageLine(s), null);
+    // ashore, off the sea: it comes
+    atPoi(s, 'jk_pier', 'jk_ferry');
+    pickText(s, '回東荒');
+    finish(s);
+    tick(s);
+    untilEvent(s, 'page_first');
+    assert.equal(s.world.map, 'donghuang');
+    assert.match(s.pending.text, /一隻手伸過來。只有四根指頭/);
+    finish(s);
+    assert.ok(s.flags.page_first);
+    assert.match(pageLine(s) || '', /名字的第一筆|看不清/);
+    // back down the river: the first night on the sea
+    atPoi(s, 'ferry_pier', 'ferry_again');
+    pickText(s, '順江而下');
+    finish(s);
+    tick(s);
+    while (s.pending) finish(s);
+    s.tod = 21;
+    untilEvent(s, 'sea_sleep');
+    assert.match(s.pending.text, /沒有那本書/);
+    finish(s);
+    assert.ok(s.flags.sea_sleep);
+    assert.match(pageLine(s) || '', /淡了一點|看不清/);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('the goals point out to sea once the second chapter is done, and about the sea once you are there', () => {
+  const s = jindan(2205);
+  try {
+    Object.assign(s.flags, { blood_night_done: true, finger_done: true });
+    s.vars.bloodNight = s.day - 400;
+    s.vars.night = { done: true, day: s.vars.bloodNight, fates: {} };
+    assert.equal(nextGoal(s)?.key, 'sea');
+    s.world.cross = 'crane_sea';
+    tick(s);
+    finish(s);
+    assert.equal(nextGoal(s)?.key, 'wh:city');
   } finally {
     useMap('donghuang');
   }

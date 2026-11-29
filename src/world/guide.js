@@ -11,6 +11,7 @@ import { realmOpen, realmDone, SECRET_REALMS } from './realms.js';
 import * as Q from './quests.js';
 import * as SECT from './sect.js';
 import { WINDOWS } from './arcs.js';
+import { seaRoute } from './searoute.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -33,6 +34,20 @@ function nearestUnseen(s) {
     }
   }
   return best;
+}
+
+/** (2.0) 無盡海・望潮一帶: the city and its master, the old man at the lighthouse, the paper at the river's mouth, a night on the sea. */
+function wuhaiGoal(s) {
+  const f = s.flags;
+  const n = s.nodes;
+  if (!n.wangchao?.visited) return { key: 'wh:city', text: '去望潮城', why: '沿著海岸往東走：白沙村、鹽田，再過去就是望潮城。城門上掛著一塊牌子：不問來歷。' };
+  if (!f.chaoniang_met) return { key: 'wh:chao', text: '望潮樓：城主', why: '望潮城的城主每天早上都在望潮樓下看潮。在這座城裡，先見見她。' };
+  if (!f.dengsou_met) return { key: 'wh:deng', text: '燈塔：燈叟', why: '潮娘說：海上的事，問燈塔底下那個老頭。燈塔在最東邊的岬角上。' };
+  if (f.blood_night_done && !f.jk_paper_seen) return { key: 'wh:paper', text: '江口：漁民撈起的紙', why: '江口的漁民說，前年七月以後，江上漂下來很多紙。' };
+  if ((f.page_first || f.night_ink_full || f.finger_taken) && !f.dengsou_ink) return { key: 'wh:ink', text: '燈塔：燈叟', why: '燈叟在海上待了三百年。你手上的墨，他也許認得。' };
+  if (f.page_first && !f.sea_sleep) return { key: 'wh:sleep', text: '在海上過一夜', why: '燈叟說過：在海上，墨寫不住。' };
+  if (f.alian_seen && !f.alian_met) return { key: 'wh:alian', text: '夜裡，鮫人礁', why: '礁石上唱歌的那個人，看見你就鑽進了海裡。夜裡再去，站遠一點，等她。' };
+  return null;
 }
 
 /** 南嶺 (0.21): where its stories stand — the well and the 蠱母, 阿山's brother, the falls, 韓三's pack. */
@@ -216,6 +231,10 @@ export function nextGoal(s) {
   if (!nightDone(s) && nd >= s.day && nd - s.day <= 3 && (s.flags.night_warned || s.flags.ty_truth)) {
     return { key: 'night', text: `血月：${nightDate(s).replace('天元', '')}`, why: '戌時月亮升起。那時你在哪裡，那一夜就在哪裡：東荒的青石鎮、清虛觀、狐仙廟、落霞坊市、白鶴渡，可以守；人在天衍城，可以闖玉指峰。' };
   }
+  // (2.0) 第三章: with the second done (or the book begun on you), the sea, down the river
+  if (nightDone(s) && (s.flags.finger_done || s.flags.page_first) && !s.flags.wuhai_crossed && p.realm >= 2) {
+    return { key: 'sea', text: '出海：順江而下', why: `大江往下游走，就是海。白鶴渡、鶴歸渡的老船夫都能載你順江而下${seaRoute(s) ? '；臨江碼頭也有上官家的樓船，三天到海邊的望潮城' : ''}。` };
+  }
   if (nightDone(s) && !s.flags.finger_done && s.flags.zhongzhou_crossed) {
     return s.flags.ty_arrived
       ? { key: 'peak', text: '玉指峰頂：衛長庚在等你', why: '欽天監後面的天梯開了。天亮以後，什麼時候上去都可以——峰頂上有一頭守峰的獸，衛長庚是元嬰。' }
@@ -223,7 +242,7 @@ export function nextGoal(s) {
   }
   // where the stories of the land you are in stand
   if (away) {
-    const g = ({ ximo: ximoGoal, beiyuan: beiyuanGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal }[s.world.map] || nanlingGoal)(s);
+    const g = ({ ximo: ximoGoal, beiyuan: beiyuanGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal, wuhai: wuhaiGoal }[s.world.map] || nanlingGoal)(s);
     if (g) return g;
   }
   // the work you took
