@@ -2,7 +2,8 @@
 // chunks, everything standing on it sorted by depth, clouds over what you
 // have not seen, and the light of the hour.
 
-import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK } from '../world/geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION } from '../world/geo.js';
+import { tideAt, COVERS } from '../world/tide.js';
 import { world, idxOf, cellX, cellY, hash2, REGION_IDS, colOf, rowOf } from '../world/terrain.js';
 import { STRUCTURES, POIS } from '../world/places.js';
 import { NODES, mapOf } from '../world/map.js';
@@ -958,6 +959,17 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         }
       }
     }
+    // (2.0) the tide coming in over the flats: the water washes over the sand, and covers it at high water
+    const flats = SEA_REGION ? world().flat : null;
+    if (flats) {
+      const tide = Math.max(0, Math.min(1, (tideAt(s.tod) - (COVERS - 0.2)) / 0.2));
+      if (tide > 0.01) {
+        ctx.fillStyle = rgba(groundColor(T.WATER, season), 0.9 * tide);
+        for (let j = Math.max(0, rowOf(y0)); j <= Math.min(ROWS - 1, rowOf(y1)); j++) {
+          for (let i = Math.max(0, colOf(x0)); i <= Math.min(COLS - 1, colOf(x1)); i++) if (flats[idxOf(i, j)]) ctx.fillRect(i * CELL - 2, j * CELL - 2, CELL + 4, CELL + 4);
+        }
+      }
+    }
     // paint one or two waiting chunks per frame
     const budget = snap ? 9 : 2;
     for (let n = 0; n < budget && chunkQueue.length; n++) buildChunk(chunkQueue.shift());
@@ -1254,10 +1266,17 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         if (sit) aura(ctx, w.x, w.y, t, 1);
         // up in the air (or mid-leap): drawn above your shadow, on what carries you
         const lift = E.liftOf(s);
-        const up = lift.z * 0.75;
+        // ((2.0) in the sea: drawn where you are, the water up to your chest, rings spreading round you)
+        const up = lift.swim ? 0 : lift.z * 0.75;
         const moving = E.liveOf(s).moving && !lift.by;
         const C = CB.combatOf(s);
         const me = C.me;
+        if (lift.swim) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(w.x - 40, w.y - 80, 80, 66);
+          ctx.clip();
+        }
         if (up > 0.5) {
           const far = Math.min(1, lift.z / 260);
           ctx.fillStyle = `rgba(20,18,16,${0.22 * (1 - 0.6 * far)})`;
@@ -1275,6 +1294,19 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
           paintHero(ctx, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: CB.weaponLook(s) }, t, C.t, { tint: false });
           ctx.restore();
         } else drawPerson(ctx, w.x, w.y - up, LOOKS.player, { t, moving, face: w.face || 1, sit });
+        if (lift.swim) {
+          ctx.restore();
+          ctx.strokeStyle = 'rgba(250,250,246,0.75)';
+          ctx.lineWidth = 1.4;
+          for (const k of [0, 0.5]) {
+            const r = ((t * 0.8 + k) % 1) * 14 + 9;
+            ctx.globalAlpha = 1 - ((t * 0.8 + k) % 1);
+            ctx.beginPath();
+            ctx.ellipse(w.x, w.y - 14, r, r * 0.38, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
         break;
       }
       case 'beast': {

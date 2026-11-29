@@ -2200,9 +2200,9 @@ function heroTick(s, C, dt, io) {
     C.qi = nodeQi(s, s.player.loc);
     C.qiT = C.t;
   }
-  // (not while it is holding you up in the air)
-  if (!w.fly) me.mp = Math.min(me.maxMp, me.mp + me.maxMp * (C.on ? 0.03 : 0.012 * qi * (1 + G.mpRegen)) * dt);
-  if (!C.on && C.t - me.hurtT > 3 && me.hp < me.cap) me.hp = Math.min(me.cap, me.hp + me.cap * 0.006 * (1 + G.regen) * dt);
+  // (not while it is holding you up in the air; (2.0) in the sea, slowly — and no blood comes back while the water is taking it)
+  if (!w.fly) me.mp = Math.min(me.maxMp, me.mp + me.maxMp * (C.on ? 0.03 : 0.012 * qi * (1 + G.mpRegen)) * (w.swim ? 0.5 : 1) * dt);
+  if (!C.on && !w.swim && C.t - me.hurtT > 3 && me.hp < me.cap) me.hp = Math.min(me.cap, me.hp + me.cap * 0.006 * (1 + G.regen) * dt);
   // (長春護體: blood back even while you fight)
   const regenFight = C.on ? SK.passiveStats(s).regenFight : 0;
   if (regenFight && me.hp > 0 && me.hp < me.cap) me.hp = Math.min(me.cap, me.hp + me.cap * regenFight * dt);

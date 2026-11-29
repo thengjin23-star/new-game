@@ -16,6 +16,8 @@ import { heightAt, waterAt, LEVEL } from '../src/world/height.js';
 import { flyBlocked } from '../src/world/air.js';
 import { T, COLS, ROWS, CELL } from '../src/world/geo.js';
 import { SHIP_FARE } from '../src/content/events/wuhai.js';
+import * as A from '../src/core/actions.js';
+import { weatherAt } from '../src/world/weather.js';
 import { fresh, resolvePending, goToPoi, pickText, finish, waitUntil } from './helpers.js';
 
 /** The world takes a step (a way over, taken, is gone over on the next one). */
@@ -180,4 +182,129 @@ test('the map page can name every way, and where each sets off from', () => {
   }
   assert.equal(MAPS.wuhai.home, 'wangchao');
   assert.ok(NODES.wangchao.at);
+});
+
+// ── (2.0) the sea itself: the tide, swimming, falling in, the gale ──
+
+/** 金丹, put in at 江口 by the old ferryman (on the sea map), the sky held clear. */
+function atSea(seed) {
+  const s = jindan(seed);
+  s.world.cross = 'crane_sea';
+  tick(s);
+  finish(s);
+  assert.equal(s.world.map, 'wuhai');
+  return s;
+}
+
+/** Steps of the world, steering (or not), until a test holds (or a cap). */
+function stepUntil(s, input, ok, max = 4000) {
+  for (let n = 0; n < max; n++) {
+    if (ok()) return n;
+    E.step(s, 0.1, input);
+    resolvePending(s);
+  }
+  return -1;
+}
+
+test('the tide: in over the flats twice a day — no path over them then; told before it comes; caught out on them, you are in the sea', () => {
+  const s = atSea(2101);
+  try {
+    const port = NODES.wangchao_port.at;
+    s.tod = 15;
+    assert.ok(findPath(s, ...port, ...NODES.guyu.at), 'at low water the sand way runs out to 孤嶼');
+    s.tod = 10;
+    assert.equal(findPath(s, ...port, ...NODES.guyu.at), null, 'at high water there is no way over');
+    // out on the flats as the tide turns: told once, then under it
+    s.tod = 7;
+    E.placeAt(s, 2640, 2620);
+    resolvePending(s);
+    E.takeFeed(s);
+    tick(s);
+    assert.ok(E.takeFeed(s).some((f) => /海水開始漲了/.test(f.text)), 'told the tide is coming in');
+    assert.ok(!E.swimming(s));
+    s.tod = 8.5;
+    tick(s);
+    assert.ok(E.swimming(s), 'the flat is under the tide: you are in the sea');
+    assert.ok(E.takeFeed(s).some((f) => /潮水漫上來了/.test(f.text)));
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('in the sea: you swim (slowly, and it wears on you) — ashore you climb out; too long in the water and a fishing boat brings you in', () => {
+  const s = atSea(2102);
+  try {
+    s.tod = 10;
+    // just off the harbour beach, swimming for the shore
+    E.placeAt(s, 2420, 2470);
+    s.world.swim = { t: 0 };
+    const hp0 = (s.player.hp = 900);
+    const n = stepUntil(s, { x: 0, y: -1 }, () => !E.swimming(s));
+    assert.ok(n > 0, `ashore after ${n} steps`);
+    assert.ok(!E.swimming(s) && regionIdAt(s.world.x, s.world.y) !== 'wh_sea', 'out on the land');
+    assert.ok(s.player.hp < hp0, 'the water took something out of you');
+    // far out, not swimming anywhere: a boat finds you, and puts you ashore at the nearest landing
+    E.placeAt(s, 2600, 4300);
+    s.world.swim = { t: 0 };
+    s.player.hp = 900;
+    assert.ok(stepUntil(s, null, () => !E.swimming(s), 2000) > 0, 'brought in');
+    assert.ok(['baisha', 'wangchao_port', 'guyu', 'jiangkou', 'chenchuan', 'dengta'].includes(s.player.loc), `put ashore at a landing (${s.player.loc})`);
+    assert.ok(s.player.hp >= 0.2 * 900 - 1 || s.player.hp > 0, 'alive');
+    assert.ok(!s.dead);
+    // and in the sea you do not sit down to cultivate
+    s.world.swim = { t: 0 };
+    assert.match(A.seclusionBlocker(s) || '', /海裡/);
+    s.world.swim = null;
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('out of 靈力 over the open sea, you come down in the water; near the shore, you glide in to it', () => {
+  const s = atSea(2103);
+  try {
+    s.tod = 14;
+    // far out
+    E.placeAt(s, 3000, 4200);
+    s.world.fly = { by: 'sword', z: heightAt(3000, 4200) + 60, state: 'air' };
+    s.player.mp = 0;
+    tick(s);
+    assert.ok(E.swimming(s), 'into the sea');
+    assert.ok(!s.world.fly);
+    s.world.swim = null;
+    // just off the harbour
+    E.placeAt(s, 2700, 2460);
+    s.world.fly = { by: 'sword', z: heightAt(2700, 2460) + 60, state: 'air' };
+    s.player.mp = 0;
+    stepUntil(s, null, () => !s.world.fly, 400);
+    assert.ok(!E.swimming(s) && !s.world.fly, 'glided in and landed');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('a gale off the sea: nothing goes up in it; caught in one up over open water, it beats you down into the sea', () => {
+  const s = atSea(2104);
+  try {
+    s.tod = 14;
+    s.vars.sky = 'gale';
+    E.placeAt(s, 2800, 1700);
+    resolvePending(s);
+    E.takeFeed(s);
+    s.player.mp = 260;
+    assert.equal(E.takeOff(s, 'sword'), false, 'grounded');
+    assert.ok(E.takeFeed(s).some((f) => /颶風/.test(f.text)));
+    E.placeAt(s, 3000, 4200);
+    s.world.fly = { by: 'sword', z: heightAt(3000, 4200) + 60, state: 'air' };
+    tick(s);
+    assert.ok(E.swimming(s), 'beaten down into the sea');
+    // the sea's gales come in summer and autumn most, and never over 東荒
+    delete s.vars.sky;
+    let gales = 0;
+    for (let h = 0; h < 360 * 24 * 2; h += 7) if (weatherAt(s, 'wh_sea', h) === 'gale') gales++;
+    assert.ok(gales > 10, `gales at sea (${gales})`);
+    for (let h = 0; h < 360 * 24 * 2; h += 7) assert.notEqual(weatherAt(s, 'qingshi_town', h), 'gale');
+  } finally {
+    useMap('donghuang');
+  }
 });

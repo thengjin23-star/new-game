@@ -155,12 +155,15 @@ export function createWater(env) {
   const running = material(env, true);
   const mats = [still, flowing, running];
 
-  // the great river, and the mist-hung water beyond it, to the world's edge and past it (a map whose edge is a river)
+  // the great river, and the mist-hung water beyond it, to the world's edge and past it (a map whose edge is a river;
+  // (2.0) on the sea, the sea too — the one sheet that the tide lifts and lets down)
   const river = H.streams.find((r) => r.id === EDGE_RIVER);
+  let wide = null;
   if (river) {
     let minX = WORLD_W;
     for (const [x] of river.pts) minX = Math.min(minX, x);
-    group.add(new THREE.Mesh(sheet(minX - river.width / 2 - 260, -600, WORLD_W + 2400, WORLD_H + 1200, LEVEL.river), flowing));
+    wide = new THREE.Mesh(sheet(minX - river.width / 2 - 260, -600, WORLD_W + 2400, WORLD_H + 1200, LEVEL.river), flowing);
+    group.add(wide);
   }
   for (const L of H.lakes) group.add(new THREE.Mesh(pond(L.cx, L.cy, L.rx * 1.3, L.ry * 1.3, L.level), still));
   for (const r of H.streams) {
@@ -174,6 +177,12 @@ export function createWater(env) {
 
   return {
     group,
+    /** (2.0) How far above (or below) its level the tide has the open water. */
+    tide(dy) {
+      if (!wide || Math.abs(wide.position.y - dy) < 0.01) return;
+      wide.position.y = dy;
+      wide.updateMatrix();
+    },
     update(season) {
       still.uniforms.uIce.value = season === 'winter' ? 1 : 0;
       const tint = { spring: [0.56, 0.68, 0.7], summer: [0.5, 0.66, 0.68], autumn: [0.56, 0.64, 0.66], winter: [0.66, 0.74, 0.8] }[season];

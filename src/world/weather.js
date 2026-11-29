@@ -26,6 +26,8 @@ export const WEATHER = {
   sandstorm: { name: '沙暴', walk: 0.7, see: 0.4, dim: 0.36, sand: true },
   // the frozen country's (北原, 0.23): a wind full of snow, where you cannot see your hand or keep to the air
   blizzard: { name: '暴風雪', walk: 0.66, see: 0.38, dim: 0.34, snow: true, blizzard: true },
+  // (2.0) the sea's (無盡海): a gale off the water, rain driven flat by it (nothing keeps to the air in it)
+  gale: { name: '颶風', walk: 0.8, see: 0.55, dim: 0.42, wet: true, gust: true },
 };
 
 /** Signs in the sky. */
@@ -65,6 +67,9 @@ const MISTY = { lingxi_valley: 0.12, mirror_lake: 0.1, black_forest: 0.05, river
 const ARID = landTable('arid');
 /** Frozen country (another map's): no rain there, only snow, and in a hard wind a blizzard. */
 const FRIGID = landTable('frigid');
+/** (2.0) Sea country (another map's): where a front would storm, a gale comes in off the water (most in summer and autumn). */
+const SALT = landTable('salt');
+const GALE = { spring: 0.8, summer: 0.74, autumn: 0.76, winter: 0.84 };
 
 /** Is this frozen country (it is cold there whatever the weather)? */
 export function frigid(region) {
@@ -96,6 +101,7 @@ export function weatherAt(s, region = s.player?.loc, hour = hourOf(s)) {
   const wet = noise1(seed, hour / 14) * 0.7 + noise1(seed + 7, hour / 5) * 0.3 + L.wet;
   if (ARID[region]) return dryWeather(seed, hour, wet, season);
   if (FRIGID[region]) return frozenWeather(seed, hour, wet, season);
+  if (SALT[region] && wet > GALE[season]) return 'gale';
   if (wet > 0.66) {
     if (season === 'winter') return 'snow';
     return wet > 0.72 && noise1(seed + 29, hour / 6) < L.storm ? 'storm' : 'rain';

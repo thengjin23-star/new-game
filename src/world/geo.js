@@ -241,6 +241,8 @@ export let BUILD_PALETTE = null;
  */
 export let SEA_REGION = null;
 export let EDGE_SAY = null;
+/** (2.0) Where a fishing boat puts ashore one it pulled out of the sea (the nearest of these places). */
+export let RESCUE = [];
 
 /** The region a cell belongs to when no shape claims it. */
 export let HOME_REGION = 'wilds';
@@ -297,6 +299,7 @@ export function setGeo(g) {
   BUILD_PALETTE = g.BUILD_PALETTE || null;
   SEA_REGION = g.SEA_REGION || null;
   EDGE_SAY = g.EDGE_SAY || null;
+  RESCUE = g.RESCUE || [];
   HOME_REGION = g.HOME_REGION;
   REACH_FROM = g.REACH_FROM;
   UPLAND = g.UPLAND || [];

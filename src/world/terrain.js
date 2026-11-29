@@ -9,6 +9,7 @@ import {
 } from './geo.js';
 import { STRUCTURES, POIS, GATHER, NPC_SPOTS } from './places.js';
 import { hash2, vnoise, fbm } from './noise.js';
+import { tideCovers } from './tide.js';
 import { mapId, onMapChange } from './atlas.js';
 import { landTable } from './maps/index.js';
 
@@ -587,9 +588,11 @@ export function canStand(s, x, y) {
   return !!(g.reach[k] || g.air[k]);
 }
 
-function pathOpen(g, k, gateOpen) {
+/** (drowned: the tide is in — (2.0) no path goes over the flats then) */
+function pathOpen(g, k, gateOpen, drowned = false) {
   const t = g.terr[k];
   if (t === T.GATE) return gateOpen;
+  if (drowned && g.flat?.[k]) return false;
   return TERRAIN[t].pass && !g.solidCell[k];
 }
 
@@ -597,9 +600,10 @@ function pathOpen(g, k, gateOpen) {
 export function nearestOpen(s, x, y, maxRing = 12) {
   const g = world();
   const gateOpen = gateOpenFor(s);
+  const drowned = tideCovers(s);
   const ci = colOf(x);
   const cj = rowOf(y);
-  if (pathOpen(g, idxOf(ci, cj), gateOpen) && !collides(s, x, y)) return [x, y];
+  if (pathOpen(g, idxOf(ci, cj), gateOpen, drowned) && !collides(s, x, y)) return [x, y];
   for (let ring = 1; ring <= maxRing; ring++) {
     let best = null;
     let bd = Infinity;
@@ -607,7 +611,7 @@ export function nearestOpen(s, x, y, maxRing = 12) {
       for (let i = ci - ring; i <= ci + ring; i++) {
         if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== ring) continue;
         if (i < 0 || j < 0 || i >= COLS || j >= ROWS) continue;
-        if (!pathOpen(g, idxOf(i, j), gateOpen)) continue;
+        if (!pathOpen(g, idxOf(i, j), gateOpen, drowned)) continue;
         const px = cellX(i);
         const py = cellY(j);
         const d = (px - x) ** 2 + (py - y) ** 2;
@@ -638,6 +642,7 @@ const LEAP_COST = 60;
 export function findPath(s, x0, y0, x1, y1, leap = null) {
   const g = world();
   const gateOpen = gateOpenFor(s);
+  const drowned = tideCovers(s);
   const goal = nearestOpen(s, x1, y1);
   if (!goal) return null;
   const [gx, gy] = goal;
@@ -677,8 +682,8 @@ export function findPath(s, x0, y0, x1, y1, leap = null) {
         const nj = j + dj;
         if (ni < 0 || nj < 0 || ni >= COLS || nj >= ROWS) continue;
         const nk = idxOf(ni, nj);
-        if (closed[nk] || (!pathOpen(g, nk, gateOpen) && nk !== start)) continue;
-        if (di && dj && (!pathOpen(g, idxOf(i + di, j), gateOpen) || !pathOpen(g, idxOf(i, j + dj), gateOpen))) continue;
+        if (closed[nk] || (!pathOpen(g, nk, gateOpen, drowned) && nk !== start)) continue;
+        if (di && dj && (!pathOpen(g, idxOf(i + di, j), gateOpen, drowned) || !pathOpen(g, idxOf(i, j + dj), gateOpen, drowned))) continue;
         const step = (di && dj ? Math.SQRT2 : 1) * CELL;
         const sp = (TERRAIN[g.terr[k]].speed + TERRAIN[g.terr[nk]].speed) / 2 || 0.5;
         const c = cost[k] + step / sp;
@@ -691,7 +696,7 @@ export function findPath(s, x0, y0, x1, y1, leap = null) {
       }
     }
     // with a 輕功: over the water, the cliff or the wall beside you, to the ground past it
-    if (!leap || k === start && !pathOpen(g, k, gateOpen)) continue;
+    if (!leap || k === start && !pathOpen(g, k, gateOpen, drowned)) continue;
     for (let dj = -1; dj <= 1; dj++) {
       for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue;

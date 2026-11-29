@@ -104,6 +104,8 @@ export function seclusionBlocker(s) {
   if (s.jie) return '劫在等你。渡過去之前，閉不了關。';
   // (1.3) the night of the blood moon, under way
   if (s.vars?.night && !nightDone(s)) return '血月當空，閉不了關。';
+  // (2.0) in the sea
+  if (s.world?.swim) return '你在海裡，坐不下來。';
   return canSecludeAt(s, s.player.loc);
 }
 

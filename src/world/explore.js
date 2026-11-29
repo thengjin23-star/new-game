@@ -3,9 +3,10 @@
 // road itself. The UI feeds it input every frame; it changes the save and
 // starts events, and leaves notes (toasts, banners) for the UI to show.
 
-import { world, regionAt, collides, speedAt, findPath, nearestOpen, canStand } from './terrain.js';
-import { RIVER_REGION, NO_FLY } from './geo.js';
-import { heightAt } from './height.js';
+import { world, regionAt, collides, speedAt, findPath, nearestOpen, canStand, isSea, isFlat, terrainAt } from './terrain.js';
+import { RIVER_REGION, NO_FLY, RESCUE, T, TERRAIN } from './geo.js';
+import { heightAt, LEVEL } from './height.js';
+import { tideCovers, hoursToCover } from './tide.js';
 import { POIS, POI_BY_ID, GATHER, GATHER_RESPAWN } from './places.js';
 import { NODES, mapOf } from './map.js';
 import { MAPS, CROSSINGS, mapId, useMap, wayFrom } from './atlas.js';
@@ -170,8 +171,14 @@ function revealRadius(s) {
 
 /** A hard wind: a sandstorm, a blizzard (it slows you, hides the way, beats down whatever flies). */
 export function gale(wx) {
-  return !!(wx.sand || wx.blizzard);
+  return !!(wx.sand || wx.blizzard || wx.gust);
 }
+
+/** What a hard wind does to one who would go up into it, or is up in it (by kind of wind). */
+const GALE_SAY = {
+  up: (wx) => (wx.gust ? '颶風從海上壓過來，雨橫著打，風一陣一陣地把你往地上按——飛不起來。' : wx.blizzard ? '暴風雪裡什麼也看不見，風一陣一陣地把你往地上按——飛不起來。' : '沙暴裡睜不開眼，風一陣一陣地把你往地上按——飛不起來。'),
+  down: (wx) => (wx.gust ? '颶風撲過來，浪頭和雨一起往天上捲，你在風裡翻了好幾個身，被壓了下去。' : wx.blizzard ? '暴風雪撲過來，雪片打得你睜不開眼，連天和地都分不清了。你被風壓了下去。' : '沙暴撲過來，風裡全是沙子，打得你睜不開眼。你被風壓了下去。'),
+};
 
 /** A gale, and what you carry turns its wind aside (a 定風珠): it slows you no more, and hides little. */
 export function windproof(s) {
@@ -302,6 +309,19 @@ export function step(s, dt, input) {
       return;
     }
   }
+  // (2.0) in the sea, that is how you move now; and standing out on a flat when the tide comes in, you are in it
+  if (w.swim) return swimStep(s, L, dt, input);
+  if (!w.fly && !L.leap && !fight.on && isFlat(w.x, w.y)) {
+    if (tideCovers(s)) {
+      intoSea(s, L, 'tide');
+      return;
+    }
+    // the tide on its way in: told once, while there is still time to get off the flats
+    if (!L.tideSaid && hoursToCover(s.tod) < 0.6) {
+      L.tideSaid = true;
+      L.feed.push({ kind: 'bad', text: '海水開始漲了。灘路兩邊的水，一點一點往中間合。' });
+    }
+  } else if (L.tideSaid && !isFlat(w.x, w.y)) L.tideSaid = false;
   // up in the air, or in the middle of a leap: that is how you move now
   if (w.fly) return flyStep(s, L, dt, input);
   if (L.leap) return leapStep(s, L, dt);
@@ -474,12 +494,15 @@ export function takeOff(s, by = flyMeans(s).by) {
     return false;
   }
   if (gale(weatherNow(s)) && !windproof(s)) {
-    L.feed.push({ kind: 'bad', text: weatherNow(s).blizzard ? '暴風雪裡什麼也看不見，風一陣一陣地把你往地上按——飛不起來。' : '沙暴裡睜不開眼，風一陣一陣地把你往地上按——飛不起來。' });
+    L.feed.push({ kind: 'bad', text: GALE_SAY.up(weatherNow(s)) });
     return false;
   }
   stopWalking(L);
   L.resume = null;
-  w.fly = { by, z: heightAt(w.x, w.y), state: 'up' };
+  // ((2.0) up out of the sea, if you were in it)
+  const z0 = w.swim ? LEVEL.river : heightAt(w.x, w.y);
+  w.swim = null;
+  w.fly = { by, z: z0, state: 'up' };
   if (F.last) w.fly.left = F.last;
   s.vars.flownBy ||= {};
   s.vars.flownBy[by] = true;
@@ -500,6 +523,11 @@ function comeDown(s, L, forced) {
   const w = s.world;
   const F = w.fly;
   const spot = landingNear(s, w.x, w.y, forced ? 6000 : 700);
+  // (2.0) over the open sea with nothing left to hold you up, and no shore within a glide: into the water
+  if (forced && isSea(w.x, w.y) && (!spot || Math.hypot(spot[0] - w.x, spot[1] - w.y) > GLIDE)) {
+    intoSea(s, L, 'fall');
+    return true;
+  }
   if (!spot) {
     if (L.t - (L.saidT || -9) > 3) {
       L.saidT = L.t;
@@ -636,7 +664,7 @@ function sandWatch(s, L) {
   const w = s.world;
   const wx = weatherNow(s);
   if (w.fly.state === 'down' || w.fly.forced || !gale(wx) || windproof(s)) return;
-  L.feed.push({ kind: 'bad', text: wx.blizzard ? '暴風雪撲過來，雪片打得你睜不開眼，連天和地都分不清了。你被風壓了下去。' : '沙暴撲過來，風裡全是沙子，打得你睜不開眼。你被風壓了下去。' });
+  L.feed.push({ kind: 'bad', text: GALE_SAY.down(wx) });
   comeDown(s, L, true);
 }
 
@@ -780,9 +808,140 @@ function touchDown(s, L) {
 }
 
 /** How far above the ground under you to draw you (a leap's arc, or how high you fly), and on what. */
+// ── (2.0) in the sea ──
+
+/** How far a glide carries you down to the shore when nothing holds you up; further out than this, it is the water. */
+export const GLIDE = 320;
+/**
+ * In the water: how fast you swim (of a walk), how deep you sit in it (for the painters), how it wears on you
+ * (of your 氣血 a second, never below the floor), and how long (seconds) before a fishing boat finds you.
+ */
+export const SWIM = { speed: 0.35, sink: 7, drain: 0.006, floor: 0.2, rescue: 120 };
+
+/** Are you in the sea? */
+export function swimming(s) {
+  return !!s.world?.swim;
+}
+
+/** Water you can swim in: the sea, and a tidal flat while the tide is over it (the great river is the old one's). */
+function swimmable(s, x, y) {
+  return isSea(x, y) || (isFlat(x, y) && tideCovers(s));
+}
+
+/** Into the sea: fallen out of the air, or caught out on a flat by the tide. */
+function intoSea(s, L, why) {
+  const w = s.world;
+  stopWalking(L);
+  w.fly = null;
+  L.landing = null;
+  L.leap = null;
+  w.swim = { t: 0 };
+  L.feed.push({ kind: 'bad', text: why === 'tide' ? '潮水漫上來了。腳底下的沙一下子沒了，你一腳踩空，整個人掉進了海裡。' : '你一頭栽進了海裡。海水又冷又鹹，灌了你一嘴。' });
+}
+
+function swimStep(s, L, dt, input) {
+  const w = s.world;
+  const S = w.swim;
+  const p = s.player;
+  const V = pools(s);
+  S.t += dt;
+  // the sea wears on you: cold, and the swell, and what brushes past your legs in the dark water
+  p.hp = Math.max(Math.min(p.hp, V.cap * SWIM.floor), p.hp - V.cap * SWIM.drain * dt);
+  if (S.t > SWIM.rescue || p.hp <= V.cap * SWIM.floor + 1e-6) return rescued(s, L);
+  if (S.t > 20 && !S.said) {
+    S.said = true;
+    L.feed.push({ kind: 'bad', text: '你的手腳越來越沉。海水底下，有什麼東西擦過你的腿，又游開了。' });
+  }
+  let dx = 0;
+  let dy = 0;
+  let mag = 0;
+  if (input && (input.x || input.y)) {
+    L.path = null;
+    L.then = null;
+    const len = Math.hypot(input.x, input.y);
+    mag = Math.min(1, len);
+    dx = input.x / len;
+    dy = input.y / len;
+  } else if (L.path?.length) {
+    const [tx, ty] = L.path[L.path.length - 1];
+    const d = Math.hypot(tx - w.x, ty - w.y);
+    if (d < 6) L.path = null;
+    else {
+      dx = (tx - w.x) / d;
+      dy = (ty - w.y) / d;
+      mag = 1;
+    }
+  }
+  if (!mag) {
+    L.moving = false;
+    return;
+  }
+  const want = WALK_SPEED * SWIM.speed * mag * dt;
+  const nx = w.x + dx * want;
+  const ny = w.y + dy * want;
+  if (Math.abs(dx) > 0.2) w.face = dx < 0 ? -1 : 1;
+  if (!swimmable(s, nx, ny)) {
+    // ashore, where the ground will take you; not up a rock, into the great river, or out past the edge of the world
+    const t = terrainAt(nx, ny);
+    if (TERRAIN[t]?.pass && t !== T.VOID && !flyBlocked(s, nx, ny, 'sword')) return ashore(s, L, nx, ny);
+    L.moving = false;
+    if (RIVER_REGION && regionAt(s, nx, ny) === RIVER_REGION && L.t - (L.saidT || -9) > 3) {
+      L.saidT = L.t;
+      L.feed.push({ kind: 'bad', text: '江口的水往外衝，你游不進去。' });
+    }
+    return;
+  }
+  w.x = nx;
+  w.y = ny;
+  L.moving = true;
+  w.walked += want;
+  passHours(s, L, want / (UNITS_PER_HOUR * 0.5));
+  if (s.dead) return;
+  if (!L.lastReveal || Math.hypot(w.x - L.lastReveal[0], w.y - L.lastReveal[1]) > 30) {
+    L.lastReveal = [w.x, w.y];
+    clearClouds(s, L, w.x, w.y, revealRadius(s));
+  }
+  const region = regionAt(s, w.x, w.y);
+  if (region !== w.region) enterRegion(s, L, region, true);
+}
+
+/** Out of the sea, onto the ground at (x, y) (or the nearest open spot to it). */
+function ashore(s, L, x, y) {
+  const w = s.world;
+  const spot = nearestOpen(s, x, y, 3) || [x, y];
+  w.swim = null;
+  [w.x, w.y] = spot;
+  L.path = null;
+  L.moving = false;
+  L.feed.push({ kind: 'good', text: '你爬上了岸，渾身濕透，吐出了一大口海水。' });
+  const region = regionAt(s, w.x, w.y);
+  if (region !== w.region) enterRegion(s, L, region, true);
+  const to = L.arriveLater;
+  L.arriveLater = null;
+  if (to && to === w.region) arrivals(s, L, to);
+}
+
+/** Too long in the water, or too weak to swim on: a fishing boat pulls you out, and puts you ashore at the nearest landing. */
+function rescued(s, L) {
+  const w = s.world;
+  w.swim = null;
+  const homes = (RESCUE || []).filter((id) => NODES[id]?.at && mapOf(id) === w.map);
+  const home = homes.sort((a, b) => Math.hypot(NODES[a].at[0] - w.x, NODES[a].at[1] - w.y) - Math.hypot(NODES[b].at[0] - w.x, NODES[b].at[1] - w.y))[0];
+  passHours(s, L, 3);
+  if (s.dead) return;
+  if (home) placeAt(s, ...NODES[home].at);
+  else {
+    const spot = landingNear(s, w.x, w.y, 6000) || nearestOpen(s, w.x, w.y, 30);
+    if (spot) placeAt(s, spot[0], spot[1]);
+  }
+  L.feed.push({ kind: 'bad', text: `你眼前一黑。……醒過來的時候，你躺在一條漁船的船底，身上蓋著一張破網。漁民把你送上了岸${home ? `：${NODES[home].name}` : ''}。「海上的事，」他說，「上了岸就不算數了。」` });
+}
+
 export function liftOf(s) {
   const w = s.world;
   if (!w) return { z: 0, by: null };
+  // (2.0) in the sea: at the water, sunk to the chest in it (the painters draw the rest)
+  if (w.swim) return { z: LEVEL.river - SWIM.sink - heightAt(w.x, w.y), by: null, swim: true };
   if (w.fly) return { z: Math.max(0, w.fly.z - heightAt(w.x, w.y)), by: w.fly.by, state: w.fly.state };
   const J = liveOf(s).leap;
   if (J) {
@@ -1201,6 +1360,14 @@ export function walkTo(s, x, y, then = null) {
     return true;
   }
   if (L.leap) return false;
+  // (2.0) in the sea you swim straight for it
+  if (w.swim) {
+    L.path = [[x, y]];
+    L.then = then;
+    L.goal = [x, y];
+    L.resume = null;
+    return true;
+  }
   const path = findPath(s, w.x, w.y, x, y, leapRules(s));
   if (!path || !path.length) {
     L.feed.push({ kind: 'ambient', text: '那邊過不去。' });
@@ -1457,7 +1624,7 @@ export function search(s) {
 
 /** Sit and let time pass until 'dusk', 'night', 'dawn', or for n hours. */
 export function rest(s, until) {
-  if (busy(s) || s.world?.fly) return;
+  if (busy(s) || s.world?.fly || s.world?.swim) return;
   const L = liveOf(s);
   stopWalking(L);
   const target = { dusk: 18, night: 21, dawn: 6 }[until];

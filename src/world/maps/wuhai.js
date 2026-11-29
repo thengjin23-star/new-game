@@ -123,6 +123,8 @@ export const WUHAI_GEO = {
   EDGE_RIVER: 'great', RIVER_REGION: 'wh_river', EDGE_SIDE: 'west',
   MIST_SAY: '江那邊雲霧太濃，辨不清方向。那邊是東荒的海岸；要回去，到江口坐老船夫的船。',
   SEA_REGION: 'wh_sea',
+  // a boat that pulls you out of the sea puts you ashore at the nearest of these (world/explore.js)
+  RESCUE: ['baisha', 'wangchao_port', 'guyu', 'jiangkou', 'chenchuan', 'dengta'],
   EDGE_SAY: {
     south: '再往外，是望不到頭的海。風一陣比一陣大，你不敢再往外飛了。',
     east: '再往外，是望不到頭的海。',
@@ -569,4 +571,8 @@ const moods = {
   wh_wilds: { tint: [0.92, 0.94, 0.9], amount: 0.16, dim: 1.02, motes: null },
 };
 
-export const WUHAI_LAND = { ...WUHAI_LAND_BASE, gather, wanderers, folk, calls, extras, wildlife, encounter, ambient, flavor, loot, routines: {}, spots: {}, moods };
+/** (world/weather.js) The whole of the map is sea country (a gale may come in off the water); the open water and the reefs keep their mists. */
+const salt = Object.fromEntries(Object.keys(WUHAI_NODES).map((id) => [id, true]));
+const misty = { wh_sea: 0.12, jiaotan: 0.1, jiaoren: 0.12, shenlou: 0.2, chenchuan: 0.08, jiangkou: 0.08, wh_river: 0.1 };
+
+export const WUHAI_LAND = { ...WUHAI_LAND_BASE, gather, wanderers, folk, calls, extras, wildlife, encounter, ambient, flavor, loot, routines: {}, spots: {}, moods, salt, misty };

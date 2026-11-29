@@ -12,6 +12,11 @@ import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
 import { NODES, mapOf } from '../world/map.js';
 import { heightAt, waterAt } from '../world/height.js';
+import { SEA_REGION } from '../world/geo.js';
+import { tideAt, COVERS } from '../world/tide.js';
+
+/** (2.0) How far the sea rises from low water to high (world units). */
+const TIDE_SWING = 6;
 import { moodOf } from './moods.js';
 import { seasonLook } from '../world/atlas.js';
 import { fogOf } from '../world/fog.js';
@@ -215,7 +220,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const tx = Math.max(260, Math.min(WORLD_W - 260, w.x + vel.x * lead));
     const ty = Math.max(420, Math.min(WORLD_H - 120, w.y + vel.y * lead));
     // (it rises with you when you fly)
-    const th = heightAt(w.x, w.y) + (w.fly ? E.liftOf(s).z * 0.8 : 0);
+    // ((2.0) in the sea, on the water, not down on the sea bed)
+    const th = heightAt(w.x, w.y) + (w.fly ? E.liftOf(s).z * 0.8 : w.swim ? E.liftOf(s).z : 0);
     if (snap || Math.hypot(tx - focus.x, ty - focus.y) > 900) {
       focus.x = tx;
       focus.y = ty;
@@ -429,10 +435,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       if (pic) pic(c);
       else if (me && !sit) paintHero(c, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: lift.by === 'sword' ? null : CB.weaponLook(s) }, t, C.t);
       else drawPerson(c, 0, 0, LOOKS.player, { t, moving, face: w.face || 1, sit });
-    }, { animated: true, fps: moving || sit || C.on || lift.z > 0 ? 30 : 10, ghost: true, alpha: me?.hidden > 0 ? 0.5 : 1, footPad: lift.by ? 9 : 6 });
-    // the shadow stays on the ground, smaller and fainter the higher you go
-    const far = Math.min(1, lift.z / 260);
-    foot(w.x, w.y, (sit ? 13 : 9.5) * (1 - 0.35 * far), 0.34 * (1 - 0.6 * far));
+    }, { animated: true, fps: moving || sit || C.on || lift.z > 0 || lift.swim ? 30 : 10, ghost: true, alpha: me?.hidden > 0 ? 0.5 : 1, footPad: lift.by ? 9 : 6 });
+    // the shadow stays on the ground, smaller and fainter the higher you go ((2.0) in the sea, none: the water hides it)
+    const far = Math.min(1, Math.max(0, lift.z) / 260);
+    if (!lift.swim) foot(w.x, w.y, (sit ? 13 : 9.5) * (1 - 0.35 * far), 0.34 * (1 - 0.6 * far));
     sh.end();
     FIGURE.shadows = true;
     SPRITE.shadows = true;
@@ -842,6 +848,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     terrain.update(focus.x, focus.y, season, dt, snap ? 12 : 1);
     decor.update(season);
     water.update(season);
+    // (2.0) on the sea, the tide: up over the flats at high water (as high as they stand when they go under), down at low
+    if (SEA_REGION) water.tide(TIDE_SWING * (tideAt(s.tod) - COVERS) + 1);
     standing();
     lightsAndMists();
     renderer.render(scene, camera);
