@@ -178,6 +178,46 @@ export const ITEMS = {
     use: { text: '紫芝苦得你皺起眉頭。苦過去了，一股溫厚的藥力在丹田裡慢慢化開，心裡也定了下來。', effects: [['xw', 180], ['mind', 1]] },
   },
   // (2.0) the sea's
+  haizao: {
+    name: '海藻', kind: 'herb', sell: 8,
+    desc: '退潮以後，礁石上、沙灘上一叢一叢的海藻，又鹹又滑。海邊的人拿它煮湯，散修拿它補靈力。',
+    use: { text: '海藻又鹹又腥，嚼著嚼著，一縷靈氣從舌根底下冒了出來。', effects: [['xw', 60], ['mp', 0.35]] },
+  },
+  haifurong: {
+    name: '海芙蓉', kind: 'herb', sell: 90,
+    desc: '長在海邊岬角的岩縫裡，終年被浪打著，開一種淡紫色的小花。白沙村的人說，摔斷的骨頭，敷上它三天就長好。',
+    use: { text: '海芙蓉的汁液涼涼的，敷上去，傷口裡像有浪一下一下地拍著，拍著拍著，就不疼了。', effects: [['healdays', 40], ['hp', 0.4]] },
+  },
+  yugan: {
+    name: '魚乾', kind: 'food', price: 8, sell: 2,
+    desc: '白沙村曬的魚乾，又硬又鹹。出海的人一人帶一串，餓了嚼一條，渴了也嚼一條。',
+    use: { text: '魚乾硬得像木頭，鹹得發苦。嚼完了，肚子裡踏實了一點。', effects: [['hp', 0.2]] },
+  },
+  bishui_pill: {
+    name: '避水丹', kind: 'pill', price: 45, sell: 15,
+    desc: '望潮城的丹師配的丹：海藻、蛇膽、一點鮫人的眼淚。服下之後一天之內，落了水也不冷不累，游得也快。',
+    use: { text: '丹藥入口，一股涼意從喉嚨一直沉到肚子裡，像吞了一口海水，又不鹹。', effects: [['buff', 'bishui', 1]] },
+  },
+  haishe_dan: {
+    name: '海蛇膽', kind: 'material', sell: 40,
+    desc: '海蛇的膽，墨綠色，比拇指還大。望潮城的丹師拿它配避水丹。',
+  },
+  xieke: {
+    name: '礁蟹殼', kind: 'material', sell: 30,
+    desc: '礁蟹背上的殼，比鐵還硬，敲起來噹噹響。船塢拿它補船底。',
+  },
+  luopan: {
+    name: '鬼船長的羅盤', kind: 'treasure', sell: 0, keep: true,
+    desc: '沉船灣的鬼船長身上的銅羅盤，生滿了綠鏽。指針不指南，一直指著東南的外海，轉也轉不回來。',
+  },
+  shen_pearl: {
+    name: '蜃珠', kind: 'gear', slot: 'relic', sell: 0, keep: true, stats: { water: 1, def: 0.03 },
+    desc: '蜃殼裡的一顆珠子，白裡透著一層霧，握在手裡，看什麼都隔著一層水汽。戴著它，落了水，水會自己讓開一寸：不冷不累，游得也快。（鮫人紗衣也有這個用處。）',
+  },
+  jiaoren_robe: {
+    name: '鮫人紗衣', kind: 'gear', slot: 'robe', price: 1600, sell: 600, stats: { hp: 0.12, def: 0.12, water: 1 },
+    desc: '望潮城的鋪子裡最貴的一件衣裳，說是鮫人織的紗，薄得透光，入水不濕。穿著它，落了水也像在岸上一樣。',
+  },
   jiaozhu: {
     name: '鮫珠', kind: 'material', sell: 160,
     desc: '鮫人哭出來的眼淚，落進海裡就凝成了珠子。在暗處會自己發光，光是淡淡的青色，像隔著一層海水。',
@@ -778,6 +818,22 @@ export const SHOPS = {
     keeper: '觀裡的老道',
     stock: ['hushen_fu', 'qingxin_pill', 'return_talisman', 'hide_talisman'],
     share: (s) => tyShare(s),
+  },
+  // (2.0) 望潮城: the store, the smith; 孤嶼's stall (nobody asks where any of it came from)
+  wangchao: {
+    name: '望潮城百貨',
+    keeper: '百貨的老闆娘',
+    stock: ['yugan', 'bishui_pill', 'juqi_pill', 'heal_pill', 'swift_talisman', 'return_talisman'],
+  },
+  wangchao_smith: {
+    name: '望潮城兵器鋪',
+    keeper: '打魚叉的鐵匠',
+    stock: ['hantie_sword', 'qingfeng_sword', 'liuyun_robe', 'jiaoren_robe'],
+  },
+  guyu: {
+    name: '孤嶼的攤子',
+    keeper: '不報名字的散修',
+    stock: ['juqi_pill', 'heal_pill', 'detox_pill', 'bishui_pill', 'hide_talisman', 'mystery'],
   },
   guishi: {
     name: '鬼市',

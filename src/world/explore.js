@@ -846,9 +846,13 @@ function swimStep(s, L, dt, input) {
   const p = s.player;
   const V = pools(s);
   S.t += dt;
-  // the sea wears on you: cold, and the swell, and what brushes past your legs in the dark water
-  p.hp = Math.max(Math.min(p.hp, V.cap * SWIM.floor), p.hp - V.cap * SWIM.drain * dt);
-  if (S.t > SWIM.rescue || p.hp <= V.cap * SWIM.floor + 1e-6) return rescued(s, L);
+  // the sea wears on you: cold, and the swell, and what brushes past your legs in the dark water — unless the water is
+  // held off you (a 避水丹 working, or something worn that turns it: 蜃珠, 鮫人紗衣); then you swim as long as you like
+  const dry = (p.buffs?.bishui || 0) > 0 || gearStats(s).water >= 1;
+  if (!dry) {
+    p.hp = Math.max(Math.min(p.hp, V.cap * SWIM.floor), p.hp - V.cap * SWIM.drain * dt);
+    if (S.t > SWIM.rescue || p.hp <= V.cap * SWIM.floor + 1e-6) return rescued(s, L);
+  }
   if (S.t > 20 && !S.said) {
     S.said = true;
     L.feed.push({ kind: 'bad', text: '你的手腳越來越沉。海水底下，有什麼東西擦過你的腿，又游開了。' });
@@ -877,7 +881,7 @@ function swimStep(s, L, dt, input) {
     L.moving = false;
     return;
   }
-  const want = WALK_SPEED * SWIM.speed * mag * dt;
+  const want = WALK_SPEED * SWIM.speed * (dry ? 1.7 : 1) * mag * dt;
   const nx = w.x + dx * want;
   const ny = w.y + dy * want;
   if (Math.abs(dx) > 0.2) w.face = dx < 0 ? -1 : 1;

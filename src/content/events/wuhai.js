@@ -3,6 +3,7 @@
 // night of the blood moon is past and the river open again, 上官家's 樓船 from 臨江碼頭 to 望潮港 (world/atlas.js
 // CROSSINGS, seaRoute). And what you first see of the sea.
 import { flag, night, variant, favor } from '../helpers.js';
+import { power } from '../../core/cultivation.js';
 import { seaRoute } from '../../world/searoute.js';
 import { atSea } from '../../world/page.js';
 
@@ -157,6 +158,53 @@ const WAYS = [
     title: '望潮港',
     text: '港口裡的船擠得滿滿的，桅杆比岸上的樹還多。三條棧橋伸進海裡，最東邊那一條泊著一艘大船，船頭雕著一隻鷁鳥。\n\n退潮了。港外的海水一點一點往後退，退出一條濕漉漉的沙路，一直通到海裡，通到遠處一座小島上。',
     choices: [{ text: '看了一會兒。', out: { effects: [['discover', 'jiaotan'], ['discover', 'guyu'], ['sysexp', 8]] } }],
+  },
+];
+
+// ── (2.0) 蜃樓島: the 蜃 under the sand, whose breath is the mirage (a story's fight, as strong as the one who comes) ──
+
+const SL = ['shenlou'];
+const SHEN = { kind: 'power', diff: (s) => Math.max(560, Math.round(power(s) * 1.05)) };
+/** Thrown off the isle into the sea, south of it: in the water (world/explore.js swims you from there). */
+const intoTheSea = (x) => {
+  Object.assign(x.world, { x: 4500, y: 4260, fly: null, swim: { t: 0 }, region: null, moved: true });
+  x.vars.swam = true;
+};
+
+const SHEN_EVENTS = [
+  {
+    id: 'sl_shen',
+    trigger: 'explore',
+    poi: 'sl_ruins',
+    nodes: SL,
+    priority: 10,
+    cond: (s) => !flag(s, 'shen_beaten'),
+    title: '蜃樓島',
+    text: (s) =>
+      flag(s, 'shen_seen')
+        ? '白沙上的斷牆，又變成了樓閣：雕花的窗，朱紅的欄杆，樓上有人影走來走去。你一走近，樓閣就散成了白氣。\n\n白沙底下，那座小山又拱了起來。'
+        : [
+            '從遠處看，島上有樓閣：三層、五層，雕花的窗，朱紅的欄杆，樓上有人影走來走去，還有人在笑。',
+            '你落到島上，樓閣一下子散成了白氣。白沙上只有幾堵斷牆，牆上的花紋，繞到後面就變了樣子。',
+            '腳底下的沙動了。白沙一點一點拱起來，拱成一座小山；小山從中間裂開——是一隻比房子還大的蛤，殼裡探出一顆蛟頭，兩隻眼睛像兩盞燈。',
+            '牠吐出一口白氣。白氣裡，又有了樓閣。',
+          ].join('\n\n'),
+    choices: [
+      {
+        text: '動手。',
+        check: SHEN,
+        fight: { foes: [['shen', 1]], close: true },
+        ok: {
+          text: '蜃的殼慢慢合上，再也沒有張開。白氣散了，島上的樓閣都不見了，只剩下幾堵斷牆和一片白沙。\n\n殼縫裡，滾出來一顆珠子，白裡透著一層霧。',
+          effects: [['flag', 'shen_beaten'], (x) => { if (!x.player.items.shen_pearl) x.player.items.shen_pearl = 1; }, ['sysexp', 40], ['log', '在蜃樓島，打倒了吐出海市蜃樓的蜃']],
+        },
+        fail: {
+          text: '一道水柱從蛤殼裡噴出來，正打在你胸口。你從島上飛了出去，撲通一聲，掉進了海裡。',
+          effects: [['flag', 'shen_seen'], ['wound', 0.2], intoTheSea],
+        },
+      },
+      { text: '先不碰牠。', out: { text: '你退開了幾步。那座小山慢慢沉回了沙裡，樓閣又浮了起來。', effects: [['flag', 'shen_seen']] } },
+    ],
   },
 ];
 
@@ -438,4 +486,4 @@ export const PEOPLE_EVENTS = [
 const NODE_NAME = (s) => NODE_NAMES[s.player.loc] || '海邊';
 const NODE_NAMES = { jiangkou: '江口的蘆葦邊', baisha: '白沙村的吊腳樓底下', yantian: '鹽田的田埂上', wangchao: '望潮城的客棧裡', wangchao_port: '港口的棧橋上', wh_sea: '棧橋的盡頭', longwang: '龍王廟的屋簷下', chenchuan: '一條破船的船艙裡', dengta: '燈塔底下', guyu: '孤嶼的沙灘上', jiaotan: '灘路邊的礁石上', jiaoren: '鮫人礁的礁石上', shenlou: '蜃樓島的白沙上', wh_wilds: '海邊的坡上' };
 
-export default [...WAYS, ...PEOPLE_EVENTS];
+export default [...WAYS, ...SHEN_EVENTS, ...PEOPLE_EVENTS];

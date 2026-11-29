@@ -387,8 +387,8 @@ const POIS = [
   { id: 'wh_guild', region: 'wangchao', x: 2900, y: 1466, name: '散修會館', verb: '看榜', text: '會館的牆上貼滿了告示：誰要找人護船，誰要買海獸的內丹，誰家的船在外海沒回來。底下都沒有落款。' },
   { id: 'wh_inn', region: 'wangchao', x: 2520, y: 1822, name: '客棧', verb: '歇腳', rest: true, text: '客棧的掌櫃頭也不抬：「住店？三塊靈石一晚。名字不用報。」' },
   { id: 'wh_tavern', region: 'wangchao', x: 2540, y: 1910, name: '酒肆', verb: '打聽', action: 'inquire', glow: (s) => s.tod >= 17 || s.tod < 2 },
-  { id: 'wh_shop', region: 'wangchao', x: 2900, y: 1822, name: '百貨', verb: '查看', text: '百貨的架子上擺著漁網、魚油、避水的符、曬乾的海貨，還有一些你叫不出名字的東西。' },
-  { id: 'wh_smith', region: 'wangchao', x: 3080, y: 1820, name: '兵器鋪', verb: '查看', text: '兵器鋪裡掛的都是短刀和魚叉。鐵匠說，海上打架，長兵器施展不開。' },
+  { id: 'wh_shop', region: 'wangchao', x: 2900, y: 1822, name: '百貨', verb: '購物', action: 'shop', shop: 'wangchao', text: '百貨的架子上擺著漁網、魚油、避水的丹、曬乾的海貨，還有一些你叫不出名字的東西。' },
+  { id: 'wh_smith', region: 'wangchao', x: 3080, y: 1820, name: '兵器鋪', verb: '購物', action: 'shop', shop: 'wangchao_smith', text: '兵器鋪裡掛的都是短刀和魚叉。鐵匠說，海上打架，長兵器施展不開。' },
   { id: 'wh_market', region: 'wangchao', x: 2960, y: 1920, name: '海市', verb: '逛逛', crowd: (s) => s.tod >= 6 && s.tod < 14, text: (s) => (s.tod >= 6 && s.tod < 14 ? '一早出海的船回來了，海市上擺滿了剛撈上來的東西，還在攤子上跳。' : '海市散了，地上只剩下一灘一灘的水和幾片魚鱗。') },
   // 望潮港
   { id: 'wp_pier', region: 'wangchao_port', x: 3080, y: 2280, name: '樓船', verb: '查看', text: '上官家的樓船泊在最東邊的棧橋旁，船頭雕著一隻鷁鳥。船上的人說，從臨江城順江出海，一趟要三天。' },
@@ -409,7 +409,7 @@ const POIS = [
   // 孤嶼
   { id: 'gy_rule', region: 'guyu', x: 2700, y: 3140, name: '規矩碑', verb: '查看', text: '沙灘上插著一塊木板，板上刻著兩行字：「不問名字。不問來歷。」底下有人用刀添了一行小字：「上了岸的事，上了岸再說。」' },
   { id: 'gy_folk', region: 'guyu', x: 2720, y: 3390, name: '散修', verb: '打聽', action: 'inquire' },
-  { id: 'gy_stall', region: 'guyu', x: 2820, y: 3480, name: '攤子', verb: '查看', text: '兩個攤子，一個賣丹藥，一個賣符。賣丹藥的說，他的丹藥不問來歷，所以也別問他是誰煉的。' },
+  { id: 'gy_stall', region: 'guyu', x: 2820, y: 3480, name: '攤子', verb: '看貨', action: 'shop', shop: 'guyu', text: '兩個攤子，一個賣丹藥，一個賣符。賣丹藥的說，他的丹藥不問來歷，所以也別問他是誰煉的。' },
   { id: 'gy_shore', region: 'guyu', x: 2520, y: 3360, name: '島西', verb: '查看', text: '島的西邊，礁石一塊一塊伸進海裡。站在這裡往北看，望潮城的燈火一點一點的，像是隔了很遠很遠。' },
   // 礁灘
   { id: 'jt_flats', region: 'jiaotan', x: 2640, y: 2620, name: '灘路', verb: '查看', text: '腳底下的沙是濕的，一腳踩下去就是一個水窩。兩邊的礁石上爬滿了蟹，看見人就一哄而散。漁民說，漲潮的時候別在這裡。' },
@@ -423,8 +423,24 @@ const POIS = [
   { id: 'ww_post', region: 'wh_wilds', x: 2780, y: 1080, name: '路標', verb: '查看', text: '路邊一根石柱，刻著兩行字：南，望潮城；北，中州。刻「中州」的那一行，被人拿刀劃了一道。' },
 ];
 
-/** What roams (places.js BEASTS, for this map): (2.0, 出海's own foes: added with them). */
-const BEASTS = [];
+const dark = (s) => s.tod >= 19.5 || s.tod < 5;
+const killed = (s, kind) => (s.vars.kills?.[kind] || 0) > 0;
+
+/**
+ * What roams (places.js BEASTS, for this map): sea snakes on 孤嶼's shore and in the bay; crabs on the reef and the
+ * mud at the river's mouth; 海盜 on the coast road east of the city and in the hills; after dark, the drowned in the
+ * bay, and once, their captain (蜃樓島's 蜃 is a story's fight: content/events/wuhai.js sl_shen).
+ */
+const BEASTS = [
+  { id: 'sea_snakes_a', kind: 'sea_snake', n: 2, title: '海蛇', x: 2500, y: 3380, r: 140, respawn: 30, power: 380 },
+  { id: 'sea_snakes_b', kind: 'sea_snake', n: 2, title: '海蛇', x: 3760, y: 1960, r: 140, respawn: 30, power: 400 },
+  { id: 'reef_crabs_a', kind: 'reef_crab', n: 3, title: '礁蟹', x: 3700, y: 3420, r: 110, respawn: 30, power: 420 },
+  { id: 'reef_crabs_b', kind: 'reef_crab', n: 2, title: '礁蟹', x: 1220, y: 2400, r: 120, respawn: 30, power: 360 },
+  { id: 'sea_pirates_a', kind: 'sea_pirate', n: 3, title: '海盜', x: 3620, y: 1760, r: 150, respawn: 40, power: 460 },
+  { id: 'sea_pirates_b', kind: 'sea_pirate', n: 2, title: '海盜', x: 2560, y: 800, r: 150, respawn: 40, power: 440 },
+  { id: 'drowned_a', kind: 'drowned', n: 3, title: '水鬼', x: 4080, y: 1900, r: 130, respawn: 20, power: 450, cond: dark },
+  { id: 'ghost_captain_a', kind: 'ghost_captain', title: '鬼船長', x: 3940, y: 1880, r: 150, respawn: 999, power: 640, cond: (s) => dark(s) && !killed(s, 'ghost_captain') },
+];
 
 export const WUHAI_PLACES = { STRUCTURES, POIS, BEASTS };
 
@@ -451,10 +467,12 @@ export const WUHAI_PEOPLE = {
 /** Which herbs grow where, and how many spots (places.js GATHER). */
 const gather = {
   wh_wilds: { n: 12, give: [[70, 'longxu_grass', 1, 2], [30, 'ningqi_grass', 1, 2]] },
-  jiangkou: { n: 6, give: [[80, 'jiangli', 1, 2], [20, 'longxu_grass', 1, 1]] },
-  guyu: { n: 6, give: [[60, 'longxu_grass', 1, 2], [40, 'ningqi_grass', 1, 1]] },
-  dengta: { n: 4, give: [[100, 'longxu_grass', 1, 1]] },
-  chenchuan: { n: 4, give: [[100, 'jiangli', 1, 1]] },
+  jiangkou: { n: 6, give: [[60, 'jiangli', 1, 2], [40, 'haizao', 1, 2]] },
+  guyu: { n: 6, give: [[60, 'haizao', 1, 2], [40, 'longxu_grass', 1, 1]] },
+  jiaoren: { n: 3, give: [[100, 'haizao', 2, 3]] },
+  dengta: { n: 4, give: [[70, 'haizao', 1, 2], [30, 'haifurong', 1, 1]] },
+  longwang: { n: 3, give: [[60, 'haizao', 1, 1], [40, 'haifurong', 1, 1]] },
+  chenchuan: { n: 4, give: [[100, 'haizao', 1, 2]] },
 };
 
 /** How many people walk about (places.js WANDERERS), what they say, and what they call out (world/people.js). */

@@ -21,6 +21,13 @@ import { weatherAt } from '../src/world/weather.js';
 import { NPC_SPOTS } from '../src/world/places.js';
 import { firstStrokeDay, pageLine } from '../src/world/page.js';
 import { nextGoal } from '../src/world/guide.js';
+import { FOES } from '../src/content/foes.js';
+import { BEAST_MOVES } from '../src/content/moves.js';
+import { BEAST_NOTES } from '../src/content/codex.js';
+import { BIG_BEASTS } from '../src/art/scenery.js';
+import { SHOPS, ITEMS } from '../src/content/items.js';
+import { BEASTS } from '../src/world/places.js';
+import { isReachable, collides } from '../src/world/terrain.js';
 import { fresh, resolvePending, goToPoi, pickText, finish, waitUntil } from './helpers.js';
 
 /** The world takes a step (a way over, taken, is gone over on the next one). */
@@ -469,6 +476,77 @@ test('the goals point out to sea once the second chapter is done, and about the 
     tick(s);
     finish(s);
     assert.equal(nextGoal(s)?.key, 'wh:city');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+// ── (2.0) the sea's foes, its shops, the 蜃 ──
+
+test('the beasts of the sea: an element or a person, a page in the 圖鑑, moves that exist, a drawing; each roams open ground out of the towns', () => {
+  const NEW = ['sea_snake', 'reef_crab', 'drowned', 'sea_pirate', 'ghost_captain', 'shen'];
+  for (const kind of NEW) {
+    const F = FOES[kind];
+    assert.ok(F?.rt, kind);
+    assert.ok(F.el || F.rt.person, `${kind}: an element or a person`);
+    assert.ok(BEAST_NOTES[kind]?.note, `${kind}: a page in the 圖鑑`);
+    assert.ok(F.rt.person || BIG_BEASTS.has(kind), `${kind}: drawn`);
+    for (const id of [...F.rt.moves, ...(F.rt.phases || []).flatMap((p) => p.moves || [])]) assert.ok(BEAST_MOVES[id], `${kind}: ${id}`);
+    for (const [, item] of F.loot || []) assert.ok(ITEMS[item], `${kind}: ${item}`);
+  }
+  for (const id of ['drownedcall', 'shen_mirage']) assert.ok(FOES[BEAST_MOVES[id].call.kind], `${id} calls up a foe`);
+  try {
+    useMap('wuhai');
+    for (const def of BEASTS) {
+      assert.ok(isReachable(def.x, def.y) && !collides(null, def.x, def.y, 12), `${def.id} stands on open ground`);
+      assert.ok(!['wangchao', 'wangchao_port', 'baisha', 'yantian'].includes(regionIdAt(def.x, def.y)), `${def.id} keeps out of the town`);
+    }
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('the city\'s store and smith, 孤嶼\'s stall; a 避水丹 working, or a 蜃珠 worn, and the sea takes nothing out of you', () => {
+  for (const shop of ['wangchao', 'wangchao_smith', 'guyu']) {
+    assert.ok(SHOPS[shop]?.stock.length, shop);
+    for (const id of SHOPS[shop].stock) assert.ok(ITEMS[id]?.price > 0, `${shop}: ${id} has a price`);
+  }
+  const s = atSea(2301);
+  try {
+    s.tod = 14;
+    E.placeAt(s, 2600, 4300);
+    s.world.swim = { t: 0 };
+    s.player.hp = 800;
+    s.player.buffs = { ...(s.player.buffs || {}), bishui: 1 };
+    for (let k = 0; k < 300; k++) E.step(s, 0.1, null);
+    assert.ok(E.swimming(s), 'still swimming, as long as you like');
+    assert.equal(s.player.hp, 800, 'the sea took nothing');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('蜃樓島: the 蜃 under the sand — beaten, its pearl; beaten by it, you are thrown into the sea', () => {
+  const s = atSea(2302);
+  try {
+    s.tod = 14;
+    E.placeAt(s, ...NODES.shenlou.at);
+    resolvePending(s);
+    atPoi(s, 'sl_ruins', 'sl_shen');
+    assert.match(s.pending.text, /樓閣/);
+    pickText(s, '動手');
+    resolvePending(s, (o) => o[0], 'lost');
+    assert.ok(E.swimming(s), 'in the sea');
+    assert.ok(!s.flags.shen_beaten);
+    s.world.swim = null;
+    E.placeAt(s, ...NODES.shenlou.at);
+    resolvePending(s);
+    atPoi(s, 'sl_ruins', 'sl_shen');
+    pickText(s, '動手');
+    resolvePending(s);
+    assert.ok(s.flags.shen_beaten);
+    assert.equal(s.player.items.shen_pearl, 1, 'its pearl');
+    assert.equal(ITEMS.shen_pearl.stats.water, 1);
   } finally {
     useMap('donghuang');
   }

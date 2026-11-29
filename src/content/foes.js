@@ -831,4 +831,79 @@ export const FOES = {
       scared: ['蛟沉回了大澤深處。', '蛟沉回了大澤深處。'],
     },
   },
+  // ── (2.0) 無盡海・望潮一帶 (a match for 金丹) ──
+  // the beaches and the island's shore: sea snakes in the weed at the water's edge, banded black and white
+  sea_snake: {
+    name: '海蛇', el: '水', hp: 1.15, atk: 1.15, loot: [[0.5, 'haishe_dan', 1]],
+    rt: {
+      share: 1.2, tier: 3, speed: 140, walk: 34, sight: 220, lose: 420, loseT: 1.5, leash: 600, body: 16, bulk: 0.7, tall: 22,
+      notice: 0.5, moves: ['bite', 'constrict', 'spit'], night: 1.1, pack: true, tokens: 2, ring: 90,
+      warn: '礁石縫裡的海藻動了一下，又不動了。', cry: '一條海蛇從海藻裡竄了出來，身上一圈黑一圈白！',
+      scared: ['海蛇縮回了礁石縫裡。', '海蛇們縮回了礁石縫裡。'], broke: '剩下的海蛇滑進水裡，不見了。',
+    },
+  },
+  // the reef and the mud at the river's mouth: crabs as big as a cart wheel, sideways and quick, a shell a sword turns on
+  reef_crab: {
+    name: '礁蟹', el: '水', hp: 1.5, atk: 0.95, loot: [[0.6, 'xieke', 1]],
+    rt: {
+      share: 1.15, tier: 3, speed: 150, walk: 40, sight: 200, lose: 380, loseT: 1.4, leash: 560, body: 16, bulk: 1, tall: 18,
+      notice: 0.5, moves: ['pincer', 'scuttle', 'shellbite'], pack: true, tokens: 2, ring: 80,
+      warn: '灘上的一塊石頭，橫著挪了一步。', cry: '那不是石頭——是一隻比車輪還大的蟹，兩隻大螯舉了起來！',
+      scared: ['礁蟹橫著退回了水裡。', '礁蟹們橫著退回了水裡。'], broke: '剩下的礁蟹橫著退進了水裡。',
+    },
+  },
+  // 沉船灣 after dark: the drowned of three thousand years of wrecks, come up out of the shallows
+  drowned: {
+    name: '水鬼', el: '水', hp: 0.95, atk: 1.15, spirit: true, loot: [[0.4, 'juqi_pill', 1]],
+    rt: {
+      share: 1.25, tier: 3, speed: 140, walk: 30, sight: 200, lose: 420, loseT: 1.6, leash: 600, body: 10, bulk: 0.6, tall: 34,
+      notice: 0.6, moves: ['chilltouch', 'wraithblink', 'soul'], night: 1.3, day: 0.5, tokens: 2, ring: 90, dodge: 0.3,
+      warn: '淺水裡，好像有一張臉，貼著水面往上看。', cry: '水裡站起來一個人，渾身濕透，臉是青的，沒有腳。',
+      scared: ['那個影子沉回了水裡。', '那些影子沉回了水裡。'],
+    },
+  },
+  // on the coast road and in the hills behind it: those who live off the 散修 who come to the sea
+  sea_pirate: {
+    name: '海盜', hp: 1.05, atk: 1.1, loot: [[0.5, 'juqi_pill', 1], [0.3, 'yugan', 2]],
+    rt: {
+      share: 1.2, tier: 3, person: true, look: 'thief', weapon: 'qinggang_sword', speed: 180, walk: 40, sight: 240, lose: 400, loseT: 1.5, leash: 700,
+      body: 10, tall: 37, notice: 0.4, moves: ['sabre', 'slash', 'rush'], keep: [110, 210], flee: 0.25, dodge: 0.3, tokens: 2, ring: 100,
+      cry: '{name}從石頭後面跳出來，刀尖朝前：「上了岸的事，上了岸再說——東西留下。」', scared: ['那人看了你一眼，轉身就跑。', '那幾個人看了你一眼，轉身就跑。'], broke: '剩下的海盜四散跑了。',
+    },
+  },
+  // 沉船灣's captain, once a year on a dark night: the wrecks' own, his crew under the water at his call
+  ghost_captain: {
+    name: '鬼船長', el: '水', hp: 1.85, atk: 1.2, boss: true, spirit: true, loot: [[1, 'luopan', 1], [1, 'beast_core', 2]],
+    rt: {
+      tier: 3, speed: 130, walk: 20, sight: 280, lose: 560, loseT: 1.8, leash: 640, body: 16, bulk: 0.9, tall: 52,
+      notice: 0.8, moves: ['halberd', 'chilltouch', 'soul'],
+      phases: [
+        { at: 0.6, moves: ['halberd', 'whirl', 'soul', 'drownedcall'], line: '鬼船長把鐵鉤往地上一頓。淺水裡，一個一個站起來好幾個影子！' },
+        { at: 0.28, enrage: true, line: '鬼船長身上的水嘩嘩地往下淌，眼眶裡的兩點綠火燒了起來——他發狂了！' },
+      ],
+      warn: '灣裡起了霧。霧裡有一盞燈，一晃一晃地往岸上來。', cry: '霧裡走出來一個人，一身爛透的船長袍，一隻手是鐵鉤。',
+      scared: ['鬼船長退回了霧裡。', '鬼船長退回了霧裡。'],
+    },
+  },
+  // 蜃樓島's 蜃: the clam whose breath is the mirage — it puts copies of itself about you, and spouts the sea at you
+  shen: {
+    name: '蜃', el: '水', hp: 1.9, atk: 1.2, boss: true, loot: [[1, 'shen_pearl', 1], [1, 'beast_core', 3]],
+    rt: {
+      tier: 3, speed: 120, walk: 0, sight: 300, lose: 600, loseT: 2, leash: 520, body: 26, bulk: 0.6, tall: 40,
+      notice: 0.9, moves: ['jiaobite', 'jet', 'shen_mirage'],
+      phases: [
+        { at: 0.62, moves: ['jiaobite', 'jetfan', 'whirlpool', 'shen_mirage'], line: '蜃吐出一大口白氣，島上的斷牆一下子都變成了樓閣！' },
+        { at: 0.3, enrage: true, line: '蜃的殼一開一合，白氣濃得看不見手——牠發狂了！' },
+      ],
+      cry: '白沙底下拱起一座小山。山裂開了——是一隻比房子還大的蛤，殼裡探出一顆蛟頭！',
+    },
+  },
+  // its breath: what it puts about you (they strike as it does, and are gone at a touch)
+  shen_ghost: {
+    name: '蜃影', el: '水', hp: 0.4, atk: 0.8, spirit: true,
+    rt: {
+      tier: 3, speed: 120, walk: 0, sight: 300, lose: 600, loseT: 2, leash: 520, body: 22, bulk: 0.6, tall: 36,
+      notice: 0.9, moves: ['jiaobite', 'jet'],
+    },
+  },
 };

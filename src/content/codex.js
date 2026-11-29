@@ -76,8 +76,15 @@ export const BEAST_NOTES = {
   xie_ancestor: { where: '中州・龍脊嶺的靈眼', note: '閉關三百年的謝家老祖，為了那條靈脈出了關。劍、劍氣、衝刺；血少了一拂袖叫出謝家的護衛，最後拚命。金丹：比你高一個境界，就壓你一頭。' },
   tj_disciple: { where: '中州・天劍宗的試劍崖、山門', note: '天劍宗的弟子，切磋點到為止。劍快，會劍氣，會衝上來，打得吃力時退開半步找你的破綻。' },
   jianling: { where: '中州・天劍宗的劍池', note: '守著劍池的劍靈：光做的人，身邊繞著六把劍。斬、讓池裡的劍落在你站的地方（落點先紅一圈）；血少了甩出一圈劍、射出劍光，最後池底的劍全醒了。屬金：火的招式剋它。' },
+  // (2.0) 無盡海
+  sea_snake: { where: '無盡海・孤嶼、沉船灣的海邊', note: '藏在海藻裡的海蛇，一圈黑一圈白，兩三條一窩，夜裡更凶。咬、一撲把你纏住、往你腳下吐毒涎。屬水：土的招式剋牠。蛇膽能入藥。' },
+  reef_crab: { where: '無盡海・鮫人礁、江口的泥灘', note: '比車輪還大的蟹，殼硬，刀劍砍上去直打滑。大螯一夾、橫著一衝、殼一撞。慢慢磨，或者用土的招式。蟹殼有人收。' },
+  drowned: { where: '無盡海・沉船灣（夜裡）', note: '沉船灣淺水裡的水鬼，三千年來沉在這裡的人。冰冷的手、一晃就到身邊、吸人精氣的白霧。白天幾乎不出來。' },
+  sea_pirate: { where: '無盡海・海邊的路上、丘陵裡', note: '靠搶出海的散修過日子的海盜，三四個一夥。彎刀、刀劍、衝撞，打不過就跑。' },
+  ghost_captain: { where: '無盡海・沉船灣（夜裡）', note: '沉船灣的鬼船長，一隻手是鐵鉤。鐵鉤掃一大片、冰冷的手、吸精氣的白霧；血少了吹哨子叫水鬼上來，最後發狂。身上有一面羅盤。' },
+  shen: { where: '無盡海・蜃樓島', note: '蜃樓島白沙底下的大蛤，殼裡一顆蛟頭；海市蜃樓，就是牠吐的氣。咬、噴水箭，吐一口白氣，身邊就多出兩隻一模一樣的牠（一碰就散）；血少了攪起漩渦，最後發狂。' },
   yunmeng_jiao: { where: '中州・雲夢大澤深處', note: '大澤裡活了三百年的蛟，頭上兩隻角。咬、甩尾掃一圈、噴水箭；血少了攪起漩渦，霧濃得看不見手。屬水：土的招式剋牠。' },
 };
 
 /** Who is not a foe of yours (幫手) or never alone (分身): not in the book. */
-export const NOT_IN_BOOK = new Set(['escort', 'fox_phantom', 'xinmo', 'xinmo_shade', 'jieyun', 'mingbu']);
+export const NOT_IN_BOOK = new Set(['escort', 'fox_phantom', 'xinmo', 'xinmo_shade', 'jieyun', 'mingbu', 'shen_ghost']);

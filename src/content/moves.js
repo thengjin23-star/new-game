@@ -372,6 +372,9 @@ export const BEAST_MOVES = {
   // (1.1) 謝家老祖 calls up his house's men
   xie_call: { shape: 'call', windup: 1.1, recover: 0.7, cd: 22, first: 6, fx: 'howl', call: { kind: 'xie_guard', n: 2, max: 2, share: 0.3, line: '謝家老祖一拂袖。兩個謝家的護衛，從石頭後面跳了出來。' } },
   stonecall: { shape: 'call', windup: 1.1, recover: 0.7, cd: 22, first: 6, fx: 'howl', call: { kind: 'stone_puppet', n: 2, max: 2, share: 0.3, line: '石翁仲把戟往地上一頓。兩旁的石傀，眼裡亮起了光。' } },
+  // (2.0) 鬼船長: his crew up out of the shallows; 蜃: copies of itself in its breath
+  drownedcall: { shape: 'call', windup: 1.1, recover: 0.7, cd: 22, first: 6, fx: 'howl', call: { kind: 'drowned', n: 2, max: 2, share: 0.3, line: '鬼船長吹了一聲哨子。淺水裡，兩個水鬼站了起來。' } },
+  shen_mirage: { shape: 'call', windup: 0.9, recover: 0.5, cd: 16, first: 3, fx: 'blink', call: { kind: 'shen_ghost', phantom: true, n: 2, max: 3, share: 0.3, secs: 14, line: '蜃吐出一口白氣。白氣散開，沙灘上多了兩隻一模一樣的牠！' } },
   // ── 0.23 北原 ──
   // 冰原狼: a bite that leaves the cold in you (slow: for a moment your legs will not answer)
   frostbite: { shape: 'fan', reach: 52, arc: 1.4, windup: 0.42, recover: 0.5, cd: 3.4, mult: 1.05, lunge: 14, fx: 'frost', slow: 1 },
