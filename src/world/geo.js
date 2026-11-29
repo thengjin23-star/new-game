@@ -234,6 +234,14 @@ export let NO_FLY = null;
 /** (1.0) A map's own colours for what it builds (art/gl/buildings.js COL names → [r, g, b]): 中州's white stone, deep tile. */
 export let BUILD_PALETTE = null;
 
+/**
+ * (2.0) A map on the sea (無盡海): the region the open water belongs to (its cells are all water; with the water
+ * joined to it, it is 'the sea': world/terrain.js g.sea, height.js), and what you are told at the edge of the world
+ * on each side ({ north, west, south, east }: the sea's edge is not a range of mountains).
+ */
+export let SEA_REGION = null;
+export let EDGE_SAY = null;
+
 /** The region a cell belongs to when no shape claims it. */
 export let HOME_REGION = 'wilds';
 
@@ -287,6 +295,8 @@ export function setGeo(g) {
   MIST_SAY = g.MIST_SAY || '雲霧太濃，辨不清方向。';
   NO_FLY = g.NO_FLY || null;
   BUILD_PALETTE = g.BUILD_PALETTE || null;
+  SEA_REGION = g.SEA_REGION || null;
+  EDGE_SAY = g.EDGE_SAY || null;
   HOME_REGION = g.HOME_REGION;
   REACH_FROM = g.REACH_FROM;
   UPLAND = g.UPLAND || [];

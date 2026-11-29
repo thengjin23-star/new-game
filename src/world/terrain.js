@@ -5,7 +5,7 @@
 
 import {
   WORLD_W, WORLD_H, CELL, COLS, ROWS, T, TERRAIN, REGION_SHAPES, PEAKS, CLIFF_LINES,
-  VALLEY, SECT, RIVERS, LAKES, ROADS, BORDER, MARKET_WALL, AIRY, EDGE_RIVER, RIVER_REGION, EDGE_SIDE, HOME_REGION, REACH_FROM,
+  VALLEY, SECT, RIVERS, LAKES, ROADS, BORDER, MARKET_WALL, AIRY, EDGE_RIVER, RIVER_REGION, EDGE_SIDE, HOME_REGION, REACH_FROM, SEA_REGION,
 } from './geo.js';
 import { STRUCTURES, POIS, GATHER, NPC_SPOTS } from './places.js';
 import { hash2, vnoise, fbm } from './noise.js';
@@ -304,14 +304,21 @@ function build() {
     });
   }
 
-  // roads and trails carve through everything; over water they are bridges
+  // roads and trails carve through everything; over water they are bridges — (2.0) but a tidal flat
+  // (flat) is the sea's own sand, bare at low water, and stays sand wherever it runs
   const roads = ROADS.map((r) => ({ ...r, path: smoothPath(r.pts, 6) }));
-  const ROAD_T = { road: T.ROAD, trail: T.TRAIL, lane: T.PAVED, pier: T.BRIDGE };
+  const ROAD_T = { road: T.ROAD, trail: T.TRAIL, lane: T.PAVED, pier: T.BRIDGE, flat: T.SAND };
+  const flat = new Uint8Array(N);
   for (const r of roads) {
     const rad = Math.max(r.width / 2, CELL * 0.72);
     stamp(r.path, rad, (k) => {
       const t = terr[k];
-      if (t === T.WATER) terr[k] = T.BRIDGE;
+      if (r.kind === 'flat') {
+        if (t !== T.VOID && t !== T.BRIDGE) {
+          if (t === T.WATER) flat[k] = 1;
+          terr[k] = T.SAND;
+        }
+      } else if (t === T.WATER) terr[k] = T.BRIDGE;
       else if (r.kind === 'pier') {
         if (t !== T.BRIDGE) terr[k] = t === T.VOID ? T.VOID : T.SAND;
       } else if (t !== T.BRIDGE && t !== T.VOID) terr[k] = ROAD_T[r.kind];
@@ -336,6 +343,26 @@ function build() {
   // the great river is a region of its own
   if (RIVER_REGION) for (let k = 0; k < N; k++) if (greatRiver[k]) reg[k] = RIDX[RIVER_REGION];
 
+  // (2.0) the sea: the open water's region, and all the water that joins it (round the isles, in the bays,
+  // between the reefs — not the great river, which has its own); the natural ground along it is beach
+  const sea = SEA_REGION ? seaOf(terr, reg, greatRiver) : null;
+  if (sea) {
+    each((k, x, y, i, j) => {
+      if (sea[k] || !NATURAL.has(terr[k])) return;
+      // a cell along the water is sand; where the noise runs high, the beach is two cells deep
+      const reach = fbm(x / 110, y / 110, 61) > 0.55 ? 2 : 1;
+      for (let dj = -reach; dj <= reach; dj++) {
+        for (let di = -reach; di <= reach; di++) {
+          const ni = i + di;
+          const nj = j + dj;
+          if (ni < 0 || nj < 0 || ni >= COLS || nj >= ROWS || !sea[idxOf(ni, nj)]) continue;
+          terr[k] = T.SAND;
+          return;
+        }
+      }
+    });
+  }
+
   // buildings are solid rectangles
   const solids = STRUCTURES.filter((st) => st.sprite && st.block !== false).map((st) => ({
     x0: st.x - st.w / 2, y0: st.y - st.h / 2, x1: st.x + st.w / 2, y1: st.y + st.h / 2,
@@ -351,7 +378,7 @@ function build() {
     }
   }
 
-  const g = { terr, reg, solids, solidCell, rivers, roads };
+  const g = { terr, reg, solids, solidCell, rivers, roads, sea, flat };
   g.reach = reachable(g);
   g.air = airborne(g);
   g.regionCells = countRegionCells(g);
@@ -382,6 +409,28 @@ function build() {
     }
     for (const [k, d] of best) fn(k, d);
   }
+}
+
+/**
+ * (2.0) The sea's cells, on a map on the sea: all its water but the great river's (the open sea's region, and
+ * round the isles, in the bays, between the reefs — a pool shut in by the reef's rocks is sea water too).
+ */
+function seaOf(terr, reg, greatRiver) {
+  const N = COLS * ROWS;
+  const sea = new Uint8Array(N);
+  for (let k = 0; k < N; k++) if (terr[k] === T.WATER && !greatRiver[k]) sea[k] = 1;
+  return sea;
+}
+
+/** (2.0) Is this the sea (on a map that has one)? */
+export function isSea(x, y) {
+  const sea = world().sea;
+  return !!sea && !!sea[idxOf(colOf(x), rowOf(y))];
+}
+
+/** (2.0) Is this a tidal flat out over the sea (sand at low water)? */
+export function isFlat(x, y) {
+  return !!world().flat?.[idxOf(colOf(x), rowOf(y))];
 }
 
 /** Cells the player can ever stand on, flooding out from somewhere surely on it (the temple, in 東荒; gate open). */

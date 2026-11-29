@@ -1465,7 +1465,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       ui.hudKeys.place = placeKey;
       const el = $('.place-tag');
       clear(el);
-      put(el, h('span.place-seal', NODES[loc]?.name || ''), NODES[loc]?.kind !== 'river' ? h('span.place-pct', `探索 ${pct}%`) : null);
+      put(el, h('span.place-seal', NODES[loc]?.name || ''), !['river', 'sea'].includes(NODES[loc]?.kind) ? h('span.place-pct', `探索 ${pct}%`) : null);
     }
     // the season, the weather, and any sign in the sky
     const wx = weatherNow(s);

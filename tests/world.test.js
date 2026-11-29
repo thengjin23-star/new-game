@@ -5,7 +5,7 @@ import { world, collides, isReachable, isAiry, canStand, regionIdAt, regionAt, f
 import { POIS, NPC_SPOTS, BEASTS, STRUCTURES } from '../src/world/places.js';
 import * as CB from '../src/world/combat.js';
 import { NODES, mapOf } from '../src/world/map.js';
-import { T, REGION_SHAPES, RIVER_REGION } from '../src/world/geo.js';
+import { T, REGION_SHAPES, RIVER_REGION, SEA_REGION } from '../src/world/geo.js';
 import { MAPS, useMap } from '../src/world/atlas.js';
 import { exploredPct, isRevealed } from '../src/world/fog.js';
 import { serialize, parseSave } from '../src/core/save.js';
@@ -39,7 +39,8 @@ test('every region of every map has ground you can walk to (from the temple, in 
     // (a region found, not walked into, is the ground around it until then)
     const hidden = new Set(REGION_SHAPES.filter((r) => r.requires).map((r) => r.id));
     for (const id of REGION_IDS) {
-      if (id === RIVER_REGION || hidden.has(id) || NODES[id].air) continue;
+      // ((2.0) the open sea has no ground of its own: only the end of a pier)
+      if (id === RIVER_REGION || id === SEA_REGION || hidden.has(id) || NODES[id].air) continue;
       assert.ok(g.regionCells[id] > 40, `${map}/${id} has reachable ground (${g.regionCells[id]})`);
     }
     for (const [id, n] of Object.entries(NODES)) {

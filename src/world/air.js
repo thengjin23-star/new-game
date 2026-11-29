@@ -4,7 +4,7 @@
 
 import { TECHS } from '../content/techniques.js';
 import { ITEMS } from '../content/items.js';
-import { T, TERRAIN, WORLD_W, WORLD_H, BORDER, SECT, CELL, MIST_SAY } from './geo.js';
+import { T, TERRAIN, WORLD_W, WORLD_H, BORDER, SECT, CELL, MIST_SAY, EDGE_SAY } from './geo.js';
 import { world, collides, canStand, terrainAt, insidePoly, idxOf, colOf, rowOf, cellX, cellY } from './terrain.js';
 import { heightAt } from './height.js';
 
@@ -150,10 +150,21 @@ function sectAir(x, y) {
   return !!SECT && insidePoly(SECT.massif, x, y) && y < SECT.gateY + 10;
 }
 
+/** Which edge of the world (x, y) is out past, if any: 'north', 'west', 'south', 'east'. */
+function pastEdge(x, y) {
+  if ((BORDER.west != null && x < BORDER.west + 40) || x < 20) return 'west';
+  if (y < BORDER.north + 50 || y < 20) return 'north';
+  if (y > BORDER.south - 40 || y > WORLD_H - 20) return 'south';
+  if (x > (BORDER.east ? BORDER.east - 40 : WORLD_W - 20)) return 'east';
+  return null;
+}
+
 /** Why you cannot fly over (x, y) this way (null: you can). */
 export function flyBlocked(s, x, y, by) {
   const F = FLIGHT[by];
-  if ((BORDER.west != null && x < BORDER.west + 40) || x < 20 || y < BORDER.north + 50 || y > BORDER.south - 40 || x > (BORDER.east ? BORDER.east - 40 : WORLD_W - 20)) return '再往外，是望不到頭的群山。';
+  const edge = pastEdge(x, y);
+  // (2.0) a map on the sea says so on its sea's sides
+  if (edge) return EDGE_SAY?.[edge] || '再往外，是望不到頭的群山。';
   if (terrainAt(x, y) === T.VOID) return MIST_SAY;
   if (!s.flags?.[SECT?.member || 'sect_member'] && sectAir(x, y)) return `一層看不見的光幕擋住了你：${SECT?.name || '宗門'}的${SECT?.ward || '護山大陣'}。`;
   if (heightAt(x, y) + F.clear > F.ceil) return '山太高了，飛不上去。';

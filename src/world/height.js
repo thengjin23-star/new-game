@@ -411,6 +411,55 @@ function buildHeights() {
   // beyond the great river there is only mist and water
   for (let k = 0; k < N; k++) if (g.terr[k] === T.VOID) water[k] = LEVEL.river;
 
+  // (2.0) the sea, at the great river's level (the river runs into it): its bed falls away from the shore, the
+  // land comes down to meet it in a beach, and a tidal flat lies just over the water (under it at high tide)
+  if (g.sea) seaBed();
+  function seaBed() {
+    const dSea = cellDistance((k) => !g.sea[k]);
+    const dLand = cellDistance((k) => !!g.sea[k]);
+    for (let k = 0; k < N; k++) if (g.sea[k]) water[k] = LEVEL.river;
+    eachIn(0, 0, WORLD_W, WORLD_H, (k, x, y) => {
+      const c = idxOf(colOf(x), rowOf(y));
+      if (g.sea[c]) {
+        h[k] = Math.min(h[k], LEVEL.river - 3 - Math.min(34, (sampleCell(dSea, x, y) - 0.5) * 2.6));
+        return;
+      }
+      if (g.flat?.[c]) {
+        h[k] = LEVEL.river + 1;
+        return;
+      }
+      // (gently by the water, and steeper as it goes, till it meets the lie of the land)
+      const d = Math.max(0, sampleCell(dLand, x, y) - 0.5);
+      if (d < 18) h[k] = Math.min(h[k], LEVEL.river + 1.5 + d * 2.4 + d * d * 0.22);
+    });
+  }
+  /** How many cells each cell is from the nearest that `from` holds (0 there), in steps. */
+  function cellDistance(from) {
+    const d = new Float32Array(N).fill(1e6);
+    const queue = [];
+    for (let k = 0; k < N; k++) {
+      if (from(k)) {
+        d[k] = 0;
+        queue.push(k);
+      }
+    }
+    for (let q = 0; q < queue.length; q++) {
+      const k = queue[q];
+      const i = k % COLS;
+      const j = (k - i) / COLS;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + di;
+        const nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= COLS || nj >= ROWS) continue;
+        const nk = idxOf(ni, nj);
+        if (d[nk] <= d[k] + 1) continue;
+        d[nk] = d[k] + 1;
+        queue.push(nk);
+      }
+    }
+    return d;
+  }
+
   // 5. 青雲宗: the plateau sits level on top of its massif; peaks stand behind it,
   //    and the front of the massif never rises above it (or it would hide it)
   if (SECT) sectPlateau();
