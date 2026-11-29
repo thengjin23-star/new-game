@@ -468,6 +468,14 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (lit > 1) for (const k of [-1, 1]) L.add(st.x + k * st.w * 0.28, g + 16, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark);
       }
       for (const st of STRUCTURES) if (st.sprite === 'tent' && near(st.x, st.y)) L.add(st.x - st.w / 2 - 14, heightAt(st.x, st.y) + 4, st.y + st.h / 2 + 4, 34, 1, 0.55, 0.25, 0.7 * dark);
+      // (2.0) a lighthouse's lamp high up, seen from far over the water, and its beam going round
+      for (const st of STRUCTURES) {
+        if (!st.beam || !near(st.x, st.y, 3200)) continue;
+        const top = heightAt(st.x, st.y) + st.beam;
+        L.add(st.x, top, st.y, 46, 1, 0.86, 0.55, 0.95 * dark);
+        const a = t * 0.5;
+        for (let k = 1; k <= 10; k++) L.add(st.x + Math.cos(a) * k * 28, top - k, st.y + Math.sin(a) * k * 28, 24 + k * 3, 1, 0.9, 0.62, (0.75 - k * 0.06) * dark);
+      }
       // your own small light, warmer as your cultivation deepens
       const w = s.world;
       L.add(w.x, heightAt(w.x, w.y) + 14, w.y, 70 + 10 * Math.min(4, s.player.realm), 1, 0.86, 0.66, 0.2 * dark);

@@ -211,8 +211,8 @@ const grove = { wh_wilds: 0.03, guyu: 0.02, dengta: 0.015, jiangkou: 0.01, longw
 
 /** What each region sounds like (audio/director.js PLACE). */
 const sound = {
-  shenlou: 'river', guyu: 'town', jiaoren: 'lake', jiaotan: 'lake', wh_sea: 'river', wangchao: 'city', wangchao_port: 'docks',
-  jiangkou: 'river', baisha: 'town', yantian: 'farm', longwang: 'shrine', chenchuan: 'ruins', dengta: 'temple', wh_river: 'river', wh_wilds: 'hill',
+  shenlou: 'mirage', guyu: 'fishing', jiaoren: 'sea', jiaotan: 'shore', wh_sea: 'sea', wangchao: 'city', wangchao_port: 'port',
+  jiangkou: 'river', baisha: 'fishing', yantian: 'farm', longwang: 'shrine', chenchuan: 'wreck', dengta: 'cape', wh_river: 'river', wh_wilds: 'hill',
 };
 
 export const WUHAI_LAND_BASE = { ground, trees, settled, roll, under, grove, sound };
@@ -353,7 +353,8 @@ const STRUCTURES = [
   { x: 4000, y: 1800, w: 52, h: 36, sprite: 'hut' },
   { x: 4290, y: 1990, w: 90, h: 20, sprite: 'ruinwall' },
   // 燈塔: the lighthouse at the cape's head, its keeper's cottage
-  { x: 4700, y: 2510, w: 50, h: 50, sprite: 'pagoda', name: '燈塔', landmark: true },
+  // (beam: how high its lamp burns, art/world3d.js and art/worldview.js — lit at night, its beam going round)
+  { x: 4700, y: 2510, w: 50, h: 50, sprite: 'pagoda', name: '燈塔', landmark: true, beam: 123 },
   { x: 4590, y: 2400, w: 52, h: 36, sprite: 'hut' },
   // 孤嶼: the 散修's huts and sheds, the pavilion where they meet, two stalls, a stele by the landing
   { x: 2700, y: 3110, w: 18, h: 8, sprite: 'stele', block: false },

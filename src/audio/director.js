@@ -96,7 +96,21 @@ const SOUNDS = {
   highland: { beds: { wind: 1.1 }, day: {}, night: { howl: 0.004 } },
   snowpeak: { beds: { wind: 1.15, sand: 0.12 }, day: {}, night: { howl: 0.006 } },
   pillar: { beds: { wind: 1, drone: 0.4 }, day: {}, night: {} },
+  // 無盡海 (2.0): the surf under everything near the sea. Out on it, the wind and the long swell and the
+  // gulls; on the flats the waves a little way off; the fishing villages' few voices, a boat's timbers at
+  // night; the harbour loud by day and creaking after dark; the bay of wrecks, its hulks groaning in the
+  // wind; the lighthouse cape all wind, its bell at night; 蜃樓島 humming to itself over the water
+  sea: { beds: { wind: 0.6, surf: 1 }, day: { gulls: 0.045 }, night: {} },
+  shore: { beds: { wind: 0.4, surf: 0.65 }, day: { gulls: 0.04, birds: 0.02 }, night: { frogs: 0.01 } },
+  fishing: { beds: { wind: 0.3, surf: 0.45, crowd: 0.3 }, day: { gulls: 0.035, birds: 0.03 }, night: { creak: 0.015, clapper: 0.004 } },
+  port: { beds: { wind: 0.3, surf: 0.45, crowd: 0.8 }, day: { gulls: 0.03, bell: 0.003 }, night: { creak: 0.03, clapper: 0.006 } },
+  wreck: { beds: { wind: 0.75, surf: 0.6, drone: 0.3 }, day: { gulls: 0.01, creak: 0.02 }, night: { creak: 0.03, howl: 0.004 } },
+  cape: { beds: { wind: 0.95, surf: 0.55 }, day: { gulls: 0.04 }, night: { bell: 0.004 } },
+  mirage: { beds: { surf: 0.6, wind: 0.25, shimmer: 0.45 }, day: { chimes: 0.01 }, night: { moonbell: 0.01 } },
 };
+
+/** Out on the water, no cricket sings. */
+const NO_INSECTS = new Set(['peak', 'cave', 'ruins', 'sea', 'mirage', 'wreck']);
 
 /**
  * The sound of the moment. view: { screen: 'title' | 'create' | 'world' |
@@ -127,7 +141,7 @@ export function soundScene(s, view = {}) {
   const ev = { ...(night ? S.night : S.day) };
   if (night) {
     if (beds.crowd) beds.crowd *= 0.2;
-    if (seasonLook(season) !== 'winter' && place !== 'peak' && place !== 'cave' && place !== 'ruins') beds.insects = season === 'spring' ? 0.4 : 0.8;
+    if (seasonLook(season) !== 'winter' && !NO_INSECTS.has(place)) beds.insects = season === 'spring' ? 0.4 : 0.8;
     delete ev.birds;
   }
   if (seasonLook(season) === 'winter') {
@@ -140,8 +154,16 @@ export function soundScene(s, view = {}) {
     beds.rain = wx.thunder ? 1.15 : 0.75;
     beds.wind = Math.max(beds.wind || 0, wx.thunder ? 0.8 : 0.45);
     delete ev.birds;
+    delete ev.gulls;
     if (wx.thunder) ev.thunder = 0.035;
     if (beds.crowd) beds.crowd *= 0.4;
+  }
+  // (2.0) a gale off the sea: the wind roars, the surf pounds, nothing flies
+  if (wx.gust) {
+    beds.wind = Math.max(beds.wind || 0, 1.2);
+    if (beds.surf) beds.surf = Math.min(1.5, beds.surf * 1.5);
+    delete ev.gulls;
+    if (ev.creak) ev.creak *= 2;
   }
   if (wx.snow) {
     beds.wind = Math.max(beds.wind || 0, 0.5);
@@ -168,6 +190,13 @@ export function soundScene(s, view = {}) {
   if (night && signs.includes('bloodmoon')) beds.drone = Math.max(beds.drone || 0, 0.7);
   if (night && signs.includes('fullmoon')) ev.moonbell = 0.02;
   if (signs.includes('tide')) beds.shimmer = 0.8;
+  // (2.0) in the sea: the waves at your ears, the land's sounds far off and dulled
+  if (E.swimming(s)) {
+    for (const k of Object.keys(beds)) beds[k] *= 0.4;
+    beds.surf = 1.3;
+    cut = Math.min(cut, 5000);
+    delete ev.birds;
+  }
   // up in the air the ground is far: wind, and the rest faint
   if (up) {
     for (const k of Object.keys(beds)) beds[k] *= 0.35;

@@ -1461,6 +1461,13 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
           lamp(st.x, fy - 6, [255, 176, 100], 18 + st.w * 0.12, 0.42);
         }
         if (st.sprite === 'tent') lamp(st.x - st.w / 2 - 12, st.y + st.h / 2, [255, 150, 70], 50, 0.5);
+        // (2.0) a lighthouse's lamp at the top, and its beam going round over the water
+        if (st.beam) {
+          const ly = st.y + st.h / 2 - st.beam * 0.88;
+          lamp(st.x, ly, [255, 214, 140], 44, 0.9);
+          const a = t * 0.5;
+          for (let k = 1; k <= 10; k++) lamp(st.x + Math.cos(a) * k * 28, ly + Math.sin(a) * k * 14, [255, 226, 160], 22 + k * 3, 0.75 - k * 0.06);
+        }
       }
       for (const p of POIS) {
         if (!E.poiVisible(s, p)) continue;

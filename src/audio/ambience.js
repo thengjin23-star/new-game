@@ -1,9 +1,9 @@
 // The sound of a place: beds that run all the time (wind, leaves, a
-// stream, a big river, rain, a crowd, insects, blown sand, a low drone, a shimmer), each
+// stream, a big river, the sea's surf, rain, a crowd, insects, blown sand, a low drone, a shimmer), each
 // at a level audio/director.js sets from where you are and what the sky is
 // doing; and things that happen now and then over them (a bird, thunder, a
 // wind chime, a far bell, the night watchman's clapper, a drop of water in
-// a cave, a wolf far off, a caravan's bells). A bed that has been silent a while is put to
+// a cave, a wolf far off, a caravan's bells, a gull, a ship's timbers creaking). A bed that has been silent a while is put to
 // sleep, and woken when it is wanted again.
 
 import { ctx, bus, noise } from './engine.js';
@@ -15,6 +15,9 @@ const BEDS = {
   leaves: { filters: [['bandpass', 4200, 0.7]], wob: [[0.31, 0.5], [0.83, 0.3]], gain: 0.12 },
   stream: { filters: [['bandpass', 1300, 1.1], ['peaking', 600, 1, 6]], wob: [[6.3, 0.18], [9.1, 0.14], [0.21, 0.25]], gain: 0.15 },
   river: { filters: [['lowpass', 380, 0.7]], wob: [[0.11, 0.25]], gain: 0.5 },
+  // (2.0) the sea: a broad wash that swells and draws back, a wave every eight seconds or so, and now and then
+  // a set of bigger ones; the hiss of the foam over a low roar
+  surf: { filters: [['lowpass', 1100, 0.5], ['peaking', 260, 0.8, 5]], wob: [[0.12, 0.6], [0.031, 0.28]], gain: 0.3 },
   rain: { filters: [['highpass', 1100, 0.6], ['lowpass', 7500, 0.5]], wob: [[0.13, 0.12]], gain: 0.21 },
   crowd: { filters: [['bandpass', 480, 0.9], ['peaking', 1100, 1.4, 5]], wob: [[0.23, 0.4], [0.57, 0.25]], gain: 0.17 },
   // crickets: a narrow, high hiss, trilled fast and swelling slow
@@ -99,8 +102,8 @@ function makeBed(name) {
 }
 
 /**
- * Set the beds: { wind, leaves, stream, river, rain, crowd, insects,
- * drone, shimmer } from 0 to 1 (missing: 0). They glide to it.
+ * Set the beds: { wind, leaves, stream, river, surf, rain, crowd, insects,
+ * sand, drone, shimmer } from 0 to 1 (missing: 0). They glide to it.
  */
 export function setBeds(levels) {
   const c = ctx();
@@ -133,7 +136,7 @@ export function setBeds(levels) {
 /**
  * Now and then: odds per second of each thing happening (set with the
  * beds), rolled each call. ev: { birds, thunder, chimes, bell, clapper,
- * drip, howl, owl, frogs, moonbell }.
+ * drip, howl, owl, frogs, moonbell, camelbell, gulls, creak }.
  */
 export function happen(ev, dt) {
   const c = ctx();
@@ -177,6 +180,19 @@ export function happen(ev, dt) {
       // a caravan far off: a dull bell, once with each step of the beast
       const top = 74 + Math.floor(Math.random() * 3);
       for (let k = 0; k < 4; k++) bell('chime', top + (k % 2 ? 0 : 2), t + k * 0.64, { ...o, vel: 0.3 - k * 0.05 });
+    } else if (name === 'gulls') {
+      // (2.0) a gull over the water: a quick rise and a long falling cry, two or three times
+      const f0 = 1050 + Math.random() * 400;
+      const n = 2 + Math.floor(Math.random() * 2);
+      for (let k = 0; k < n; k++) {
+        const at = t + k * (0.34 + Math.random() * 0.16);
+        sweep(at, { ...o, type: 'triangle', from: f0, to: f0 * 1.45, dur: 0.06, vel: 0.04, lp: 3400 });
+        sweep(at + 0.06, { ...o, type: 'triangle', from: f0 * 1.45, to: f0 * 0.82, dur: 0.26, vel: 0.04, attack: 0.012, lp: 3400 });
+      }
+    } else if (name === 'creak') {
+      // (2.0) a ship's timbers, a mooring rope: a low, slow groan of wood
+      const f0 = 140 + Math.random() * 70;
+      sweep(t, { ...o, type: 'sawtooth', from: f0, to: f0 * 0.75, dur: 0.55 + Math.random() * 0.3, vel: 0.025, attack: 0.16, lp: 650 });
     }
   }
 }

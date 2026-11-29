@@ -93,6 +93,22 @@ export const CUES = {
   'palace:day': { lead: 'guqin', second: 'zheng', bells: 'zhong', pad: true, mode: 'gong', root: 50, bpm: 52, reg: [62, 84], bassReg: [38, 50], rhythm: { 1: 3, 1.5: 1, 2: 3 }, slide: 0.25, rest: [2, 5] },
   'palace:night': { lead: 'xiao', bells: 'qing', pad: true, mode: 'yu', root: 47, bpm: 44, reg: [59, 81], rhythm: { 1.5: 2, 2: 3, 3: 2 }, harm: 0.4, rest: [4, 8], play: [60, 90], pause: [60, 110] },
   'starhall:day': { lead: 'xiao', pad: true, bells: 'qing', mode: 'yu', root: 45, bpm: 40, reg: [60, 84], rhythm: { 2: 3, 3: 2 }, harm: 0.6, rest: [4, 8], play: [60, 90], pause: [60, 110] },
+  // 無盡海 (2.0): the open sea in 羽調, the 簫 long over the 古琴 and a pad, slow as the swell, and the 塤 alone at
+  // night; the flats in 徵 on the 箏, light; the fishing villages' 笛 and 琵琶, plain and easy; the harbour busy in
+  // 商 with the drum and the 鐘; the bay of wrecks the 塤 and the drum, low; the lighthouse cape the 簫 and the 磬;
+  // 蜃樓島 in 角 with the chimes over a pad, a tune that is never quite there
+  'sea:day': { lead: 'xiao', second: 'guqin', pad: true, mode: 'yu', root: 47, bpm: 46, reg: [59, 81], bassReg: [35, 47], rhythm: { 1.5: 2, 2: 3, 3: 2 }, slide: 0.45, sway: 0.5, rest: [3, 7], play: [70, 110], pause: [50, 90] },
+  'sea:night': { lead: 'xun', pad: true, mode: 'yu', root: 44, bpm: 40, reg: [56, 76], rhythm: { 2: 3, 3: 2 }, slide: 0.3, rest: [5, 9], play: [50, 80], pause: [70, 120] },
+  'shore:day': { lead: 'zheng', second: 'xiao', mode: 'zhi', root: 52, bpm: 60, reg: [62, 84], bassReg: [40, 52], rhythm: { 0.5: 2, 1: 3, 1.5: 2, 2: 2 }, slide: 0.3, rest: [2, 5] },
+  'shore:night': { lead: 'guqin', pad: true, mode: 'yu', root: 47, bpm: 44, reg: [59, 81], rhythm: { 1.5: 2, 2: 3, 3: 2 }, harm: 0.4, slide: 0.35, rest: [4, 7], play: [60, 90], pause: [60, 110] },
+  'fishing:day': { lead: 'dizi', second: 'pipa', mode: 'zhi', root: 55, bpm: 76, reg: [67, 86], bassReg: [43, 55], rhythm: { 0.5: 3, 1: 4, 1.5: 1, 2: 2 }, trem: 0.1, rest: [2, 4], play: [70, 100], pause: [50, 90] },
+  'fishing:night': { lead: 'xiao', bass: 'guqin', mode: 'yu', root: 48, bpm: 50, reg: [60, 79], bassReg: [36, 48], rhythm: { 1: 3, 1.5: 2, 2: 3 }, rest: [2, 5], play: [60, 90], pause: [60, 110] },
+  'port:day': { lead: 'dizi', pulse: 'pipa', drum: 'dagu', bells: 'zhong', mode: 'shang', root: 53, bpm: 88, reg: [65, 86], bassReg: [41, 53], rhythm: { 0.5: 3, 1: 4, 1.5: 1, 2: 1 }, rest: [1, 3], play: [70, 100], pause: [50, 90] },
+  'port:night': { lead: 'erhu', bass: 'guqin', mode: 'yu', root: 48, bpm: 50, reg: [60, 79], bassReg: [36, 48], rhythm: { 1: 3, 1.5: 2, 2: 3 }, slide: 0.4, rest: [2, 5], play: [60, 90], pause: [60, 110] },
+  'wreck:day': { lead: 'xun', drum: 'dagu', pad: true, mode: 'shang', root: 41, bpm: 40, reg: [53, 72], rhythm: { 2: 3, 3: 2 }, rest: [5, 9], play: [50, 80], pause: [60, 110] },
+  'cape:day': { lead: 'xiao', bells: 'qing', mode: 'shang', root: 50, bpm: 50, reg: [62, 84], bassReg: [38, 50], rhythm: { 1: 2, 1.5: 2, 2: 3 }, slide: 0.35, rest: [3, 6] },
+  'cape:night': { lead: 'guqin', bells: 'zhong', pad: true, mode: 'yu', root: 47, bpm: 42, reg: [59, 83], rhythm: { 1.5: 2, 2: 3, 3: 2 }, harm: 0.5, rest: [4, 8], play: [60, 90], pause: [60, 110] },
+  'mirage:day': { lead: 'xiao', bells: 'chime', pad: true, mode: 'jue', root: 52, bpm: 38, reg: [64, 88], rhythm: { 2: 3, 3: 2 }, harm: 0.7, slide: 0.5, sway: 0.6, rest: [5, 9], play: [50, 80], pause: [60, 100] },
   sky: { lead: 'dizi', second: 'xiao', pad: true, mode: 'gong', root: 55, bpm: 70, reg: [67, 88], rhythm: { 0.5: 2, 1: 4, 2: 2 }, rest: [1, 3], play: [90, 140], pause: [20, 40] },
   secl: { lead: 'guqin', pad: true, mode: 'gong', root: 48, bpm: 36, reg: [64, 88], rhythm: { 2: 3, 3: 3 }, harm: 0.8, rest: [6, 12], play: [150, 240], pause: [30, 60] },
   realm: { lead: 'xun', pad: true, mode: 'jue', root: 44, bpm: 42, reg: [56, 76], rhythm: { 2: 3, 3: 2 }, rest: [4, 8], play: [90, 150], pause: [30, 60] },

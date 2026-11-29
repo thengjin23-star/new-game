@@ -18,7 +18,7 @@ import { T, COLS, ROWS, CELL } from '../src/world/geo.js';
 import { SHIP_FARE } from '../src/content/events/wuhai.js';
 import * as A from '../src/core/actions.js';
 import { weatherAt } from '../src/world/weather.js';
-import { NPC_SPOTS } from '../src/world/places.js';
+import { NPC_SPOTS, STRUCTURES } from '../src/world/places.js';
 import { firstStrokeDay, pageLine } from '../src/world/page.js';
 import { nextGoal } from '../src/world/guide.js';
 import { FOES } from '../src/content/foes.js';
@@ -28,6 +28,8 @@ import { BIG_BEASTS } from '../src/art/scenery.js';
 import { SHOPS, ITEMS } from '../src/content/items.js';
 import { BEASTS } from '../src/world/places.js';
 import { isReachable, collides } from '../src/world/terrain.js';
+import { soundScene } from '../src/audio/director.js';
+import { dayAt } from '../src/core/calendar.js';
 import { fresh, resolvePending, goToPoi, pickText, finish, waitUntil } from './helpers.js';
 
 /** The world takes a step (a way over, taken, is gone over on the next one). */
@@ -94,6 +96,21 @@ test('the sea: its water under the surface, the beaches coming down to it, a san
     assert.match(flyBlocked({ flags: {} }, 5190, 3600, 'sword'), /海/);
     assert.match(flyBlocked({ flags: {} }, 2600, 60, 'sword'), /群山/);
     assert.equal(flyBlocked({ flags: {} }, 3000, 3000, 'sword'), null, 'over the open sea you may fly');
+    // no reed grows in salt: none on the flats or along the sea's edge (the river's mouth has its reeds)
+    const col = (x) => Math.floor(x / CELL);
+    const row = (y) => Math.floor(y / CELL);
+    const bySea = (i, j) => [-1, 0, 1].some((dj) => [-1, 0, 1].some((di) => (di || dj) && g.sea[(j + dj) * COLS + i + di]));
+    let reeds = 0;
+    for (const d of g.decor) {
+      if (d.kind !== 'reed') continue;
+      reeds++;
+      const i = col(d.x);
+      const j = row(d.y);
+      assert.ok(!g.flat[j * COLS + i] && !bySea(i, j), `a reed at (${Math.round(d.x)}, ${Math.round(d.y)}) by the sea`);
+    }
+    assert.ok(reeds > 0, 'reeds by the river');
+    // the lighthouse keeps a lamp
+    assert.ok(STRUCTURES.some((st) => st.name === '燈塔' && st.beam > 0));
   } finally {
     useMap('donghuang');
   }
@@ -314,6 +331,47 @@ test('a gale off the sea: nothing goes up in it; caught in one up over open wate
     for (let h = 0; h < 360 * 24 * 2; h += 7) if (weatherAt(s, 'wh_sea', h) === 'gale') gales++;
     assert.ok(gales > 10, `gales at sea (${gales})`);
     for (let h = 0; h < 360 * 24 * 2; h += 7) assert.notEqual(weatherAt(s, 'qingshi_town', h), 'gale');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('the sea sounds like the sea: the surf near it, gulls by day, no cricket out on the water; a gale pounds it; in the water the land goes dull', () => {
+  const s = atSea(2105);
+  try {
+    s.vars.sky = 'clear';
+    s.day = dayAt(10, 5, 10); // (summer: on land the crickets sing at night)
+    const at = (loc, tod) => {
+      s.player.loc = loc;
+      s.tod = tod;
+      return soundScene(s, { screen: 'world' });
+    };
+    // by day: the harbour busy over the surf; the open sea all swell and gulls; each shore its own
+    let sc = at('wangchao_port', 14);
+    assert.equal(sc.cue, 'port:day');
+    assert.ok(sc.beds.surf > 0 && sc.beds.crowd > 0);
+    sc = at('wh_sea', 14);
+    assert.equal(sc.cue, 'sea:day');
+    assert.ok(sc.beds.surf >= 1 && sc.ev.gulls > 0);
+    for (const [loc, cue] of [['shenlou', 'mirage:day'], ['chenchuan', 'wreck:day'], ['dengta', 'cape:day'], ['jiaotan', 'shore:day'], ['baisha', 'fishing:day'], ['guyu', 'fishing:day']]) {
+      assert.equal(at(loc, 14).cue, cue, loc);
+    }
+    // at night: crickets in the village, none out on the water
+    assert.ok(at('baisha', 23).beds.insects > 0, 'crickets ashore');
+    assert.ok(!at('wh_sea', 23).beds.insects, 'none at sea');
+    // a gale: the wind roars, the surf pounds, no gull flies
+    const calm = at('wh_sea', 14);
+    s.vars.sky = 'gale';
+    const gale = at('wh_sea', 14);
+    assert.ok(gale.beds.wind > calm.beds.wind && gale.beds.surf > calm.beds.surf, 'louder');
+    assert.ok(!gale.ev.gulls, 'no gulls');
+    s.vars.sky = 'clear';
+    // in the water: the waves at your ears, the town far off and dull
+    s.world.swim = { t: 0 };
+    const wet = at('wangchao_port', 14);
+    s.world.swim = null;
+    const dry = at('wangchao_port', 14);
+    assert.ok(wet.beds.surf > dry.beds.surf && wet.beds.crowd < dry.beds.crowd && wet.muffle < dry.muffle);
   } finally {
     useMap('donghuang');
   }

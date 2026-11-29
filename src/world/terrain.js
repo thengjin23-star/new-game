@@ -971,7 +971,10 @@ function makeDecor(g) {
           else if (ARID[region] && r0 < 0.09) place('thorn', 1, 196);
           break;
         case T.SAND:
-          if (nearWater && r0 < 0.3) place('reed', 2, 200);
+          // (2.0) no reed grows in salt: on the sea's beaches and out on its flats, only a stone now and then
+          if (g.sea && (g.flat[k] || nearSea(g, i, j))) {
+            if (r0 < 0.05) place('rock', 1, 202, 0.7);
+          } else if (nearWater && r0 < 0.3) place('reed', 2, 200);
           else if (r0 < 0.07) place('rock', 1, 201, 0.8);
           break;
         // the desert: a dead tree now and then, camel-thorn, the bones of what did not get across
@@ -999,6 +1002,18 @@ function makeDecor(g) {
     }
   }
   return out;
+}
+
+/** (2.0) Is a cell next to the sea (on a map on one)? */
+function nearSea(g, i, j) {
+  for (let dj = -1; dj <= 1; dj++) {
+    for (let di = -1; di <= 1; di++) {
+      const ni = i + di;
+      const nj = j + dj;
+      if ((di || dj) && ni >= 0 && nj >= 0 && ni < COLS && nj < ROWS && g.sea[idxOf(ni, nj)]) return true;
+    }
+  }
+  return false;
 }
 
 function hasNeighbor(g, i, j, test) {
