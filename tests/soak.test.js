@@ -14,6 +14,9 @@ import { NODES, mapOf } from '../src/world/map.js';
 import { fresh, resolvePending, waitUntil, goToPoi, pickText } from './helpers.js';
 import { BLOOD_DAY, nightDone, nightOf } from '../src/world/night.js';
 import { setPlan } from '../src/world/roster.js';
+import { isSea } from '../src/world/terrain.js';
+import { useMap, CROSSINGS, wayFrom } from '../src/world/atlas.js';
+import { firstStrokeDay } from '../src/world/page.js';
 
 const ORIGINS = ['farmer', 'hunter', 'scholar', 'apprentice', 'orphan'];
 
@@ -144,11 +147,29 @@ function soak(seed, steps, cultivated, away = null) {
     s.tod = 18.5;
     delete s.vars.sky;
   }
+  if (away === 'wuhai') {
+    // (2.0) the night over, a 金丹 down the river to the sea with the old ferryman: 望潮城, the flats and the tide, the
+    // gales, the open water (into it when the 靈力 gives out; swum out of, or brought in by a boat), the sea's beasts, the
+    // first stroke on your page half a year after the night
+    s.flags.opening_done = true;
+    waitUntil(s, 130);
+    resolvePending(s);
+    Object.assign(s.player, { realm: 3, stage: 1, hp: 99999 });
+    Object.assign(s.flags, { chapter1_done: true, zhongzhou_crossed: true, blood_night_done: true, finger_done: true });
+    // (the night four months back: the stroke on your page is due two months in)
+    s.vars.bloodNight = s.day - 120;
+    s.vars.night = { done: true, day: s.day - 120, fates: {} };
+    s.world.cross = 'crane_sea';
+    E.step(s, 0.05, null);
+    resolvePending(s);
+    assert.equal(s.world.map, 'wuhai');
+    delete s.vars.sky;
+  }
   // (1.3: the night is what is being played — no sitting through it)
   const nightly = away === 'bloodnight' || away === 'bloodpeak';
   if (cultivated) {
     // a 築基 cultivator with a sword, a few arts and things to burn: every kind of move gets thrown
-    const core = away === 'zhongzhou_late' || away === 'tianyan' || nightly;
+    const core = away === 'zhongzhou_late' || away === 'tianyan' || away === 'wuhai' || nightly;
     Object.assign(s.player, { realm: core ? 3 : 2, stage: away === 'beiyuan' ? 2 : core ? 0 : 1, weapon: 'qinggang_sword' });
     s.player.items.qinggang_sword = 1;
     s.player.items.fire_talisman = 5;
@@ -156,7 +177,7 @@ function soak(seed, steps, cultivated, away = null) {
     s.player.techs = ['qingmu', 'xuanshui', 'fox_fire', 'jianzhen'];
     s.player.arts = [...new Set([...(s.player.arts || []), 'jianzhen'])];
   }
-  const tally = { casts: 0, fights: 0, saves: 0, travels: 0, skills: 0 };
+  const tally = { casts: 0, fights: 0, saves: 0, travels: 0, skills: 0, swims: 0, crossings: 0 };
   let what = '';
   let k = 0;
   try {
@@ -185,8 +206,40 @@ function soak(seed, steps, cultivated, away = null) {
         }
         continue;
       }
+      // (2.0) the page's day come while out on the sea, back up the river (the stroke waits till you are ashore); and,
+      // the stroke written, down to the sea again (the first night out on it after)
+      if (away === 'wuhai' && !s.flags.sea_sleep && rnd() < 0.4) {
+        const atSea = s.world.map === 'wuhai';
+        const due = !s.flags.page_first && s.day >= firstStrokeDay(s);
+        const way = atSea && due ? Object.keys(CROSSINGS).find((id) => mapOf(wayFrom(id)) === 'wuhai' && CROSSINGS[id].to !== 'wuhai')
+          : !atSea && s.flags.page_first ? Object.keys(CROSSINGS).find((id) => CROSSINGS[id].to === 'wuhai' && mapOf(wayFrom(id)) === s.world.map)
+          : null;
+        if (way) {
+          what = `over by ${way}`;
+          if (E.crossTo(s, way)) tally.crossings++;
+          continue;
+        }
+      }
       const roll = rnd();
-      if (roll < 0.4) {
+      if (s.world.map === 'wuhai' && roll < 0.08) {
+        // (2.0) out over the water on the sword, and down into it when the 靈力 gives out; then swim for it (or not)
+        what = 'out over the sea';
+        s.player.mp = Math.max(s.player.mp, 120);
+        if (!E.takeOff(s)) continue;
+        const [sx, sy] = NODES.wh_sea.at;
+        const a = Math.atan2(sy + 1600 * rnd() - s.world.y, sx + 1200 * (rnd() - 0.5) - s.world.x);
+        // (on until well out over the water: past where one could glide in to the shore)
+        let out = 0;
+        for (let f = 0; f < 600 && !s.pending && !s.dead && s.world.fly && out < 45; f++) {
+          E.step(s, 1 / 30, { x: Math.cos(a), y: Math.sin(a) });
+          if (isSea(s.world.x, s.world.y)) out++;
+        }
+        s.player.mp = 0;
+        for (let f = 0; f < 120 && !s.pending && !s.dead && s.world.fly; f++) E.step(s, 1 / 30, null);
+        if (E.swimming(s)) tally.swims++;
+        const home = rnd() < 0.6;
+        for (let f = 0; f < 1500 && !s.pending && !s.dead && E.swimming(s); f++) E.step(s, 0.1, home ? { x: -Math.cos(a), y: -Math.sin(a) } : null);
+      } else if (roll < 0.4) {
         what = 'walking';
         const a = rnd() * Math.PI * 2;
         for (let f = 0; f < 45 && !s.pending && !s.dead; f++) E.step(s, 1 / 30, { x: Math.cos(a), y: Math.sin(a) });
@@ -325,5 +378,23 @@ test('長玩・北原：翻過雁回嶺之後的隨機遊玩（嚴寒、暴風�
     const run = soak(seed, 110, true, 'beiyuan');
     assert.equal(run.error, null, run.error || '');
     assert.equal(mapOf(run.s.player.loc), run.s.world.map, 'where you are is on the map you are on');
+  }
+});
+
+test('長玩・無盡海 2.0：那一夜之後，金丹順江出海隨機遊玩（望潮城、礁灘與潮水、颶風、落水與漁船、海上的妖獸、命簿上的第一筆、存讀檔），不出任何例外', () => {
+  let swims = 0;
+  let pages = 0;
+  try {
+    for (const seed of [45, 46]) {
+      const run = soak(seed, 130, true, 'wuhai');
+      assert.equal(run.error, null, run.error || '');
+      assert.equal(mapOf(run.s.player.loc), run.s.world.map, 'where you are is on the map you are on');
+      swims += run.tally.swims;
+      if (run.s.flags.page_first) pages++;
+    }
+    assert.ok(swims > 0, 'into the sea now and then');
+    assert.ok(pages > 0, 'the first stroke on your page came, half a year on, once ashore');
+  } finally {
+    useMap('donghuang');
   }
 });

@@ -57,7 +57,7 @@ import * as END from '../world/ending.js';
 import { refineLevel, refineMult } from '../core/refine.js';
 import * as BM from '../core/benming.js';
 
-const VERSION = '1.3';
+const VERSION = '2.0';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
 const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去', ship: '坐樓船過去' };
@@ -333,7 +333,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           ),
           ui.panel === 'import-title' ? importBox(() => { ui.panel = null; }) : null,
           meta?.past?.length ? h('p.past-lives', `前世 ${meta.past.length} 次。系統記得你。`) : null,
-          h('p.version', `試玩版 ${VERSION} ・ 第一章「東荒」`),
+          h('p.version', `試玩版 ${VERSION} ・ 第一章至第三章`),
         ),
       ),
     );

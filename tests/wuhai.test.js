@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/world/explore.js';
 import { EVENT_LIST } from '../src/content/index.js';
-import { NODES } from '../src/world/map.js';
+import { NODES, mapOf } from '../src/world/map.js';
 import { useMap, CROSSINGS, wayFrom, MAPS } from '../src/world/atlas.js';
 import { seaRoute } from '../src/world/searoute.js';
 import { serialize, parseSave } from '../src/core/save.js';
@@ -356,6 +356,7 @@ test('the sea sounds like the sea: the surf near it, gulls by day, no cricket ou
     for (const [loc, cue] of [['shenlou', 'mirage:day'], ['chenchuan', 'wreck:day'], ['dengta', 'cape:day'], ['jiaotan', 'shore:day'], ['baisha', 'fishing:day'], ['guyu', 'fishing:day']]) {
       assert.equal(at(loc, 14).cue, cue, loc);
     }
+    assert.ok(at('baisha', 14).ev.conch > 0 && at('wangchao_port', 14).ev.conch > 0, 'a conch from the boats now and then');
     // at night: crickets in the village, none out on the water
     assert.ok(at('baisha', 23).beds.insects > 0, 'crickets ashore');
     assert.ok(!at('wh_sea', 23).beds.insects, 'none at sea');
@@ -518,6 +519,40 @@ test('the first stroke on your page: half a year after the night (a quarter with
     finish(s);
     assert.ok(s.flags.sea_sleep);
     assert.match(pageLine(s) || '', /淡了一點|看不清/);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('an old save (1.3, the night long past): the sea\'s places and people are there, not known or met; down the river it goes; the page catches up', () => {
+  const s0 = jindan(2210);
+  // as 1.3 saved it: the night past in that build, two hundred days back; nothing of the sea in it
+  Object.assign(s0.flags, { blood_night_done: true, finger_done: true });
+  waitUntil(s0, 260);
+  s0.vars.bloodNight = s0.day - 200;
+  s0.vars.night = { done: true, day: s0.day - 200, fates: {} };
+  const old = JSON.parse(serialize(s0));
+  const SEA = Object.keys(NODES).filter((id) => mapOf(id) === 'wuhai');
+  assert.ok(SEA.length >= 14);
+  for (const id of SEA) delete old.nodes[id];
+  for (const id of ['deng_sou', 'chao_niang', 'a_lian']) delete old.npcs[id];
+  old.sched = old.sched.filter((x) => !['page_first', 'sea_sleep'].includes(x.ev));
+  for (const f of Object.keys(old.flags)) if (/^(sea_|page_)/.test(f)) delete old.flags[f];
+  const s = parseSave(JSON.stringify(old));
+  try {
+    for (const id of SEA) assert.ok(s.nodes[id] && !s.nodes[id].visited, `${id} is there`);
+    for (const id of ['deng_sou', 'chao_niang', 'a_lian']) assert.ok(s.npcs[id] && !s.npcs[id].met, `${id} is there to meet`);
+    // ashore, a day on: the stroke long due comes
+    waitUntil(s, s.day + 1);
+    untilEvent(s, 'page_first');
+    finish(s);
+    assert.ok(s.flags.page_first);
+    // and down the river to the sea, as any save
+    s.world.cross = 'crane_sea';
+    tick(s);
+    finish(s);
+    assert.equal(s.world.map, 'wuhai');
+    assert.ok(s.nodes.jiangkou.known);
   } finally {
     useMap('donghuang');
   }

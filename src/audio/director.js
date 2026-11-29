@@ -97,13 +97,13 @@ const SOUNDS = {
   snowpeak: { beds: { wind: 1.15, sand: 0.12 }, day: {}, night: { howl: 0.006 } },
   pillar: { beds: { wind: 1, drone: 0.4 }, day: {}, night: {} },
   // 無盡海 (2.0): the surf under everything near the sea. Out on it, the wind and the long swell and the
-  // gulls; on the flats the waves a little way off; the fishing villages' few voices, a boat's timbers at
-  // night; the harbour loud by day and creaking after dark; the bay of wrecks, its hulks groaning in the
+  // gulls; on the flats the waves a little way off; the fishing villages' few voices, a conch from the boats by
+  // day, their timbers at night; the harbour loud by day and creaking after dark; the bay of wrecks, its hulks groaning in the
   // wind; the lighthouse cape all wind, its bell at night; 蜃樓島 humming to itself over the water
   sea: { beds: { wind: 0.6, surf: 1 }, day: { gulls: 0.045 }, night: {} },
   shore: { beds: { wind: 0.4, surf: 0.65 }, day: { gulls: 0.04, birds: 0.02 }, night: { frogs: 0.01 } },
-  fishing: { beds: { wind: 0.3, surf: 0.45, crowd: 0.3 }, day: { gulls: 0.035, birds: 0.03 }, night: { creak: 0.015, clapper: 0.004 } },
-  port: { beds: { wind: 0.3, surf: 0.45, crowd: 0.8 }, day: { gulls: 0.03, bell: 0.003 }, night: { creak: 0.03, clapper: 0.006 } },
+  fishing: { beds: { wind: 0.3, surf: 0.45, crowd: 0.3 }, day: { gulls: 0.035, birds: 0.03, conch: 0.006 }, night: { creak: 0.015, clapper: 0.004 } },
+  port: { beds: { wind: 0.3, surf: 0.45, crowd: 0.8 }, day: { gulls: 0.03, bell: 0.003, conch: 0.004 }, night: { creak: 0.03, clapper: 0.006 } },
   wreck: { beds: { wind: 0.75, surf: 0.6, drone: 0.3 }, day: { gulls: 0.01, creak: 0.02 }, night: { creak: 0.03, howl: 0.004 } },
   cape: { beds: { wind: 0.95, surf: 0.55 }, day: { gulls: 0.04 }, night: { bell: 0.004 } },
   mirage: { beds: { surf: 0.6, wind: 0.25, shimmer: 0.45 }, day: { chimes: 0.01 }, night: { moonbell: 0.01 } },

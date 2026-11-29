@@ -959,15 +959,16 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         }
       }
     }
-    // (2.0) the tide coming in over the flats: the water washes over the sand, and covers it at high water
-    const flats = SEA_REGION ? world().flat : null;
-    if (flats) {
+    // (2.0) the tide coming in over the flats: the water washes over the sand, and covers it at high water — the
+    // flats a small picture of the map (a pixel a cell), drawn once over the ground with the tide in its alpha
+    if (SEA_REGION) {
       const tide = Math.max(0, Math.min(1, (tideAt(s.tod) - (COVERS - 0.2)) / 0.2));
       if (tide > 0.01) {
-        ctx.fillStyle = rgba(groundColor(T.WATER, season), 0.9 * tide);
-        for (let j = Math.max(0, rowOf(y0)); j <= Math.min(ROWS - 1, rowOf(y1)); j++) {
-          for (let i = Math.max(0, colOf(x0)); i <= Math.min(COLS - 1, colOf(x1)); i++) if (flats[idxOf(i, j)]) ctx.fillRect(i * CELL - 2, j * CELL - 2, CELL + 4, CELL + 4);
-        }
+        ctx.save();
+        ctx.globalAlpha = 0.9 * tide;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(flatsPicture(), 0, 0, COLS * CELL, ROWS * CELL);
+        ctx.restore();
       }
     }
     // paint one or two waiting chunks per frame
@@ -978,6 +979,21 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     drawLight();
     drawFog(x0, y0, x1, y1, above);
     drawScreenFx(dt);
+  }
+
+  /** (2.0) The map's tidal flats in the water's colour, a pixel a cell (made again for another map or season). */
+  let flatsPic = null;
+  function flatsPicture() {
+    const g = world();
+    if (flatsPic && flatsPic.g === g && flatsPic.season === season) return flatsPic.c;
+    const c = document.createElement('canvas');
+    c.width = COLS;
+    c.height = ROWS;
+    const x = c.getContext('2d');
+    x.fillStyle = rgba(groundColor(T.WATER, season), 1);
+    for (let k = 0; k < g.flat.length; k++) if (g.flat[k]) x.fillRect(k % COLS, (k - (k % COLS)) / COLS, 1, 1);
+    flatsPic = { c, g, season };
+    return c;
   }
 
   // things on the ground that are not standing: rings, marks, miasma

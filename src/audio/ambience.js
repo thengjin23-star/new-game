@@ -3,7 +3,7 @@
 // at a level audio/director.js sets from where you are and what the sky is
 // doing; and things that happen now and then over them (a bird, thunder, a
 // wind chime, a far bell, the night watchman's clapper, a drop of water in
-// a cave, a wolf far off, a caravan's bells, a gull, a ship's timbers creaking). A bed that has been silent a while is put to
+// a cave, a wolf far off, a caravan's bells, a gull, a conch over the water, a ship's timbers creaking). A bed that has been silent a while is put to
 // sleep, and woken when it is wanted again.
 
 import { ctx, bus, noise } from './engine.js';
@@ -136,7 +136,7 @@ export function setBeds(levels) {
 /**
  * Now and then: odds per second of each thing happening (set with the
  * beds), rolled each call. ev: { birds, thunder, chimes, bell, clapper,
- * drip, howl, owl, frogs, moonbell, camelbell, gulls, creak }.
+ * drip, howl, owl, frogs, moonbell, camelbell, gulls, conch, creak }.
  */
 export function happen(ev, dt) {
   const c = ctx();
@@ -189,6 +189,9 @@ export function happen(ev, dt) {
         sweep(at, { ...o, type: 'triangle', from: f0, to: f0 * 1.45, dur: 0.06, vel: 0.04, lp: 3400 });
         sweep(at + 0.06, { ...o, type: 'triangle', from: f0 * 1.45, to: f0 * 0.82, dur: 0.26, vel: 0.04, attack: 0.012, lp: 3400 });
       }
+    } else if (name === 'conch') {
+      // (2.0) a conch blown far off over the water, twice: the boats going out, or coming in
+      for (const [at, f] of [[0, 98], [2.1, 92]]) sweep(t + at, { ...o, type: 'sawtooth', from: f * 0.94, to: f, dur: 1.8, vel: 0.05, attack: 0.35, lp: 620 });
     } else if (name === 'creak') {
       // (2.0) a ship's timbers, a mooring rope: a low, slow groan of wood
       const f0 = 140 + Math.random() * 70;
