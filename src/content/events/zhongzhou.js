@@ -161,6 +161,15 @@ export default [
           effects: [['cross', 'heguidu']],
         },
       },
+      // (2.0) down the river instead, to its mouth (築基 and up: world/atlas.js CROSSINGS.heguidu_sea)
+      {
+        text: '不回東荒，順江而下，去江口。',
+        show: (s) => s.player.realm >= 2,
+        out: {
+          text: '老船夫把旱煙在船舷上磕了磕：「往下游？江到頭，就是海。」\n\n船順著江水往下走，鶴歸渡的碑一點一點遠了。',
+          effects: [['cross', 'heguidu_sea']],
+        },
+      },
       { text: '再待一陣。', out: {} },
     ],
   },

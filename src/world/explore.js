@@ -8,7 +8,7 @@ import { RIVER_REGION, NO_FLY } from './geo.js';
 import { heightAt } from './height.js';
 import { POIS, POI_BY_ID, GATHER, GATHER_RESPAWN } from './places.js';
 import { NODES, mapOf } from './map.js';
-import { MAPS, CROSSINGS, mapId, useMap } from './atlas.js';
+import { MAPS, CROSSINGS, mapId, useMap, wayFrom } from './atlas.js';
 import { landTable } from './maps/index.js';
 import { NAMED } from './npcs.js';
 import { reveal, fogOf, syncFog, forgetFog } from './fog.js';
@@ -1283,7 +1283,7 @@ export function crossTo(s, from) {
   const way = CROSSINGS[from];
   const w = ensureWorld(s);
   const L = liveOf(s);
-  if (!way || mapOf(from) !== w.map || busy(s) || inCombat(s)) return false;
+  if (!way || mapOf(wayFrom(from)) !== w.map || busy(s) || inCombat(s)) return false;
   syncFog(s);
   w.away ||= {};
   w.away[w.map] = { x: Math.round(w.x), y: Math.round(w.y), face: w.face, region: w.region, fog: w.fog, herbs: w.herbs };

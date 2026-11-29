@@ -7,6 +7,7 @@ import { boatOf } from './roster.js';
 import { SECRET_REALMS } from './realms.js';
 import { tideNight, omensOf, OMEN_WHERE } from './happenings.js';
 import { resolveDuel } from './duel.js';
+import { seaRoute } from './searoute.js';
 
 // The world's own timeline. These beats happen whether or not the player is
 // there; content events let the player witness or change them inside their
@@ -257,6 +258,18 @@ export function runArcs(s) {
 
 /** Recurring world events: yearly auction, sect recruitment every ten years; the signs in the sky, told of before they come. */
 /**
+ * (2.0) 第三章「無盡海」's years, kept by flags like 中州's (docs/第三章規劃.md 三): the river open again after
+ * the night, and 上官家's 樓船 going out to sea.
+ */
+function seaYears(s) {
+  const f = s.flags;
+  if (!f.sea_route_news && seaRoute(s)) {
+    f.sea_route_news = true;
+    rumor(s, '江上的戒嚴解了。上官家的樓船不往天衍城開了，改走海路：從臨江碼頭順江而下，出了江口，三天就到海上的望潮城。', 'arc');
+  }
+}
+
+/**
  * (1.1) The years over the river, kept by flags (never by the BEATS above: a save keeps only an index into
  * those). 林塵 goes from 東荒 to be 上官家's 客卿 and climbs; 葉孤寒 forms his core; 謝家 eats 沈家; the
  * 生死約戰 is put about and set for its day — and, if you are not at 天劍宗 that day, it goes as it goes
@@ -364,6 +377,7 @@ export function recurring(s) {
     schedule(s, 'night_boat', 0, 0, { expire: 2 });
   }
   zhongzhouYears(s);
+  seaYears(s);
   // (0.25) 孫掌櫃, three months after his master's letter came back to him: out of seclusion, a layer up
   if (s.flags.sun_master_done && !s.flags.sun_out && s.day >= (s.vars.sun_secl_day ?? Infinity) + 90) {
     s.flags.sun_out = true;

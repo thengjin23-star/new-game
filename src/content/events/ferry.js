@@ -93,6 +93,14 @@ export default [
           effects: over,
         },
       },
+      // (2.0) down the river instead, to where it runs out into the sea (world/atlas.js CROSSINGS.crane_sea)
+      {
+        text: '不過江，順江而下，去江口。',
+        out: {
+          text: '老船夫看了你一眼：「往下游？江到頭，就是海。」\n\n他把船頭一調，船順著江水往下走。白鶴渡的老柳樹一點一點遠了。',
+          effects: [['cross', 'crane_sea']],
+        },
+      },
       { text: '改天吧。', out: {} },
     ],
   },

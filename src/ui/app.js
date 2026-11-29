@@ -23,7 +23,7 @@ import { ROOTS, INJURY, BUFFS, REALMS, BEYOND, realmLabel, stageReq, age, lifesp
 import { SLOTS, STAT_WORD, gearOf, slotOf } from '../core/body.js';
 import { fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
 import { NODES, canSecludeAt, nodeQi, mapOf } from '../world/map.js';
-import { MAPS, CROSSINGS, mapId } from '../world/atlas.js';
+import { MAPS, CROSSINGS, mapId, wayFrom } from '../world/atlas.js';
 import { WORLD_W, WORLD_H, COLS, ROWS, CELL } from '../world/geo.js';
 import { findPath, regionIdAt, world } from '../world/terrain.js';
 import { heights } from '../world/height.js';
@@ -59,7 +59,7 @@ import * as BM from '../core/benming.js';
 const VERSION = '1.3';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
-const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去' };
+const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去', ship: '坐樓船過去' };
 const wayTime = (hours) => (hours < 2 ? '片刻就到' : hours < 24 ? `約 ${hours / 2} 個時辰` : `約 ${Math.round(hours / 24)} 天`);
 const ITEM_KIND = { pill: '丹藥', food: '飲食', herb: '靈草', material: '材料', book: '典籍', weapon: '兵器', gear: '裝備', flyer: '飛行法器', tool: '工具', treasure: '寶物', talisman: '符籙', token: '信物', unknown: '未知' };
 const DOCK = [
@@ -3305,7 +3305,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
 
     const known = Object.keys(NODES).filter((id) => s.nodes[id]?.known && NODES[id].at && id !== s.player.loc && mapOf(id) === w.map && (id !== 'hidden_cave' || s.flags.cave_found) && (id !== 'water_cave' || s.flags.falls_cave_found));
     // the ways over into the other maps you know of (from here)
-    const ways = Object.entries(CROSSINGS).filter(([from, way]) => mapOf(from) === w.map && (s.nodes[from]?.known || s.world.away?.[way.to]));
+    // ((2.0) a way names the landing it sets off from, if not its own key; and some are there only some of the time)
+    const ways = Object.entries(CROSSINGS).filter(([key, way]) => mapOf(wayFrom(key)) === w.map && (s.nodes[wayFrom(key)]?.known || s.world.away?.[way.to]) && (!way.show || way.show(s)));
     put(info, h('p.muted.small', '拖動地圖查看，點一個地方，選「走過去」。路上遇到什麼，就是什麼。'));
     // the map wide on the left; on the right, where you picked and the places you know
     return h('div.sheet.map-sheet', { role: 'dialog', 'aria-label': '地圖' },
@@ -3328,7 +3329,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           ways.length
             ? h('div.map-places.map-ways',
                 h('h3', '往別處去'),
-                ways.map(([from, way]) => h('p.small', `往${MAPS[way.to].title || MAPS[way.to].name}（適合${MAPS[way.to].realm || '任何人'}）：從${NODES[from].name}${WAY_BY[way.by] || '翻過去'}，${wayTime(way.hours)}。`)))
+                ways.map(([key, way]) => h('p.small', `往${MAPS[way.to].title || MAPS[way.to].name}（適合${MAPS[way.to].realm || '任何人'}）：從${NODES[wayFrom(key)].name}${WAY_BY[way.by] || '翻過去'}，${wayTime(way.hours)}。`)))
             : null,
         ),
       ),

@@ -7,8 +7,11 @@
 // were there. Whatever keeps such a thing registers with onMapChange.
 
 import { DONGHUANG_GEO, setGeo } from './geo.js';
+import { seaRoute } from './searoute.js';
 import { DONGHUANG_PLACES, setPlaces } from './places.js';
 import { LANDS } from './maps/index.js';
+
+export { seaRoute };
 
 /**
  * Every map. home: where you are put down if nowhere else will do (and where a 歸元符 takes you, failing a
@@ -22,7 +25,8 @@ export const MAPS = {
 /**
  * The ways from one map to another, by the region you set off from: where
  * they lead (to), where you come out (at, on that map), and how many hours
- * the way takes.
+ * the way takes. (2.0) A way may name the region it sets off from (from), so
+ * one landing has more than one; and may be there only some of the time (show).
  */
 export const CROSSINGS = {
   south_pass: { to: 'nanling', at: [2614, 210], hours: 6 },
@@ -40,7 +44,21 @@ export const CROSSINGS = {
   // (1.2) the 傳送陣 between 臨江城 and 天衍城's 外城: a moment, for 靈石 (and, the capital being shut, papers going in)
   linjiang: { to: 'tianyan', at: [2430, 3150], hours: 1, by: 'array' },
   waicheng: { to: 'zhongzhou', at: [1380, 2630], hours: 1, by: 'array' },
+  // (2.0) out to sea: down the 大江 with the old ferryman, from either bank, to its mouth (築基 and up — his rule:
+  // content/events/ferry.js, zhongzhou.js), and back up it (slower, against the water); or 上官家's 樓船 from 臨江碼頭
+  // to 望潮港 and back, three days each way (content/events/wuhai.js)
+  crane_sea: { from: 'crane_ferry', to: 'wuhai', at: [1100, 2100], hours: 24, by: 'boat' },
+  heguidu_sea: { from: 'heguidu', to: 'wuhai', at: [1100, 2100], hours: 20, by: 'boat' },
+  jiangkou: { to: 'donghuang', at: [4440, 3800], hours: 30, by: 'boat' },
+  jiangkou_zz: { from: 'jiangkou', to: 'zhongzhou', at: [800, 3900], hours: 26, by: 'boat' },
+  linjiang_docks: { to: 'wuhai', at: [3080, 2290], hours: 72, by: 'ship', show: seaRoute },
+  wangchao_port: { to: 'zhongzhou', at: [800, 2900], hours: 72, by: 'ship' },
 };
+
+/** (2.0) The region a way sets off from (its own key, unless it names one). */
+export function wayFrom(key) {
+  return CROSSINGS[key]?.from || key;
+}
 
 let current = 'donghuang';
 const hooks = [];

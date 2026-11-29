@@ -381,13 +381,13 @@ const POIS = [
   // 鹽田
   { id: 'yt_pans', region: 'yantian', x: 2100, y: 1990, name: '鹽田', verb: '查看', text: '一格一格的鹽田裡，海水曬得只剩一層白。曬鹽的人用木耙把鹽堆成一座一座的小山。' },
   // 望潮城
-  { id: 'wc_hall', region: 'wangchao', x: 2700, y: 1480, name: '望潮樓', verb: '拜訪', text: '望潮樓是城裡最高的房子，樓上看得見整片海。樓下的人說，城主每天早上都在樓上看潮。' },
-  { id: 'wc_guild', region: 'wangchao', x: 2900, y: 1466, name: '散修會館', verb: '看榜', text: '會館的牆上貼滿了告示：誰要找人護船，誰要買海獸的內丹，誰家的船在外海沒回來。底下都沒有落款。' },
-  { id: 'wc_inn', region: 'wangchao', x: 2520, y: 1822, name: '客棧', verb: '歇腳', rest: true, text: '客棧的掌櫃頭也不抬：「住店？三塊靈石一晚。名字不用報。」' },
-  { id: 'wc_tavern', region: 'wangchao', x: 2540, y: 1910, name: '酒肆', verb: '打聽', action: 'inquire', glow: (s) => s.tod >= 17 || s.tod < 2 },
-  { id: 'wc_shop', region: 'wangchao', x: 2900, y: 1822, name: '百貨', verb: '查看', text: '百貨的架子上擺著漁網、魚油、避水的符、曬乾的海貨，還有一些你叫不出名字的東西。' },
-  { id: 'wc_smith', region: 'wangchao', x: 3080, y: 1820, name: '兵器鋪', verb: '查看', text: '兵器鋪裡掛的都是短刀和魚叉。鐵匠說，海上打架，長兵器施展不開。' },
-  { id: 'wc_market', region: 'wangchao', x: 2960, y: 1920, name: '海市', verb: '逛逛', crowd: (s) => s.tod >= 6 && s.tod < 14, text: (s) => (s.tod >= 6 && s.tod < 14 ? '一早出海的船回來了，海市上擺滿了剛撈上來的東西，還在攤子上跳。' : '海市散了，地上只剩下一灘一灘的水和幾片魚鱗。') },
+  { id: 'wh_hall', region: 'wangchao', x: 2700, y: 1480, name: '望潮樓', verb: '拜訪', text: '望潮樓是城裡最高的房子，樓上看得見整片海。樓下的人說，城主每天早上都在樓上看潮。' },
+  { id: 'wh_guild', region: 'wangchao', x: 2900, y: 1466, name: '散修會館', verb: '看榜', text: '會館的牆上貼滿了告示：誰要找人護船，誰要買海獸的內丹，誰家的船在外海沒回來。底下都沒有落款。' },
+  { id: 'wh_inn', region: 'wangchao', x: 2520, y: 1822, name: '客棧', verb: '歇腳', rest: true, text: '客棧的掌櫃頭也不抬：「住店？三塊靈石一晚。名字不用報。」' },
+  { id: 'wh_tavern', region: 'wangchao', x: 2540, y: 1910, name: '酒肆', verb: '打聽', action: 'inquire', glow: (s) => s.tod >= 17 || s.tod < 2 },
+  { id: 'wh_shop', region: 'wangchao', x: 2900, y: 1822, name: '百貨', verb: '查看', text: '百貨的架子上擺著漁網、魚油、避水的符、曬乾的海貨，還有一些你叫不出名字的東西。' },
+  { id: 'wh_smith', region: 'wangchao', x: 3080, y: 1820, name: '兵器鋪', verb: '查看', text: '兵器鋪裡掛的都是短刀和魚叉。鐵匠說，海上打架，長兵器施展不開。' },
+  { id: 'wh_market', region: 'wangchao', x: 2960, y: 1920, name: '海市', verb: '逛逛', crowd: (s) => s.tod >= 6 && s.tod < 14, text: (s) => (s.tod >= 6 && s.tod < 14 ? '一早出海的船回來了，海市上擺滿了剛撈上來的東西，還在攤子上跳。' : '海市散了，地上只剩下一灘一灘的水和幾片魚鱗。') },
   // 望潮港
   { id: 'wp_pier', region: 'wangchao_port', x: 3080, y: 2280, name: '樓船', verb: '查看', text: '上官家的樓船泊在最東邊的棧橋旁，船頭雕著一隻鷁鳥。船上的人說，從臨江城順江出海，一趟要三天。' },
   { id: 'wp_dock', region: 'wangchao_port', x: 2510, y: 2160, name: '船塢', verb: '查看', text: '船塢裡架著一條造了一半的船，船肋像一副魚骨頭。幾個木匠在上面敲敲打打。' },
