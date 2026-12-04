@@ -14,6 +14,7 @@ import { fmtDuration, cnNum } from './calendar.js';
 import { checkChance } from './checks.js';
 import { priceShare } from '../world/factions.js';
 import { nightDay, nightDone, nightOf, pastNight, missNight } from '../world/night.js';
+import { pageWake, wakeWords, lineOf } from '../world/page.js';
 
 export const MS_PER_DAY = 3000;
 
@@ -127,6 +128,22 @@ export function startSeclusion(s, days, now, speed = 1) {
   };
 }
 
+/**
+ * What the system wakes you from seclusion for, and when: (1.3) three days before the blood moon; (2.1) three days
+ * before a line on your page comes due (world/page.js: not on the sea, and not if you turned it off).
+ */
+function wakers(s) {
+  const out = [];
+  if (!nightDone(s) && !s.flags.night_warned) {
+    out.push({ at: nightDay(s) - 3, until: nightDay(s), why: 'bloodmoon', say: '叮——天象異常。本系統建議宿主：出關。', mark: () => { s.flags.night_warned = true; } });
+  }
+  const pw = pageWake(s);
+  if (pw) {
+    out.push({ at: pw.at, until: pw.until, why: 'page', say: wakeWords(s, pw.line), mark: () => { lineOf(s, pw.line).woke = true; } });
+  }
+  return out;
+}
+
 /** Progress a seclusion to the current real time. Returns true when it ended. */
 export function tickSeclusion(s, now) {
   const x = s.secl;
@@ -135,16 +152,15 @@ export function tickSeclusion(s, now) {
   while (x.done < target && !s.dead && !x.interrupt) {
     const toBoundary = 30 - (x.done % 30);
     let chunk = Math.min(target - x.done, toBoundary);
-    // (1.3) three days before the blood moon the system wakes you (once: sit on after that, and you sit through it)
-    const warnAt = nightDay(s) - 3;
-    const wake = !nightDone(s) && !s.flags.night_warned && s.day + chunk >= warnAt && s.day <= nightDay(s);
-    if (wake) chunk = Math.max(0, warnAt - s.day);
+    // the system wakes you (once for each: sit on after that, and you sit through it) — the first it has to, in this stretch
+    const wake = wakers(s).filter((w) => s.day + chunk >= w.at && s.day <= w.until).sort((a, b) => a.at - b.at)[0];
+    if (wake) chunk = Math.max(0, wake.at - s.day);
     const report = newReport();
     if (chunk > 0) advance(s, chunk, 'seclusion', report);
     if (wake) {
-      s.flags.night_warned = true;
-      x.interrupt = 'bloodmoon';
-      x.lines.push('叮——天象異常。本系統建議宿主：出關。');
+      wake.mark();
+      x.interrupt = wake.why;
+      x.lines.push(wake.say);
     }
     // sat through it: the night went by without you
     if (!nightOf(s) && !nightDone(s) && pastNight(s)) missNight(s, 'secl');

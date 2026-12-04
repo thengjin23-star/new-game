@@ -50,6 +50,7 @@
  "./src/content/events/market.js",
  "./src/content/events/nanling.js",
  "./src/content/events/opening.js",
+ "./src/content/events/page.js",
  "./src/content/events/pass.js",
  "./src/content/events/realms.js",
  "./src/content/events/ruins.js",

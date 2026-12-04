@@ -24,7 +24,7 @@ import { SLOTS, STAT_WORD, gearOf, slotOf } from '../core/body.js';
 import { fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
 import { NODES, canSecludeAt, nodeQi, mapOf } from '../world/map.js';
 import { MAPS, CROSSINGS, mapId, wayFrom } from '../world/atlas.js';
-import { pageLine } from '../world/page.js';
+import { pageCard, setPageWake } from '../world/page.js';
 import { WORLD_W, WORLD_H, COLS, ROWS, CELL } from '../world/geo.js';
 import { findPath, regionIdAt, world } from '../world/terrain.js';
 import { heights } from '../world/height.js';
@@ -2843,6 +2843,21 @@ export function startApp(root, { speed = 1, view = null } = {}) {
   }
 
   // ── 系統 ──
+  /** (2.1) Your page on the 系統 page: the ink, each line written and how it went, the next; waking you for its day. */
+  function pageCardEl(s) {
+    const c = pageCard(s);
+    if (!c) return null;
+    return h('section.card.page-card',
+      h('h3', '你那一頁'),
+      c.ink !== null ? h('p.muted.small', `墨：${c.ink}`) : null,
+      ...c.lines.map((t) => h('p', t)),
+      h('div.btn-row',
+        h('button.btn.small' + (c.wake ? '.on' : ''), { type: 'button', onclick: () => { setPageWake(s, !c.wake); persist(); renderLayer(); } }, c.wake ? '日子快到時叫醒我：開' : '日子快到時叫醒我：關'),
+      ),
+      h('p.muted.small', '閉關中，那一行的日子前三天，系統會叫醒你。關掉的話，坐過那幾天，那一行就過去了。'),
+    );
+  }
+
   function panelSys() {
     const s = ui.s;
     const sys = s.sys;
@@ -2862,8 +2877,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         h('p', `剩餘 ${sys.subs} / ${sys.subsMax}`),
         sys.rechargeAt !== null ? h('p.muted.small', `下一次凝聚：${fmtDate(sys.rechargeAt)}`) : null,
       ),
-      // (2.0) what has been written of you (world/page.js)
-      pageLine(s) ? h('section.card', h('h3', '你那一頁'), h('p', pageLine(s))) : null,
+      // (2.0) what has been written of you; (2.1) line by line, and whether the system wakes you for them (world/page.js)
+      pageCardEl(s),
       sys.lv >= 2
         ? h('section.card',
             h('h3', '推演'),

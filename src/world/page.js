@@ -2,8 +2,24 @@
 // where you are, and the hand that writes it turned round. Some months after the night (sooner for one the ink
 // got onto: 墨滿 that night, or the finger taken from the peak) it writes the first stroke of a page for you —
 // wherever you are, but not out on the sea, where the ink will not hold (it waits till you are ashore on another
-// map). 2.0 has only that first stroke; 2.1 brings the rest (the lines it writes, and what each would make of you).
+// map).
+//
+// (2.1 命中注定, docs/2.1命中注定做法.md 一) After that first stroke the hand writes your page a line at a time,
+// copying the old 氣運之子's life onto you: a 地品 manual, a match and its breaking, a contest, a secret realm, a
+// rival, signs in the sky when you form your 元嬰. Each line, once written, has its day; on it, the world makes
+// it so, wherever you are on land — and you may go along with it (what it gives is real, and so is its ink), not
+// go along with it (at a cost, no ink), or be out on the sea (the ink will not hold: it passes you by). A line
+// coming due while you sit in seclusion: the system wakes you three days before (you may turn that off); sat
+// through, it passes. The ink adds up: at 3 the 天驕榜 has your name; at 6 the 劫 finds you (2.1 R6); at 9 the
+// ink-black you walks at night (2.3).
+//
+// Kept in s.vars.page: { ink, lines: [{ id, writ, due, how, at, woke }], wake, marks }. Its lines are their own
+// table here, never world/arcs.js BEATS (a save keeps an index into those).
 import { nightDay } from './night.js';
+import { schedule } from '../core/schedule.js';
+import { randInt } from '../core/rng.js';
+import { fmtDate } from '../core/calendar.js';
+import { rumor } from './rumors.js';
 
 /** Is this the sea (the map on it), where the book's ink will not hold? */
 export const atSea = (s) => s.world?.map === 'wuhai';
@@ -19,9 +35,262 @@ export function firstStrokeDue(s) {
   return !!s.flags?.blood_night_done && !s.flags.page_first && s.day >= firstStrokeDay(s) && !atSea(s);
 }
 
+// ── the lines ──
+
+/**
+ * The lines the hand copies onto your page (2.1: six; a later version adds to the end). words: as written;
+ * ink: what going along with it puts on you; where: what the system can say of where it comes ('here': wherever
+ * you are on land); gives: what going along with it gives (as the system reads it at 七級); undated: it has no
+ * day (it comes at the gate of 元嬰).
+ */
+export const STROKES = {
+  manual: { words: '得一部地品功法。', ink: 1, where: 'here', gives: '一部地品功法' },
+  match: { words: '訂下一門親事，三年後被退婚。', ink: 2, where: 'here', gives: '三年之約；名聲與機緣' },
+  contest: { words: '大比，奪魁。', ink: 1, where: 'contest', gives: '法寶與名聲' },
+  secret: { words: '秘境開啟，得一件靈寶。', ink: 1, where: 'here', gives: '一件靈寶' },
+  rival: { words: '宿敵。', ink: 1, where: 'here', gives: '一次比一次強的對手' },
+  ying: { words: '結嬰，天降異象。', ink: 3, where: 'ying', gives: '結嬰時機率大增、心魔變弱', undated: true },
+};
+
+/** The dated lines, in the order the hand writes them. */
+export const ORDER = ['manual', 'match', 'contest', 'secret', 'rival'];
+
+/** The line it writes after the last of them, with nothing under it (it cannot copy past 化神). */
+export const LAST_WORDS = '……飛升。';
+
+/** For one who destroyed the finger, the hand copies with old ink: this line runs dry halfway. */
+export const BROKEN = 'secret';
+export const BROKEN_WORDS = '秘境開啟，得一件——';
+
+/** Days after a line is settled (or after the first stroke) before the hand writes the next, at night, ashore. */
+export const WRITE_AFTER = [30, 60];
+/** Days from a line's writing to its day: the first about a year after the first stroke, then one to two years. */
+export const GAP = { first: [300, 360], next: [330, 690] };
+/** Days a line waits for you ashore after its day; out on the sea all of them, it passes you by. */
+export const WINDOW = 10;
+/** Days before a line's day the system wakes you from seclusion. */
+export const WAKE = 3;
+/** What the ink comes to, and when. */
+export const INK_MARKS = [3, 6, 9];
+
+/** The event that makes a line so on its day (2.1 R2–R3 give each its own; until then, the plain one). */
+export const DUE_EVENT = {};
+export const dueEvent = (id) => DUE_EVENT[id] || 'pg_due';
+
+/** Your page's book-keeping (null before the first stroke). */
+export const pageOf = (s) => s.vars?.page || null;
+
+/** Ink you start with: the night's (墨滿 +2), the finger's (taken: +3). */
+export function startInk(s) {
+  return (s.flags?.night_ink_full ? 2 : 0) + (s.flags?.finger_taken ? 3 : 0);
+}
+
+/** How fast the hand writes you: with the finger in your keeping, faster; with it destroyed, slower (old ink). */
+export function pace(s) {
+  return s.flags?.finger_taken ? 0.7 : s.flags?.finger_destroyed ? 1.5 : 1;
+}
+
+/** Your page's ink. */
+export const inkOf = (s) => pageOf(s)?.ink || 0;
+
+/** A line on your page (the last one written with that id), or null. */
+export const lineOf = (s, id) => pageOf(s)?.lines.find((l) => l.id === id) || null;
+
+/** The dated lines written and not yet settled (one, as a rule; two when one was brought forward), soonest first. */
+export const openLines = (s) => (pageOf(s)?.lines || []).filter((l) => l.due != null && !l.how).sort((a, b) => a.due - b.due);
+
+/** The soonest dated line written and not yet settled, or null. */
+export const openLine = (s) => openLines(s)[0] || null;
+
+/** The next dated line the hand will write (null: none left in this version). */
+export function nextToWrite(s) {
+  const P = pageOf(s);
+  if (!P) return null;
+  return ORDER.find((id) => !P.lines.some((l) => l.id === id)) || null;
+}
+
+/** Start your page's book-keeping once the first stroke is on it (the next line to be written a month or two on). */
+export function openPage(s) {
+  if (!s.flags?.page_first) return null;
+  if (s.vars.page) return s.vars.page;
+  s.vars.page = { ink: startInk(s), lines: [], wake: true, marks: [] };
+  markInk(s);
+  schedule(s, 'pg_write', ...WRITE_AFTER);
+  return s.vars.page;
+}
+
+/** The hand writes the next line now (the pg_write event): its day set, its event waiting for it. Returns the line. */
+export function writeNext(s) {
+  const P = pageOf(s) || openPage(s);
+  const id = nextToWrite(s);
+  if (!P || !id) return null;
+  return writeLine(s, id);
+}
+
+/**
+ * Write a line (in at days from now: its own day; by default a year or two on, as the hand writes you). A line
+ * that runs dry (BROKEN, for one who destroyed the finger) is settled as it is written.
+ */
+export function writeLine(s, id, inDays = null) {
+  const P = pageOf(s) || openPage(s);
+  if (!P || lineOf(s, id)) return lineOf(s, id);
+  if (id === BROKEN && s.flags.finger_destroyed) {
+    const L = { id, writ: s.day, due: null, how: 'broken', at: s.day };
+    P.lines.push(L);
+    writeLater(s);
+    return L;
+  }
+  const first = !P.lines.some((l) => l.due != null || l.how === 'broken');
+  const [a, b] = first ? GAP.first : GAP.next;
+  const days = inDays ?? Math.round(randInt(s, a, b) * pace(s));
+  const L = { id, writ: s.day, due: s.day + days, how: null, at: null };
+  P.lines.push(L);
+  schedule(s, dueEvent(id), days, days, { expire: WINDOW, data: { line: id } });
+  return L;
+}
+
+/** A line's day, brought nearer (a rival who has your manual comes sooner); written now if it was not yet. */
+export function bringForward(s, id, inDays) {
+  const L = lineOf(s, id);
+  if (!L) return writeLine(s, id, inDays);
+  if (L.how || L.due == null || L.due <= s.day + inDays) return L;
+  L.due = s.day + inDays;
+  L.woke = false;
+  s.sched = s.sched.filter((x) => x.data?.line !== id);
+  schedule(s, dueEvent(id), inDays, inDays, { expire: WINDOW, data: { line: id } });
+  return L;
+}
+
+/** Is a line waiting on you now (written, its day come, not yet past its ten days, not settled)? */
+export function lineDue(s, id) {
+  const L = lineOf(s, id);
+  return !!L && !L.how && L.due != null && s.day >= L.due && s.day <= L.due + WINDOW;
+}
+
+/**
+ * Settle a line: 'follow' (went along with it: its ink is on you), 'refuse' (did not), 'sea' (out on the sea
+ * through its days), 'secl' (sat through it in seclusion), 'gone' (it came and went without you). A dated line
+ * settled: the hand writes the next a month or two on.
+ */
+export function settle(s, id, how) {
+  const P = pageOf(s);
+  const L = lineOf(s, id);
+  if (!P || !L || L.how) return false;
+  L.how = how;
+  L.at = s.day;
+  s.sched = s.sched.filter((x) => x.data?.line !== id);
+  if (how === 'follow') addInk(s, STROKES[id]?.ink || 0);
+  if (L.due != null) writeLater(s);
+  return true;
+}
+
+/** The hand writes the next line a month or two on (if there is one left to write, and it is not already coming). */
+function writeLater(s) {
+  if (nextToWrite(s) && !s.sched.some((x) => x.ev === 'pg_write')) schedule(s, 'pg_write', ...WRITE_AFTER);
+}
+
+/** Ink on you (and what comes of it as it passes 3, 6, 9). */
+export function addInk(s, n) {
+  const P = pageOf(s) || openPage(s);
+  if (!P || !(n > 0)) return;
+  P.ink += n;
+  markInk(s);
+}
+
+/** What the ink has come to, marked once each (3: the 天驕榜 has your name). */
+function markInk(s) {
+  const P = pageOf(s);
+  for (const m of INK_MARKS) {
+    if (P.ink < m || P.marks.includes(m)) continue;
+    P.marks.push(m);
+    s.flags[`page_ink${m}`] = true;
+    if (m === 3) rumor(s, '臨江城的天驕榜上，第一百名下面那一格空白，有字了。茶客們湊過去看，誰也沒聽過那個名字。', 'arc');
+  }
+}
+
+/**
+ * Each day (world/arcs.js): the page opened once the first stroke is on it; the undated line about 元嬰 written
+ * once you are 金丹 (never, past it); a dated line whose ten days have gone by without it settled by where you
+ * were (at sea, in seclusion, or elsewhere).
+ */
+export function pageDays(s) {
+  if (!s.flags?.page_first) return;
+  const P = s.vars.page || openPage(s);
+  if (s.player.realm === 3 && !lineOf(s, 'ying')) P.lines.push({ id: 'ying', writ: s.day, due: null, how: null, at: null });
+  for (const L of openLines(s)) if (s.day > L.due + WINDOW) settle(s, L.id, atSea(s) ? 'sea' : s.secl ? 'secl' : 'gone');
+}
+
+/**
+ * The day the system should wake you from seclusion for your page (a line's day three days off, you ashore, the
+ * waking not turned off, not already woken for it), or null.
+ */
+export function pageWake(s) {
+  const P = pageOf(s);
+  if (!P || P.wake === false || atSea(s)) return null;
+  const L = openLines(s).find((l) => !l.woke && s.day <= l.due);
+  return L ? { at: L.due - WAKE, until: L.due, line: L.id } : null;
+}
+
+/** Woken for a line: what the system says (it reads the words from 五級). */
+export function wakeWords(s, id) {
+  return (s.sys?.lv || 0) >= 5
+    ? `叮——命簿上，宿主那一頁的那一行，日子快到了：「${STROKES[id].words}」本系統建議宿主：出關。`
+    : '叮——偵測到命簿異動：與宿主有關。本系統建議宿主：出關。';
+}
+
+// ── what the system can read of it ──
+
+const HOW_WORD = {
+  follow: '——你照著走了。',
+  refuse: '——你沒有照著走。',
+  sea: '——那幾天你在海上，墨沒有寫住。',
+  secl: '——你在閉關，那一行過去了。',
+  gone: '——那幾天你不在，它過去了。',
+  broken: '——寫到這裡，墨乾了。',
+};
+
 /** What the system can read of your page (null before there is anything on it). */
 export function pageLine(s) {
   if (!s.flags?.page_first) return null;
   if ((s.sys?.lv || 0) < 5) return '系統看不清。只知道命簿上，有一頁開始有字了：你的那一頁。';
   return `命簿：一個名字的第一筆，寫到一半，墨就洇開了。${s.flags.sea_sleep ? '——在海上，這一筆淡了一點。' : ''}`;
+}
+
+/**
+ * Your page as the system can show it (the 系統 page): its first stroke, the ink, each line written (and how it
+ * went), and the next — the words from 五級, its day, where, what it gives and what it costs from 七級. Below
+ * 五級, only how many lines there are.
+ */
+export function pageCard(s) {
+  if (!s.flags?.page_first) return null;
+  const P = pageOf(s);
+  const lv = s.sys?.lv || 0;
+  const lines = [pageLine(s)];
+  const written = P?.lines || [];
+  if (lv < 5) {
+    if (written.length) lines.push(`看得出來的是：它又寫了 ${written.length} 行。寫了什麼，看不清。`);
+    return { lines, ink: null, wake: P ? P.wake !== false : true };
+  }
+  for (const L of written) {
+    const S = STROKES[L.id];
+    const words = L.how === 'broken' ? BROKEN_WORDS : S.words;
+    let tail = HOW_WORD[L.how] || '';
+    if (!L.how && L.due != null) tail = lv >= 7 ? `——${fmtDate(L.due)}前後。${whereWord(L.id)}照著走：${S.gives}，墨 +${S.ink}。` : '——日子還沒到。';
+    if (!L.how && L.due == null) tail = lv >= 7 ? `——不排日子：你結嬰的時候。照著走：${S.gives}，墨 +${S.ink}。` : '——你結嬰的時候。';
+    lines.push(`「${words}」${tail}`);
+  }
+  if (P && !nextToWrite(s) && !openLine(s)) lines.push(`「${LAST_WORDS}」——這一行底下，是空的。`);
+  return { lines, ink: P ? P.ink : 0, wake: P ? P.wake !== false : true };
+}
+
+function whereWord(id) {
+  const w = STROKES[id].where;
+  if (w === 'contest') return '在大比的會場。';
+  return '你在哪裡，它就在哪裡（海上除外）。';
+}
+
+/** Turn the system's waking for your page on or off. */
+export function setPageWake(s, on) {
+  const P = pageOf(s) || openPage(s);
+  if (P) P.wake = !!on;
 }

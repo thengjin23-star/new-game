@@ -8,6 +8,7 @@ import { NODES } from '../world/map.js';
 import { NAMED } from '../world/npcs.js';
 import { DAYS_PER_YEAR } from './calendar.js';
 import { syncFog } from '../world/fog.js';
+import { openPage } from '../world/page.js';
 
 const KEY = 'yijie-sanxiu/save';
 const META_KEY = 'yijie-sanxiu/meta';
@@ -117,6 +118,8 @@ export function migrate(s) {
   if (su?.alive && s.flags.su_left && !su.loc) su.loc = 'linjiang';
   const ye = s.npcs.ye_guhan;
   if (ye?.alive && !ye.loc) ye.loc = 'tianjian';
+  // (2.1) a save with the first stroke already on its page (2.0): the page's book-keeping, the next line on its way
+  if (s.flags.page_first) openPage(s);
   return s;
 }
 

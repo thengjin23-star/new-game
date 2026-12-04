@@ -15,6 +15,7 @@ import { resolveDuel, duelOf } from '../../world/duel.js';
 import { repOf } from '../../world/factions.js';
 import { papers, paperName, passHint } from './tianyan.js';
 import { seaRoute } from '../../world/searoute.js';
+import { inkOf } from '../../world/page.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -71,7 +72,7 @@ const ancestorsChoices = [
 ];
 
 /** The 天驕榜 as it hangs today. */
-function boardText(s) {
+export function boardText(s) {
   const lin = linRank(s);
   const rows = ['第一名：葉孤寒（天劍宗劍子）'];
   if (lin === 3) rows.push('第三名：林塵（上官家客卿）——名字後頭，有人用小字補了一句：東荒來的。');
@@ -80,12 +81,16 @@ function boardText(s) {
   rows.push('第六十七名：謝玄朗（天劍宗外門・謝家）');
   if (lin === 91) rows.push('第九十一名：林塵（上官家客卿）');
   rows.push('第一百名：石敢當（散修）');
-  if (flag(s, 'bang_blank')) rows.push('第一百零一名：　　　　（空白。旁邊蓋著欽天監的大印）');
+  // (2.1) the ink on your page come to 3: the blank under the hundredth has a name in it now
+  if (inkOf(s) >= 3) rows.push(`第一百零一名：${s.player.name}（散修）——墨跡還是濕的。旁邊沒有蓋印，也沒有人記得是誰寫上去的。`);
+  else if (flag(s, 'bang_blank')) rows.push('第一百零一名：　　　　（空白。旁邊蓋著欽天監的大印）');
   return rows.join('\n');
 }
 
-/** Beaten someone on the board: the 星官 looks you up in the book, and you are not in it. */
-function notInBook(s) {
+/** Beaten someone on the board: the 星官 looks you up in the book, and you are not in it — (2.1) till your page has ink enough. */
+export function notInBook(s) {
+  if (inkOf(s) >= 3)
+    return '榜下的星官拿起冊子，問了你的名字。他翻了一頁，又翻了一頁——手停住了。\n\n「……找到了。」他說，聲音很輕，像是怕吵醒了什麼，「墨，還是濕的。」';
   if (boardStar(s) === 'su')
     return '榜下的星官拿起冊子——是蘇清瑤。她問了你的名字，一頁一頁地翻，翻到最後一頁，合上了。\n\n「查無此人。」她說，嘴角動了一下。';
   return variant(s, [

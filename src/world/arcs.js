@@ -8,7 +8,7 @@ import { SECRET_REALMS } from './realms.js';
 import { tideNight, omensOf, OMEN_WHERE } from './happenings.js';
 import { resolveDuel } from './duel.js';
 import { seaRoute } from './searoute.js';
-import { firstStrokeDay } from './page.js';
+import { firstStrokeDay, pageDays } from './page.js';
 import { isScheduled } from '../core/schedule.js';
 
 // The world's own timeline. These beats happen whether or not the player is
@@ -273,6 +273,8 @@ function seaYears(s) {
   if (f.blood_night_done && !f.page_first && !isScheduled(s, 'page_first')) schedule(s, 'page_first', Math.max(0, firstStrokeDay(s) - s.day));
   // and after it, the first night you spend on the sea (2.0's last scene)
   if (f.page_first && !f.sea_sleep && !isScheduled(s, 'sea_sleep')) schedule(s, 'sea_sleep', 0);
+  // (2.1) and line by line after that (world/page.js)
+  pageDays(s);
 }
 
 /**

@@ -9,6 +9,7 @@ import { repOf } from '../../world/factions.js';
 import { moonTonight } from '../../world/weather.js';
 import { RENT, TERMS, rentCost, extendRent, rentUntil } from '../../world/caves.js';
 import { nightDone, nightDate } from '../../world/night.js';
+import { inkOf } from '../../world/page.js';
 
 const TR = ['ty_road'];
 const WC = ['waicheng'];
@@ -78,6 +79,19 @@ export function passHint(s) {
   lines.push('「天劍宗的客卿？那不用牌子，報個名號就行。」');
   if (repOf(s, 'linjiang') >= 25) lines.push('「你在臨江城有些名號了，去城主府問問吧。」');
   return lines.join('\n\n');
+}
+
+/**
+ * The bottom of the capital's 天驕榜: a blank under the hundredth once you have beaten someone on 臨江城's; (2.1)
+ * your name in it once the ink on your page comes to 3 — written by no one if 欽天監 is gone (the finger sealed).
+ */
+export function boardBottom(s) {
+  if (inkOf(s) >= 3) {
+    return flag(s, 'finger_sealed')
+      ? `第一百名的下面那一格，自己浮出來一行字：${s.player.name}。欽天監散了，這張榜已經沒有人抄了。`
+      : `第一百名的下面那一格，有字了：${s.player.name}。墨跡還是濕的，旁邊的大印，紅得像血。`;
+  }
+  return flag(s, 'bang_blank') ? '第一百名的下面，多了一格，空的。格子旁邊蓋著欽天監的大印——比臨江城那一張上的，還要紅。' : '一百個名字，一個也不多，一個也不少。';
 }
 
 export default [
@@ -398,7 +412,7 @@ export default [
       start: {
         text: (s) =>
           `天驕閣的牆上貼著天下的天驕榜，比臨江城的那一張大三倍。第一名，天劍宗，葉孤寒；第二名，大衍三皇子；第三名……\n\n${
-            flag(s, 'bang_blank') ? '第一百名的下面，多了一格，空的。格子旁邊蓋著欽天監的大印——比臨江城那一張上的，還要紅。' : '一百個名字，一個也不多，一個也不少。'
+            boardBottom(s)
           }${
             !flag(s, 'ty_book_seen') && !suComing(s) && !flag(s, 'wei_met')
               ? '\n\n你看榜的時候，一個穿深青色袍子的年輕星官走到了你身邊，拱了拱手：「閣下，監正請你上山一趟。」\n\n他遞過來一塊竹符，上面烙著一個「衍」字：「持此符，禁軍不攔。只今夜。」'
