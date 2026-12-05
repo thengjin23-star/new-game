@@ -12,7 +12,10 @@ import { flyCost } from '../src/world/air.js';
 import * as C from '../src/world/combat.js';
 import { DASH } from '../src/content/moves.js';
 import { NODES } from '../src/world/map.js';
-import { fresh, resolvePending, finish } from './helpers.js';
+import { FOES } from '../src/content/foes.js';
+import { openPage, writeLine } from '../src/world/page.js';
+import { continueEvent } from '../src/core/events.js';
+import { fresh, resolvePending, finish, pickText, goToPoi, waitUntil } from './helpers.js';
 
 /** 金丹 (or more), done with 第一章 and over the river, put in at 江口 by the old ferryman on the sea map. */
 function atSea(seed, realm = 3) {
@@ -329,6 +332,86 @@ test('鮫人衛: for 阿漣\'s friend they stand aside; strike one that did and 
     assert.ok(said(s, /再沒有人讓路了/));
     assert.ok(stepFor(s, 3, () => guardsOf(s).filter((b) => b.aggro).length === 3), 'all of them, now');
     assert.ok(C.inCombat(s));
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+/** 金丹 past the night of the blood moon, gone along with the 大比 line, at 臨江城's 擂台 for the round asked (its fight begun). */
+function onStage(seed, round) {
+  const s = fresh(seed);
+  Object.assign(s.flags, { opening_done: true, blood_night_done: true, finger_done: true, page_first: true, sea_sleep: true, chapter1_done: true, zhongzhou_crossed: true });
+  Object.assign(s.player, { realm: 3, stage: 0, hp: 99999 });
+  s.vars.bloodNight = s.day;
+  s.vars.night = { done: true, day: s.day, fates: {} };
+  s.vars.page_first = s.day;
+  openPage(s);
+  s.sched = s.sched.filter((x) => x.ev !== 'pg_write');
+  waitUntil(s, writeLine(s, 'contest', 3).due);
+  for (let k = 0; k < 30 && s.pending?.id !== 'pg_contest'; k++) {
+    if (s.pending) while (s.pending && s.pending.id !== 'pg_contest') finish(s);
+    else E.rest(s, 1);
+  }
+  pickText(s, '去臨江城');
+  finish(s);
+  s.world.cross = 'crane_ferry';
+  E.step(s, 0.05, null);
+  finish(s);
+  s.vars.contest.round = round;
+  s.tod = 14;
+  goToPoi(s, 'lj_board');
+  finish(s);
+  for (let k = 0; k < 6 && s.pending?.id !== 'lj_board'; k++) {
+    finish(s);
+    E.interact(s, { kind: 'poi', id: 'lj_board' });
+  }
+  pickText(s, '上擂台');
+  continueEvent(s);
+  s.player.hp = undefined;
+  C.hero(s);
+  pickText(s, `大比・第${['一', '二', '三'][round]}輪`);
+  assert.ok(s.rtFight, 'fought out on the stage');
+  E.step(s, DT, null);
+  return s;
+}
+
+/** Stand there and do nothing until the story has something to say (or the time is up): the one you faced. */
+function standThere(s, secs = 90) {
+  const foe = C.beastsInWorld(s, 3000).find((b) => b.story);
+  for (let t = 0; t < secs && !s.pending; t += DT) E.step(s, DT, null);
+  return foe;
+}
+
+test('大比: the 命簿\'s line — they slip at just the wrong moment, weaker each time, till they put the blade down: even one who only stands there wins; the stage at sea reads no book', () => {
+  assert.ok(FOES.dabi.rt.slip, 'the 大比\'s');
+  assert.equal(FOES.swordsman.rt.slip, undefined, '散修會館\'s (and the 天驕榜\'s own bouts): as they truly go');
+  try {
+    const s = onStage(3371, 2);
+    const foe = C.beastsInWorld(s, 3000).find((b) => b.story);
+    const dmg0 = foe.dmg;
+    let pulled = false;
+    for (let t = 0; t < 90 && !s.pending; t += DT) {
+      E.step(s, DT, null);
+      pulled ||= C.combatOf(s).fx.some((f) => f.kind === 'inkpull');
+    }
+    assert.match(s.pending?.result?.text || '', /執事把魁首的彩頭捧了上來/, 'won the last round, standing there');
+    assert.equal(foe.slips, FOES.dabi.rt.slip.out);
+    assert.equal(foe.state, 'yield');
+    assert.ok(Math.abs(foe.dmg - dmg0 * FOES.dabi.rt.slip.fade ** foe.slips) < 1e-9, 'weaker each time it slipped');
+    assert.ok(pulled, 'a thread of ink to its wrist');
+    const feed = E.takeFeed(s).map((f) => f.text).join('\n');
+    assert.match(feed, /把兵器放下了：「……這一場，不是我的。」/);
+    assert.ok(pools(s).hp > pools(s).cap * 0.5, 'hardly touched');
+    // without the book's hand, the same one standing there loses
+    const slip = FOES.dabi.rt.slip;
+    delete FOES.dabi.rt.slip;
+    try {
+      const u = onStage(3371, 2);
+      standThere(u);
+      assert.match(u.pending?.result?.text || '', /你輸了/);
+    } finally {
+      FOES.dabi.rt.slip = slip;
+    }
   } finally {
     useMap('donghuang');
   }

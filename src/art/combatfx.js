@@ -1967,6 +1967,35 @@ function drawFx(ctx, proj, px, f, now) {
       }
       break;
     }
+    case 'inkpull': {
+      // (2.1) the 命簿's hand: a thread of black ink down out of the sky to the wrist of one it has written to lose to
+      // you, pulling (world/combat.js slipped) — a pale edge to it, so it reads on dark ground as on light — and gone
+      const [hx, hy] = proj(f.x, f.y, 24);
+      const [tx, ty] = proj(f.x + 14, f.y, 330);
+      const reach = Math.min(1, p * 4);
+      const fade = p < 0.35 ? 1 : 1 - (p - 0.35) / 0.65;
+      const ex = tx + (hx - tx) * reach;
+      const ey = ty + (hy - ty) * reach;
+      const sway = Math.sin(f.t0 * 7 + p * 9) * 10 * px * k;
+      ctx.lineCap = 'round';
+      for (const [wd, col] of [[6, `rgba(240,232,214,${0.22 * fade})`], [2, `rgba(22,19,17,${0.9 * fade})`]]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = wd * px * Math.max(1, k);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.quadraticCurveTo((tx + ex) / 2 + sway, (ty + ey) / 2, ex, ey);
+        ctx.stroke();
+      }
+      if (reach >= 1) {
+        // where it holds: a blot of ink at the wrist, spreading as it fades
+        const q = (p - 0.25) / 0.75;
+        ctx.fillStyle = `rgba(22,19,17,${0.6 * (1 - q)})`;
+        ctx.beginPath();
+        ctx.arc(hx, hy, (3 + q * 8) * px * Math.max(1, k), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
     case 'starfall': {
       // (1.3) 星落: a star out of the night sky, white-gold, and a burst of light where it meets the stone
       const [gx, gy] = proj(f.x, f.y, 0);

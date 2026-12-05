@@ -896,12 +896,17 @@ export const FOES = {
     },
   },
   // (2.1) 臨江城's 大比 (the 命簿's line): those you meet on its stage — the book having its way, they slip at just the
-  // wrong moment (the story sets their 戰力 low)
+  // wrong moment (the story sets their 戰力 low). slip (world/combat.js slipped): a blow about to land slips three
+  // times in ten at first, a tenth more often with each blow tried, and all but always (+0.6, to 0.95) once you are
+  // under 40% of your blood; each time it staggers (1.3 s open to you) and is weaker after (its bite ×0.85, its pace
+  // ×0.95); the fifth time, it puts its blade down (by simulation: one who only stands there wins in half a minute,
+  // where without the book's hand they would lose in twenty seconds)
   dabi: {
     name: '大比的對手', hp: 1, atk: 1.05,
     rt: {
       tier: 3, person: true, look: 'disciple', weapon: 'qinggang_sword', speed: 180, walk: 40, sight: 260, lose: 400, loseT: 1.5, leash: 700,
       body: 10, tall: 37, notice: 0.4, moves: ['slash', 'qi', 'rush'], keep: [110, 210], dodge: 0.3,
+      slip: { base: 0.3, grow: 0.1, low: 0.4, save: 0.6, max: 0.95, stagger: 1.3, fade: 0.85, slow: 0.95, out: 5 },
     },
   },
   // (2.1) 宿敵: the 天驕 the 命簿 wrote for you (world/rival.js) — a little stronger than you by the system's count

@@ -917,12 +917,12 @@ function fell(s, C, b, io) {
   morale(s, C, b, io);
 }
 
-/** It throws down its blade and begs: beaten, though it lives. */
-function giveUp(s, C, b, io) {
+/** It throws down its blade and begs: beaten, though it lives (line: what it says, if not the usual). */
+function giveUp(s, C, b, io, line = null) {
   Object.assign(b, { state: 'yield', st: 0, aggro: false, moving: false, move: null, burn: null, token: false });
   C.beaten += 1;
   untarget(C, b);
-  io.feed('good', b.def.spar ? `${b.name}收了手：「好，到此為止。」` : `${b.name}扔下了刀，跪地求饒！`);
+  io.feed('good', line || (b.def.spar ? `${b.name}收了手：「好，到此為止。」` : `${b.name}扔下了刀，跪地求饒！`));
   if (!b.def.spar) {
     const report = newReport();
     tally(s, b, report);
@@ -1060,6 +1060,7 @@ function engage(s, C, b, io, line = null) {
   const start = !C.on;
   if (start) {
     C.on = true;
+    C.slipSeen = false;
     C.beaten = 0;
     C.quiet = 0;
     C.outcome = null;
@@ -1535,6 +1536,8 @@ function think(s, C, b, dt, io) {
     case 'windup': {
       if (b.st < b.wind) break;
       const M = BEAST_MOVES[b.move];
+      // (2.1) one the 命簿 has written to lose to you: the blow slips, just as it would have landed
+      if (R.slip && slipped(s, C, b, M, io)) break;
       if (M.shape === 'fan') {
         // the blow lands: a short lunge into it, and whoever is in the fan is caught
         beastStep(s, b, b.aim[0], b.aim[1], M.lunge || 0);
@@ -2153,6 +2156,50 @@ function spent(b, M) {
   b.st = 0;
   b.rec = M.recover;
   b.last = b.move;
+}
+
+/** (2.1) What it says when one the 命簿 has written to lose to you slips (by the shape of the blow; at the last, saving you). */
+const SLIP_LINES = {
+  fan: ['{name}的劍明明到了，忽然一滑——他自己都愣住了。', '{name}的手腕一僵，劍偏了三寸，從你身邊擦了過去。'],
+  leap: ['{name}衝到半途，腳下一絆，差一點摔在台上。', '{name}撲到一半，膝蓋一軟，自己停住了。'],
+  shot: ['{name}的劍氣出手就散了，像一陣風。', '{name}一掌拍過來，掌風到了半途，散了。'],
+  save: ['{name}的劍停在你喉前三寸，再也遞不進去——像是有誰拉住了他的手腕。', '{name}這一下本該要了你的命。他的手卻自己鬆開了，兵器噹的一聲落在台上。'],
+};
+
+/**
+ * (2.1) One the 命簿 has written to lose to you (the 大比's, content/foes.js dabi; rt.slip): a blow it was about to
+ * land slips — more often with every blow it tries, all but always when you are near beaten — and it staggers, open
+ * to you, and is a little weaker after, each time (越打越弱); at the last (P.out times) it puts its blade down. Even
+ * one who only stands there wins (上場就贏: the book's promise). Was it so?
+ */
+function slipped(s, C, b, M, io) {
+  const P = b.R.slip;
+  const me = hero(s, C);
+  b.tries = (b.tries || 0) + 1;
+  const low = me.hp < me.maxHp * P.low;
+  const chance = Math.min(P.max, P.base + P.grow * (b.tries - 1) + (low ? P.save : 0));
+  if (b.rng() >= chance) return false;
+  spent(b, M);
+  b.rec = Math.max(b.rec, P.stagger);
+  b.combo = 0;
+  b.slips = (b.slips || 0) + 1;
+  b.dmg *= P.fade;
+  b.speed *= P.slow;
+  C.fx.push({ kind: 'inkpull', x: b.x, y: b.y, t0: C.t, dur: 1.1 });
+  C.fx.push({ kind: 'land', x: b.x, y: b.y, t0: C.t, dur: 0.45 });
+  // the first time in the fight, the system has seen it (from its fifth level: it reads the book)
+  if (!C.slipSeen && (s.sys?.lv || 0) >= 5) {
+    C.slipSeen = true;
+    io.feed('sys', '叮——偵測到命簿干涉：此戰，與命簿相符。');
+  }
+  if (b.slips >= P.out) {
+    giveUp(s, C, b, io, `${b.name}看著自己的手，看了很久，把兵器放下了：「……這一場，不是我的。」`);
+    killed(s, C, b, true);
+    return true;
+  }
+  const lines = SLIP_LINES[low ? 'save' : M.shape === 'leap' ? 'leap' : M.shape === 'fan' ? 'fan' : 'shot'];
+  io.feed(low ? 'good' : 'ambient', lines[b.slips % lines.length].replace('{name}', b.name));
+  return true;
 }
 
 /**
