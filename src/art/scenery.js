@@ -1791,9 +1791,75 @@ function swordSpirit(ctx, t) {
   }
 }
 
-export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false } = {}) {
+/**
+ * (2.1) 外海's shark: at the face of the water — a grey shape under it, the fin up out of it, cutting a wake as it goes
+ * (rush: the fin high and the water thrown up white in front of it, as it comes at you).
+ */
+function shark(ctx, t, moving, rush = false) {
+  const bob = Math.sin(t * 2.1) * 0.8;
+  // under the water: the long grey shadow of it, and the tail going side to side
+  ctx.fillStyle = 'rgba(38,50,62,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(-2, 3, 25, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const sw = Math.sin(t * (moving ? 9 : 3.5)) * 3;
+  ctx.beginPath();
+  ctx.moveTo(-24, 3);
+  ctx.lineTo(-35, -2 + sw);
+  ctx.lineTo(-31, 3);
+  ctx.lineTo(-35, 8 + sw);
+  ctx.closePath();
+  ctx.fill();
+  // the wake behind it, and the water broken in front of it
+  if (moving || rush) {
+    ctx.strokeStyle = 'rgba(250,250,246,0.62)';
+    ctx.lineWidth = 1.2;
+    const k = (t * 3) % 1;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(-6, 2 + side * 1.5);
+      ctx.quadraticCurveTo(-18, 2 + side * (4 + k * 2), -30 - k * 6, 2 + side * (7 + k * 3));
+      ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(250,250,246,${rush ? 0.8 : 0.45})`;
+    for (let i = 0; i < (rush ? 5 : 3); i++) {
+      const a = -1.2 + i * 0.6 + Math.sin(t * 7 + i) * 0.2;
+      ctx.beginPath();
+      ctx.arc(8 + Math.cos(a) * 4, 1 + Math.sin(a) * 3 - (rush ? 3 : 0), rush ? 1.8 : 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // the fin, up out of the water
+  const up = (rush ? 1.35 : 1) * 15;
+  ctx.fillStyle = 'rgba(64,72,82,1)';
+  ctx.strokeStyle = 'rgba(28,30,34,0.9)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-8, 1 + bob);
+  ctx.quadraticCurveTo(-5, -up * 0.5 + bob, -4, -up + bob);
+  ctx.quadraticCurveTo(1, -up * 0.42 + bob, 7, 1 + bob);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // light along its front edge, and the water lapping at its foot
+  ctx.strokeStyle = 'rgba(160,172,182,0.7)';
+  ctx.beginPath();
+  ctx.moveTo(-7, 0 + bob);
+  ctx.quadraticCurveTo(-4.5, -up * 0.5 + bob, -4, -up + 1 + bob);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(250,250,246,0.7)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.ellipse(0, 1.5 + bob, 10, 2.2, 0, 0, Math.PI);
+  ctx.stroke();
+}
+
+/** (2.1) Those of the sea's own, drawn at the water (no shadow on the ground under them). */
+export const SEA_BEASTS = new Set(['shark']);
+
+export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush = false } = {}) {
   ctx.save();
-  groundShadow(ctx, 0, 0, { demon_wolf: 15, wolf_king: 22, python: 24, bear: 22, skeleton: 12, fire_tiger: 25, shanxiao: 12, mumei: 12, xuan_turtle: 27, spider: 14, toad: 16, toad_king: 25, swarm: 12, gu_mother: 30, scorpion: 15, sand_wolf: 16, mummy: 8, kuchan: 13, sand_jiao: 30, stone_puppet: 11, stone_general: 19, ice_wolf: 16, bailang_king: 25, snow_leopard: 16, ice_silkworm: 13, silk_queen: 26, snow_ape: 15, ape_king: 21, snow_wraith: 8, ice_qilin: 24, reed_python: 20, wood_spirit: 16, cangwu_ape: 14, star_beast: 25, yunmeng_jiao: 35, vein_crawler: 16, jianling: 12, xiezhi: 30, sea_snake: 18, reef_crab: 18, drowned: 8, ghost_captain: 18, shen: 36, shen_ghost: 34 }[kind] || 14, 3);
+  if (!SEA_BEASTS.has(kind)) groundShadow(ctx, 0, 0, { demon_wolf: 15, wolf_king: 22, python: 24, bear: 22, skeleton: 12, fire_tiger: 25, shanxiao: 12, mumei: 12, xuan_turtle: 27, spider: 14, toad: 16, toad_king: 25, swarm: 12, gu_mother: 30, scorpion: 15, sand_wolf: 16, mummy: 8, kuchan: 13, sand_jiao: 30, stone_puppet: 11, stone_general: 19, ice_wolf: 16, bailang_king: 25, snow_leopard: 16, ice_silkworm: 13, silk_queen: 26, snow_ape: 15, ape_king: 21, snow_wraith: 8, ice_qilin: 24, reed_python: 20, wood_spirit: 16, cangwu_ape: 14, star_beast: 25, yunmeng_jiao: 35, vein_crawler: 16, jianling: 12, xiezhi: 30, sea_snake: 18, reef_crab: 18, drowned: 8, ghost_captain: 18, shen: 36, shen_ghost: 34 }[kind] || 14, 3);
   ctx.scale(face, 1);
   switch (kind) {
     case 'demon_wolf':
@@ -1944,6 +2010,10 @@ export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false } = {}
       ctx.scale(1.4, 1.4);
       tinted(ctx, PEARL_HIDE, () => sandJiao(ctx, t, moving));
       break;
+    // (2.1) 外海
+    case 'shark':
+      shark(ctx, t, moving, rush);
+      break;
     // 1.1: the sword pool's 劍靈
     case 'jianling':
       swordSpirit(ctx, t);
@@ -1992,7 +2062,7 @@ export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false } = {}
   ctx.restore();
 }
 
-export const BIG_BEASTS = new Set(['demon_wolf', 'wolf_king', 'python', 'bear', 'skeleton', 'fire_tiger', 'shanxiao', 'mumei', 'xuan_turtle', 'spider', 'toad', 'toad_king', 'swarm', 'gu_mother', 'scorpion', 'sand_wolf', 'mummy', 'kuchan', 'sand_jiao', 'stone_puppet', 'stone_general', 'ice_wolf', 'bailang_king', 'snow_leopard', 'ice_silkworm', 'silk_queen', 'snow_ape', 'ape_king', 'snow_wraith', 'ice_qilin', 'reed_python', 'wood_spirit', 'cangwu_ape', 'star_beast', 'yunmeng_jiao', 'vein_crawler', 'jianling', 'bixi', 'shiyong', 'jy_leopard', 'baize', 'xiezhi', 'sea_snake', 'reef_crab', 'drowned', 'ghost_captain', 'shen', 'shen_ghost']);
+export const BIG_BEASTS = new Set(['demon_wolf', 'wolf_king', 'python', 'bear', 'skeleton', 'fire_tiger', 'shanxiao', 'mumei', 'xuan_turtle', 'spider', 'toad', 'toad_king', 'swarm', 'gu_mother', 'scorpion', 'sand_wolf', 'mummy', 'kuchan', 'sand_jiao', 'stone_puppet', 'stone_general', 'ice_wolf', 'bailang_king', 'snow_leopard', 'ice_silkworm', 'silk_queen', 'snow_ape', 'ape_king', 'snow_wraith', 'ice_qilin', 'reed_python', 'wood_spirit', 'cangwu_ape', 'star_beast', 'yunmeng_jiao', 'vein_crawler', 'jianling', 'bixi', 'shiyong', 'jy_leopard', 'baize', 'xiezhi', 'sea_snake', 'reef_crab', 'drowned', 'ghost_captain', 'shen', 'shen_ghost', 'shark']);
 
 /** Props that flicker or sway (repainted as they go); the rest are still. */
 export const LIVE_PROPS = new Set(['campfire', 'ginseng', 'wisp']);

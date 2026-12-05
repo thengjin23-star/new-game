@@ -577,7 +577,7 @@ test('the goals point out to sea once the second chapter is done, and about the 
 // ── (2.0) the sea's foes, its shops, the 蜃 ──
 
 test('the beasts of the sea: an element or a person, a page in the 圖鑑, moves that exist, a drawing; each roams open ground out of the towns', () => {
-  const NEW = ['sea_snake', 'reef_crab', 'drowned', 'sea_pirate', 'ghost_captain', 'shen'];
+  const NEW = ['sea_snake', 'reef_crab', 'drowned', 'sea_pirate', 'ghost_captain', 'shen', 'shark'];
   for (const kind of NEW) {
     const F = FOES[kind];
     assert.ok(F?.rt, kind);
@@ -591,7 +591,9 @@ test('the beasts of the sea: an element or a person, a page in the 圖鑑, moves
   try {
     useMap('wuhai');
     for (const def of BEASTS) {
-      assert.ok(isReachable(def.x, def.y) && !collides(null, def.x, def.y, 12), `${def.id} stands on open ground`);
+      // ((2.1) a shark, out in the open sea)
+      if (FOES[def.kind].rt.sea) assert.ok(isSea(def.x, def.y), `${def.id} out in the sea`);
+      else assert.ok(isReachable(def.x, def.y) && !collides(null, def.x, def.y, 12), `${def.id} stands on open ground`);
       assert.ok(!['wangchao', 'wangchao_port', 'baisha', 'yantian'].includes(regionIdAt(def.x, def.y)), `${def.id} keeps out of the town`);
     }
   } finally {

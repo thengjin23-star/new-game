@@ -1,0 +1,261 @@
+// (2.1) 新的對手 (docs/2.1命中注定做法.md 六、十·9): the gulls that come after you over the sea; the sharks in
+// it; 鮫人礁's night guards; the 大比 that goes as the 命簿 says; and 夔 up out of the gale.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../src/world/explore.js';
+import * as AR from '../src/world/arts.js';
+import { useMap } from '../src/world/atlas.js';
+import { isSea } from '../src/world/terrain.js';
+import { heightAt } from '../src/world/height.js';
+import { pools } from '../src/core/body.js';
+import { flyCost } from '../src/world/air.js';
+import * as C from '../src/world/combat.js';
+import { DASH } from '../src/content/moves.js';
+import { NODES } from '../src/world/map.js';
+import { fresh, resolvePending, finish } from './helpers.js';
+
+/** 金丹 (or more), done with 第一章 and over the river, put in at 江口 by the old ferryman on the sea map. */
+function atSea(seed, realm = 3) {
+  const s = fresh(seed);
+  s.flags.opening_done = true;
+  Object.assign(s.flags, { chapter1_done: true, zhongzhou_crossed: true });
+  Object.assign(s.player, { realm, stage: 0, hp: 9999 });
+  s.world.cross = 'crane_sea';
+  E.step(s, 0.05, null);
+  finish(s);
+  assert.equal(s.world.map, 'wuhai');
+  return s;
+}
+
+function stepUntil(s, input, ok, max = 4000, dt = 0.1) {
+  for (let n = 0; n < max; n++) {
+    if (ok()) return n;
+    E.step(s, dt, input);
+    resolvePending(s);
+  }
+  return -1;
+}
+
+const said = (s, re) => E.takeFeed(s).some((f) => re.test(f.text));
+
+test('海鳥: by day out on the open sea a flock comes after you and pecks at your 靈力, then has had enough; no fight', () => {
+  const s = atSea(7101, 4);
+  try {
+    s.tod = 14;
+    s.vars.sky = 'clear';
+    s.flags.talang_learned = true;
+    E.placeAt(s, 3000, 4200);
+    s.world.swim = { t: 0 };
+    s.player.mp = undefined;
+    assert.ok(AR.castArt(s, 'talang'));
+    E.takeFeed(s);
+    const n = stepUntil(s, null, () => !!s.world.fly?.birds, (E.BIRDS.every[1] + 1) * 10);
+    assert.ok(n > E.BIRDS.every[0] * 10 - 2, `not at once, and not never (${n})`);
+    assert.ok(said(s, /海鳥從浪頭上追了上來/));
+    assert.equal(s.vars.pecked, 1);
+    assert.ok(E.liftOf(s).birds < 0.5, 'the painters: only just coming in');
+    stepUntil(s, null, () => false, 15);
+    assert.equal(E.liftOf(s).birds, 1, 'all about you');
+    // what they cost you: more than standing on the waves does, but only a little
+    const before = pools(s).mp;
+    const left = s.world.fly.birds.left;
+    assert.ok(stepUntil(s, null, () => !s.world.fly?.birds, 120) > 0, 'they go');
+    const lost = before - pools(s).mp;
+    const base = flyCost(s, 'talang') * left;
+    assert.ok(lost > base + 3 * E.BIRDS.min, `pecked: ${lost.toFixed(1)} against ${base.toFixed(1)} for the waves`);
+    assert.ok(lost < base + pools(s).maxMp * 0.12, 'a little');
+    assert.ok(said(s, /啄夠了/));
+    assert.ok(s.world.fly && E.liftOf(s).birds === 0);
+    // a while yet before the next
+    assert.ok(stepUntil(s, null, () => !!s.world.fly?.birds, E.BIRDS.every[0] * 10 - 5) < 0);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('海鳥: none by night, none over the land; down on the shore they scatter', () => {
+  const s = atSea(7102, 4);
+  try {
+    s.vars.sky = 'clear';
+    s.flags.talang_learned = true;
+    // night out on the waves
+    s.tod = 21;
+    E.placeAt(s, 3000, 4200);
+    s.world.swim = { t: 0 };
+    s.player.mp = undefined;
+    assert.ok(AR.castArt(s, 'talang'));
+    assert.ok(stepUntil(s, null, () => !!s.world.fly?.birds, (E.BIRDS.every[1] + 5) * 10) < 0, 'none by night');
+    assert.ok(s.world.fly && isSea(s.world.x, s.world.y), 'still out on the waves');
+    // by day, a sword over the land
+    s.tod = 14;
+    s.world.fly = null;
+    E.placeAt(s, 2800, 1700);
+    resolvePending(s);
+    s.player.mp = undefined;
+    s.world.fly = { by: 'sword', z: heightAt(2800, 1700) + 80, state: 'air' };
+    assert.ok(!isSea(s.world.x, s.world.y));
+    assert.ok(stepUntil(s, null, () => !!s.world.fly?.birds, (E.BIRDS.every[1] + 5) * 10) < 0, 'none over the land');
+    assert.ok(s.world.fly?.by === 'sword', 'still up');
+    // by day on the waves off the harbour beach: they come; a step ashore and they are gone
+    s.world.fly = null;
+    E.placeAt(s, 2420, 2470);
+    s.world.swim = { t: 0 };
+    s.player.mp = undefined;
+    assert.ok(AR.castArt(s, 'talang'));
+    assert.ok(stepUntil(s, null, () => !!s.world.fly?.birds, (E.BIRDS.every[1] + 1) * 10) >= 0, 'they come by the harbour too');
+    E.takeFeed(s);
+    assert.ok(stepUntil(s, { x: 0, y: -1 }, () => !s.world.fly, 200) > 0, 'stepped ashore');
+    assert.ok(!E.liftOf(s).birds);
+    // and a flock that sees the sun go down goes with it
+    E.placeAt(s, 3000, 4200);
+    s.world.swim = { t: 0 };
+    s.player.mp = undefined;
+    assert.ok(AR.castArt(s, 'talang'));
+    assert.ok(stepUntil(s, null, () => !!s.world.fly?.birds, (E.BIRDS.every[1] + 1) * 10) >= 0);
+    E.takeFeed(s);
+    s.tod = 19.5;
+    stepUntil(s, null, () => false, 2);
+    assert.ok(!s.world.fly.birds);
+    assert.ok(said(s, /海鳥叫了幾聲，散了/));
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+const DT = 1 / 30;
+
+/** The sharks of a group, by its id (wherever they are now). */
+function sharksOf(s, id) {
+  return C.beastsInWorld(s, 9000).filter((b) => b.def.id === id);
+}
+
+test('鯊群: out on the open sea, only in it — they never see one on a sword over them, come for one swimming, and never leave the water', () => {
+  const s = atSea(7201, 3);
+  try {
+    s.tod = 14;
+    s.vars.sky = 'clear';
+    const def = sharksOf(s, 'sharks_c')[0].def;
+    // on a sword over them: nothing
+    E.placeAt(s, def.x + 150, def.y);
+    s.player.mp = undefined;
+    s.world.fly = { by: 'sword', z: heightAt(def.x, def.y) + 120, state: 'air' };
+    for (let k = 0; k < 5 / DT; k++) E.step(s, DT, null);
+    assert.ok(!C.inCombat(s), 'not a look at one up in the air');
+    // in the water among them: they come
+    s.world.fly = null;
+    E.placeAt(s, def.x + 230, def.y);
+    s.world.swim = { t: 0 };
+    s.player.hp = undefined;
+    E.takeFeed(s);
+    let came = -1;
+    let dry = 0;
+    for (let k = 0; k < 12 / DT; k++) {
+      E.step(s, DT, null);
+      resolvePending(s);
+      if (came < 0 && C.inCombat(s)) came = k * DT;
+      for (const b of sharksOf(s, 'sharks_c')) if (!isSea(b.x, b.y)) dry++;
+      if (!E.swimming(s)) break;
+    }
+    assert.ok(came >= 0 && came < 3, `they came (${came})`);
+    assert.equal(dry, 0, 'never out of the water');
+    assert.ok(said(s, /鯊魚/));
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('鯊群: swim ashore and they can do nothing — they turn back to the open sea', () => {
+  const s = atSea(7202, 3);
+  try {
+    s.tod = 14;
+    s.vars.sky = 'clear';
+    // (one of them brought in close to the shore by 鹽田, the better to see it)
+    const [b] = sharksOf(s, 'sharks_c');
+    Object.assign(b, { x: 1980, y: 2620, home: [1980, 2620], tx: 1980, ty: 2620 });
+    E.placeAt(s, 1980, 2420);
+    s.world.swim = { t: 0 };
+    s.player.hp = undefined;
+    let came = false;
+    for (let k = 0; k < 4 / DT && !came; k++) {
+      E.step(s, DT, null);
+      resolvePending(s);
+      came = C.inCombat(s);
+    }
+    assert.ok(came, 'it comes for you');
+    // up the beach
+    let out = false;
+    for (let k = 0; k < 6 / DT && !out; k++) {
+      E.step(s, DT, { x: 0, y: -1 });
+      resolvePending(s);
+      out = !E.swimming(s);
+    }
+    assert.ok(out, 'ashore');
+    for (let k = 0; k < 5 / DT; k++) {
+      E.step(s, DT, null);
+      resolvePending(s);
+    }
+    assert.ok(!C.inCombat(s), 'it gave up');
+    assert.ok(isSea(b.x, b.y), 'and it is in the sea still');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('鯊群: in the water a dash is a burst of swimming — not so far, and not up onto the land', () => {
+  const s = atSea(7203, 3);
+  try {
+    s.tod = 14;
+    s.vars.sky = 'clear';
+    // out of the way of every fin
+    E.placeAt(s, 3000, 4200);
+    s.world.swim = { t: 0 };
+    C.hero(s);
+    const x0 = s.world.x;
+    assert.ok(C.dashCmd(s, [1, 0]));
+    for (let k = 0; k < 0.5 / DT; k++) E.step(s, DT, null);
+    const went = s.world.x - x0;
+    assert.ok(went > DASH.dist * C.SWIM_DASH * 0.75 && went < DASH.dist * C.SWIM_DASH * 1.15, `${went.toFixed(0)} of ${DASH.dist}`);
+    assert.ok(E.swimming(s) && isSea(s.world.x, s.world.y));
+    // at the beach by 鹽田: it stops at the water's edge
+    E.placeAt(s, 1980, 2420);
+    s.world.swim = { t: 0 };
+    C.combatOf(s).me.cds.dash = 0;
+    assert.ok(C.dashCmd(s, [0, -1]));
+    for (let k = 0; k < 0.5 / DT; k++) E.step(s, DT, null);
+    assert.ok(isSea(s.world.x, s.world.y), 'still in the water');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('鯊群: gone under in the water (nothing to make the fishermen come sooner) — they pull you out and put you ashore', () => {
+  const s = atSea(7204, 3);
+  try {
+    s.tod = 14;
+    s.vars.sky = 'clear';
+    // a 避水丹 working: the sea takes nothing out of you, and no boat comes for one swimming so well
+    s.player.buffs = { ...(s.player.buffs || {}), bishui: 1 };
+    const def = sharksOf(s, 'sharks_c')[0].def;
+    E.placeAt(s, def.x + 230, def.y);
+    s.world.swim = { t: 0 };
+    C.hero(s);
+    s.player.hp = pools(s).cap * 0.12;
+    let fell = false;
+    for (let k = 0; k < 30 / DT && !fell; k++) {
+      E.step(s, DT, null);
+      fell = s.pending?.title === '倒下' || C.combatOf(s).outcome === 'fell';
+    }
+    assert.ok(fell, 'bitten down');
+    assert.ok(/鯊魚/.test(JSON.stringify(s.pending || '')), 'the sharks\' own words');
+    resolvePending(s);
+    E.step(s, DT, null);
+    resolvePending(s);
+    assert.ok(!E.swimming(s), 'out of the water');
+    const home = Object.keys(NODES).find((id) => NODES[id].at && Math.hypot(NODES[id].at[0] - s.world.x, NODES[id].at[1] - s.world.y) < 60);
+    assert.ok(home, `put ashore at a landing (${Math.round(s.world.x)}, ${Math.round(s.world.y)})`);
+    assert.ok(said(s, /漁船/));
+    assert.ok(!s.dead);
+  } finally {
+    useMap('donghuang');
+  }
+});

@@ -12,7 +12,7 @@
 // word (their event) — and if you choose to fight, or to run, it plays out
 // here, and the story ends the way the fight did (core/events.js).
 
-import { collides, speedAt, terrainAt, regionAt, isReachable, isAiry, findPath, nearestOpen, world, PLAYER_R } from './terrain.js';
+import { collides, speedAt, terrainAt, regionAt, isReachable, isAiry, isSea, findPath, nearestOpen, world, PLAYER_R } from './terrain.js';
 import { T } from './geo.js';
 import { BEASTS } from './places.js';
 import { NODES, nodeQi } from './map.js';
@@ -68,6 +68,8 @@ export function tune(k, v) {
 const AWAKE = 1700;
 /** Ground a beast will not follow you onto. */
 const REFUGE = new Set(['town', 'market', 'sect', 'temple']);
+/** (2.1) In the sea, a dash is a burst of swimming: this share as far (and only through the water). */
+export const SWIM_DASH = 0.6;
 /** The fight's clock: game hours that pass for each second of fighting (walking passes far more). */
 export const FIGHT_HOURS = 1 / 120;
 /** A beast's 境界, as it is named. */
@@ -87,6 +89,8 @@ const DOWN = new Set(['dead', 'gone', 'vanish', 'flee', 'yield', 'leave', 'down'
 const FROSTY = new Set(['frost', 'frostring', 'frostbreath', 'icesilk', 'icespike']);
 
 const FALL_TEXT = {
+  // (2.1) 外海: you go under; the fishermen find you (world/explore.js rescued)
+  shark: '鯊魚咬住你的腿，把你往水底下拖。海水灌進了你的口鼻，四周一下子全黑了——',
   demon_wolf: '妖狼把你撲倒在地。牠的牙擦過你的喉嚨，眼前一黑——\n\n醒來時，天色已經變了。那頭狼不見了，大概是嫌你不好吃。你身上多了好幾道血口。',
   fire_tiger: '赤炎妖虎把你撲倒在地，一股熱浪燎得你睜不開眼——\n\n醒來時，你躺在焦土邊上，衣衫燒得破破爛爛，渾身是傷。那頭大虎早已不見蹤影。',
   toad_king: '毒蟾王的舌頭把你捲倒在泥水裡，一口毒漿噴在你臉上——\n\n醒來時，你趴在沼邊的蘆葦裡，渾身腫得發亮，喉嚨火辣辣的。',
@@ -272,7 +276,7 @@ function spawn(s, def, k = 0) {
     const a = (k / n) * Math.PI * 2 + 0.7;
     const nx = def.x + Math.cos(a) * def.r * 0.3;
     const ny = def.y + Math.sin(a) * def.r * 0.3;
-    if (!collides(s, nx, ny, 12)) [x, y] = [nx, ny];
+    if (!(K.rt?.sea ? seaHit : collides)(s, nx, ny, 12)) [x, y] = [nx, ny];
   }
   const R = { ...K.rt, ...(def.rt || null) };
   const who = def.who?.[k] || null;
@@ -462,6 +466,8 @@ function cover(s) {
 function sightOf(s, b) {
   // up in the air, nothing on the ground can get at you
   if (s.world?.fly) return 0;
+  // (2.1) one of the sea's own (a shark): only one in the water with it
+  if (b.R.sea && !s.world?.swim) return 0;
   const R = b.R;
   const night = s.tod >= 19.5 || s.tod < 5;
   const noon = s.tod >= 10.5 && s.tod < 14.5;
@@ -479,27 +485,41 @@ function refuge(s, x, y) {
   return REFUGE.has(NODES[regionAt(s, x, y)]?.kind);
 }
 
-/** Where you are now, can it get at you? Not in a town, not up in the air. */
-function outOfReach(s) {
-  return !!s.world.fly || refuge(s, s.world.x, s.world.y);
+/** Where you are now, can it get at you? Not in a town, not up in the air; (2.1) one of the sea's own, not out of the water. */
+function outOfReach(s, b = null) {
+  return !!s.world.fly || refuge(s, s.world.x, s.world.y) || (!!b?.R.sea && !s.world.swim);
 }
 
-/** Move something (with x, y) along (ux, uy) by len, sliding along whatever it bumps into. Returns how far it went. */
-function slide(s, o, ux, uy, len, r) {
+/** (2.1) What stops one of the sea's own (a shark): anything that is not the sea, about it as far as its body. */
+function seaHit(s, x, y, r) {
+  const k = r * 0.7;
+  return !isSea(x, y) || !isSea(x + k, y) || !isSea(x - k, y) || !isSea(x, y + k) || !isSea(x, y - k);
+}
+
+/** What stops it moving: rock, walls, the water (for one of the sea's own, the land). */
+function hitOf(b) {
+  return b.R.sea ? seaHit : collides;
+}
+
+/**
+ * Move something (with x, y) along (ux, uy) by len, sliding along whatever it bumps into (hit: what stops it, if not
+ * the usual). Returns how far it went.
+ */
+function slide(s, o, ux, uy, len, r, hit = collides) {
   if (!(len > 0)) return 0;
   const n = Math.max(1, Math.ceil(len / 6));
   let moved = 0;
   for (let k = 0; k < n; k++) {
     const sx = (ux * len) / n;
     const sy = (uy * len) / n;
-    if (!collides(s, o.x + sx, o.y + sy, r)) {
+    if (!hit(s, o.x + sx, o.y + sy, r)) {
       o.x += sx;
       o.y += sy;
       moved += Math.hypot(sx, sy);
-    } else if (sx && !collides(s, o.x + sx, o.y, r)) {
+    } else if (sx && !hit(s, o.x + sx, o.y, r)) {
       o.x += sx;
       moved += Math.abs(sx);
-    } else if (sy && !collides(s, o.x, o.y + sy, r)) {
+    } else if (sy && !hit(s, o.x, o.y + sy, r)) {
       o.y += sy;
       moved += Math.abs(sy);
     } else break;
@@ -515,7 +535,7 @@ function paceOf(b) {
 function beastStep(s, b, ux, uy, len) {
   // it will not come into a town after you (people from a story go where they please)
   if (!b.phantom && !b.story && refuge(s, b.x + ux * Math.min(len + 14, 30), b.y + uy * Math.min(len + 14, 30))) return 0;
-  const moved = slide(s, b, ux, uy, len, b.R.body * 0.65);
+  const moved = slide(s, b, ux, uy, len, b.R.body * 0.65, hitOf(b));
   if (Math.abs(ux) > 0.15) b.face = ux < 0 ? -1 : 1;
   return moved;
 }
@@ -546,7 +566,8 @@ function segDist(x0, y0, x1, y1, px, py) {
 
 /** Nothing in the way of a leap (or a run straight at you). */
 function clearPath(s, b, ux, uy, d) {
-  for (let k = 12; k < d; k += 12) if (collides(s, b.x + ux * k, b.y + uy * k, b.R.body * 0.6)) return false;
+  const hit = hitOf(b);
+  for (let k = 12; k < d; k += 12) if (hit(s, b.x + ux * k, b.y + uy * k, b.R.body * 0.6)) return false;
   return true;
 }
 
@@ -993,6 +1014,8 @@ function fallen(s, C, b, io) {
   me.hp = Math.max(1, Math.round(me.cap * 0.5));
   me.mp = Math.round(me.maxMp * 0.5);
   if (C.rt) return endTale(s, C, 'lost');
+  // ((2.1) gone under in the sea: the fishermen pull you out — world/explore.js rescued)
+  if (s.world.swim) s.world.swim.out = true;
   const report = newReport();
   // you lie there a while
   spendHours(s, 3, report);
@@ -1420,7 +1443,7 @@ function think(s, C, b, dt, io) {
   // thrown back by a blow
   if (b.kb) {
     const want = Math.min(b.kb.left, 360 * dt);
-    const went = slide(s, b, b.kb.ux, b.kb.uy, want, b.R.body * 0.65);
+    const went = slide(s, b, b.kb.ux, b.kb.uy, want, b.R.body * 0.65, hitOf(b));
     b.kb.left -= want;
     if (b.kb.left <= 0.5 || went < want * 0.3) b.kb = null;
   }
@@ -1442,14 +1465,14 @@ function think(s, C, b, dt, io) {
         b.calm -= dt;
         break;
       }
-      if (d < sightOf(s, b) && (b.phantom || !outOfReach(s))) spotted(s, C, b, io, d, ux, uy);
+      if (d < sightOf(s, b) && (b.phantom || !outOfReach(s, b))) spotted(s, C, b, io, d, ux, uy);
       break;
     }
     case 'notice': {
       // it has seen you: a long look, then it comes
       look(b, ux, uy);
       b.moving = false;
-      if (d > sightOf(s, b) * 1.5 || (!b.phantom && outOfReach(s))) {
+      if (d > sightOf(s, b) * 1.5 || (!b.phantom && outOfReach(s, b))) {
         b.state = homeState(b);
         b.st = 0;
         break;
@@ -1562,7 +1585,7 @@ function think(s, C, b, dt, io) {
       const want = Math.min(M.speed * dt, b.len - b.went);
       const x0 = b.x;
       const y0 = b.y;
-      const went = slide(s, b, b.aim[0], b.aim[1], want, R.body * 0.65);
+      const went = slide(s, b, b.aim[0], b.aim[1], want, R.body * 0.65, hitOf(b));
       b.went += went;
       b.moving = true;
       strikeLine(s, C, b, M, x0, y0, io);
@@ -1668,7 +1691,7 @@ function think(s, C, b, dt, io) {
       }
       b.moving = beastStep(s, b, hx / hd, hy / hd, Math.min(hd, (R.walk || 40) * 2.2 * dt)) > 0.01;
       // seeing you again on its way home, once its temper has cooled
-      if (b.calm <= 0 && d < sightOf(s, b) * 0.8 && !outOfReach(s)) {
+      if (b.calm <= 0 && d < sightOf(s, b) * 0.8 && !outOfReach(s, b)) {
         b.state = 'notice';
         b.st = 0;
       }
@@ -2115,7 +2138,7 @@ function spent(b, M) {
  */
 function route(s, C, b, d, ux, uy) {
   const w = s.world;
-  if (clearPath(s, b, ux, uy, d)) {
+  if (clearPath(s, b, ux, uy, d) || b.R.sea) {
     b.path = null;
     b.noWay = false;
     return [ux, uy];
@@ -2136,7 +2159,7 @@ function route(s, C, b, d, ux, uy) {
 /** Has it lost you: too far for too long, out of its reach, or too far from home? */
 function lost(s, b, d, dt) {
   const R = b.R;
-  const away = d > R.lose * cover(s) || b.noWay || (!b.phantom && !b.story && outOfReach(s));
+  const away = d > R.lose * cover(s) || b.noWay || (!b.phantom && !b.story && outOfReach(s, b));
   b.lostT = away ? b.lostT + dt : 0;
   const strayed = !b.phantom && Math.hypot(b.x - b.home[0], b.y - b.home[1]) > (R.leash ?? 900);
   return b.lostT > (R.loseT ?? 1.4) || strayed;
@@ -2244,8 +2267,9 @@ function heroTick(s, C, dt, io) {
     const D = me.dash;
     const x0 = w.x;
     const y0 = w.y;
-    const want = Math.min((D.dist / D.time) * dt, D.dist - D.went);
-    const went = slide(s, w, D.ux, D.uy, want, PLAYER_R);
+    // ((2.1) in the sea: a burst of swimming, through the water and only so far)
+    const want = Math.min((D.dist / D.time) * dt * (w.swim ? SWIM_DASH : 1), D.dist - D.went);
+    const went = slide(s, w, D.ux, D.uy, want, PLAYER_R, w.swim ? seaHit : collides);
     D.went += went;
     D.t += dt;
     moved += went;
@@ -2258,7 +2282,7 @@ function heroTick(s, C, dt, io) {
     if (!me.dash && D.k?.blink) C.fx.push({ kind: 'blink', x: w.x, y: w.y, t0: C.t, dur: 0.5 });
   } else if (me.kb) {
     const want = Math.min(me.kb.left, 280 * dt);
-    const went = slide(s, w, me.kb.ux, me.kb.uy, want, PLAYER_R);
+    const went = slide(s, w, me.kb.ux, me.kb.uy, want, PLAYER_R, w.swim ? seaHit : collides);
     me.kb.left -= want;
     moved += went;
     if (me.kb.left <= 0.5 || went < want * 0.3) me.kb = null;

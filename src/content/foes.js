@@ -871,6 +871,18 @@ export const FOES = {
       cry: '{name}從石頭後面跳出來，刀尖朝前：「上了岸的事，上了岸再說——東西留下。」', scared: ['那人看了你一眼，轉身就跑。', '那幾個人看了你一眼，轉身就跑。'], broke: '剩下的海盜四散跑了。',
     },
   },
+  // (2.1) 外海's sharks (docs/2.1命中注定做法.md 十·9): only ever in the sea, and only after one who is in it with them
+  // (sea: world/combat.js) — from the shore or the air you see a fin go round; in the water they circle you, and one at
+  // a time comes in
+  shark: {
+    name: '鯊', el: '水', hp: 1.1, atk: 1.15, loot: [[0.6, 'shachi', 1]],
+    rt: {
+      sea: true, share: 1.2, tier: 3, speed: 190, walk: 55, sight: 280, lose: 480, loseT: 1.6, leash: 760, body: 15, bulk: 0, tall: 20,
+      notice: 0.5, moves: ['sharkbite', 'sharkrush'], night: 1.2, pack: true, tokens: 1, ring: 130,
+      warn: '遠處的水面上，一片三角形的鰭劃開海水，慢慢繞了一圈，又沉了下去。', cry: '水底下一個灰影子直撞過來——鯊魚！',
+      scared: ['那條鯊魚一擺尾巴，沉下去不見了。', '鯊群一擺尾巴，沉下去不見了。'], broke: '剩下的鯊魚調頭游走了。',
+    },
+  },
   // (2.1) 臨江城's 大比 (the 命簿's line): those you meet on its stage — the book having its way, they slip at just the
   // wrong moment (the story sets their 戰力 low)
   dabi: {

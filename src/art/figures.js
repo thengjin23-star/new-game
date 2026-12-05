@@ -339,6 +339,53 @@ function seated(ctx, look, t) {
  * sword (a long blade, point forward, a cold light along it), a 青木飛梭 (a
  * green shuttle like a willow leaf), or a 御風符's wind (curls of air).
  */
+/**
+ * (2.1) 海鳥: gulls wheeling about your head as they come down at you, over the sea (k: how thick, 0 to 1). (x, y): your
+ * feet. Each a bent white stroke with grey tips, its wings beating.
+ */
+export function drawGulls(ctx, x, y, t, k = 1, spread = 1) {
+  if (!(k > 0)) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let n = 0; n < 5; n++) {
+    const a = t * (1.5 + n * 0.21) + n * 1.3;
+    const r = (26 + 7 * Math.sin(t * 0.9 + n * 2.3)) * spread;
+    const bx = Math.cos(a) * r;
+    const by = -50 + Math.sin(a) * r * 0.34 - 5 * Math.sin(t * 2.1 + n);
+    // (one now and then dives at you)
+    const dive = Math.max(0, Math.sin(t * 1.3 + n * 1.9)) ** 6;
+    const px = bx * (1 - 0.55 * dive);
+    const py = by + 22 * dive;
+    const flap = Math.sin(t * 12 + n * 2.1);
+    const s = 6.2 + 1.1 * (n % 2);
+    ctx.globalAlpha = k * (0.95 - 0.1 * (n % 2));
+    ctx.strokeStyle = 'rgba(62,64,70,0.92)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px - s * 1.3, py - flap * s * 0.6);
+    ctx.quadraticCurveTo(px - s * 0.5, py - s * 0.55 - flap * s * 0.3, px, py);
+    ctx.quadraticCurveTo(px + s * 0.5, py - s * 0.55 - flap * s * 0.3, px + s * 1.3, py - flap * s * 0.6);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(252,252,248,1)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // the body, and the black tips of the wings
+    ctx.fillStyle = 'rgba(252,252,248,1)';
+    ctx.beginPath();
+    ctx.ellipse(px, py + 0.6, 1.6, 1.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(40,40,44,0.9)';
+    for (const sd of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(px + sd * s * 1.3, py - flap * s * 0.6, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawRide(ctx, x, y, by, t, face = 1) {
   ctx.save();
   ctx.translate(x, y);

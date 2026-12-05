@@ -357,6 +357,9 @@ export const BEAST_MOVES = {
   monkcall: { shape: 'call', windup: 1, recover: 0.6, cd: 20, first: 4, fx: 'howl', call: { kind: 'mummy', n: 2, max: 2, share: 0.3, line: '枯禪的唇動了動。殿裡的蒲團上，兩具乾屍慢慢站了起來。' } },
   // 沙蛟: its jaws; the tail swept all round it; sand spouting up where you stand; down into the sand
   // and up behind you; the sand about it turned to quicksand (it drags at your feet)
+  // (2.1) 鯊: a bite as it comes past; a rush through the water at you from out where it was circling
+  sharkbite: { shape: 'fan', reach: 56, arc: 1.3, windup: 0.42, recover: 0.6, cd: 1.5, mult: 1.15, lunge: 16, fx: 'bite' },
+  sharkrush: { shape: 'leap', min: 90, max: 230, windup: 0.62, speed: 600, width: 30, overshoot: 44, recover: 0.85, cd: 5.5, mult: 1.5 },
   jiaobite: { shape: 'fan', reach: 66, arc: 1.3, windup: 0.5, recover: 0.6, cd: 1.8, mult: 1.35, lunge: 16, fx: 'bite' },
   tailsweep: { shape: 'ring', radius: 96, windup: 0.85, recover: 0.8, cd: 6, mult: 1.5, push: 80, fx: 'sandring' },
   sandspout: { shape: 'zone', min: 0, max: 280, radius: 52, windup: 1, recover: 0.7, cd: 5, mult: 1.6, fx: 'sandspout' },

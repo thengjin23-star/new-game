@@ -11,7 +11,7 @@ import { world, hash2 } from '../world/terrain.js';
 import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
 import { NODES, mapOf } from '../world/map.js';
-import { heightAt, waterAt } from '../world/height.js';
+import { heightAt, waterAt, LEVEL } from '../world/height.js';
 import { SEA_REGION } from '../world/geo.js';
 import { tideAt, COVERS } from '../world/tide.js';
 
@@ -29,7 +29,7 @@ import { createWater } from './gl/water.js';
 import { createClouds } from './gl/clouds.js';
 import { createBuildings } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
-import { drawPerson, aura, drawRide, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
+import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
 import { propSprite, SPRITE } from './sprites.js';
 import { makeParticles, drawParticles } from './ink.js';
 import { seasonOf } from '../core/calendar.js';
@@ -420,8 +420,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       if (!near(b.x, b.y) || (b.state === 'hide' && !CB.sensed(s, b))) continue;
       const pic = picture(`mob:${b.kind}`, b.R.tall + 6) || picture(`mob:${b.def.kind}`, b.R.tall + 6);
       const busy = b.moving || b.aggro || b.state === 'dead' || b.state === 'yield' || (b.fade || 0) > 0;
-      cards.add(`beast:${b.uid}`, b.x, heightAt(b.x, b.y), b.y, (c) => paintBeast(c, b, t, C.t, { pic }), { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead' });
-      if (b.state !== 'dead' && !b.K.spirit && !((b.fade || 0) > 0.5)) foot(b.x, b.y, b.R.body + 3, 0.3);
+      // ((2.1) one of the sea's own: at the face of the water, not down on the sea floor; nothing under it but the sea)
+      const bz = b.R.sea ? Math.max(heightAt(b.x, b.y), LEVEL.river + 2) : heightAt(b.x, b.y);
+      cards.add(`beast:${b.uid}`, b.x, bz, b.y, (c) => paintBeast(c, b, t, C.t, { pic }), { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead' });
+      if (b.state !== 'dead' && !b.K.spirit && !b.R.sea && !((b.fade || 0) > 0.5)) foot(b.x, b.y, b.R.body + 3, 0.3);
     }
     const sit = !!s.secl;
     // up in the air (or in the middle of a leap): how high, and on what
@@ -436,6 +438,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       else if (me && !sit) paintHero(c, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: lift.by === 'sword' ? null : CB.weaponLook(s) }, t, C.t);
       else drawPerson(c, 0, 0, LOOKS.player, { t, moving, face: w.face || 1, sit });
     }, { animated: true, fps: moving || sit || C.on || lift.z > 0 || lift.swim ? 30 : 10, ghost: true, alpha: me?.hidden > 0 ? 0.5 : 1, footPad: lift.by ? 9 : 6 });
+    // ((2.1) the gulls that come after you over the sea: a card of their own, about your head — the one you stand in
+    // has no room for them)
+    if (lift.birds) cards.add('gulls', w.x, heightAt(w.x, w.y) + lift.z + 24, w.y, (c) => drawGulls(c, 0, 24, t, lift.birds, 0.72), { animated: true, fps: 30, ghost: true });
     // the shadow stays on the ground, smaller and fainter the higher you go ((2.0) in the sea, none: the water hides it)
     const far = Math.min(1, Math.max(0, lift.z) / 260);
     if (!lift.swim && !lift.sea) foot(w.x, w.y, (sit ? 13 : 9.5) * (1 - 0.35 * far), 0.34 * (1 - 0.6 * far));

@@ -30,6 +30,7 @@ import { applyEffects, logLife } from '../core/effects.js';
 import { rested, gearStats, pools, spendMp } from '../core/body.js';
 import { passiveStats } from './skills.js';
 import { rand, chance, pickWeighted } from '../core/rng.js';
+import { hash2 } from './noise.js';
 import { fmtDuration } from '../core/calendar.js';
 
 export const WALK_SPEED = 150; // world units per second, on grass, as a mortal
@@ -310,7 +311,8 @@ export function step(s, dt, input) {
     }
   }
   // (2.0) in the sea, that is how you move now; and standing out on a flat when the tide comes in, you are in it
-  if (w.swim) return swimStep(s, L, dt, input);
+  // ((2.1) swimming up to whoever you went for, as you would walk up to them)
+  if (w.swim) return swimStep(s, L, dt, fight.steer ? { x: fight.steer[0], y: fight.steer[1] } : input);
   if (!w.fly && !L.leap && !fight.on && isFlat(w.x, w.y)) {
     if (tideCovers(s)) {
       intoSea(s, L, 'tide');
@@ -707,6 +709,7 @@ function flyStep(s, L, dt, input) {
   if (w.fly) riverWatch(s, L, dt);
   if (w.fly) cityWatch(s, L, dt);
   if (w.fly) thunderWatch(s, L, dt);
+  if (w.fly) birdWatch(s, L, dt);
   if (w.fly) sandWatch(s, L);
   if (w.fly && F.state === 'down' && F.z - ground < 2.5) touchDown(s, L);
 }
@@ -738,6 +741,55 @@ function thunderWatch(s, L, dt) {
   L.flash = L.t;
   L.feed.push({ kind: 'bad', text: '一道雷劈在你身邊，渾身一麻，你從半空裡栽了下來。' });
   comeDown(s, L, true);
+}
+
+/**
+ * (2.1) 海鳥 (docs/2.1命中注定做法.md 十·9): by day, up over the open sea (on a sword, or on the waves), now and then a
+ * flock of gulls comes after you and pecks — a little 靈力 a peck. No fight: they leave you be once you are down, over
+ * land, the sun is down, or they have had enough. every: seconds over the sea between flocks (the least and the most);
+ * last: how long a flock stays; peck: seconds between pecks; bite: the share of your 靈力 a peck takes (at least min).
+ */
+export const BIRDS = { every: [22, 40], last: 7, peck: 1.1, bite: 0.012, min: 2 };
+
+function birdWatch(s, L, dt) {
+  const w = s.world;
+  const F = w.fly;
+  const day = s.tod >= 5.5 && s.tod < 19;
+  if (!day || F.state === 'down' || F.forced || !isSea(w.x, w.y)) {
+    if (F.birds) {
+      F.birds = null;
+      L.feed.push({ kind: 'ambient', text: '海鳥叫了幾聲，散了。' });
+    }
+    return;
+  }
+  if (!F.birds) {
+    F.birdIn = (F.birdIn ?? birdWait(s)) - dt;
+    if (F.birdIn > 0) return;
+    F.birdIn = undefined;
+    F.birds = { left: BIRDS.last, next: 0.6, pecks: 0 };
+    s.vars.pecked = (s.vars.pecked || 0) + 1;
+    L.feed.push({ kind: 'bad', text: '一群海鳥從浪頭上追了上來，繞著你打轉，一隻接一隻往下撲。' });
+    return;
+  }
+  const B = F.birds;
+  B.left -= dt;
+  B.next -= dt;
+  if (B.next <= 0) {
+    B.next = BIRDS.peck;
+    const V = pools(s);
+    s.player.mp = Math.max(0, V.mp - Math.max(BIRDS.min, V.maxMp * BIRDS.bite));
+    if (++B.pecks === 2) L.feed.push({ kind: 'bad', text: '海鳥啄了你一口，又一口——護身的靈力被啄散了一點。' });
+  }
+  if (B.left <= 0) {
+    F.birds = null;
+    L.feed.push({ kind: 'ambient', text: '海鳥啄夠了，叫著飛回浪頭上去了。' });
+  }
+}
+
+/** How long over the sea before the next flock comes (the same for the same stretch of sky: no dice spent on it). */
+function birdWait(s) {
+  const [a, b] = BIRDS.every;
+  return a + (b - a) * hash2(s.day, Math.floor((s.tod || 0) * 10), 401);
 }
 
 /** When the last lightning struck near you (for the painters' flash), in live seconds. */
@@ -904,7 +956,10 @@ function swimStep(s, L, dt, input) {
   const S = w.swim;
   const p = s.player;
   const V = pools(s);
-  S.t += dt;
+  // ((2.1) no fishing boat comes near a fight: the clock for one runs only while there is none — the sea's cold, still)
+  if (!inCombat(s)) S.t += dt;
+  // ((2.1) gone under in a fight — a shark's: the fishermen find you)
+  if (S.out) return rescued(s, L);
   // the sea wears on you: cold, and the swell, and what brushes past your legs in the dark water — unless the water is
   // held off you (a 避水丹 working, or something worn that turns it: 蜃珠, 鮫人紗衣); then you swim as long as you like
   const dry = (p.buffs?.bishui || 0) > 0 || gearStats(s).water >= 1;
@@ -1005,7 +1060,12 @@ export function liftOf(s) {
   // (2.0) in the sea: at the water, sunk to the chest in it (the painters draw the rest)
   if (w.swim) return { z: LEVEL.river - SWIM.sink - heightAt(w.x, w.y), by: null, swim: true };
   // ((2.1) 踏浪: on the water, as a swimmer is in it — sea: the painters draw you at its face)
-  if (w.fly) return { z: Math.max(0, w.fly.z - heightAt(w.x, w.y)), by: w.fly.by, state: w.fly.state, sea: !!FLIGHT[w.fly.by]?.sea };
+  // ((2.1) birds: how thick the gulls are about you, 0 to 1 — coming in, and going)
+  if (w.fly) {
+    const B = w.fly.birds;
+    const birds = B ? Math.max(0, Math.min(1, (BIRDS.last - B.left) / 0.8, B.left / 0.8)) : 0;
+    return { z: Math.max(0, w.fly.z - heightAt(w.x, w.y)), by: w.fly.by, state: w.fly.state, sea: !!FLIGHT[w.fly.by]?.sea, birds };
+  }
   const J = liveOf(s).leap;
   if (J) {
     const k = Math.min(1, J.t / J.dur);

@@ -228,7 +228,7 @@ function figure(ctx, b, t, now, p) {
     if (st === 'windup') orb(ctx, face * (M?.shape === 'shot' ? 9 : 11), -22, p, now, SOUL);
     return;
   }
-  drawBigBeast(ctx, b.kind, { t: tt, face, moving });
+  drawBigBeast(ctx, b.kind, { t: tt, face, moving, rush: st === 'leap' || (st === 'windup' && M?.shape === 'leap') });
 }
 
 /** A person: the blade raised as he gathers himself, across as it lands, easing back after; on his knees, or fallen. */

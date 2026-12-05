@@ -429,8 +429,9 @@ const killed = (s, kind) => (s.vars.kills?.[kind] || 0) > 0;
 
 /**
  * What roams (places.js BEASTS, for this map): sea snakes on 孤嶼's shore and in the bay; crabs on the reef and the
- * mud at the river's mouth; 海盜 on the coast road east of the city and in the hills; after dark, the drowned in the
- * bay, and once, their captain (蜃樓島's 蜃 is a story's fight: content/events/wuhai.js sl_shen).
+ * mud at the river's mouth; 海盜 on the coast road east of the city and in the hills; (2.1) sharks out on the open sea;
+ * after dark, the drowned in the bay, and once, their captain (蜃樓島's 蜃 is a story's fight: content/events/wuhai.js
+ * sl_shen).
  */
 const BEASTS = [
   { id: 'sea_snakes_a', kind: 'sea_snake', n: 2, title: '海蛇', x: 2500, y: 3380, r: 140, respawn: 30, power: 380 },
@@ -440,6 +441,10 @@ const BEASTS = [
   { id: 'sea_pirates_a', kind: 'sea_pirate', n: 3, title: '海盜', x: 3620, y: 1760, r: 150, respawn: 40, power: 460 },
   { id: 'sea_pirates_b', kind: 'sea_pirate', n: 2, title: '海盜', x: 2560, y: 800, r: 150, respawn: 40, power: 440 },
   { id: 'drowned_a', kind: 'drowned', n: 3, title: '水鬼', x: 4080, y: 1900, r: 130, respawn: 20, power: 450, cond: dark },
+  // (2.1) out on the open sea: sharks (they see only one who is in the water with them)
+  { id: 'sharks_a', kind: 'shark', n: 2, title: '鯊群', x: 1500, y: 3600, r: 260, respawn: 20, power: 460 },
+  { id: 'sharks_b', kind: 'shark', n: 3, title: '鯊群', x: 4300, y: 3000, r: 260, respawn: 20, power: 490 },
+  { id: 'sharks_c', kind: 'shark', n: 2, title: '鯊群', x: 2100, y: 4500, r: 240, respawn: 20, power: 480 },
   { id: 'ghost_captain_a', kind: 'ghost_captain', title: '鬼船長', x: 3940, y: 1880, r: 150, respawn: 999, power: 640, cond: (s) => dark(s) && !killed(s, 'ghost_captain') },
 ];
 

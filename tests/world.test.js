@@ -1,7 +1,8 @@
 // The open world: its ground, walking it, and what you run into.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { world, collides, isReachable, isAiry, canStand, regionIdAt, regionAt, findPath, nearestOpen, REGION_IDS, terrainAt } from '../src/world/terrain.js';
+import { world, collides, isReachable, isAiry, isSea, canStand, regionIdAt, regionAt, findPath, nearestOpen, REGION_IDS, terrainAt } from '../src/world/terrain.js';
+import { FOES } from '../src/content/foes.js';
 import { POIS, NPC_SPOTS, BEASTS, STRUCTURES } from '../src/world/places.js';
 import * as CB from '../src/world/combat.js';
 import { NODES, mapOf } from '../src/world/map.js';
@@ -93,7 +94,11 @@ test('every place, person and beast stands somewhere reachable, in its region (o
           assert.equal(regionIdAt(x, y), region, `${id} stands in ${region}`);
         }
       }
-      for (const m of BEASTS) assert.ok(isReachable(m.x, m.y) && !collides(member, m.x, m.y, 12), `${m.id} roams reachable ground`);
+      // ((2.1) the sea's own — sharks — roam the open sea, not the ground)
+      for (const m of BEASTS) {
+        if (FOES[m.kind]?.rt?.sea) assert.ok(isSea(m.x, m.y), `${m.id} roams the sea`);
+        else assert.ok(isReachable(m.x, m.y) && !collides(member, m.x, m.y, 12), `${m.id} roams reachable ground`);
+      }
       for (const h of world().herbs) assert.ok(isReachable(h.x, h.y) && !collides(member, h.x, h.y), `herb ${h.id}`);
       for (const st of STRUCTURES.filter((x) => x.sprite && x.block !== false)) {
         assert.ok(collides(member, st.x, st.y), `building at ${st.x},${st.y} is solid`);

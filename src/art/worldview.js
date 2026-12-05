@@ -10,7 +10,7 @@ import { NODES, mapOf } from '../world/map.js';
 import { fogOf } from '../world/fog.js';
 import * as E from '../world/explore.js';
 import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite } from './sprites.js';
-import { drawPerson, aura, drawRide, LOOKS, FOLK_LOOKS, groundShadow } from './figures.js';
+import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, groundShadow } from './figures.js';
 import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
 import { moodOf } from './moods.js';
@@ -1310,6 +1310,8 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
           paintHero(ctx, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: CB.weaponLook(s) }, t, C.t, { tint: false });
           ctx.restore();
         } else drawPerson(ctx, w.x, w.y - up, LOOKS.player, { t, moving, face: w.face || 1, sit });
+        // ((2.1) the gulls that come after you over the sea)
+        if (lift.birds) drawGulls(ctx, w.x, w.y - up, t, lift.birds);
         if (lift.swim) {
           ctx.restore();
           ctx.strokeStyle = 'rgba(250,250,246,0.75)';

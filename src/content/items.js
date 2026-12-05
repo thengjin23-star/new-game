@@ -206,6 +206,11 @@ export const ITEMS = {
     name: '礁蟹殼', kind: 'material', sell: 30,
     desc: '礁蟹背上的殼，比鐵還硬，敲起來噹噹響。船塢拿它補船底。',
   },
+  // (2.1) 外海's
+  shachi: {
+    name: '鯊鰭', kind: 'material', sell: 70,
+    desc: '外海鯊魚背上的鰭，曬乾了又硬又韌。望潮城的酒樓收，說是一斤鰭換得了一斤銀子——拿命換的，自然貴。',
+  },
   luopan: {
     name: '鬼船長的羅盤', kind: 'treasure', sell: 0, keep: true,
     desc: '沉船灣的鬼船長身上的銅羅盤，生滿了綠鏽。指針不指南，一直指著東南的外海，轉也轉不回來。',

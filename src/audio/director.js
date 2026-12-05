@@ -227,7 +227,7 @@ export function soundScene(s, view = {}) {
 
 // ── putting it into effect ──
 
-const D = { screen: 'title', acc: 0, s: null, seen: new WeakSet(), walked: 0, stepAt: 0, up: false, secl: false, dead: false, stage: null, pending: null, lift: false };
+const D = { screen: 'title', acc: 0, s: null, seen: new WeakSet(), walked: 0, stepAt: 0, up: false, secl: false, dead: false, stage: null, pending: null, lift: false, birds: false };
 
 /** On the first touch the sound comes on; button presses tick. */
 export function init(root) {
@@ -280,6 +280,15 @@ export function frame(s, dt, view = {}) {
   fightSounds(s);
   feet(s);
   changes(s);
+  birdCries(s, dt);
+}
+
+/** (2.1) The gulls that come after you over the sea: a cry as they come, and now and then while they stay. */
+function birdCries(s, dt) {
+  const on = !!s.world.fly?.birds;
+  if (on && !D.birds) happen({ gulls: 1e3 }, 1);
+  else if (on) happen({ gulls: 0.9 }, dt);
+  D.birds = on;
 }
 
 /** Each new thing in a fight, once: a blow, a cry, a spell, something loosed or left burning. */
