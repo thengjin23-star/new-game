@@ -17,7 +17,8 @@ import { drawPerson, drawWolf, drawSnake, drawGhost, LOOKS } from './figures.js'
 import { drawBigBeast, drawPose, lookOf } from './scenery.js';
 import { INK, rgba } from './ink.js';
 import { BEAST_MOVES } from '../content/moves.js';
-import { rankOf } from '../world/combat.js';
+import { SHENTONG } from '../content/shentong.js';
+import { rankOf, FAXIANG_FADE } from '../world/combat.js';
 
 const RED = [168, 50, 42];
 const JADE = [59, 106, 91];
@@ -28,6 +29,42 @@ const FOE_QI = [222, 96, 84];
 const SOUL = [170, 200, 240];
 const FOX = [110, 160, 255];
 const GOLD = [214, 170, 70];
+/** (2.1) How long a 法相 stands (content/shentong.js), for its fading in and out. */
+const FAXIANG_LAST = SHENTONG.faxiang.last;
+
+/** (2.1) 法相's figure: you, drawn into a canvas of its own (FIG_W × FIG_H of your units, feet FIG_FOOT down) and washed with gold. */
+const FIG_W = 60;
+const FIG_H = 58;
+const FIG_FOOT = 52;
+let figCanvas = null;
+function goldFigure(look, t, face, scale) {
+  if (typeof document === 'undefined') return null;
+  const W = Math.max(8, Math.ceil(FIG_W * scale));
+  const H = Math.max(8, Math.ceil(FIG_H * scale));
+  const c = (figCanvas ||= document.createElement('canvas'));
+  if (c.width !== W || c.height !== H) {
+    c.width = W;
+    c.height = H;
+  }
+  const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  g.clearRect(0, 0, W, H);
+  g.translate(W / 2, FIG_FOOT * scale);
+  g.scale(scale, scale);
+  drawPerson(g, 0, 0, look, { t, moving: false, face });
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  const wash = g.createLinearGradient(0, 0, 0, H);
+  wash.addColorStop(0, 'rgba(255,240,186,0.95)');
+  wash.addColorStop(0.6, 'rgba(236,190,84,0.9)');
+  wash.addColorStop(1, 'rgba(200,146,44,0.6)');
+  g.fillStyle = wash;
+  g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
 const LEAF = [96, 168, 96];
 const BLOOD = [176, 28, 36];
 const VENOM = [96, 150, 60];
@@ -1119,6 +1156,38 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
       ctx.restore();
     }
   }
+  // (2.1) 法相: a figure of you, three times your height, in gold light behind you while it lasts (in, and out again)
+  if (me?.faxiang) {
+    const left = me.faxiang.left;
+    const a = Math.max(0, Math.min(1, (FAXIANG_LAST - left) / 0.6, left / FAXIANG_FADE));
+    const [bx, by] = proj(w.x, w.y - 6, 0);
+    const k = unitAt(proj, w.x, w.y);
+    const [hx, hy] = proj(w.x, w.y - 6, 104);
+    const glow = ctx.createRadialGradient(hx, hy, 4 * k, hx, hy, 70 * k);
+    glow.addColorStop(0, rgba(GOLD, 0.32 * a));
+    glow.addColorStop(1, rgba(GOLD, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(hx - 70 * k, hy - 70 * k, 140 * k, 140 * k);
+    const big = k * 3;
+    const fig = goldFigure(look, t * 0.4, w.face || 1, big / px);
+    ctx.save();
+    if (fig) {
+      ctx.globalAlpha = 0.5 * a;
+      ctx.drawImage(fig, bx - FIG_W * big / 2, by - FIG_FOOT * big, FIG_W * big, FIG_H * big);
+    } else {
+      ctx.globalAlpha = 0.22 * a;
+      ctx.translate(bx, by);
+      ctx.scale(big, big);
+      drawPerson(ctx, 0, 0, look, { t: t * 0.4, moving: false, face: w.face || 1 });
+    }
+    ctx.restore();
+    // a ring of light behind its head
+    ctx.strokeStyle = rgba(GOLD, 0.5 * a * (0.8 + 0.2 * Math.sin(now * 3)));
+    ctx.lineWidth = 2.2 * px * Math.max(1, k);
+    ctx.beginPath();
+    ctx.arc(hx, hy, 22 * k, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // what flies
   for (const sh of C.shots) drawShot(ctx, proj, px, sh, now);
   // blows, bursts, cries
@@ -1816,6 +1885,23 @@ function drawFx(ctx, proj, px, f, now) {
   const p = Math.min(1, (now - f.t0) / f.dur);
   const k = unitAt(proj, f.x, f.y);
   switch (f.kind) {
+    case 'faxiang': {
+      // (2.1) 法相 called up: a ring of gold bursting out along the ground, and light going up where it will stand
+      const [gx, gy] = proj(f.x, f.y, 0);
+      const r = (30 + p * 120) * k;
+      ctx.strokeStyle = rgba(GOLD, 0.75 * (1 - p));
+      ctx.lineWidth = 3 * px * Math.max(1, k);
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, r, r * 0.45, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const [tx, ty] = proj(f.x, f.y, 40 + p * 140);
+      const g = ctx.createLinearGradient(gx, gy, tx, ty);
+      g.addColorStop(0, rgba(GOLD, 0.45 * (1 - p)));
+      g.addColorStop(1, rgba(GOLD, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.min(gx, tx) - 16 * k, Math.min(gy, ty), 32 * k, Math.abs(gy - ty));
+      break;
+    }
     case 'zhubi': {
       // (1.3) the red brush: one broad stroke out of the sky, tapering, and where it meets the ground a splash
       // (held: it found you there, and no word — it breaks up into red dust)

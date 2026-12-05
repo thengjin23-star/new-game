@@ -57,6 +57,8 @@ import * as END from '../world/ending.js';
 import { refineLevel, refineMult } from '../core/refine.js';
 import * as BM from '../core/benming.js';
 import { guardsFor, guardOf, setGuard } from '../world/guard.js';
+import { shenKnown, shenChoices, shenOf, setShen } from '../world/shentong.js';
+import { SHENTONG } from '../content/shentong.js';
 
 const VERSION = '2.0';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
@@ -959,7 +961,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const up = E.airborne(s);
     const can = up || (!!flyMeans(s).by && !s.pending && !s.secl && !CB.inCombat(s));
     btn.hidden = !can;
-    const word = up ? '落' : '飛';
+    // ((2.1) on the waves: 岸 — to the shore)
+    const word = up ? (E.liftOf(s).sea ? '岸' : '落') : '飛';
     if (btn.textContent !== word) btn.textContent = word;
     btn.classList.toggle('down', up);
     btn.disabled = up && !!s.world.fly.forced;
@@ -1076,6 +1079,16 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       if (down && !e.repeat) CB.talismanCmd(s, mouseAim());
       return true;
     }
+    // (2.1) G: the 神通 in its 格 (瞬移 out of a fight too), the way you steer, else toward the mouse, else the way you face
+    if (key === 'g' && shenOf(s)) {
+      e.preventDefault();
+      if (down && !e.repeat) {
+        const m = mouseAim();
+        const w = s.world;
+        CB.shenCmd(s, moveDir() || (m ? [m[0] - w.x, m[1] - w.y] : null));
+      }
+      return true;
+    }
     if ((key === ' ' && (CB.inCombat(s) || ui.cbtReady)) || key === 'shift' || key === 'k') {
       e.preventDefault();
       if (down && !e.repeat) {
@@ -1168,6 +1181,15 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       CB.pillCmd(ui.s);
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) pill.addEventListener(ev, () => pill.classList.remove('down'));
+    // (2.1) the 神通 in its 格 (元嬰 on; none: no button)
+    const shen = make('shen', 'shen', 'G');
+    shen.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!ui.s) return;
+      shen.classList.add('down');
+      CB.shenCmd(ui.s, moveDir());
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) shen.addEventListener(ev, () => shen.classList.remove('down'));
     // 相生連招: the run you are on, and what carries it on
     pad.appendChild(h('div.cbt-chain', { 'aria-live': 'polite' }));
     return pad;
@@ -1341,6 +1363,19 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         cost = `×${s.player.items[tid]}`;
         left = me.cds.talisman || 0;
         total = CB.TALISMAN_CD;
+      } else if (id === 'shen') {
+        // (2.1) the 神通 in its 格 (none yet: no button); 法相 standing behind you: how long it has left
+        const sid = shenOf(s);
+        el.hidden = !sid;
+        if (!sid) continue;
+        const K = SHENTONG[sid];
+        const fa = CB.faxiangLeft(s);
+        name = K.name;
+        cost = fa > 0 ? `${Math.ceil(fa)}息` : String(K.mp);
+        left = fa > 0 ? 0 : me.cds.shen || 0;
+        total = K.cd;
+        off = fa <= 0 && me.mp < K.mp;
+        el.classList.toggle('lit', fa > 0);
       } else if (id === 'pill') {
         // the best you have on you (none: no button)
         const pid = CB.pillOf(s);
@@ -1372,7 +1407,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       set(el.querySelector('small'), 'textContent', cost);
       // (0.24) the move's icon behind its name
       const ico = id === 'strike' ? `strike:${S.fx}` : id;
-      const icoEl = id === 'strike' || id === 'dash' || id === 'setsw' || id === 'tal' || id === 'pill' ? '' : kit.find((x) => x.id === id)?.el || '';
+      const icoEl = id === 'strike' || id === 'dash' || id === 'setsw' || id === 'tal' || id === 'pill' || id === 'shen' ? '' : kit.find((x) => x.id === id)?.el || '';
       if (el.dataset.ico !== `${ico}|${icoEl}`) {
         el.dataset.ico = `${ico}|${icoEl}`;
         const url = hasIcon(ico) ? iconUrl(ico, icoEl) : null;
@@ -2319,9 +2354,11 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       if (atCeiling(s)) put(wrap, ceilingCard());
       put(wrap, seclusionOptions());
     }
-    // (2.1) one to keep watch for you
+    // (2.1) one to keep watch for you; the 神通 in its 格
     const gc = guardCard();
     if (gc) put(wrap, gc);
+    const sc = shenCard();
+    if (sc) put(wrap, sc);
     put(wrap, statusCard());
     put(wrap, ladderCard());
     return wrap;
@@ -2390,6 +2427,26 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       h('p.muted.small', '請一個信得過的人在外面守著：大境界突破時機率 +6%，閉關時不會被妖獸打擾。心魔劫照舊一個人打。'),
       h('div.btn-row', [null, ...can].map((id) =>
         h('button.btn.small' + (cur === id ? '.on' : ''), { type: 'button', onclick: () => { setGuard(s, id); persist(); renderLayer(); } }, id ? s.npcs[id].name : '不用'))),
+    );
+  }
+
+  /** (2.1) 神通格: which 神通 goes on the tenth button in a fight (G); and those you know, said plainly. */
+  function shenCard() {
+    const s = ui.s;
+    const known = shenKnown(s);
+    if (!known.length) return null;
+    const choices = shenChoices(s);
+    const cur = shenOf(s);
+    return h('section.card.shen',
+      h('h3', '神通'),
+      choices.length
+        ? h('p.muted.small', '鬥法時右下多一顆鈕（鍵盤 G），放一個神通。瞬移在野外也能用（「術」裡，或按 G）；踏浪只在海邊和海上，從「術」裡用。')
+        : h('p.muted.small', '神通格要到元嬰才開。'),
+      choices.length > 1
+        ? h('div.btn-row', choices.map((id) =>
+          h('button.btn.small' + (cur === id ? '.on' : ''), { type: 'button', onclick: () => { setShen(s, id); persist(); renderLayer(); } }, SHENTONG[id].name)))
+        : null,
+      h('ul.shen-list', known.map((id) => h('li', h('b', SHENTONG[id].name), h('span.muted.small', SHENTONG[id].desc)))),
     );
   }
 

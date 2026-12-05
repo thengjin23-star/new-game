@@ -1283,7 +1283,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         // up in the air (or mid-leap): drawn above your shadow, on what carries you
         const lift = E.liftOf(s);
         // ((2.0) in the sea: drawn where you are, the water up to your chest, rings spreading round you)
-        const up = lift.swim ? 0 : lift.z * 0.75;
+        const up = lift.swim || lift.sea ? 0 : lift.z * 0.75;
         const moving = E.liveOf(s).moving && !lift.by;
         const C = CB.combatOf(s);
         const me = C.me;

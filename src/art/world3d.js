@@ -438,7 +438,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     }, { animated: true, fps: moving || sit || C.on || lift.z > 0 || lift.swim ? 30 : 10, ghost: true, alpha: me?.hidden > 0 ? 0.5 : 1, footPad: lift.by ? 9 : 6 });
     // the shadow stays on the ground, smaller and fainter the higher you go ((2.0) in the sea, none: the water hides it)
     const far = Math.min(1, Math.max(0, lift.z) / 260);
-    if (!lift.swim) foot(w.x, w.y, (sit ? 13 : 9.5) * (1 - 0.35 * far), 0.34 * (1 - 0.6 * far));
+    if (!lift.swim && !lift.sea) foot(w.x, w.y, (sit ? 13 : 9.5) * (1 - 0.35 * far), 0.34 * (1 - 0.6 * far));
     sh.end();
     FIGURE.shadows = true;
     SPRITE.shadows = true;

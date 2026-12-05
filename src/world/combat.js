@@ -35,6 +35,9 @@ import { rand } from '../core/rng.js';
 import { weatherNow, moonTonight } from './weather.js';
 import { watchOn, nightOf, fieldOf, pastNight, watchBegins, strokeLanded, helpersAt, scarredAt, hillHolds, MARKS, INK_MAX, WATCH_NAME, WATCH_SECONDS, WATCHES, STROKE_EVERY, STROKE_FIRST, DENSITY } from './night.js';
 import { onBeaten, banditsHostile } from './factions.js';
+import { SHENTONG } from '../content/shentong.js';
+import { shenOf, knowsShen } from './shentong.js';
+import { inkOf } from './page.js';
 
 /** Blood a wound holds back: 輕傷 leaves you three quarters of it, and so on. */
 /** A beast of your own strength falls to about this many plain blows… */
@@ -663,7 +666,9 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   // 五行: a blow of the element that overcomes it bites deeper; of one it overcomes, shallower
   const ke = keOf(el, b.K.el);
   const wx = ke ? KE_MULT[ke] : 1;
-  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1)));
+  // (2.1) 法相 behind you: what you do, it does too
+  const fa = !by && me.faxiang ? 1 + SHENTONG.faxiang.dmg : 1;
+  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa));
   b.hp -= dmg;
   b.flashT = C.t;
   // the way the blow came (from you, or whoever struck it): it reels back along it
@@ -780,8 +785,9 @@ function hurtMe(s, C, b, mult, io, push = null, M = null) {
   const G = me.gear;
   const kept = G ? (1 - G.def) * (M?.fire ? 1 - G.fire : 1) * (M?.venom ? 1 - (G.venom || 0) : 1) : 1;
   let dmg = Math.max(1, Math.round(b.dmg * mult * (0.85 + rand(s) * 0.3) * (b.enraged ? 1.2 : 1) * kept));
-  // 金剛: braced, the body takes only part of it
+  // 金剛: braced, the body takes only part of it ((2.1) and the 法相 behind you takes its share)
   if (me.ward) dmg = Math.max(1, Math.round(dmg * (1 - me.ward.k)));
+  if (me.faxiang) dmg = Math.max(1, Math.round(dmg * (1 - SHENTONG.faxiang.guard)));
   if (me.shield > 0) {
     const held = Math.min(me.shield, dmg);
     me.shield -= held;
@@ -815,7 +821,7 @@ function hurtMe(s, C, b, mult, io, push = null, M = null) {
       me.slow = Math.max(me.slow || 0, M.slow);
     }
   }
-  if (push && !me.dash) me.kb = { ux: push[0], uy: push[1], left: push[2] };
+  if (push && !me.dash && !me.faxiang) me.kb = { ux: push[0], uy: push[1], left: push[2] };
   if (me.hp <= 0) {
     if (b.def.spar) bested(s, C, io);
     else {
@@ -874,6 +880,8 @@ function fell(s, C, b, io) {
     return;
   }
   if (!b.story) away(s, b.uid, b.def.respawn ?? 10);
+  // (2.1) one who lived by robbing others, dead here: a body, for a while, that a 元嬰 could take (奪舍)
+  if (DUOSHE_KINDS.has(b.kind || b.def.kind)) C.down = { name: b.name, kind: b.kind || b.def.kind, t: C.t };
   const report = newReport();
   tally(s, b, report);
   const gains = [['xw', Math.max(1, Math.round(b.D * (b.K.boss ? 0.4 : 0.25)))]];
@@ -971,7 +979,7 @@ function morale(s, C, b, io) {
 /** You go down. The beasts lose interest; you wake later, hurt (and the story, if there is one, says how). */
 function fallen(s, C, b, io) {
   const me = C.me;
-  Object.assign(me, { act: null, dash: null, kb: null, auto: false, hold: false, press: 0, steer: null, target: null, shield: 0, shieldT: 0, poison: null, regen: null, ward: null, held: null });
+  Object.assign(me, { act: null, dash: null, kb: null, auto: false, hold: false, press: 0, steer: null, target: null, shield: 0, shieldT: 0, poison: null, regen: null, ward: null, held: null, faxiang: null });
   for (const x of beastsOf(s, C)) if (hunting(x) || x.state === 'notice') calmDown(x, true);
   C.shots = [];
   C.pools = [];
@@ -998,7 +1006,21 @@ function fallen(s, C, b, io) {
   me.hp = Math.max(1, Math.round(me.cap * 0.5));
   const text = fail?.text ? resolve(fail.text, s) : FALL_TEXT[b?.kind] || FALL_TEXT.beast;
   notice(s, '倒下', text, { chips: report.chips, toasts: report.toasts });
+  // (2.1) the body gone and the 元嬰 out of it — and one who robbed for a living lying dead close by, still warm: 奪舍?
+  const down = C.down;
+  C.down = null;
+  if (report.escaped && down && C.t - down.t <= DUOSHE_SECS && s.vars.escape) {
+    s.vars.escape.down = { name: down.name, kind: down.kind };
+    s.queue.push('duoshe');
+  }
 }
+
+/**
+ * (2.1) 奪舍 (docs/2.1命中注定做法.md 四): those it can be — who lived by robbing others (海盜, 劫修, 山賊, 沙盜 and
+ * their like), dead in the fight you fell in, within DUOSHE_SECS of your falling.
+ */
+export const DUOSHE_KINDS = new Set(['bandit', 'bandit_chief', 'masked', 'blood_robe', 'sand_bandit', 'vulture', 'jie_xiu', 'gs_assassin', 'sea_pirate']);
+export const DUOSHE_SECS = 60;
 
 /** The fight in an event's first step, if it has one. */
 function fightOf(ev) {
@@ -1875,12 +1897,14 @@ function zonesOf(b, M, ux, uy, d) {
   const x = b.x + ux * r;
   const y = b.y + uy * r;
   // (0.26) scattered over all the ground about where you are (the 劫雲 cannot find you, so it strikes
-  // all round), not one of them meant for where you stand
+  // all round), not one of them meant for where you stand. (2.1) Unless it can (b.found: ink 6 on your page):
+  // the first right where you stand, the rest close about it
   if (M.scatter) {
-    const out = [];
-    for (let k = 0; k < (M.count || 1); k++) {
+    const out = b.found ? [[x, y]] : [];
+    const spread = b.found ? M.scatter * FOUND_SPREAD : M.scatter;
+    while (out.length < (M.count || 1)) {
       const a = b.rng() * Math.PI * 2;
-      const q = Math.sqrt(b.rng()) * M.scatter;
+      const q = Math.sqrt(b.rng()) * spread;
       out.push([x + Math.cos(a) * q, y + Math.sin(a) * q]);
     }
     return out;
@@ -2125,6 +2149,15 @@ function heroTick(s, C, dt, io) {
   const w = s.world;
   for (const k of Object.keys(me.cds)) me.cds[k] = Math.max(0, me.cds[k] - dt);
   me.inv = Math.max(0, me.inv - dt);
+  // (2.1) 法相: for as long as it stands behind you (the fight over, it goes within a breath)
+  if (me.faxiang) {
+    if (!C.on) me.faxiang.left = Math.min(me.faxiang.left, FAXIANG_FADE);
+    me.faxiang.left -= dt;
+    if (me.faxiang.left <= 0) {
+      me.faxiang = null;
+      say(C, 'sys', '身後的法相散成了點點金光。');
+    }
+  }
   // what a 符 or a 術 gave you, wearing off: faster on foot, hidden, the dead kept away
   for (const k of ['swift', 'hidden', 'exorcise', 'slow']) if (me[k] > 0) me[k] = Math.max(0, me[k] - dt);
   if (me.shieldT > 0) {
@@ -2216,12 +2249,13 @@ function heroTick(s, C, dt, io) {
     D.went += went;
     D.t += dt;
     moved += went;
-    me.trail.push({ x: w.x, y: w.y, t0: C.t });
+    if (!D.k?.blink) me.trail.push({ x: w.x, y: w.y, t0: C.t });
     // a move that carries you: it strikes what you pass (or the first you meet)
-    if (D.k) dashHits(s, C, D, x0, y0, io);
+    if (D.k && !D.k.blink) dashHits(s, C, D, x0, y0, io);
     if (s.pending || s.dead) return moved;
     if (me.dash && (D.t >= D.time || D.went >= D.dist - 0.5 || went < want * 0.2)) me.dash = null;
     if (!me.dash && D.k?.fx === 'swordstep') C.fx.push({ kind: 'slashline', x: D.from[0], y: D.from[1], to: [w.x, w.y], t0: C.t, dur: 0.45 });
+    if (!me.dash && D.k?.blink) C.fx.push({ kind: 'blink', x: w.x, y: w.y, t0: C.t, dur: 0.5 });
   } else if (me.kb) {
     const want = Math.min(me.kb.left, 280 * dt);
     const went = slide(s, w, me.kb.ux, me.kb.uy, want, PLAYER_R);
@@ -2451,16 +2485,19 @@ export function chainOf(s) {
   return { el: ch.el, n: ch.n, next: SHENG[ch.el], left: CHAIN.secs - (C.t - ch.t) };
 }
 
-/** You go along a line, fast (a step aside, or a move that carries you: k). Untouchable while you do. */
+/**
+ * You go along a line, fast (a step aside, or a move that carries you: k). Untouchable while you do. (2.1) 瞬移
+ * (k.blink): there and gone — no trail, nothing struck on the way, and a breath more of being nowhere.
+ */
 function startDash(s, C, ux, uy, k = null) {
   const me = C.me;
   const dist = k ? k.range : DASH.dist;
-  const time = k ? Math.max(0.16, dist / 850) : DASH.time;
+  const time = k?.blink ? 0.12 : k ? Math.max(0.16, dist / 850) : DASH.time;
   me.dash = { ux, uy, t: 0, went: 0, dist, time, k, hit: new Set(), from: [s.world.x, s.world.y] };
-  me.inv = k ? time + 0.08 : DASH.inv;
+  me.inv = k?.blink ? time + 0.2 : k ? time + 0.08 : DASH.inv;
   me.kb = null;
   faceTo(s, me, ux, uy);
-  C.fx.push({ kind: 'dash', x: s.world.x, y: s.world.y, dir: [ux, uy], t0: C.t, dur: 0.35 });
+  C.fx.push(k?.blink ? { kind: 'blink', x: s.world.x, y: s.world.y, t0: C.t, dur: 0.5 } : { kind: 'dash', x: s.world.x, y: s.world.y, dir: [ux, uy], t0: C.t, dur: 0.35 });
 }
 
 /** What a move that carries you strikes on the way: everyone it passes, or (first) the first, thrown back. */
@@ -2853,6 +2890,71 @@ export function sensed(s, b) {
   return b.sensedT > combatOf(s).t;
 }
 
+/**
+ * (2.1) The 神通 in its 格 (G, or its button): 瞬移 (in a fight or out of one: the way you are steering, else the way
+ * you face), or 法相 (only in a fight). Returns whether it went off.
+ */
+export function shenCmd(s, dir = null) {
+  if (!free(s)) return false;
+  const id = shenOf(s);
+  if (!id) return false;
+  const C = combatOf(s);
+  const me = hero(s, C);
+  if (id === 'shunyi') return blinkCmd(s, dir);
+  if (!C.on) {
+    say(C, 'sys', '法相要在鬥法的時候才顯得出來。');
+    return false;
+  }
+  const K = SHENTONG[id];
+  if ((me.cds.shen || 0) > 0 || me.faxiang) return false;
+  if (me.mp < K.mp) {
+    say(C, 'bad', '靈力不足。');
+    return false;
+  }
+  me.mp -= K.mp;
+  me.cds.shen = K.cd;
+  me.faxiang = { left: K.last };
+  me.kb = null;
+  C.fx.push({ kind: 'faxiang', x: s.world.x, y: s.world.y, t0: C.t, dur: 0.9 });
+  say(C, 'good', '法相天地——你身後立起一尊金色的法相！');
+  s.vars.shenUsed = (s.vars.shenUsed || 0) + 1;
+  return true;
+}
+
+/** (2.1) 瞬移: two hundred and forty paces in a breath, the way you are steering (else the way you face). In a fight or out of one. */
+export function blinkCmd(s, dir = null) {
+  if (!free(s)) return false;
+  const C = combatOf(s);
+  const me = hero(s, C);
+  const K = SHENTONG.shunyi;
+  if (!knowsShen(s, 'shunyi') || s.world?.fly || s.world?.swim || me.dash || (me.cds.shen || 0) > 0) return false;
+  if (me.mp < K.mp) {
+    say(C, 'bad', '靈力不足。');
+    return false;
+  }
+  let [ux, uy] = dir && (dir[0] || dir[1]) ? dir : me.dir;
+  const n = Math.hypot(ux, uy) || 1;
+  ux /= n;
+  uy /= n;
+  me.mp -= K.mp;
+  me.cds.shen = K.cd;
+  // (held fast: nothing holds a 元嬰 that is not there)
+  if (me.held) me.held = null;
+  if (me.act && !me.act.done) me.act = null;
+  Object.assign(me, { auto: false, hold: false, press: 0, steer: null });
+  startDash(s, C, ux, uy, { range: K.range, blink: true });
+  s.vars.shenUsed = (s.vars.shenUsed || 0) + 1;
+  return true;
+}
+
+/** (2.1) 法相: how long it takes to go once the fight is over (seconds; as long as it is drawn fading out). */
+export const FAXIANG_FADE = 1.2;
+
+/** (2.1) 法相: how long it has left to stand behind you (seconds; 0: none). */
+export function faxiangLeft(s) {
+  return combatOf(s).me?.faxiang?.left || 0;
+}
+
 /** Step aside: a quick dash (where you are steering, else where you face), untouchable while it lasts. */
 export function dashCmd(s, dir = null) {
   if (!free(s)) return false;
@@ -2982,7 +3084,25 @@ export function demonWords(s) {
   const kills = Object.values(s.vars?.kills || {}).reduce((a, k) => a + k, 0);
   if (kills >= 150) lines.push(`心魔：「${kills} 條命。你以為命簿上沒有你，就沒有人記得？」`);
   lines.push('心魔：「你不是主角。你從來都不是。」', '心魔：「沒有人在等你。命簿上，連你的名字都沒有。」');
+  // (2.1) your page: what you took of what it wrote you, and who did not live through the night — first of all
+  lines.unshift(...pageWords(s));
   return { cry: '心魔：「你本來就該死在崖底。」', at: lines[0], last: lines[1] };
+}
+
+/** (2.1) The 心魔's lines from your page (docs/2.1命中注定做法.md 四): the strokes you followed, the voice, a body taken. */
+function pageWords(s) {
+  const f = s.flags;
+  const v = s.vars || {};
+  const out = [];
+  if (f.duoshe_done) out.push(`心魔：「你現在這張臉，是${v.duoshe?.name || '誰'}的。你照過鏡子嗎？」`);
+  if (f.match_won) out.push('心魔：「三年之約，是你自己打贏的嗎？」');
+  if (f.contest_won) out.push('心魔：「大比的時候，他們一個一個剛好失手。你真的不知道為什麼？」');
+  if (v.page?.lines?.some((L) => L.id === 'manual' && L.how === 'follow')) out.push('心魔：「那個老修士剛好死在你面前，剛好把功法給了你。你連他叫什麼都沒問。」');
+  if (v.page?.lines?.some((L) => L.id === 'secret' && L.how === 'follow')) out.push('心魔：「那塊玉是你找到的，還是有人擺在那裡等你？」');
+  if (v.voice?.took?.length) out.push(`心魔：「那個聲音給的，你收下了${v.voice.took.length > 1 ? `${'一二三'[v.voice.took.length - 1]}樣` : ''}。你跟林塵，又有什麼不一樣？」`);
+  const dead = Object.entries(v.night?.fates || {}).filter(([, F]) => F?.fate === 'dead').map(([id, F]) => (id.startsWith('helper:') ? s.npcs?.[id.slice(7)]?.name || F.who : s.npcs?.[id]?.name)).filter(Boolean);
+  if (dead.length) out.push(`心魔：「血月那一夜，${dead[0]}沒有熬過去。那時候你在哪裡？」`);
+  return out;
 }
 
 /** How much stronger than you your 心魔 is (as 戰力: by simulation, one who only stands and strikes loses to it, one who fights well wins). */
@@ -3014,13 +3134,20 @@ function beginJie(s, C, io) {
   } else {
     const a = Math.atan2(me.dir[1], me.dir[0]);
     b = spawn(s, { id: `jie_${++C.uid}`, kind: 'jieyun', name: '劫雲', title: '雷劫', x: w.x - Math.cos(a) * 420, y: w.y - Math.sin(a) * 420, r: 50, power, tier: s.player.realm, phantom: true, cloud: 60 });
+    // (2.1) ink enough on your page (墨 6): the sky can read your name now, and the thunder comes for where you stand
+    b.found = inkOf(s) >= INK_FOUND;
   }
   look(b, w.x - b.x, w.y - b.y);
   beastsOf(s, C).push(b);
   arm(s, C, b);
   Object.assign(b, { state: 'chase', st: 0, aggro: true, lostT: 0 });
   engage(s, C, b, io, kind === 'xinmo' ? b.R.cry : '劫雲壓頂。第一重雷，落下來了！');
+  if (b.found) io.feed('bad', '劫雲裡像是睜開了一隻眼睛。它不再往四下亂劈——它看得見你了。');
 }
+
+/** (2.1) The ink on your page at which the 劫雲 can find you, and how close about you its thunder comes then. */
+export const INK_FOUND = 6;
+const FOUND_SPREAD = 0.45;
 
 /** The 劫 is over: what is left of it goes, and you come into the realm — or what failing costs, you pay. */
 function endJie(s, C, io, how) {

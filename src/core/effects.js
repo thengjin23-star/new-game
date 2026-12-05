@@ -118,6 +118,8 @@ export function escapeBody(s, cause, report) {
   p.lifeBonus = (p.lifeBonus || 0) - years;
   p.yyRest = s.day + YUANYING_REST * DAYS_PER_YEAR;
   p.buffs.reborn = DAYS_PER_YEAR;
+  // ((2.1) what it cost, should a body be taken instead of grown: content/events/page.js 奪舍)
+  s.vars.escape = { day: s.day, lost, years, injuryDays: p.injuryDays };
   report.saved = true;
   report.escaped = true;
   chip(report, '元嬰出竅：肉身已毀', 'bad');

@@ -399,6 +399,28 @@ export function drawRide(ctx, x, y, by, t, face = 1) {
     ctx.beginPath();
     ctx.ellipse(0, 3 + bob, 24, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+  } else if (by === 'talang') {
+    // (2.1) 踏浪: the water rings out from under your feet, and foam where you tread
+    ctx.fillStyle = 'rgba(250,250,246,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(0, 1.2, 11, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(250,250,246,0.85)';
+    ctx.lineWidth = 1.5;
+    for (let n = 0; n < 3; n++) {
+      const q = (t * 0.9 + n / 3) % 1;
+      ctx.globalAlpha = 0.85 * (1 - q);
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 6 + q * 18, 1.8 + q * 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(250,250,246,0.7)';
+    for (let n = 0; n < 4; n++) {
+      ctx.beginPath();
+      ctx.arc(-7 + n * 4.5 + Math.sin(t * 7 + n) * 1.2, 1.5 + Math.cos(t * 5 + n * 2) * 0.8, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (by === 'wind') {
     ctx.strokeStyle = 'rgba(236,236,228,0.8)';
     ctx.lineWidth = 1.1;

@@ -113,6 +113,9 @@ export const FLIGHT = {
   sword: { name: '御劍', speed: 2.8, time: 4, mp: 0.9, ceil: 560, clear: 54 },
   boat: { name: '青木飛梭', speed: 2, time: 2.5, mp: 1.1, ceil: 300, clear: 46, item: 'feisuo' },
   wind: { name: '御風', speed: 1.7, time: 2, mp: 0, ceil: 300, clear: 40, item: 'wind_talisman', last: 60 },
+  // (2.1) 踏浪 (a 神通, content/shentong.js): on the water, not over it — only the sea holds you up; a step onto the
+  // shore and you are walking again (world/explore.js)
+  talang: { name: '踏浪', speed: 1.5, time: 1.5, mp: 1.4, ceil: 9999, clear: 2, sea: true },
 };
 
 /** A sword you could stand on. */

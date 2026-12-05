@@ -212,6 +212,8 @@ const SHEN_EVENTS = [
 
 const DT = ['dengta'];
 const JR = ['jiaoren'];
+/** (2.1) How much 阿漣 must think of you to teach you 踏浪. */
+export const TALANG_FAVOR = 35;
 const SEA_NODES = ['jiangkou', 'baisha', 'yantian', 'wangchao', 'wangchao_port', 'wh_sea', 'longwang', 'chenchuan', 'dengta', 'guyu', 'jiaotan', 'jiaoren', 'shenlou', 'wh_wilds'];
 
 /** Ink on you (the first stroke written, 墨滿 that night, the finger taken): those who can see such things see it. */
@@ -410,6 +412,18 @@ export const PEOPLE_EVENTS = [
                   '你聽不懂她唱的是什麼，可是聽著聽著，就覺得心裡很靜。',
                 ]),
           effects: (s) => (favor(s, 'a_lian') >= 20 && !flag(s, 'alian_pearl') ? [['flag', 'alian_pearl'], ['item', 'jiaozhu', 1], ['favor', 'a_lian', 3], ['mind', 3], ['log', '阿漣給了你一顆鮫珠']] : [['favor', 'a_lian', 4], ['mind', 3]]),
+        },
+      },
+      // (2.1) 踏浪: how the sea's own go over it — taught to one she trusts (docs/2.1命中注定做法.md 四)
+      {
+        text: '「你們在海上，是怎麼走的？」',
+        show: (s) => night(s) && flag(s, 'alian_met') && favor(s, 'a_lian') >= TALANG_FAVOR && !flag(s, 'talang_learned'),
+        out: {
+          text: (s) =>
+            s.player.realm < 3
+              ? '「走？」她笑了，尾巴在水裡一拍，「浪頭會托人的。你踩上去試試。」\n\n你踩上去，撲通一聲，整個人沉了下去。她把你撈上來，歪著頭看了你半天：「你身上的靈力太薄了，托不住。等你身上的靈力厚一點，再來。」'
+              : '「走？」她笑了，尾巴在水裡一拍，「浪頭會托人的。你踩上去試試。」\n\n你踩上去，撲通一聲，沉了下去。她把你撈上來：「不是踩，是聽。浪頭往上湧的時候，你往上；它退的時候，你也退。你們岸上的人，就是太想站穩了。」\n\n那一夜，你在礁石邊的浪頭上摔了幾十次。天快亮的時候，你在水面上走了三步。\n\n「好了。」阿漣說，「剩下的，海會教你。」\n\n（學會了神通「踏浪」：在海邊或海裡，從「術」裡用。每一息都耗靈力，靈力用完就會掉進海裡。）',
+          effects: (s) => (s.player.realm < 3 ? [['favor', 'a_lian', 1]] : [['flag', 'talang_learned'], ['favor', 'a_lian', 3], ['sysexp', 30], ['log', '鮫人阿漣教你在浪頭上走：踏浪']]),
         },
       },
       { text: '告辭。', out: {} },

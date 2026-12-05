@@ -476,12 +476,28 @@ const UP_TEXT = {
   sword: '你一踏劍身，劍鳴一聲，載著你衝天而起。',
   boat: '飛梭迎風漲大，你踏上去，它便輕輕離了地。',
   wind: '御風符一燃，四下風起，托著你飄上了半空。',
+  talang: '你一腳踩上浪頭。海水在腳底下一沉，又托住了你。',
 };
 const DOWN_TEXT = {
   sword: '你收了劍光，落在地上。',
   boat: '飛梭落了地，縮回巴掌大小。',
   wind: '風停了，你落回地上。',
+  talang: '你踏上了岸，腳下的浪頭嘩地退了回去。',
 };
+
+/** (2.1) Where 踏浪 steps onto the waves from (x, y): right here in the sea, or the nearest water at the very edge of it (null: none). */
+function seaStep(s, x, y, r = 48) {
+  if (swimmable(s, x, y)) return [x, y];
+  for (const d of [r / 2, r]) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const px = x + Math.cos(a) * d;
+      const py = y + Math.sin(a) * d;
+      if (swimmable(s, px, py)) return [px, py];
+    }
+  }
+  return null;
+}
 
 /** Go up into the air: on a sword, a 飛行法器, or a 御風符's wind (by). Returns whether you are up. */
 export function takeOff(s, by = flyMeans(s).by) {
@@ -497,10 +513,17 @@ export function takeOff(s, by = flyMeans(s).by) {
     L.feed.push({ kind: 'bad', text: GALE_SAY.up(weatherNow(s)) });
     return false;
   }
+  // (2.1) 踏浪: only from the sea, or from the very edge of it (a step, and you are out on the waves)
+  const step = F.sea && !w.swim ? seaStep(s, w.x, w.y) : null;
+  if (F.sea && !w.swim && !step) {
+    L.feed.push({ kind: 'bad', text: '這裡踩不到浪頭。踏浪要在海邊，或是人已經在海裡。' });
+    return false;
+  }
+  if (step) [w.x, w.y] = step;
   stopWalking(L);
   L.resume = null;
   // ((2.0) up out of the sea, if you were in it)
-  const z0 = w.swim ? LEVEL.river : heightAt(w.x, w.y);
+  const z0 = w.swim ? LEVEL.river : F.sea ? Math.max(heightAt(w.x, w.y), LEVEL.river) : heightAt(w.x, w.y);
   w.swim = null;
   w.fly = { by, z: z0, state: 'up' };
   if (F.last) w.fly.left = F.last;
@@ -538,6 +561,13 @@ function comeDown(s, L, forced) {
   L.path = null;
   if (forced) F.forced = true;
   if (Math.hypot(spot[0] - w.x, spot[1] - w.y) < 6) {
+    // ((2.1) 踏浪 right at the water's edge: a step, and you are on the shore)
+    if (FLIGHT[F.by]?.sea) {
+      [w.x, w.y] = spot;
+      F.z = heightAt(w.x, w.y);
+      touchDown(s, L);
+      return true;
+    }
     F.state = 'down';
     L.landing = null;
   } else L.landing = spot;
@@ -613,12 +643,23 @@ function flyStep(s, L, dt, input) {
   }
   // along: as fast as it flies (a little slower while still rising)
   let moved = 0;
+  let ashore = false;
   if (mag > 0) {
     const want = WALK_SPEED * mode.speed * mag * dt * (F.state === 'up' ? 0.6 : 1);
     const n = Math.max(1, Math.ceil(want / 8));
     for (let k = 0; k < n; k++) {
       const nx = w.x + (dx * want) / n;
       const ny = w.y + (dy * want) / n;
+      // (2.1) 踏浪: the sea holds you, and nothing else — a step onto the shore and you are walking, where a swimmer
+      // would climb out (beside a quay, the nearest open spot to it); a rock in the way, no further
+      if (mode.sea && !swimmable(s, nx, ny)) {
+        if (climbable(s, nx, ny)) {
+          [w.x, w.y] = nearestOpen(s, nx, ny, 3) || [nx, ny];
+          moved += want / n;
+          ashore = true;
+        }
+        break;
+      }
       // (gliding down with nothing left to hold you up, a high ridge on the way is no bar)
       const why = flyBlocked(s, nx, ny, F.forced ? 'sword' : F.by);
       if (why) {
@@ -640,10 +681,11 @@ function flyStep(s, L, dt, input) {
     }
     if (Math.abs(dx) > 0.2) w.face = dx < 0 ? -1 : 1;
   }
-  // up: over the ground by as much as it flies, rising before a slope ahead; or down to it
+  // up: over the ground by as much as it flies, rising before a slope ahead; or down to it ((2.1) 踏浪: on the water)
   const ground = heightAt(w.x, w.y);
   let zT = ground;
-  if (F.state !== 'down') {
+  if (mode.sea) zT = Math.max(ground, LEVEL.river) + (F.state !== 'down' ? mode.clear : 0);
+  else if (F.state !== 'down') {
     zT = ground + mode.clear;
     if (mag > 0) for (const a of [40, 90, 150]) zT = Math.max(zT, heightAt(w.x + dx * a, w.y + dy * a) + mode.clear);
   }
@@ -652,6 +694,16 @@ function flyStep(s, L, dt, input) {
   if (F.state === 'up' && F.z > zT - 8) F.state = 'air';
   L.moving = moved > 0.01;
   if (moved > 0) afterFlight(s, L, moved, mode);
+  // (2.1) stepped up onto the shore off the waves: walking again; given out over open water with nowhere to go: into it
+  if (ashore && w.fly && !s.pending) {
+    F.z = heightAt(w.x, w.y);
+    touchDown(s, L);
+    return;
+  }
+  if (mode.sea && w.fly && F.forced && F.state === 'down' && swimmable(s, w.x, w.y)) {
+    intoSea(s, L, 'fall');
+    return;
+  }
   if (w.fly) riverWatch(s, L, dt);
   if (w.fly) cityWatch(s, L, dt);
   if (w.fly) thunderWatch(s, L, dt);
@@ -737,7 +789,8 @@ function riverWatch(s, L, dt) {
  */
 function cityWatch(s, L, dt) {
   const w = s.world;
-  if (!NO_FLY || w.fly.state === 'down' || w.fly.forced || regionAt(s, w.x, w.y) !== NO_FLY.region) {
+  // ((2.1) 踏浪, down on the water by the harbour: nothing over the city's wall)
+  if (!NO_FLY || w.fly.state === 'down' || w.fly.forced || FLIGHT[w.fly.by]?.sea || regionAt(s, w.x, w.y) !== NO_FLY.region) {
     L.cityT = Math.max(0, (L.cityT || 0) - dt * 2);
     if (!L.cityT) L.citySaid = false;
     return;
@@ -828,6 +881,12 @@ function swimmable(s, x, y) {
   return isSea(x, y) || (isFlat(x, y) && tideCovers(s));
 }
 
+/** Out of the water here: ground that will take you — not up a rock, into the great river, or out past the edge of the world. */
+function climbable(s, x, y) {
+  const t = terrainAt(x, y);
+  return !!TERRAIN[t]?.pass && t !== T.VOID && !flyBlocked(s, x, y, 'sword');
+}
+
 /** Into the sea: fallen out of the air, or caught out on a flat by the tide. */
 function intoSea(s, L, why) {
   const w = s.world;
@@ -886,9 +945,7 @@ function swimStep(s, L, dt, input) {
   const ny = w.y + dy * want;
   if (Math.abs(dx) > 0.2) w.face = dx < 0 ? -1 : 1;
   if (!swimmable(s, nx, ny)) {
-    // ashore, where the ground will take you; not up a rock, into the great river, or out past the edge of the world
-    const t = terrainAt(nx, ny);
-    if (TERRAIN[t]?.pass && t !== T.VOID && !flyBlocked(s, nx, ny, 'sword')) return ashore(s, L, nx, ny);
+    if (climbable(s, nx, ny)) return ashore(s, L, nx, ny);
     L.moving = false;
     if (RIVER_REGION && regionAt(s, nx, ny) === RIVER_REGION && L.t - (L.saidT || -9) > 3) {
       L.saidT = L.t;
@@ -947,7 +1004,8 @@ export function liftOf(s) {
   if (!w) return { z: 0, by: null };
   // (2.0) in the sea: at the water, sunk to the chest in it (the painters draw the rest)
   if (w.swim) return { z: LEVEL.river - SWIM.sink - heightAt(w.x, w.y), by: null, swim: true };
-  if (w.fly) return { z: Math.max(0, w.fly.z - heightAt(w.x, w.y)), by: w.fly.by, state: w.fly.state };
+  // ((2.1) 踏浪: on the water, as a swimmer is in it — sea: the painters draw you at its face)
+  if (w.fly) return { z: Math.max(0, w.fly.z - heightAt(w.x, w.y)), by: w.fly.by, state: w.fly.state, sea: !!FLIGHT[w.fly.by]?.sea };
   const J = liveOf(s).leap;
   if (J) {
     const k = Math.min(1, J.t / J.dur);

@@ -3821,6 +3821,27 @@ span.el {
   color: var(--ink-2);
 }
 
+/* (2.1) the 神通 (元嬰 on; none: no button): small, out past the fourth move, up; lit while a 法相 stands behind you */
+.cbt-btn.shen {
+  --size: 46px;
+  right: calc(var(--pr) + var(--ring) * 1.62);
+  bottom: calc(var(--pb) + var(--ring) * 1.7);
+  border-color: rgba(168, 128, 40, 0.85);
+}
+
+.cbt-btn.shen b {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.cbt-btn.shen small {
+  color: var(--ink-2);
+}
+
+.cbt-btn.shen.lit {
+  box-shadow: 0 0 0 3px rgba(212, 170, 70, 0.55), 0 0 14px rgba(212, 170, 70, 0.6);
+}
+
 .cbt-btn[hidden] {
   display: none;
 }

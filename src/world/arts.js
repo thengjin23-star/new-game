@@ -9,7 +9,7 @@ import { NODES } from './map.js';
 import { gearStats, spendMp } from '../core/body.js';
 import { addItem } from '../core/effects.js';
 import { newReport } from '../core/time.js';
-import { hero, bless, mendSelf, senseBeasts, inCombat } from './combat.js';
+import { hero, bless, mendSelf, senseBeasts, inCombat, blinkCmd } from './combat.js';
 import { senseAround, returnTo, liveOf, takeOff } from './explore.js';
 
 const REALM_WORD = ['', '需引氣入體', '需築基', '需結丹'];
@@ -20,6 +20,7 @@ export function spellLock(s, id) {
   const p = s.player;
   if (!m) return '沒有這門術';
   if (p.realm < (m.realm ?? 0)) return REALM_WORD[m.realm] || '境界不足';
+  if (m.flag && !s.flags?.[m.flag]) return '還沒學會';
   if (m.learn && !m.learn.some((a) => (p.arts || []).includes(a) || (p.techs || []).includes(a) || p.tech === a)) {
     return `需習得${m.learn.map((a) => TECHS[a]?.name || a).join('或')}`;
   }
@@ -43,8 +44,10 @@ export function artsOf(s) {
   const out = [];
   for (const [id, m] of Object.entries(SPELLS)) {
     if (spellLock(s, id)) continue;
-    const left = me.cds[`art:${id}`] || 0;
-    out.push({ id, kind: 'spell', name: m.name, mp: m.mp, left, why: left > 0 ? '還在調息' : me.mp < m.mp ? '靈力不足' : null, desc: m.desc });
+    const left = me.cds[cdKey(id)] || 0;
+    const w = s.world;
+    const why = left > 0 ? '還在調息' : me.mp < m.mp ? '靈力不足' : id === 'shunyi' && (w?.fly || w?.swim) ? '腳下沒有實地' : id === 'talang' && w?.fly ? '已在浪上' : null;
+    out.push({ id, kind: 'spell', name: m.name, mp: m.mp, left, why, desc: m.desc });
   }
   for (const [id, t] of Object.entries(TALISMANS)) {
     const n = s.player.items[id] || 0;
@@ -54,6 +57,9 @@ export function artsOf(s) {
   return out;
 }
 
+/** Where a spell's wait is kept (瞬移's is the 神通格's, the same in a fight or out of one). */
+const cdKey = (id) => (id === 'shunyi' ? 'shen' : `art:${id}`);
+
 /** Cast a spell, or burn a 符, out in the world. Returns whether it went off. */
 export function castArt(s, id) {
   if (s.pending || s.dead || s.secl || inCombat(s)) return false;
@@ -62,6 +68,12 @@ export function castArt(s, id) {
   if (SPELLS[id]) {
     const m = SPELLS[id];
     if (spellLock(s, id)) return false;
+    // (2.1) 神通: 瞬移 the way you face; 踏浪 out onto the waves (world/explore.js takeOff)
+    if (id === 'shunyi') return blinkCmd(s);
+    if (id === 'talang') {
+      if (s.world?.fly) return false;
+      return takeOff(s, 'talang');
+    }
     const me = hero(s);
     if ((me.cds[`art:${id}`] || 0) > 0) return false;
     if (!spendMp(s, m.mp)) {

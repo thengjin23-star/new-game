@@ -49,6 +49,12 @@ export function rise(s, report, how = {}) {
   logLife(s, `突破至${realmLabel(p)}${p.realm === 3 ? `（${CORE[p.core].name}金丹）` : ''}`);
   report.chips.push({ text: `境界：${realmLabel(p)}`, tone: 'good' });
   if (p.realm >= 2) report.chips.push({ text: `壽元上限 ${REALMS[p.realm].lifespan} 歲`, tone: 'good' });
+  // (2.1) 元嬰: the 神通格 opens — 瞬移 comes with it (and 法相, if you hold 《潮生訣》)
+  if (p.realm === 4) {
+    const fa = (p.techs || []).includes('chaosheng');
+    text += `\n\n元嬰在丹田裡睜開了眼睛。你心念一動，人已經在十丈之外。\n\n叮——神通格已開啟：瞬移${fa ? '、法相（《潮生訣》）' : ''}。鬥法時的第十個按鈕（鍵盤 G）；在修煉頁選放哪一個。`;
+    report.chips.push({ text: `神通：瞬移${fa ? '、法相' : ''}`, tone: 'good' });
+  }
   return text;
 }
 

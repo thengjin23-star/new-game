@@ -9,7 +9,7 @@ import { power } from '../../core/cultivation.js';
 import { NODES } from '../../world/map.js';
 import { schedule } from '../../core/schedule.js';
 import { rumor } from '../../world/rumors.js';
-import { stageReq } from '../../core/cultivation.js';
+import { stageReq, INJURY } from '../../core/cultivation.js';
 import { atSea, writeNext, lineOf, STROKES, BROKEN_WORDS, lineDue, settle, bringForward, enterContest, CONTEST_DAYS, CONTEST_WINNER, addInk, VOICE_GAP, VOICE_OFFERS } from '../../world/page.js';
 import { makeRival, rivalOf, rivalPower, meetRival } from '../../world/rival.js';
 
@@ -418,7 +418,63 @@ export default [
       { text: '「慢慢想。」', out: { text: '玄微沒有回答。過了很久，「叮」了一聲。\n\n叮——解鎖：你那一頁、殘卷推演。', effects: [['flag', 'sys_seven_seen'], ['log', '問道系統七級：玄微想起了一條船，和一片海']] } },
     ],
   },
+
+  // ── (2.1) 奪舍 (docs/2.1命中注定做法.md 四, the least of it): the body gone, the 元嬰 out — and one who robbed for a
+  // living dead close by, still warm (world/combat.js fallen). Take that body, and the 修為 and years are not lost; but
+  // you wear a bad man's skin, the book has it (墨 +3), and the 心魔 will remember. Or grow your own, as 0.26 had it. ──
+  {
+    id: 'duoshe',
+    trigger: 'scheduled',
+    cond: (s) => !!s.vars.escape?.down && s.vars.escape.day === s.day && !s.vars.escape.done,
+    title: '奪舍',
+    text: (s) => {
+      const D = s.vars.escape.down;
+      return [
+        '肉身碎了。你的元嬰從血肉裡掙出來，只有拳頭大小，冷得發抖。',
+        `離你不到十步，${D.name}倒在那裡——剛死的，身子還是熱的。他這輩子劫過多少人，你不知道。你只知道，那具身子空著。`,
+        '奪舍，就不必重塑肉身：修為、壽元，一樣都不用賠。可是往後你要穿著一個惡人的皮過日子；這一筆，天上那本書會記下來，心魔也會記得。',
+        (s.sys?.lv || 0) >= 3 && s.sys?.bound ? '叮——偵測到可奪舍之軀殼。代價：命簿墨 +3。本系統……不予建議。' : '',
+      ].filter(Boolean).join('\n\n');
+    },
+    choices: [
+      {
+        text: '奪舍。',
+        out: {
+          text: '你鑽進了那具身子。\n\n醒過來的時候，你躺在地上。摸了摸臉：鬍子是硬的，手上有刀繭，虎口上一道疤。不是你的手。\n\n過了很久，你才站起來。一個月以後，那張臉慢慢長成了你的樣子；虎口上那道疤，一直沒有消。',
+          effects: [
+            (x, c, report) => {
+              const E = x.vars.escape;
+              const p = x.player;
+              p.xw += E.lost || 0;
+              p.lifeBonus = (p.lifeBonus || 0) + (E.years || 0);
+              p.injury = 2;
+              p.injuryDays = INJURY[2].days;
+              // (a body not your own takes a season to fit, not a year to grow)
+              p.buffs.reborn = DUOSHE_FIT;
+              if (E.lost) report?.chips.push({ text: `修為 +${E.lost}（不必賠了）`, tone: 'good' });
+              if (E.years) report?.chips.push({ text: `壽元 +${E.years} 年（不必賠了）`, tone: 'good' });
+              x.vars.duoshe = { name: E.down.name, kind: E.down.kind, day: x.day };
+              x.flags.duoshe_done = true;
+              E.done = true;
+              addInk(x, 3);
+            },
+            ['log', '元嬰出竅，奪了一個惡人的舍'],
+          ],
+        },
+      },
+      {
+        text: '不。這具身子，我自己長。',
+        out: {
+          text: '你看了那具身子一眼，轉過頭去。\n\n元嬰縮回碎掉的血肉裡，一點一點，把自己的身子長回來。很慢，很疼。可是長出來的，是你自己。',
+          effects: [(x) => { x.vars.escape.done = true; x.flags.duoshe_refused = true; }, ['mind', 3], ['log', '元嬰出竅，沒有奪舍，自己重塑了肉身']],
+        },
+      },
+    ],
+  },
 ];
+
+/** (2.1) 奪舍: how long a taken body takes to fit you (days of cultivating slowly, as a body grown again does for a year). */
+export const DUOSHE_FIT = 90;
 
 /** Which of its three the old voice is offering now (0, 1, 2); and, once answered, which it was. */
 const voiceAt = (s) => Math.min(2, s.vars.voice?.n || 0);

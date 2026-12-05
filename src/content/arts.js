@@ -1,6 +1,8 @@
 // 術: what you can do with 靈力 out in the world (not in a fight), and what a
 // 符 does when you burn it. (Moves for a fight are content/moves.js.)
 
+import { SHENTONG } from './shentong.js';
+
 /**
  * Spells you cast as you go (the 術 button, or F). mp: 靈力 it costs; cd:
  * seconds before it can be cast again; realm: the least realm it asks;
@@ -20,6 +22,10 @@ export const SPELLS = {
     name: '斂息術', mp: 15, cd: 45, realm: 1, learn: ['lianxi'], last: 90,
     desc: '收斂氣息九十息：野獸要走到跟前才發覺你。一出手就破了。',
   },
+  // (2.1) 神通 as you go (content/shentong.js): 瞬移 from 元嬰 on (its 靈力 and its wait are the 神通格's, world/combat.js
+  // blinkCmd); 踏浪 as 阿漣 taught you (flag: what you must have done to know it), 靈力 a breath while it holds you
+  shunyi: { name: SHENTONG.shunyi.name, mp: SHENTONG.shunyi.mp, cd: SHENTONG.shunyi.cd, realm: 4, shen: true, desc: SHENTONG.shunyi.desc },
+  talang: { name: SHENTONG.talang.name, mp: 0, cd: 2, flag: 'talang_learned', shen: true, desc: SHENTONG.talang.desc },
 };
 
 /**
