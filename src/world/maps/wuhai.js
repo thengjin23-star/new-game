@@ -400,7 +400,7 @@ const POIS = [
   { id: 'ws_pier', region: 'wh_sea', x: 3080, y: 2420, name: '棧橋盡頭', verb: '查看', text: '棧橋的盡頭。再往外，就只有海了。海風很大，吹得人站不穩。' },
   // 龍王廟
   { id: 'lw_shrine', region: 'longwang', x: 3440, y: 2446, name: '龍王廟', verb: '上香', text: '廟很小，香火卻很旺。神像擺在正中，身上披著紅布，看不清是什麼。供桌上擺著魚，還有一碗酒。' },
-  { id: 'lw_cliff', region: 'longwang', x: 3500, y: 2520, name: '岬頭', verb: '查看', text: '岬頭的石頭被浪打得千瘡百孔。往下看，海水一下一下地撞上來，碎成白沫。' },
+  { id: 'lw_cliff', region: 'longwang', x: 3500, y: 2520, name: '岬頭', verb: '查看', auto: 90, text: '岬頭的石頭被浪打得千瘡百孔。往下看，海水一下一下地撞上來，碎成白沫。' },
   // 沉船灣
   { id: 'cc_wreck', region: 'chenchuan', x: 3980, y: 1950, name: '沉船', verb: '查看', text: '一條大船半埋在沙裡，船身裂成兩半，裂口裡長滿了藤壺。船頭的字被海水泡得認不出來了。' },
   { id: 'cc_hut', region: 'chenchuan', x: 4000, y: 1850, name: '拾荒人的棚子', verb: '查看', text: '一間拿船板搭的棚子，門口堆著撿來的東西：鏽了的錨、斷了的槳、一面裂了的銅鏡。' },

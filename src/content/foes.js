@@ -949,6 +949,26 @@ export const FOES = {
       cry: '白沙底下拱起一座小山。山裂開了——是一隻比房子還大的蛤，殼裡探出一顆蛟頭！',
     },
   },
+  // (2.1) 夔 (docs/2.1命中注定做法.md 六): 「狀如牛，蒼身……一足，出入水則必風雨，其光如日月，其聲如雷」— up out of
+  // the gale's eye onto 龍王廟's cape when a gale (or a storm) blows in (content/events/wuhai.js lw_kui; as strong as
+  // the one who comes, and more in a gale): its one leg brought down and the ground rings like a drum; a hop onto you;
+  // thunder about you. 木 (震為雷: 金 cuts it). Worn down, the thunder thickens; at the last it shines like the sun.
+  // Swim off, or be thrown into the sea, and it loses you (it keeps to the cape). Its horn comes from the story.
+  // By simulation (a 金丹 at the 戰力 the story sets, 1.3× theirs in a gale): one who keeps out of the rings and
+  // strikes back between them wins every time with three quarters of their blood left or more; one who stands and
+  // trades blows loses two times in three (in a storm, 1.1×, they scrape through); one who does nothing, always.
+  kui: {
+    name: '夔', el: '木', hp: 2.0, atk: 1.5, boss: true, loot: [[1, 'beast_core', 3]],
+    rt: {
+      tier: 3, speed: 150, walk: 0, sight: 600, lose: 700, loseT: 3, leash: 900, body: 24, bulk: 1.4, tall: 50,
+      notice: 0, moves: ['kuistomp', 'kuihop', 'kuibolt'],
+      phases: [
+        { at: 0.6, moves: ['kuistomp', 'kuihop', 'kuibolt2'], line: '夔仰起頭吼了一聲，像有人在天上擂鼓——雷落得更密了！' },
+        { at: 0.3, enrage: true, line: '夔的身上爆出一層白光，亮得像日月一樣——牠發狂了！' },
+      ],
+      cry: '浪裡站起來一頭蒼色的獸，像牛，只有一條腿。牠一吼，天上跟著打了一個雷。',
+    },
+  },
   // its breath: what it puts about you (they strike as it does, and are gone at a touch)
   shen_ghost: {
     name: '蜃影', el: '水', hp: 0.4, atk: 0.8, spirit: true,

@@ -6,6 +6,7 @@ import { flag, night, variant, favor } from '../helpers.js';
 import { power } from '../../core/cultivation.js';
 import { seaRoute } from '../../world/searoute.js';
 import { atSea } from '../../world/page.js';
+import { weatherAt } from '../../world/weather.js';
 
 const LD = ['linjiang_docks'];
 const JK = ['jiangkou'];
@@ -582,4 +583,94 @@ const LONGWANG_EVENTS = [
   },
 ];
 
-export default [...WAYS, ...SHEN_EVENTS, ...PEOPLE_EVENTS, ...GUILD_EVENTS, ...LONGWANG_EVENTS];
+// ── (2.1) 夔 (docs/2.1命中注定做法.md 六): 「出入水則必風雨」— up out of the gale's eye onto 龍王廟's cape when a gale
+// blows in (or a storm): walk out onto the cape then and it comes up out of the sea at you. As strong as the one who
+// comes (more in a gale); beaten, another comes up with the gales a month on (its horn: 結嬰丹's, and two of those
+// are all a body can take). 廟祝 knows of it. ──
+
+/** How many days after one is beaten another comes up onto the cape (with the next gale). */
+export const KUI_BACK = 30;
+/** Is it blowing a gale on the cape (or storming), and has none been beaten there too lately? */
+export const kuiUp = (s) => ['gale', 'storm'].includes(weatherAt(s, 'longwang')) && s.day >= (s.vars.kui_day ?? -999) + KUI_BACK;
+const kuiGale = (s) => weatherAt(s, 'longwang') === 'gale';
+/** As strong as the one who comes (no weaker than a 金丹's first steps), and more in a gale: 1.3× (a storm, 1.1×). */
+const KUI = { kind: 'power', diff: (s) => Math.round(Math.max(600, power(s)) * (kuiGale(s) ? 1.3 : 1.1)) };
+/** Thrown off the cape into the sea, east of it: in the water (world/explore.js swims you from there). */
+const offTheCape = (x) => {
+  Object.assign(x.world, { x: 3600, y: 2600, fly: null, swim: { t: 0 }, region: null, moved: true });
+  x.vars.swam = true;
+};
+
+const KUI_EVENTS = [
+  {
+    id: 'lw_kui',
+    trigger: 'explore',
+    poi: 'lw_cliff',
+    auto: true,
+    nodes: ['longwang'],
+    priority: 10,
+    cond: kuiUp,
+    title: '岬頭',
+    text: (s) =>
+      [
+        kuiGale(s) ? '風從海上橫著刮過來，雨打在臉上像石子。岬頭底下的浪，一個比一個高。' : '天黑得像夜裡。雨下得很大，雲裡的雷一個接著一個。',
+        flag(s, 'kui_beaten')
+          ? '浪裡又響起了鼓聲。咚——咚——外海颶風的眼裡，不只一頭夔。'
+          : flag(s, 'kui_seen')
+            ? '浪裡又響起了鼓聲。咚——咚——一下，一下，像有人在海底下擂鼓。'
+            : '浪裡有鼓聲。咚——咚——一下，一下，像有人在海底下擂鼓。',
+        flag(s, 'kui_seen') || flag(s, 'kui_beaten')
+          ? '一個浪頭打上岬頭。浪退下去的時候，那頭一條腿的獸又站在那裡了，兩隻眼睛亮得像燈。'
+          : '一個浪頭打上岬頭。浪退下去的時候，岬頭上多了一樣東西：一頭蒼色的獸，像牛，只有一條腿，身上淌著海水。牠的眼睛亮得像兩盞燈。\n\n牠一吼，天上跟著打了一個雷。',
+        kuiGale(s) ? '颶風裡，牠的鼓聲格外響。' : '',
+      ].filter(Boolean).join('\n\n'),
+    choices: [
+      {
+        text: '迎上去。',
+        check: KUI,
+        fight: { foes: [['kui', 1]] },
+        ok: {
+          text: (s) =>
+            // (read after the win is counted: the first is 1)
+            (s.vars.kui_won || 0) > 1
+              ? '夔倒在岬頭上，那條腿蹬了兩下，不動了。浪打上來，又退下去。\n\n牠額頭上，也有一隻短短的角。'
+              : '夔倒在岬頭上，那條腿蹬了兩下，不動了。雷聲停了，風也小了下去。\n\n你在牠額頭上摸到一隻短短的角，麻麻的，像是裡面還關著一聲雷。\n\n古書上說，夔是沒有角的。',
+          effects: (s) => [
+            ['flag', 'kui_beaten'],
+            (x) => {
+              x.vars.kui_day = x.day;
+              x.vars.kui_won = (x.vars.kui_won || 0) + 1;
+            },
+            ['item', 'kui_horn', 1],
+            ['sysexp', (s.vars.kui_won || 0) > 0 ? 20 : 50],
+            ...((s.vars.kui_won || 0) > 0 ? [] : [['rumor', '颶風天，有人在龍王廟的岬頭上打倒了一頭一隻腳的雷獸。廟祝說，三十年沒有人見過牠了。'], ['log', '颶風天，在龍王廟的岬頭打倒了一足的雷獸夔，得了夔角']]),
+          ],
+        },
+        fail: {
+          text: '夔的那條腿往地上一跺。你腳下的石頭裂開了——你連人帶石頭，一起掉進了海裡。\n\n浪把你捲出去好遠。回頭看的時候，岬頭上已經空了，只有鼓聲，還在海底下一下一下地響。',
+          effects: [['flag', 'kui_seen'], ['wound', 0.2], offTheCape],
+        },
+        flee: {
+          text: '你從夔的鼓聲裡脫了身。回頭看的時候，岬頭上已經空了——牠回海裡去了。',
+          effects: [['flag', 'kui_seen']],
+        },
+      },
+      { text: '退回廟裡去。', out: { text: '你退下了岬頭。身後的鼓聲，一下一下地，響了很久。', effects: [['flag', 'kui_seen']] } },
+    ],
+  },
+  // 廟祝: what his grandfather's people said of the drum in the gale
+  {
+    id: 'lw_kui_hint',
+    trigger: 'explore',
+    poi: 'lw_shrine',
+    nodes: ['longwang'],
+    priority: 4,
+    once: true,
+    cond: (s) => !flag(s, 'kui_beaten'),
+    title: '龍王廟',
+    text: '廟祝在擦供桌。看見你，他放下抹布：「客人是外頭來的？颶風天，千萬別上岬頭。」\n\n「為什麼？」\n\n「颶風天，岬頭底下的海裡有鼓聲。」他壓低了聲音，「我爺爺那一輩的人說，那是夔——一隻腳的雷獸，住在外海颶風的眼裡。牠一出水，就有風雨；牠一吼，天上就打雷。」\n\n他想了想，又說：「我爺爺還說，牠頭上那隻角能入藥。可是書上說，夔是沒有角的。誰知道呢。」',
+    choices: [{ text: '記下了。', out: { effects: [['flag', 'lw_kui_hint'], ['sysexp', 5], ['log', '龍王廟的廟祝說：颶風天，岬頭底下的海裡有鼓聲——是夔']] } }],
+  },
+];
+
+export default [...WAYS, ...SHEN_EVENTS, ...PEOPLE_EVENTS, ...GUILD_EVENTS, ...LONGWANG_EVENTS, ...KUI_EVENTS];

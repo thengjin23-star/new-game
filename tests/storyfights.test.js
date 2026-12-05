@@ -78,8 +78,8 @@ test('every fight in the stories is fought where you stand: those in it exist an
   // 1.3: up 玉指峰 on the night of the blood moon — the 禁軍 on the 御階, the 星衛 and a 朱墨傀 before 欽天監, the 星衛 on the 天梯;
   // and on its top after: the 獬豸 that keeps it, and 衛長庚; 2.0: the 蜃 on 蜃樓島; 2.1: the rival the 命簿
   // wrote for you, the first time and each time after, the 三年之約, the 大比's three rounds, the stone man in the
-  // 秘境 the book opens, and the three on 散修會館's stage)
-  assert.equal(n, 76);
+  // 秘境 the book opens, and the three on 散修會館's stage; and the 夔 on 龍王廟's cape in a gale or a storm)
+  assert.equal(n, 77);
   for (const f of Object.values(FOES)) for (const [, item] of f.loot || []) assert.ok(ITEMS[item], `loot ${item}`);
 });
 

@@ -237,7 +237,7 @@ export const ITEMS = {
   },
   kui_horn: {
     name: '夔角', kind: 'material', sell: 400,
-    desc: '一足雷獸夔的角，摸上去麻麻的，像是裡面還關著一聲雷。結嬰丹的主藥。',
+    desc: '一足雷獸夔額上的一隻短角，摸上去麻麻的，像是裡面還關著一聲雷。結嬰丹的主藥。古書上說夔「無角」——寫書的人，大概沒有見過活的。',
   },
   // ── (2.1) what the 命簿's lines give one who goes along with them ──
   tianming_yu: {

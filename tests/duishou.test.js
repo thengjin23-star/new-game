@@ -15,6 +15,8 @@ import { NODES } from '../src/world/map.js';
 import { FOES } from '../src/content/foes.js';
 import { openPage, writeLine } from '../src/world/page.js';
 import { continueEvent } from '../src/core/events.js';
+import { EVENTS } from '../src/content/index.js';
+import { KUI_BACK } from '../src/content/events/wuhai.js';
 import { fresh, resolvePending, finish, pickText, goToPoi, waitUntil } from './helpers.js';
 
 /** 金丹 (or more), done with 第一章 and over the river, put in at 江口 by the old ferryman on the sea map. */
@@ -412,6 +414,87 @@ test('大比: the 命簿\'s line — they slip at just the wrong moment, weaker 
     } finally {
       FOES.dabi.rt.slip = slip;
     }
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+/** Walk out onto 龍王廟's cape (from up by the temple, so as to come to it): what comes up, if anything. */
+function ontoTheCape(s) {
+  E.placeAt(s, 3440, 2330);
+  E.step(s, DT, null);
+  resolvePending(s);
+  E.placeAt(s, 3495, 2505);
+  for (let k = 0; k < 5 && !s.pending; k++) E.step(s, DT, null);
+  return s.pending?.id || null;
+}
+
+test('夔: up onto 龍王廟\'s cape out of the gale — walk out onto it in a gale (or a storm) and it comes up at you; on a fair day, nothing; fiercer in a gale; 廟祝 tells of it', () => {
+  try {
+    const s = atSea(3381);
+    assert.equal(ontoTheCape(s), null, 'a fair day: only the waves');
+    s.vars.sky = 'gale';
+    assert.equal(ontoTheCape(s), 'lw_kui');
+    assert.match(s.pending.text, /鼓聲/);
+    assert.match(s.pending.text, /一頭蒼色的獸，像牛，只有一條腿/);
+    assert.match(s.pending.text, /颶風裡，牠的鼓聲格外響/);
+    const c = EVENTS.lw_kui.choices.find((x) => x.fight);
+    const gale = c.check.diff(s);
+    s.vars.sky = 'storm';
+    assert.ok(gale > c.check.diff(s), 'more in a gale than in a storm');
+    pickText(s, '退回廟裡去');
+    finish(s);
+    assert.ok(s.flags.kui_seen);
+    s.vars.sky = 'storm';
+    assert.equal(ontoTheCape(s), 'lw_kui', 'a storm brings it too');
+    assert.match(s.pending.text, /浪裡又響起了鼓聲/);
+    finish(s);
+    // 廟祝, for one not yet at 金丹 (at it, the god's drop comes first)
+    const u = atSea(3382, 2);
+    goToPoi(u, 'lw_shrine');
+    finish(u);
+    E.interact(u, { kind: 'poi', id: 'lw_shrine' });
+    assert.equal(u.pending?.id, 'lw_kui_hint');
+    assert.match(u.pending.text, /一隻腳的雷獸/);
+    finish(u);
+    assert.ok(u.flags.lw_kui_hint);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('夔: beaten — its horn (結嬰丹\'s); none comes up for a month even in a gale, then another does; one who does nothing is thrown off the cape into the sea', () => {
+  try {
+    const s = atSea(3383);
+    s.vars.sky = 'gale';
+    assert.equal(ontoTheCape(s), 'lw_kui');
+    pickText(s, '迎上去');
+    assert.ok(s.rtFight, 'fought out on the cape');
+    resolvePending(s, undefined, 'won');
+    assert.equal(s.player.items.kui_horn, 1);
+    assert.ok(s.flags.kui_beaten);
+    assert.equal(s.vars.kui_day, s.day);
+    assert.ok(s.rumors.some((r) => r.text.includes('一隻腳的雷獸')));
+    assert.equal(ontoTheCape(s), null, 'not again so soon, gale or no gale');
+    waitUntil(s, s.day + KUI_BACK);
+    s.vars.sky = 'gale';
+    assert.equal(ontoTheCape(s), 'lw_kui');
+    assert.match(s.pending.text, /不只一頭夔/);
+    pickText(s, '迎上去');
+    resolvePending(s, undefined, 'won');
+    assert.equal(s.player.items.kui_horn, 2, 'enough for the two pills a body can take');
+    // stand there and do nothing: its leg comes down, and you go into the sea
+    const u = atSea(3384);
+    u.vars.sky = 'gale';
+    u.player.hp = undefined;
+    C.hero(u);
+    assert.equal(ontoTheCape(u), 'lw_kui');
+    pickText(u, '迎上去');
+    for (let t = 0; t < 90 && !u.pending; t += DT) E.step(u, DT, null);
+    assert.match(u.pending?.result?.text || '', /一起掉進了海裡/);
+    finish(u);
+    assert.ok(u.world.swim, 'in the water off the cape');
+    assert.ok(!u.player.items.kui_horn);
   } finally {
     useMap('donghuang');
   }

@@ -70,6 +70,8 @@ const BLOOD = [176, 28, 36];
 const VENOM = [96, 150, 60];
 const DUST = [120, 100, 80];
 const ICE = [170, 215, 245];
+/** (2.1) The storm's white-blue (夔). */
+const STORM = [196, 214, 255];
 const WATER = [60, 120, 175];
 const ICE_DEEP = [70, 130, 190];
 /** 掌心雷: the white-blue of a bolt, and the blue round it. */
@@ -853,9 +855,10 @@ export function drawGroundMarks(g, s, C, kit, u = 1) {
       g.lineWidth = lw(2);
       ring(g, f.x, f.y, 14 + p * 26);
       g.stroke();
-    } else if ((f.kind === 'ring' || f.kind === 'roar' || f.kind === 'bloodring' || f.kind === 'bell' || f.kind === 'croak' || f.kind === 'sandring' || f.kind === 'frostring') && f.r) {
-      // a shockwave running out to where it reached (a bell's, gold; a toad's croak, the green of its venom; a whirl of sand; frost)
-      const col = f.kind === 'bloodring' ? BLOOD : f.kind === 'roar' ? FIRE : f.kind === 'bell' ? GOLD : f.kind === 'croak' ? VENOM : f.kind === 'sandring' ? SAND : f.kind === 'frostring' ? ICE : DUST;
+    } else if ((f.kind === 'ring' || f.kind === 'roar' || f.kind === 'bloodring' || f.kind === 'bell' || f.kind === 'croak' || f.kind === 'sandring' || f.kind === 'frostring' || f.kind === 'drumring') && f.r) {
+      // a shockwave running out to where it reached (a bell's, gold; a toad's croak, the green of its venom; a whirl of
+      // sand; frost; (2.1) 夔's leg brought down, the white-blue of the storm)
+      const col = f.kind === 'bloodring' ? BLOOD : f.kind === 'roar' ? FIRE : f.kind === 'bell' ? GOLD : f.kind === 'croak' ? VENOM : f.kind === 'sandring' ? SAND : f.kind === 'frostring' ? ICE : f.kind === 'drumring' ? STORM : DUST;
       const r = f.r || 70;
       g.fillStyle = rgba(col, 0.14 * (1 - p));
       ring(g, f.x, f.y, r);

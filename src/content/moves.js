@@ -416,6 +416,14 @@ export const BEAST_MOVES = {
   qilincharge: { shape: 'leap', min: 90, max: 300, windup: 0.6, speed: 760, width: 36, overshoot: 30, recover: 0.8, cd: 7, mult: 1.6 },
   frostnova: { shape: 'ring', radius: 140, windup: 1, recover: 0.8, cd: 10, mult: 1.2, push: 80, fx: 'frostring', slow: 1.6 },
 
+  // (2.1) 夔: its one leg brought down — a ring of shock about it, the ground ringing like a drum; a hop onto you;
+  // thunder out of the gale about you (the 雷劫's warning rings, but it can see you: one where you stand, the rest
+  // round it); thicker once it is worn (kuibolt2)
+  kuistomp: { shape: 'ring', radius: 125, windup: 0.85, recover: 0.8, cd: 6, mult: 1.35, push: 80, fx: 'drumring' },
+  kuihop: { shape: 'leap', min: 100, max: 300, windup: 0.7, speed: 640, width: 40, overshoot: 24, recover: 0.95, cd: 6.5, mult: 1.6 },
+  kuibolt: { shape: 'zone', min: 0, max: 380, radius: 46, windup: 1.15, recover: 0.5, cd: 5, mult: 1.3, count: 3, spread: 90, fx: 'thunder' },
+  kuibolt2: { shape: 'zone', min: 0, max: 380, radius: 46, windup: 1.05, recover: 0.45, cd: 4, mult: 1.3, count: 5, spread: 110, fx: 'thunder' },
+
   // ── 0.26 劫 ──
   // 心魔: two shadows of you, that go to nothing at a touch
   xinmo_shades: { shape: 'call', windup: 0.9, recover: 0.5, cd: 18, first: 2, fx: 'blink', call: { kind: 'xinmo_shade', phantom: true, n: 2, max: 2, share: 0.3, secs: 14, line: '心魔的身影一晃，分出了兩個你。' } },

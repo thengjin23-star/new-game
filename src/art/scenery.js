@@ -1854,12 +1854,175 @@ function shark(ctx, t, moving, rush = false) {
   ctx.stroke();
 }
 
+/**
+ * (2.1) 夔: 「狀如牛，蒼身……一足……其光如日月，其聲如雷」— an ox of the sea in a grey-green hide, on one leg as thick
+ * as a tree, its eye lit like the sun, the storm crackling off its back and the sea running off it (and, whatever the
+ * old book says, one short horn). It goes by hops: bent as it lands, tucked up in a leap (rush).
+ */
+function kuiBeast(ctx, t, moving, rush = false) {
+  const beat = Math.abs(Math.sin(t * 6.5));
+  const hop = rush ? 8 : moving ? beat * 5 : Math.abs(Math.sin(t * 1.6)) * 0.8;
+  const bend = rush ? 0 : moving ? 1 - beat : 0;
+  const y0 = -hop;
+  const hide = 'rgba(86,108,112,1)';
+  const dark = 'rgba(52,66,72,1)';
+  // the light of it, cold, about the whole beast
+  const gl = ctx.createRadialGradient(4, -30 + y0, 0, 4, -30 + y0, 42);
+  gl.addColorStop(0, `rgba(200,220,255,${0.2 + 0.08 * Math.sin(t * 3)})`);
+  gl.addColorStop(1, 'rgba(200,220,255,0)');
+  ctx.fillStyle = gl;
+  ctx.beginPath();
+  ctx.arc(4, -30 + y0, 42, 0, Math.PI * 2);
+  ctx.fill();
+  // the one leg, under the middle of it (bent as it lands; tucked up off the ground in a leap)
+  const foot = rush ? -12 + y0 : 0;
+  const knee = 3 + bend * 4;
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.moveTo(-6, -22 + y0);
+  ctx.quadraticCurveTo(knee - 7, (-22 + y0 + foot) / 2, -4, foot - 2);
+  ctx.lineTo(7, foot - 2);
+  ctx.quadraticCurveTo(knee + 6, (-22 + y0 + foot) / 2, 9, -22 + y0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(INK, 0.6);
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  // the hoof: broad, cloven
+  ctx.fillStyle = 'rgba(34,38,40,1)';
+  ctx.beginPath();
+  ctx.ellipse(1.5, foot - 1, 8, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120,130,130,0.8)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(1.5, foot - 3.6);
+  ctx.lineTo(1.5, foot + 1.6);
+  ctx.stroke();
+  // the tail: short, a tuft at its end
+  const sw = Math.sin(t * 3) * 2;
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-20, -32 + y0);
+  ctx.quadraticCurveTo(-27, -30 + y0, -28, -24 + y0 + sw);
+  ctx.stroke();
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.ellipse(-28, -22.5 + y0 + sw, 2.2, 3.2, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  // the body: an ox's barrel, the hump over its shoulders
+  ctx.fillStyle = hide;
+  ctx.beginPath();
+  ctx.moveTo(-21, -30 + y0);
+  ctx.quadraticCurveTo(-21, -43 + y0, -6, -43 + y0);
+  ctx.quadraticCurveTo(6, -50 + y0, 15, -43 + y0);
+  ctx.quadraticCurveTo(22, -38 + y0, 21, -29 + y0);
+  ctx.quadraticCurveTo(18, -19 + y0, 2, -19 + y0);
+  ctx.quadraticCurveTo(-19, -19 + y0, -21, -30 + y0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(INK, 0.75);
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+  // the belly in shadow, the light along its back; on its flank, faint, the rings of a drum's head
+  ctx.fillStyle = 'rgba(40,52,58,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, -22.5 + y0, 16, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(150,172,172,0.9)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-15, -40 + y0);
+  ctx.quadraticCurveTo(-2, -45.5 + y0, 12, -44.5 + y0);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(176,196,196,0.28)';
+  ctx.lineWidth = 0.8;
+  for (const r of [3.5, 7]) {
+    ctx.beginPath();
+    ctx.ellipse(-3, -31 + y0, r * 1.25, r, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // the head: low and heavy, thrust forward
+  ctx.fillStyle = hide;
+  ctx.beginPath();
+  ctx.moveTo(15, -40 + y0);
+  ctx.quadraticCurveTo(26, -44 + y0, 31, -37 + y0);
+  ctx.quadraticCurveTo(34, -31 + y0, 30, -28 + y0);
+  ctx.quadraticCurveTo(24, -26 + y0, 18, -29 + y0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(INK, 0.75);
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(60,72,76,1)';
+  ctx.beginPath();
+  ctx.ellipse(30.5, -31 + y0, 3.2, 2.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(20,22,24,1)';
+  ctx.beginPath();
+  ctx.arc(32, -31.5 + y0, 0.8, 0, Math.PI * 2);
+  ctx.fill();
+  // the ear, and the horn — one, short, ivory, curving forward
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.moveTo(19, -40 + y0);
+  ctx.lineTo(15, -45.5 + y0);
+  ctx.lineTo(21.5, -42 + y0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(226,218,190,1)';
+  ctx.strokeStyle = rgba(INK, 0.6);
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(23, -41.5 + y0);
+  ctx.quadraticCurveTo(25, -49 + y0, 30, -50 + y0);
+  ctx.quadraticCurveTo(27, -46 + y0, 26.5, -41 + y0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // the eye, lit like the sun
+  const eg = ctx.createRadialGradient(25.5, -36 + y0, 0, 25.5, -36 + y0, 5);
+  eg.addColorStop(0, 'rgba(255,250,220,1)');
+  eg.addColorStop(0.35, 'rgba(255,230,140,0.85)');
+  eg.addColorStop(1, 'rgba(255,220,120,0)');
+  ctx.fillStyle = eg;
+  ctx.beginPath();
+  ctx.arc(25.5, -36 + y0, 5, 0, Math.PI * 2);
+  ctx.fill();
+  // the storm about it: sparks crackling off its back, now here, now there
+  ctx.strokeStyle = 'rgba(214,228,255,0.9)';
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < 3; i++) {
+    const k = Math.floor(t * 9 + i * 3.7);
+    if ((k + i) % 3 === 0) continue;
+    const r = ((k * 9301 + i * 49297) % 233280) / 233280;
+    const sx = -16 + r * 34;
+    const sy = -44 + y0 + ((k * 7 + i * 13) % 20);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + 3, sy - 3);
+    ctx.lineTo(sx + 1, sy - 5);
+    ctx.lineTo(sx + 4, sy - 8);
+    ctx.stroke();
+  }
+  // the sea running off it
+  ctx.fillStyle = 'rgba(200,220,230,0.55)';
+  for (let i = 0; i < 3; i++) {
+    const q = (t * 1.3 + i / 3) % 1;
+    ctx.beginPath();
+    ctx.arc(-12 + i * 12, -19 + y0 + q * 14, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** (2.1) Those of the sea's own, drawn at the water (no shadow on the ground under them). */
 export const SEA_BEASTS = new Set(['shark']);
 
 export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush = false } = {}) {
   ctx.save();
-  if (!SEA_BEASTS.has(kind)) groundShadow(ctx, 0, 0, { demon_wolf: 15, wolf_king: 22, python: 24, bear: 22, skeleton: 12, fire_tiger: 25, shanxiao: 12, mumei: 12, xuan_turtle: 27, spider: 14, toad: 16, toad_king: 25, swarm: 12, gu_mother: 30, scorpion: 15, sand_wolf: 16, mummy: 8, kuchan: 13, sand_jiao: 30, stone_puppet: 11, stone_general: 19, ice_wolf: 16, bailang_king: 25, snow_leopard: 16, ice_silkworm: 13, silk_queen: 26, snow_ape: 15, ape_king: 21, snow_wraith: 8, ice_qilin: 24, reed_python: 20, wood_spirit: 16, cangwu_ape: 14, star_beast: 25, yunmeng_jiao: 35, vein_crawler: 16, jianling: 12, xiezhi: 30, sea_snake: 18, reef_crab: 18, drowned: 8, ghost_captain: 18, shen: 36, shen_ghost: 34 }[kind] || 14, 3);
+  if (!SEA_BEASTS.has(kind)) groundShadow(ctx, 0, 0, { demon_wolf: 15, wolf_king: 22, python: 24, bear: 22, skeleton: 12, fire_tiger: 25, shanxiao: 12, mumei: 12, xuan_turtle: 27, spider: 14, toad: 16, toad_king: 25, swarm: 12, gu_mother: 30, scorpion: 15, sand_wolf: 16, mummy: 8, kuchan: 13, sand_jiao: 30, stone_puppet: 11, stone_general: 19, ice_wolf: 16, bailang_king: 25, snow_leopard: 16, ice_silkworm: 13, silk_queen: 26, snow_ape: 15, ape_king: 21, snow_wraith: 8, ice_qilin: 24, reed_python: 20, wood_spirit: 16, cangwu_ape: 14, star_beast: 25, yunmeng_jiao: 35, vein_crawler: 16, jianling: 12, xiezhi: 30, sea_snake: 18, reef_crab: 18, drowned: 8, ghost_captain: 18, shen: 36, shen_ghost: 34, kui: 28 }[kind] || 14, 3);
   ctx.scale(face, 1);
   switch (kind) {
     case 'demon_wolf':
@@ -2030,6 +2193,11 @@ export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush 
       ctx.scale(1.08, 1.08);
       tinted(ctx, BAIZE_HIDE, () => iceQilin(ctx, t, moving));
       break;
+    // (2.1) 夔, up out of the gale onto the cape
+    case 'kui':
+      ctx.scale(1.25, 1.25);
+      kuiBeast(ctx, t, moving, rush);
+      break;
     // 1.3: the beast that keeps the top of 玉指峰 — the qilin's shape in a black-blue hide, one horn of white jade
     case 'xiezhi':
       ctx.scale(1.3, 1.3);
@@ -2062,7 +2230,7 @@ export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush 
   ctx.restore();
 }
 
-export const BIG_BEASTS = new Set(['demon_wolf', 'wolf_king', 'python', 'bear', 'skeleton', 'fire_tiger', 'shanxiao', 'mumei', 'xuan_turtle', 'spider', 'toad', 'toad_king', 'swarm', 'gu_mother', 'scorpion', 'sand_wolf', 'mummy', 'kuchan', 'sand_jiao', 'stone_puppet', 'stone_general', 'ice_wolf', 'bailang_king', 'snow_leopard', 'ice_silkworm', 'silk_queen', 'snow_ape', 'ape_king', 'snow_wraith', 'ice_qilin', 'reed_python', 'wood_spirit', 'cangwu_ape', 'star_beast', 'yunmeng_jiao', 'vein_crawler', 'jianling', 'bixi', 'shiyong', 'jy_leopard', 'baize', 'xiezhi', 'sea_snake', 'reef_crab', 'drowned', 'ghost_captain', 'shen', 'shen_ghost', 'shark']);
+export const BIG_BEASTS = new Set(['demon_wolf', 'wolf_king', 'python', 'bear', 'skeleton', 'fire_tiger', 'shanxiao', 'mumei', 'xuan_turtle', 'spider', 'toad', 'toad_king', 'swarm', 'gu_mother', 'scorpion', 'sand_wolf', 'mummy', 'kuchan', 'sand_jiao', 'stone_puppet', 'stone_general', 'ice_wolf', 'bailang_king', 'snow_leopard', 'ice_silkworm', 'silk_queen', 'snow_ape', 'ape_king', 'snow_wraith', 'ice_qilin', 'reed_python', 'wood_spirit', 'cangwu_ape', 'star_beast', 'yunmeng_jiao', 'vein_crawler', 'jianling', 'bixi', 'shiyong', 'jy_leopard', 'baize', 'xiezhi', 'sea_snake', 'reef_crab', 'drowned', 'ghost_captain', 'shen', 'shen_ghost', 'shark', 'kui']);
 
 /** Props that flicker or sway (repainted as they go); the rest are still. */
 export const LIVE_PROPS = new Set(['campfire', 'ginseng', 'wisp']);
