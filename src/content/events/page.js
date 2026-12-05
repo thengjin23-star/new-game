@@ -2,14 +2,15 @@
 // another line onto it (ashore — on the sea the ink will not hold), and a line's day come. Each line has, or will
 // have, its own event for its day (2.1 R2–R3: world/page.js DUE_EVENT); this plain one stands in for any that has
 // none yet: the line, and whether you go along with it.
-import { night } from '../helpers.js';
+import { night, flag } from '../helpers.js';
 import { fmtDate } from '../../core/calendar.js';
 import { randInt } from '../../core/rng.js';
 import { power } from '../../core/cultivation.js';
 import { NODES } from '../../world/map.js';
 import { schedule } from '../../core/schedule.js';
 import { rumor } from '../../world/rumors.js';
-import { atSea, writeNext, lineOf, STROKES, BROKEN_WORDS, lineDue, settle, bringForward, enterContest, CONTEST_DAYS, CONTEST_WINNER } from '../../world/page.js';
+import { stageReq } from '../../core/cultivation.js';
+import { atSea, writeNext, lineOf, STROKES, BROKEN_WORDS, lineDue, settle, bringForward, enterContest, CONTEST_DAYS, CONTEST_WINNER, addInk, VOICE_GAP, VOICE_OFFERS } from '../../world/page.js';
 import { makeRival, rivalOf, rivalPower, meetRival } from '../../world/rival.js';
 
 /** What the system can read of a line just written: nothing below 五級; its words from 五級; from 七級 its day and what it costs. */
@@ -310,7 +311,121 @@ export default [
       },
     },
   },
+
+  // ── (2.1) the old voice: once your page has lines on it, at night, three times a year or so apart — 修為灌頂, 神功秘籍,
+  // 無敵天賦, the three the system began by saying it would not give you. Each taken is real, and is ink. ──
+  {
+    id: 'pg_voice',
+    trigger: 'scheduled',
+    cond: (s) => !atSea(s) && night(s),
+    title: '蒼老的聲音',
+    text: (s) => {
+      const k = voiceAt(s);
+      const sys = (s.sys?.lv || 0) >= 5;
+      const lin = !!s.npcs?.lin_chen?.met && !!s.npcs.lin_chen.alive;
+      if (k === 0)
+        return [
+          '夜裡，你快睡著的時候，有人在你耳邊說話。',
+          '是一個很老的聲音，老得像是從地底下傳上來的：「孩子，你這樣修，要修到什麼時候？」',
+          '「我替你灌一口修為。不要錢，也不要你做什麼。」它笑了一聲，「命簿上寫了，你今天該得的。」',
+          lin ? '「林家那個小子，也是我這樣一口一口喂大的。」' : '',
+          sys ? '叮——警告：偵測到不明意識接觸宿主。……本系統不提供修為灌頂。本系統，也不喜歡它提供。' : '',
+        ].filter(Boolean).join('\n\n');
+      if (k === 1)
+        return [
+          '那個蒼老的聲音又來了。',
+          `「${voiceTook(s, 0) ? '上一回的修為，好用嗎？' : '上一回你不要，我不怪你。'}」它說，「這一回，我這裡有一門神功，叫九霄。練起來一點也不難。」`,
+          sys ? '叮——本系統不提供神功秘籍。……本系統的開場白，宿主還記得嗎？' : '',
+        ].filter(Boolean).join('\n\n');
+      return [
+        '那個蒼老的聲音，最後一次來了。',
+        '「最後一樣，」它說，「我給你一副天下無雙的根骨，一顆一點就透的心。命簿上的人，都有。」',
+        sys ? '叮——本系統不提供無敵天賦。……本系統只提供：選擇。' : '',
+      ].filter(Boolean).join('\n\n');
+    },
+    choices: [
+      {
+        text: '「好。」',
+        out: {
+          // (read after it is given: the one just answered)
+          text: (s) =>
+            [
+              '一股熱流從頭頂灌下來，一直灌到丹田。你一夜沒睡，修為漲了一大截。',
+              '你腦子裡多了一門功法，一招一式，清清楚楚，像是你自己想出來的。',
+              '你的骨頭裡響了一陣，像是有人把它們一根一根拆下來，又裝了回去。你看什麼，都比從前清楚。',
+            ][voiceJust(s)] + '\n\n手心那一點墨，又深了一點。',
+          effects: (s) => [...VOICE_GIFT[VOICE_OFFERS[voiceAt(s)]](s), (x) => { voiceDone(x, true); }],
+        },
+      },
+      {
+        text: '「不要。」',
+        out: {
+          text: (s) =>
+            voiceJust(s) < 2
+              ? '那個聲音沒有生氣：「我還會再來的。」\n\n它走了。屋子裡靜得能聽見你自己的心跳。'
+              : `那個聲音嘆了一口氣：「三千年了，你是頭一個${voiceTookAny(s) ? '沒有全要' : '一樣都不要'}的。」\n\n它再也沒有來過。${(s.sys?.lv || 0) >= 5 && !voiceTookAny(s) ? '\n\n叮——……本系統，以宿主為榮。' : ''}`,
+          effects: (s) => [(x) => { voiceDone(x, false); }, ...(voiceAt(s) === 2 && !voiceTookAny(s) ? [['mind', 5]] : [])],
+        },
+      },
+    ],
+  },
+
+  // ── (2.1) 蘇清瑤, alive after the night: she has looked at her own page, and comes to tell you ──
+  {
+    id: 'su_nopage',
+    trigger: 'scheduled',
+    cond: (s) => !!s.npcs?.su_qingyao?.alive && !flag(s, 'su_nopage_seen'),
+    title: '蘇清瑤',
+    text: [
+      '蘇清瑤來找你。她瘦了一點，眼睛卻比從前亮。',
+      '「我去欽天監，偷看了自己的那一頁。」她說，「舊的那一段，字跡淡得快看不見了。新的那一段……只寫到三〇二二年。」',
+      '她笑了一下，像是卸下了一副很重的擔子：「我沒有下一頁了。從今以後，我和你一樣，不知道明天。」',
+    ].join('\n\n'),
+    choices: [
+      {
+        text: '「跟我出海吧。海上，墨寫不住。」',
+        out: {
+          text: '她想了一會兒，點了點頭：「好。我還沒看過海。」\n\n半個月以後，望潮城的碼頭上，多了一個看海的女子。',
+          effects: [(x) => { x.npcs.su_qingyao.loc = 'wangchao'; }, ['flag', 'su_nopage_seen'], ['flag', 'su_at_sea'], ['favor', 'su_qingyao', 5], ['log', '蘇清瑤說，她沒有下一頁了。她跟你出了海，住在望潮城']],
+        },
+      },
+      {
+        text: '「那很好。」',
+        out: {
+          text: '「是很好。」她說，「我從來沒有這麼想睡覺過。」\n\n她走的時候，腳步很輕。',
+          effects: [['flag', 'su_nopage_seen'], ['flag', 'su_free'], ['favor', 'su_qingyao', 3], ['log', '蘇清瑤說，她沒有下一頁了']],
+        },
+      },
+    ],
+  },
 ];
+
+/** Which of its three the old voice is offering now (0, 1, 2); and, once answered, which it was. */
+const voiceAt = (s) => Math.min(2, s.vars.voice?.n || 0);
+const voiceJust = (s) => Math.max(0, Math.min(2, (s.vars.voice?.n || 1) - 1));
+/** Whether you took its offer k; whether you took any. */
+const voiceTook = (s, k) => !!s.vars.voice?.took?.includes(VOICE_OFFERS[k]);
+const voiceTookAny = (s) => !!s.vars.voice?.took?.length;
+
+/** What each of its offers gives (as effects). */
+const VOICE_GIFT = {
+  guanding: (s) => [['xw', Math.round(stageReq(s) * 0.5)]],
+  shengong: () => [['tech', 'jiuxiao']],
+  tianfu: () => [['attr', 'wuxing', 3], ['attr', 'gengu', 3]],
+};
+
+/** An offer answered (taken: its ink); it comes again a year or so on, three times in all. */
+function voiceDone(x, took) {
+  const V = (x.vars.voice ||= { n: 0, took: [] });
+  if (took) {
+    V.took.push(VOICE_OFFERS[V.n]);
+    addInk(x, 2);
+  }
+  x.flags.voice_met = true;
+  V.n += 1;
+  if (V.n < VOICE_OFFERS.length) schedule(x, 'pg_voice', ...VOICE_GAP);
+  else x.flags.voice_done = true;
+}
 
 /** Who 慕容家 would have you wed (a daughter, or for a woman, a son) and their name. */
 function match(s) {

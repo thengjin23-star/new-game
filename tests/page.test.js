@@ -80,6 +80,7 @@ test('the page opens with the first stroke: the ink of the night and the finger 
 
 test('a line\'s day, ashore: it comes to you; go along with it and its ink is on you — or do not; either way the hand writes the next a month or two on', () => {
   const s = paged(3103);
+  s.flags.voice_started = true; // (the old voice's ink kept out of this one: tests/voice.test.js)
   s.sys.lv = 5;
   const { L, text } = writeNight(s);
   assert.match(text, /得一部地品功法/, 'from 五級 the system reads the words');

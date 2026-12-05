@@ -11,7 +11,7 @@ import { dayAt } from '../../core/calendar.js';
 import { power } from '../../core/cultivation.js';
 import { FRAGMENTS } from '../fragments.js';
 import { RENT, TERMS, rentCost, extendRent, rentUntil } from '../../world/caves.js';
-import { resolveDuel, duelOf } from '../../world/duel.js';
+import { resolveDuel, duelOf, duel2As, duel2Due, resolveDuel2 } from '../../world/duel.js';
 import { repOf } from '../../world/factions.js';
 import { papers, paperName, passHint } from './tianyan.js';
 import { seaRoute } from '../../world/searoute.js';
@@ -102,6 +102,9 @@ export function notInBook(s) {
     '榜下的星官翻著冊子，翻了一炷香的工夫，額頭上出了汗。\n\n「查無此人。」他說，又翻了一遍，「……查無此人。」',
   ]);
 }
+
+/** (2.1) How much 林塵 must trust you to throw the black ring into the river at your word. */
+const RING_FAVOR = 60;
 
 /** (2.1) The 大比's three you meet on its stage, and how each slips at just the wrong moment (the book's doing). */
 const CONTEST_FOES = [
@@ -1261,6 +1264,62 @@ export default [
   },
 
   // ── (1.1) 林塵, 上官家's 客卿; 沈清歌's letter; the 生死約戰 ──
+  // (2.1) the black ring: told of the old voice (it came to you too), 林塵 owns to it — and, if he trusts you enough,
+  // throws it into the 大江 at your word (the river's water washes the 命簿's ink off; his fights after go as they truly
+  // stand: world/duel.js duel2As)
+  {
+    id: 'lin_ring',
+    trigger: 'visit',
+    npc: 'lin_chen',
+    nodes: SG,
+    priority: 7,
+    cond: (s) => flag(s, 'voice_met') && alive(s, 'lin_chen') && flag(s, 'lin_zz_met') && !flag(s, 'lin_ring_thrown') && (!flag(s, 'lin_ring_asked') || (favor(s, 'lin_chen') >= RING_FAVOR && !flag(s, 'lin_ring_again'))),
+    title: '黑戒指',
+    text: (s) =>
+      flag(s, 'lin_ring_asked')
+        ? '林塵又在商棧後頭練劍。看見你，他停了下來，低頭看了一眼手上的戒指。\n\n「上回你說的話，」他說，「我想了很久。」'
+        : '你把那個蒼老的聲音的事，告訴了林塵：它在夜裡來，說要替你灌修為、送你神功。\n\n他聽完，很久沒有說話。他低頭看著手上那枚黑戒指。戒指一點光也不反。\n\n「它說它是我的師父。」他終於說，「從我在青石鎮被退婚那年，它就在了。」',
+    choices: [
+      {
+        text: '「把它扔進大江吧。江水洗得掉墨。」',
+        out: {
+          text: (s) =>
+            favor(s, 'lin_chen') >= RING_FAVOR
+              ? '林塵看了你很久，把戒指摘了下來。\n\n你們一起走到臨江碼頭。他把手一揚，戒指落進江裡，連個水花都沒有。\n\n江底很深很深的地方，有什麼東西翻了個身。\n\n林塵看著江水，忽然笑了：「我好像，比剛才輕了一點。」'
+              : '林塵把手縮了回去，握成了拳頭：「你不懂。沒有它，我在青石鎮就死了。」\n\n他轉身走了。走了幾步，又停下來，背對著你說：「……讓我想想。」',
+          effects: (s) =>
+            favor(s, 'lin_chen') >= RING_FAVOR
+              ? [['flag', 'lin_ring_thrown'], ['favor', 'lin_chen', 10], ['sysexp', 30], ['rumor', '有人看見上官家的林客卿，在臨江碼頭往江裡扔了一樣東西。'], ['log', '林塵把那枚黑戒指，扔進了大江']]
+              : [['flag', flag(s, 'lin_ring_asked') ? 'lin_ring_again' : 'lin_ring_asked'], ['favor', 'lin_chen', -3], ['log', '勸林塵扔掉黑戒指。他不肯']],
+        },
+      },
+      { text: '「沒什麼。」', out: { text: '林塵點了點頭，又低頭練劍去了。', effects: (s) => [['flag', flag(s, 'lin_ring_asked') ? 'lin_ring_again' : 'lin_ring_asked']] } },
+    ],
+  },
+
+  // (2.1) their second fight, by the 劍池, if you are there to see it (world/duel.js; the arcs set it three months ahead)
+  {
+    id: 'zz_duel2',
+    trigger: 'scheduled',
+    title: '劍池論劍',
+    cond: (s) => duel2Due(s),
+    text: (s) => {
+      const how = duel2As(s);
+      const ring = flag(s, 'lin_ring_thrown');
+      return [
+        '九月十五。天劍宗的劍池邊上，站滿了人。池裡沉著三千年來天劍宗折了的劍，水面上一點波紋也沒有。',
+        `葉孤寒站在池東，林塵站在池西。${ring ? '林塵的手上，那枚黑戒指不見了。' : '林塵手上那枚黑戒指，在水光裡，一點光也不反。'}`,
+        how === 'draw'
+          ? '兩個人從日出打到日中，劍光一道一道地掠過水面。三百招以後，兩柄劍同時停在了對方的喉嚨前面。\n\n台下靜了很久。葉孤寒先收了劍：「又是平手。」他看了一眼天，「這一筆，是誰寫的？」'
+          : ring
+            ? '這一戰，誰也看不出來會怎麼樣。林塵的劍比從前慢，也比從前穩，每一劍都像是他自己想出來的。\n\n最後是葉孤寒贏了半招。林塵收劍的時候，在笑：「這一回，是我自己輸的。」'
+            : '林塵的劍到了半途，忽然一沉，像是有誰拉住了他的手腕。葉孤寒的劍停在了他的喉嚨前面。\n\n葉孤寒收了劍，看了一眼天：「上一回的平手，命簿記著呢。這一筆，它要我還回來。」',
+        (s.sys?.lv || 0) >= 5 ? `叮——命簿殘影：葉孤寒那一頁：「與林塵三戰，一勝、一負、一平。」${how === 'draw' && !ring ? '——這一筆，照寫。' : ring ? '——這一筆，墨沒有寫住。' : '——這一筆，改了又改。'}` : '',
+      ].filter(Boolean).join('\n\n');
+    },
+    choices: [{ text: '看完了。', out: { effects: (s) => [(x) => { resolveDuel2(x, duel2As(x)); }, ['sysexp', 20], ['log', `天劍宗劍池邊，葉孤寒和林塵的第二戰：${duel2As(s) === 'draw' ? '平手' : '葉孤寒勝'}`]] } }],
+  },
+
   {
     id: 'lin_zz',
     trigger: 'visit',

@@ -197,6 +197,11 @@ export function fateLine(s, id) {
   if (!n.alive) return n.nightTorn ? '命簿：這一頁，被撕掉了。' : '命簿：這一頁，已經寫完了。';
   switch (id) {
     case 'lin_chen':
+      // (2.1) the black ring in the river: the rest of his page will not hold its ink
+      if (s.flags.lin_ring_thrown) return '命簿：與葉孤寒，第三戰，三〇四〇年。——這一行的墨，被水洇開了，認不出寫的是什麼。';
+      // (2.1) after the second fight
+      if (s.vars.duel2 === 'draw') return '命簿：與葉孤寒，第二戰，平。下一筆：三〇四〇年，第三戰。';
+      if (s.vars.duel2 === 'ye') return '命簿：與葉孤寒，第二戰，負。下一筆：三〇四〇年，第三戰——「勝」字的墨，已經研好了。';
       // (1.1) after the 生死約戰: as the 命簿 had it, or not
       if (s.vars.duel === 'ye') return '命簿：與葉孤寒，第一戰，負。下一筆：天劍宗的劍池邊，第二戰。';
       if (s.vars.duel === 'draw') return '命簿：與葉孤寒，第一戰——平。這一筆被人改過，墨跡還是濕的。';
@@ -218,6 +223,8 @@ export function fateLine(s, id) {
       // (1.1) 百草谷 has written to him: he means to close it himself
       return f(s, 'sun_to_baicao') ? '命簿：回春堂會在血月那年關門。——關門的那隻手，是他自己的。' : '命簿：回春堂會在血月那年關門。';
     case 'su_qingyao':
+      // (2.1) she has seen it herself: the new part ends in 3022
+      if (s.flags.su_nopage_seen) return `命簿：這一頁，寫到三〇二二年，就沒有了。${s.flags.su_at_sea ? '——她在海上，連那一點字跡，都洇開了。' : ''}`;
       // (1.3) through the night of the blood moon: the old line (「歿」) has dried, and gone pale
       if (s.flags.blood_night_done && s.vars.night?.fates?.su_qingyao?.fate === 'fine') return '命簿：這一頁有兩段字跡疊在一起。——舊的那一段，淡得快看不見了。';
       return '命簿：這一頁有兩段字跡疊在一起，看不清哪一段才是真的。';
@@ -226,6 +233,8 @@ export function fateLine(s, id) {
     case 'ye_guhan':
       // (1.1) the first of the three (whichever it was, the 命簿 is content — unless it did not stop at the 命簿)
       if (s.vars.duel === 'lin_dead') return '命簿：與林塵三戰——後兩戰的字，被血洇開了，認不出來。';
+      // (2.1) the second of the three, fought
+      if (s.vars.duel2) return `命簿：與林塵三戰，一勝、一負、一平。——已經寫上了兩個字。${s.flags.lin_ring_thrown ? '第三個字的地方，墨洇開了。' : ''}`;
       if (s.vars.duel === 'ye') return '命簿：與林塵三戰，一勝、一負、一平。——「勝」字已經寫上了。';
       if (s.vars.duel === 'draw') return '命簿：與林塵三戰，一勝、一負、一平。——「平」字已經寫上了。';
       return '命簿：與林塵三戰，一勝、一負、一平。';

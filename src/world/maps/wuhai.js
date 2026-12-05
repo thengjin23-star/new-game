@@ -609,6 +609,14 @@ const misty = { wh_sea: 0.12, jiaotan: 0.1, jiaoren: 0.12, shenlou: 0.2, chenchu
 
 /** Their days (world/people.js ROUTINES): [from hour, [x, y], what they do]. 阿漣 is on her rocks only after dark ('home': in the sea). */
 const routines = {
+  su_qingyao: {
+    wangchao: [
+      [0, [2620, 1780], 'home'],
+      [7, [2760, 1990], 'stand'],
+      [17, [2700, 1640], 'stand'],
+      [21, [2620, 1780], 'home'],
+    ],
+  },
   deng_sou: {
     dengta: [
       [0, [4600, 2450], 'home'],
@@ -634,6 +642,8 @@ const routines = {
 
 /** Where they stand, by the region they are in (places.js NPC_SPOTS). */
 const spots = {
+  // (2.1) 蘇清瑤, if she came out to sea with you (content/events/page.js su_nopage): by the south gate, looking at the harbour
+  su_qingyao: { wangchao: [2760, 1990] },
   deng_sou: { dengta: [4640, 2470] },
   chao_niang: { wangchao: [2700, 1490] },
   a_lian: { jiaoren: [3740, 3420] },

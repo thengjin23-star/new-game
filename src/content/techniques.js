@@ -129,6 +129,15 @@ export const TECHS = {
     power: 0.4,
     desc: '三千年前，劍仙在東荒的孤峰上斬向天外的那一劍。古劍殘片在天劍宗的劍池裡重鑄，劍靈認了你，你才學會。',
   },
+  // (2.1) the old voice's second gift (content/events/page.js pg_voice): what the system said, the first day, it would
+  // not give you
+  jiuxiao: {
+    name: '九霄神功',
+    kind: 'combat',
+    grade: '地品中',
+    power: 0.45,
+    desc: '那個蒼老的聲音送你的神功。練起來一點也不難，難的是，你不知道它是從哪裡來的。',
+  },
   tianjian_sword: {
     name: '天劍訣',
     kind: 'combat',

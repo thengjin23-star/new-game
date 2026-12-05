@@ -182,8 +182,19 @@ export function settle(s, id, how, { ink = true } = {}) {
   // (ink: false — gone along with, its ink still to come: the contest's, when you take it)
   if (how === 'follow' && ink) addInk(s, STROKES[id]?.ink || 0);
   if (L.due != null) writeLater(s);
+  // (the first of them settled, however it went: the old voice begins to come — content/events/page.js pg_voice)
+  if (L.due != null && !s.flags.voice_started) {
+    s.flags.voice_started = true;
+    schedule(s, 'pg_voice', ...VOICE_FIRST);
+  }
   return true;
 }
+
+/** Days after the first line is settled before the old voice comes the first time; and between its comings. */
+export const VOICE_FIRST = [150, 250];
+export const VOICE_GAP = [300, 420];
+/** What it offers, in order: 修為灌頂, 神功秘籍, 無敵天賦 — the three the system began by saying it would not give you. */
+export const VOICE_OFFERS = ['guanding', 'shengong', 'tianfu'];
 
 /** The hand writes the next line a month or two on (if there is one left to write, and it is not already coming). */
 function writeLater(s) {
@@ -219,6 +230,12 @@ export function pageDays(s) {
   const P = s.vars.page || openPage(s);
   if (s.player.realm === 3 && !lineOf(s, 'ying')) P.lines.push({ id: 'ying', writ: s.day, due: null, how: null, at: null });
   for (const L of openLines(s)) if (s.day > L.due + WINDOW) settle(s, L.id, atSea(s) ? 'sea' : s.secl ? 'secl' : 'gone');
+  // (2.1) 蘇清瑤, alive after the night: she has looked at her own page — and comes to tell you
+  const su = s.npcs?.su_qingyao;
+  if (su?.alive && su.met && !s.flags.su_nopage_sched) {
+    s.flags.su_nopage_sched = true;
+    schedule(s, 'su_nopage', 60, 120);
+  }
   // the contest you said you would go to, over without you
   const K = s.vars.contest;
   if (K && !K.over && s.day > K.until) {

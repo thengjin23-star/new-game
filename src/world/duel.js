@@ -21,3 +21,27 @@ export function resolveDuel(s, how) {
 
 /** How it went (null: not yet, or never). */
 export const duelOf = (s) => (s.flags.duel_done ? s.vars.duel || 'ye' : null);
+
+/**
+ * (2.1) The second of their three fights: 天元三千零二十六年九月十五, by 天劍宗's 劍池. The 命簿 has 葉孤寒's page
+ * as 「與林塵三戰，一勝、一負、一平」: the first was his (or, if you changed it, even) — so the book has the second
+ * even, or, the first having gone even, 葉孤寒's. 林塵 without the black ring (he threw it into the river at your
+ * word) fights it as they truly stand: 葉孤寒's. how: 'draw' | 'ye'.
+ */
+export function duel2As(s) {
+  if (s.flags.lin_ring_thrown) return 'ye';
+  return duelOf(s) === 'draw' ? 'ye' : 'draw';
+}
+
+/** Is there a second fight to be had (both alive, the first fought between them)? */
+export function duel2Due(s) {
+  const first = duelOf(s);
+  return (first === 'ye' || first === 'draw') && !!s.npcs.lin_chen?.alive && !!s.npcs.ye_guhan?.alive && !s.flags.duel2_done;
+}
+
+/** The second fight, settled. */
+export function resolveDuel2(s, how) {
+  if (s.flags.duel2_done) return;
+  s.flags.duel2_done = true;
+  s.vars.duel2 = how;
+}

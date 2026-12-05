@@ -6,7 +6,7 @@ import { nightDay, nightDone } from './night.js';
 import { boatOf } from './roster.js';
 import { SECRET_REALMS } from './realms.js';
 import { tideNight, omensOf, OMEN_WHERE } from './happenings.js';
-import { resolveDuel } from './duel.js';
+import { resolveDuel, duel2As, duel2Due, resolveDuel2 } from './duel.js';
 import { seaRoute } from './searoute.js';
 import { firstStrokeDay, pageDays } from './page.js';
 import { isScheduled } from '../core/schedule.js';
@@ -34,6 +34,9 @@ export const WINDOWS = {
   shenFall: dayAt(7, 3),
   duelNotice: dayAt(8, 6),
   duel: dayAt(8, 9, 15),
+  // (2.1) their second fight, by the 劍池 (world/duel.js duel2As), put about three months ahead
+  duel2: dayAt(14, 9, 15),
+  duel2Notice: dayAt(14, 6, 15),
   shenLetterLate: dayAt(10, 3),
   // (1.1) 龍脊嶺's quarrel: settled in 謝家's favour by 3021, if nobody takes a hand in it
   veinDone: dayAt(9, 1),
@@ -330,6 +333,27 @@ function zhongzhouYears(s) {
     f.duel_notice = true;
     rumor(s, '九月十五，天驕榜第一的葉孤寒和第三的林塵，要在天劍宗山門外立生死狀論劍。牽頭的是謝家。', 'arc', 'lin_chen');
     schedule(s, 'zz_duel', WINDOWS.duel - s.day, WINDOWS.duel - s.day, { node: 'tianjian', expire: 0 });
+  }
+  // (2.1) the second fight: put about three months ahead; fought on its day by the 劍池; or, gone by without you, as
+  // the book has it (or, the black ring in the river, as they truly stand)
+  if (s.day > WINDOWS.duel2 && duel2Due(s)) {
+    const how = duel2As(s);
+    resolveDuel2(s, how);
+    rumor(
+      s,
+      how === 'draw'
+        ? '天劍宗劍池邊，葉孤寒和林塵又打了一場。三百招，兩柄劍同時停在對方的喉嚨前面——又是平手。看的人都說，這兩個人，像是約好了的。'
+        : s.flags.lin_ring_thrown
+          ? '天劍宗劍池邊，葉孤寒和林塵又打了一場。林塵手上沒有了那枚黑戒指，劍比從前慢，也比從前穩。最後是葉孤寒贏了半招。林塵收劍的時候，在笑。'
+          : '天劍宗劍池邊，葉孤寒和林塵又打了一場。這一回，葉孤寒贏了。他收劍的時候，看了一眼天，像是在對誰說：這一筆，還你。',
+      'arc',
+      'lin_chen',
+    );
+  }
+  if (s.day >= WINDOWS.duel2Notice && s.day < WINDOWS.duel2 && !f.duel2_notice && duel2Due(s)) {
+    f.duel2_notice = true;
+    rumor(s, '九月十五，葉孤寒和林塵要在天劍宗的劍池邊再打一場。這一回，沒有生死狀，也沒有謝家。', 'arc', 'lin_chen');
+    schedule(s, 'zz_duel2', WINDOWS.duel2 - s.day, WINDOWS.duel2 - s.day, { node: 'tianjian', expire: 0 });
   }
   // 龍脊嶺: if nobody takes a hand in it, 謝家 has the vein by 3021
   if (s.day >= WINDOWS.veinDone && !f.lg_side) {
