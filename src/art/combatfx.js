@@ -36,11 +36,18 @@ const FAXIANG_LAST = SHENTONG.faxiang.last;
 const FIG_W = 60;
 const FIG_H = 58;
 const FIG_FOOT = 52;
+/** (its sway is slow: drawn afresh a step of this much of its time at a time, about fifteen times a second, not every frame) */
+const FIG_STEP = 0.4 / 15;
 let figCanvas = null;
+let figKey = '';
 function goldFigure(look, t, face, scale) {
   if (typeof document === 'undefined') return null;
   const W = Math.max(8, Math.ceil(FIG_W * scale));
   const H = Math.max(8, Math.ceil(FIG_H * scale));
+  const step = Math.floor(t / FIG_STEP);
+  const key = `${W}|${H}|${face}|${step}`;
+  if (figCanvas && key === figKey) return figCanvas;
+  figKey = key;
   const c = (figCanvas ||= document.createElement('canvas'));
   if (c.width !== W || c.height !== H) {
     c.width = W;
@@ -53,7 +60,7 @@ function goldFigure(look, t, face, scale) {
   g.clearRect(0, 0, W, H);
   g.translate(W / 2, FIG_FOOT * scale);
   g.scale(scale, scale);
-  drawPerson(g, 0, 0, look, { t, moving: false, face });
+  drawPerson(g, 0, 0, look, { t: step * FIG_STEP, moving: false, face });
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'source-atop';
   const wash = g.createLinearGradient(0, 0, 0, H);
@@ -63,6 +70,22 @@ function goldFigure(look, t, face, scale) {
   g.fillStyle = wash;
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'source-over';
+  return c;
+}
+/** (2.1) 法相's gold light about its head, drawn once for its size (and laid down at the strength of the moment). */
+let glowCanvas = null;
+function goldGlow(r) {
+  if (typeof document === 'undefined') return null;
+  const R = Math.max(4, Math.ceil(r));
+  if (glowCanvas?.width === 2 * R) return glowCanvas;
+  const c = (glowCanvas ||= document.createElement('canvas'));
+  c.width = c.height = 2 * R;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(R, R, (4 / 70) * R, R, R, R);
+  grd.addColorStop(0, rgba(GOLD, 0.32));
+  grd.addColorStop(1, rgba(GOLD, 0));
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 2 * R, 2 * R);
   return c;
 }
 const LEAF = [96, 168, 96];
@@ -1199,13 +1222,16 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     const [bx, by] = proj(w.x, w.y - 6, 0);
     const k = unitAt(proj, w.x, w.y);
     const [hx, hy] = proj(w.x, w.y - 6, 104);
-    const glow = ctx.createRadialGradient(hx, hy, 4 * k, hx, hy, 70 * k);
-    glow.addColorStop(0, rgba(GOLD, 0.32 * a));
-    glow.addColorStop(1, rgba(GOLD, 0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(hx - 70 * k, hy - 70 * k, 140 * k, 140 * k);
+    const glow = goldGlow(70 * k);
+    if (glow) {
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.drawImage(glow, hx - glow.width / 2, hy - glow.height / 2);
+      ctx.restore();
+    }
     const big = k * 3;
-    const fig = goldFigure(look, t * 0.4, w.face || 1, big / px);
+    // (drawn at half the screen's grain or less, and laid down the full size: it is light, a little soft becomes it)
+    const fig = goldFigure(look, t * 0.4, w.face || 1, Math.min(big / px / 2, 4));
     ctx.save();
     if (fig) {
       ctx.globalAlpha = 0.5 * a;

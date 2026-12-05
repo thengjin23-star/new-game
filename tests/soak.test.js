@@ -16,7 +16,8 @@ import { BLOOD_DAY, nightDone, nightOf } from '../src/world/night.js';
 import { setPlan } from '../src/world/roster.js';
 import { isSea } from '../src/world/terrain.js';
 import { useMap, CROSSINGS, wayFrom } from '../src/world/atlas.js';
-import { firstStrokeDay } from '../src/world/page.js';
+import { firstStrokeDay, openPage, writeLine } from '../src/world/page.js';
+import * as AR from '../src/world/arts.js';
 
 const ORIGINS = ['farmer', 'hunter', 'scholar', 'apprentice', 'orphan'];
 
@@ -165,19 +166,44 @@ function soak(seed, steps, cultivated, away = null) {
     assert.equal(s.world.map, 'wuhai');
     delete s.vars.sky;
   }
+  const page21 = away === 'page21' || away === 'page21ying' || away === 'page21land';
+  if (page21) {
+    // (2.1) the hand writing your page a line at a time — for an 元嬰 (神通, 踏浪 from 阿漣) or a 金丹 at the gate of
+    // 元嬰 (the line about it written for when you come to it), going between the land and the sea: each line's day
+    // (gone along with, turned down, passed by at sea, sat through), the old voice, the rival, 夔 in a gale
+    s.flags.opening_done = true;
+    waitUntil(s, 130);
+    resolvePending(s);
+    Object.assign(s.flags, { chapter1_done: true, zhongzhou_crossed: true, blood_night_done: true, finger_done: true, page_first: true });
+    if (away !== 'page21ying') s.flags.talang_learned = true;
+    s.vars.bloodNight = s.day - 400;
+    s.vars.night = { done: true, day: s.day - 400, fates: {} };
+    // (the first line's day three weeks on; the hand writes the next a month or two after it is settled)
+    openPage(s);
+    s.sched = s.sched.filter((x) => x.ev !== 'pg_write');
+    writeLine(s, 'manual', away === 'page21land' ? 40 : 20);
+    // (one of them begins ashore in 東荒, the others out on the sea)
+    if (away !== 'page21land') {
+      s.world.cross = 'crane_sea';
+      E.step(s, 0.05, null);
+      resolvePending(s);
+      assert.equal(s.world.map, 'wuhai');
+    }
+    delete s.vars.sky;
+  }
   // (1.3: the night is what is being played — no sitting through it)
   const nightly = away === 'bloodnight' || away === 'bloodpeak';
   if (cultivated) {
     // a 築基 cultivator with a sword, a few arts and things to burn: every kind of move gets thrown
-    const core = away === 'zhongzhou_late' || away === 'tianyan' || away === 'wuhai' || nightly;
-    Object.assign(s.player, { realm: core ? 3 : 2, stage: away === 'beiyuan' ? 2 : core ? 0 : 1, weapon: 'qinggang_sword' });
+    const core = away === 'zhongzhou_late' || away === 'tianyan' || away === 'wuhai' || nightly || page21;
+    Object.assign(s.player, { realm: away === 'page21' || away === 'page21land' ? 4 : core ? 3 : 2, stage: away === 'beiyuan' ? 2 : away === 'page21ying' ? 3 : core ? 0 : 1, weapon: 'qinggang_sword' });
     s.player.items.qinggang_sword = 1;
     s.player.items.fire_talisman = 5;
     s.player.items.huichun_pill = 3;
     s.player.techs = ['qingmu', 'xuanshui', 'fox_fire', 'jianzhen'];
     s.player.arts = [...new Set([...(s.player.arts || []), 'jianzhen'])];
   }
-  const tally = { casts: 0, fights: 0, saves: 0, travels: 0, skills: 0, swims: 0, crossings: 0 };
+  const tally = { casts: 0, fights: 0, saves: 0, travels: 0, skills: 0, swims: 0, crossings: 0, shen: 0, waves: 0, kui: 0 };
   let what = '';
   let k = 0;
   try {
@@ -220,6 +246,54 @@ function soak(seed, steps, cultivated, away = null) {
           continue;
         }
       }
+      // (2.1) between the land and the sea as you please (a line's day may find you on either); 瞬移 out in the world;
+      // 踏浪 out from the harbour beach till the 靈力 gives out; in a gale, out onto 龍王廟's cape to meet 夔
+      if (page21) {
+        const q = rnd();
+        const atSea = s.world.map === 'wuhai';
+        if (q < 0.1) {
+          const ways = Object.keys(CROSSINGS).filter((id) => mapOf(wayFrom(id)) === s.world.map && (atSea ? CROSSINGS[id].to !== 'wuhai' : CROSSINGS[id].to === 'wuhai'));
+          if (ways.length) {
+            const way = ways[Math.floor(rnd() * ways.length)];
+            what = `over by ${way}`;
+            if (E.crossTo(s, way)) tally.crossings++;
+            continue;
+          }
+        } else if (q < 0.15 && s.player.realm >= 4) {
+          what = '瞬移 out in the world';
+          if (AR.castArt(s, 'shunyi')) tally.shen++;
+          for (let f = 0; f < 10 && !s.pending && !s.dead; f++) E.step(s, 1 / 30, null);
+          continue;
+        } else if (q < 0.2 && atSea && s.flags.talang_learned) {
+          what = '踏浪';
+          // (not in the middle of a fight — a practice phantom still after you, say: see it off first)
+          for (let f = 0; f < 900 && CB.inCombat(s) && !s.pending && !s.dead; f++) {
+            if (f % 6 === 0) CB.attackCmd(s);
+            E.step(s, 1 / 30, null);
+          }
+          resolvePending(s, (opts) => opts[Math.floor(rnd() * opts.length)], rnd() < 0.8 ? 'won' : 'lost');
+          E.placeAt(s, 2420, 2470);
+          resolvePending(s, (opts) => opts[Math.floor(rnd() * opts.length)], rnd() < 0.8 ? 'won' : 'lost');
+          s.player.mp = Math.max(s.player.mp || 0, 60);
+          if (AR.castArt(s, 'talang')) tally.waves++;
+          const a = Math.PI / 2 + (rnd() - 0.5) * 1.2;
+          for (let f = 0; f < 900 && !s.pending && !s.dead && s.world.fly; f++) E.step(s, 1 / 30, { x: Math.cos(a), y: Math.sin(a) });
+          if (E.swimming(s)) tally.swims++;
+          for (let f = 0; f < 1500 && !s.pending && !s.dead && E.swimming(s); f++) E.step(s, 0.1, { x: -Math.cos(a), y: -Math.sin(a) });
+          continue;
+        } else if (q < 0.24 && atSea) {
+          what = 'out onto the cape in a gale';
+          s.vars.sky = 'gale';
+          E.placeAt(s, 3440, 2330);
+          resolvePending(s, (opts) => opts[Math.floor(rnd() * opts.length)], rnd() < 0.8 ? 'won' : 'lost');
+          E.placeAt(s, 3495, 2505);
+          for (let f = 0; f < 5 && !s.pending; f++) E.step(s, 1 / 30, null);
+          if (s.pending?.id === 'lw_kui') tally.kui++;
+          resolvePending(s, (opts) => opts[Math.floor(rnd() * opts.length)], rnd() < 0.6 ? 'won' : 'lost');
+          delete s.vars.sky;
+          continue;
+        }
+      }
       const roll = rnd();
       if (s.world.map === 'wuhai' && roll < 0.08) {
         // (2.0) out over the water on the sword, and down into it when the 靈力 gives out; then swim for it (or not)
@@ -258,7 +332,21 @@ function soak(seed, steps, cultivated, away = null) {
         // (1.3: before dusk on the night's day, no sitting through it)
         if (nightly && !nightDone(s)) continue;
         what = 'seclusion';
-        waitUntil(s, s.day + 5 + Math.floor(rnd() * 90));
+        if (page21) {
+          // (2.1) sat down for real: the system wakes you three days before a line's day (world/page.js pageWake) —
+          // then, mostly, wait those days out and meet it; now and then sit down again and through it
+          const days = 5 + Math.floor(rnd() * 90);
+          if (A.seclusionBlocker(s)) continue;
+          A.startSeclusion(s, days, 0);
+          A.tickSeclusion(s, 1e12);
+          resolvePending(s, (opts) => opts[Math.floor(rnd() * opts.length)], rnd() < 0.8 ? 'won' : 'lost');
+          const L = (s.vars.page?.lines || []).find((l) => l.woke && !l.how && l.due >= s.day);
+          if (L && rnd() < 0.75) {
+            what = `waiting for the line ${L.id}`;
+            waitUntil(s, L.due);
+            for (let f = 0; f < 30 && !s.pending && !s.dead; f++) E.step(s, 1 / 30, null);
+          }
+        } else waitUntil(s, s.day + 5 + Math.floor(rnd() * 90));
       } else if (roll < 0.88) {
         what = 'a practice fight';
         if (!CB.startTrial(s)) continue;
@@ -274,6 +362,10 @@ function soak(seed, steps, cultivated, away = null) {
           else if (q < 0.095) CB.talismanCmd(s);
           else if (q < 0.1) CB.pillCmd(s);
           else if (q < 0.105) CB.useSetCmd(s);
+          // (2.1) the 神通 in its 格: 瞬移 or 法相
+          else if (q < 0.11 && page21) {
+            if (CB.shenCmd(s, [rnd() - 0.5, rnd() - 0.5])) tally.shen++;
+          }
           E.step(s, 1 / 30, rnd() < 0.3 ? { x: rnd() - 0.5, y: rnd() - 0.5 } : null);
         }
       } else if (roll < 0.91) {
@@ -394,6 +486,26 @@ test('長玩・無盡海 2.0：那一夜之後，金丹順江出海隨機遊玩�
     }
     assert.ok(swims > 0, 'into the sea now and then');
     assert.ok(pages > 0, 'the first stroke on your page came, half a year on, once ashore');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('長玩・命中注定 2.1：命簿一行一行地寫你，元嬰（或結嬰前的金丹）在陸上與海上來回（每一行的日子、閉關叫醒、蒼老的聲音、宿敵、神通與踏浪、颶風天岬頭上的夔、存讀檔），不出任何例外', () => {
+  const sum = { settled: 0, met: 0, shen: 0, waves: 0, kui: 0, crossings: 0 };
+  try {
+    for (const [seed, mode] of [[47, 'page21'], [48, 'page21ying'], [49, 'page21land']]) {
+      const run = soak(seed, 220, true, mode);
+      if (process.env.SOAK_LOG) console.log('RUN', mode, run.s?.day, JSON.stringify(run.tally), JSON.stringify(run.s?.vars.page?.lines), JSON.stringify(run.s?.vars.voice), JSON.stringify(run.s?.vars.rival));
+      assert.equal(run.error, null, run.error || '');
+      assert.equal(mapOf(run.s.player.loc), run.s.world.map, 'where you are is on the map you are on');
+      sum.settled += (run.s.vars.page?.lines || []).filter((l) => l.how).length;
+      sum.met += (run.s.vars.page?.lines || []).filter((l) => l.how === 'follow' || l.how === 'refuse').length;
+      for (const k of ['shen', 'waves', 'kui', 'crossings']) sum[k] += run.tally[k];
+    }
+    assert.ok(sum.settled > 0, `a line came and was settled, one way or another (${JSON.stringify(sum)})`);
+    assert.ok(sum.met > 0, `woken for a line, and met it ashore (${JSON.stringify(sum)})`);
+    assert.ok(sum.shen > 0 && sum.waves > 0 && sum.crossings > 0, JSON.stringify(sum));
   } finally {
     useMap('donghuang');
   }
