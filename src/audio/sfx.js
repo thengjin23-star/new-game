@@ -334,8 +334,20 @@ export function effect(kind, pan = 0, near = 1) {
     case 'shieldhit':
       bell('qing', 88, t, o({ vel: 0.28 }));
       break;
+    case 'drumring':
+      // (2.1) 夔's one leg brought down: a war drum struck, and the ground answering it
+      drum('dagu', t, o({ vel: 0.85 * v }));
+      burst(t, o({ type: 'lowpass', hz: 160, q: 0.7, vel: 0.5 * v, len: 0.5 }));
+      sweep(t + 0.02, o({ from: 75, to: 34, dur: 0.45, vel: 0.42 * v }));
+      break;
+    case 'inkpull':
+      // (2.1) the 命簿's thread on a wrist: the hiss of a brush, and one low string, plucked
+      whoosh(t, o({ from: 2600, to: 700, dur: 0.35, vel: 0.12 * v, q: 0.9 }));
+      pluck('pipa', 45, t + 0.12, o({ vel: 0.3, dur: 0.9 }));
+      break;
     case 'thunder':
-      // 掌心雷: a crack overhead, then the roll of it
+      // 掌心雷: a crack overhead, then the roll of it ((2.1) 夔's bolts fall together: one roll for them all)
+      if (!every('fx:thunder', 0.12)) break;
       burst(t, o({ hz: 2800, q: 0.7, vel: 0.5 * v, len: 0.05 }));
       crackle(t, o({ dur: 0.2, count: 9, vel: 0.32 * v }));
       burst(t + 0.05, o({ type: 'lowpass', hz: 240, q: 0.6, vel: 0.65 * v, len: 0.8 }));

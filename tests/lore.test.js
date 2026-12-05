@@ -191,3 +191,56 @@ test('豆花攤: 趙虎, a year or two after the alley, pushing 老李頭\'s mil
   resolvePending(s);
   assert.ok(s.flags.zhao_changed && pastOf(s, 'zhao_hu').some((l) => l.includes('推磨')));
 });
+
+test('(2.1) 故事 and 成就: the lines of your page as you lived them, your rival, 林塵\'s ring and second fight, 蘇清瑤 with no page to come, 龍王廟; six new marks', async () => {
+  const { openPage, writeLine, settle, addInk } = await import('../src/world/page.js');
+  const { makeRival, meetRival } = await import('../src/world/rival.js');
+  const { resolveDuel2 } = await import('../src/world/duel.js');
+  const { checkFeats } = await import('../src/world/feats.js');
+  const s = fresh(2101);
+  s.vars.feats = {};
+  for (const id of ['main4', 'sudi', 'wh_longwang']) assert.ok(!thread(s, id), `no ${id} before it begins`);
+  // your page: a line not gone along with, one passed by at sea, one still to come; ink to 3
+  s.flags.page_first = true;
+  openPage(s);
+  writeLine(s, 'manual', 5);
+  settle(s, 'manual', 'refuse');
+  writeLine(s, 'match', 5);
+  settle(s, 'match', 'sea');
+  writeLine(s, 'contest', 60);
+  addInk(s, 3);
+  const page = thread(s, 'main4');
+  assert.deepEqual(page.steps.map((x) => x.label), ['將死的老修士：沒有照著走', '命簿上的一行：那幾天在海上，墨沒有寫住', '天驕榜的第一百零一名，有字了']);
+  assert.ok(!page.done && /又寫了一行/.test(page.next), 'a line still to come');
+  // your rival, your 潮生訣 in his hands: beaten twice, and his line is written out
+  makeRival(s, { manual: true });
+  meetRival(s, 'won', { first: true });
+  assert.ok(!thread(s, 'sudi').done && thread(s, 'sudi').steps.some((x) => /潮生訣/.test(x.label)));
+  meetRival(s, 'won');
+  assert.match(thread(s, 'sudi').end, /不會再來了/);
+  // 林塵: the first fight even, the ring in the river; the second still to come, then fought
+  Object.assign(s.flags, { lin_zz: true, zhongzhou_crossed: true, lin_zz_met: true, duel_done: true, duel2_notice: true, lin_ring_asked: true, lin_ring_thrown: true });
+  s.vars.duel = 'draw';
+  Object.assign(s.npcs.lin_chen, { met: true, alive: true });
+  s.npcs.ye_guhan.alive = true;
+  let lin = thread(s, 'lin');
+  assert.equal(lin.end, null, 'not done while the second is still to come');
+  assert.match(lin.next, /劍池/);
+  assert.ok(lin.steps.some((x) => x.label === '戒指扔進了大江'));
+  resolveDuel2(s, 'ye');
+  lin = thread(s, 'lin');
+  assert.match(lin.end, /輸了半招/);
+  // 蘇清瑤: no page to come, and out to sea with you
+  Object.assign(s.npcs.su_qingyao, { met: true, alive: true });
+  Object.assign(s.flags, { su_nopage_seen: true, su_at_sea: true });
+  assert.match(thread(s, 'su').end, /看海/);
+  // 龍王廟: its 龍涎, and 夔 beaten
+  (s.nodes.longwang ||= {}).visited = true;
+  Object.assign(s.flags, { lw_longxian: true, lw_kui_hint: true, kui_seen: true, kui_beaten: true });
+  assert.match(thread(s, 'wh_longwang').end, /沒有見過活的/);
+  // the marks: two 神通 known (瞬移 with the 元嬰, 踏浪 from 阿漣)
+  s.player.realm = 4;
+  s.flags.talang_learned = true;
+  const got = checkFeats(s).map((f) => f.id);
+  for (const id of ['page_refuse', 'page_board', 'rival', 'shentong', 'longxian', 'kui']) assert.ok(got.includes(id), id);
+});

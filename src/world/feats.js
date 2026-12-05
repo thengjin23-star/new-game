@@ -6,6 +6,8 @@ import { FOES } from '../content/foes.js';
 import { NODES, mapOf } from './map.js';
 import { rankOf } from './sect.js';
 import { rosterSummary } from './roster.js';
+import { RIVAL_WINS } from './rival.js';
+import { shenKnown } from './shentong.js';
 
 const BOSSES = Object.entries(FOES).filter(([, f]) => f.boss).map(([k]) => k);
 const kills = (s) => Object.values(s.vars.kills || {}).reduce((a, b) => a + b, 0);
@@ -120,6 +122,13 @@ export const FEATS = [
   { id: 'sea_noname', name: '不問來歷', desc: '在望潮城見了城主潮娘。', test: (s) => !!s.flags.chaoniang_met },
   { id: 'sea_pearl', name: '鮫人的眼淚', desc: '得了阿漣的一顆鮫珠。', test: (s) => !!s.flags.alian_pearl },
   { id: 'sea_sleep', name: '睡得那麼沉', desc: '命簿寫了你一筆以後，在海上睡了一夜。', test: (s) => !!s.flags.sea_sleep },
+  // (2.1) 命中注定
+  { id: 'page_refuse', name: '不照著走', desc: '命簿寫給你的一行，日子到了，你沒有照著走。', test: (s) => (s.vars.page?.lines || []).some((l) => l.how === 'refuse') },
+  { id: 'page_board', name: '上榜', desc: '天驕榜第一百零一名那一格，有了你的名字——墨跡還是濕的。', test: (s) => !!s.flags.page_ink3 },
+  { id: 'rival', name: '宿敵', desc: '打贏命簿寫給你的宿敵兩回：他那一行，寫完了。', test: (s) => (s.vars.rival?.won || 0) >= RIVAL_WINS },
+  { id: 'shentong', name: '神通', desc: '會兩般神通（瞬移、法相、踏浪）。', test: (s) => shenKnown(s).length >= 2 },
+  { id: 'longxian', name: '龍涎', desc: '在龍王廟，接下神像嘴角的一滴龍涎。', test: (s) => !!s.flags.lw_longxian },
+  { id: 'kui', name: '一足', desc: '颶風、雷雨天，在龍王廟的岬頭上，打倒從浪裡站起來的夔。', test: (s) => !!s.flags.kui_beaten },
   { id: 'reborn', name: '再世', desc: '輪迴轉世，又活了一次。', test: (s) => (s.meta?.life || 1) >= 2 },
 ];
 

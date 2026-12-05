@@ -5,6 +5,9 @@
 // next(s) → what you might do now, or null }.
 
 import { WINDOWS } from '../world/arcs.js';
+import { lineOf, openLine } from '../world/page.js';
+import { rivalOf, RIVAL_WINS } from '../world/rival.js';
+import { duel2Due } from '../world/duel.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -21,6 +24,14 @@ const NIGHT_WHERE = {
   qingshi: '守在青石鎮', qingxu: '守在清虛觀', fox: '守在狐仙廟', luoxia: '守在落霞坊市', ferry: '守在白鶴渡',
   peak: '在天衍城，闖玉指峰', away: '在遠處，看著天', slept: '睡過去了', secl: '在閉關，坐過去了', east: '在東荒的野地裡',
 };
+/** (2.1) The lines the hand writes on your page, as you lived them — or, not there, only that one came and went. */
+const LINES = ['manual', 'match', 'contest', 'secret', 'rival', 'ying'];
+const LINE_SEEN = { manual: '將死的老修士', match: '慕容家的親事', contest: '大比', secret: '命簿開的秘境', rival: '命簿寫給你的宿敵', ying: '結嬰的異象' };
+const LINE_HOW = { follow: '照著走了', refuse: '沒有照著走', sea: '那幾天在海上，墨沒有寫住', secl: '在閉關，坐過去了', gone: '你不在，它過去了', broken: '寫到一半，墨乾了' };
+function lineStep(s, id) {
+  const how = lineOf(s, id)?.how;
+  return how === 'follow' || how === 'refuse' ? `${LINE_SEEN[id]}：${LINE_HOW[how]}` : `命簿上的一行：${LINE_HOW[how] || '日子還沒到'}`;
+}
 
 export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海'];
 
@@ -86,6 +97,19 @@ export const STORIES = [
         : !visited(s, 'wangchao') ? '江口往東，沿著海岸走，就是望潮城。'
           : s.flags.page_first && !s.flags.sea_sleep ? '在海上過一夜。' : null,
   },
+  // (2.1) 命中注定: the hand writes your page a line at a time, the old 氣運之子's life copied onto you
+  {
+    id: 'main4', group: '主線', title: '命中注定',
+    start: (s) => (s.vars.page?.lines || []).length > 0,
+    steps: [
+      ...LINES.map((id) => [(s) => lineStep(s, id), (s) => !!lineOf(s, id)?.how]),
+      ['夜裡，一個蒼老的聲音', f('voice_met')],
+      ['天驕榜的第一百零一名，有字了', f('page_ink3')],
+      ['墨到六：雷劫找上門來', f('page_ink6')],
+    ],
+    end: () => null,
+    next: (s) => (openLine(s) ? '命簿上又寫了一行。日子到了，它會找上你——那幾天在海上的話，墨寫不住。' : null),
+  },
   // ── 人物 ──
   {
     id: 'lin', group: '人物', title: '林塵',
@@ -100,17 +124,27 @@ export const STORIES = [
       ['上官家的客卿', f('lin_zz_met')],
       ['「別喝謝家的東西」', f('lin_warned')],
       ['天劍宗山門外的生死約戰', f('duel_done')],
+      // (2.1) the black ring on his hand; the second of their three fights
+      ['那枚黑戒指', (s) => !!(s.flags.lin_ring_asked || s.flags.lin_ring_thrown)],
+      ['戒指扔進了大江', f('lin_ring_thrown')],
+      ['劍池邊的第二戰', f('duel2_done')],
     ],
     end: (s) =>
       s.flags.lin_dead ? '他死在天劍宗山門外的台上。'
-        : s.vars.duel === 'draw' ? '第一戰，平。他說，下一回在劍池邊上打。'
-          : s.vars.duel === 'ye' ? '第一戰，他輸了。葉孤寒沒有殺他。'
-            : null,
+        : s.vars.duel2 === 'draw' ? '第二戰，又是平手。三戰，還剩一戰。'
+          : s.vars.duel2 === 'ye' ? (s.flags.lin_ring_thrown ? '第二戰，他輸了半招。收劍的時候，他在笑。' : '第二戰，葉孤寒贏了。他收劍的時候，看了一眼天。')
+            : duel2Due(s) ? null
+              : s.vars.duel === 'draw' ? '第一戰，平。他說，下一回在劍池邊上打。'
+                : s.vars.duel === 'ye' ? '第一戰，他輸了。葉孤寒沒有殺他。'
+                  : null,
     next: (s) =>
       !s.flags.lin_zz ? null
         : !s.flags.zhongzhou_crossed ? '他在中州，上官家請他當了客卿。'
           : !s.flags.lin_zz_met ? '上官商棧後頭的空地上，常有人在練劍。'
-            : s.flags.duel_notice && !s.flags.lin_warned ? '九月十五，謝家牽頭的那一場。他不知道那杯茶裡有什麼。' : null,
+            : !s.flags.duel_done ? (s.flags.duel_notice && !s.flags.lin_warned ? '九月十五，謝家牽頭的那一場。他不知道那杯茶裡有什麼。' : null)
+              : s.flags.duel2_notice ? '九月十五，天劍宗的劍池邊，他和葉孤寒還有一戰。'
+                : s.vars.duel === 'draw' ? '第一戰，平。他說，下一回在劍池邊上打。'
+                  : '第一戰，他輸了。葉孤寒沒有殺他。他們還會再打。',
   },
   {
     id: 'shen', group: '人物', title: '沈清歌',
@@ -166,8 +200,14 @@ export const STORIES = [
       // (1.2) she found it
       ['一塊腰牌：「我查到了」', f('su_token')],
       ['抄本閣：她那一行的兩段字跡', f('su_archive')],
+      // (2.1) after the night
+      ['「我沒有下一頁了」', f('su_nopage_seen')],
     ],
-    end: (s) => (dead(s, 'su_qingyao') ? '她沒有活過這一世。' : null),
+    end: (s) =>
+      dead(s, 'su_qingyao') ? '她沒有活過這一世。'
+        : s.flags.su_at_sea ? '她跟你出了海。望潮城的碼頭上，多了一個看海的女子。'
+          : s.flags.su_free ? '她沒有下一頁了。她說，她從來沒有這麼想睡覺過。'
+            : null,
     next: (s) =>
       !s.flags.su_left ? null
         : !s.flags.zhongzhou_crossed ? '她去了中州。'
@@ -247,6 +287,23 @@ export const STORIES = [
     next: (s) =>
       TALES.filter((k) => s.flags[k]).length >= 2 ? '問問他：那段「劍仙斷天河」，是聽誰說的。'
         : '散場後，給他講講你在南嶺、西漠、北原的見聞。',
+  },
+  // (2.1) the 天驕 the 命簿 wrote for you
+  {
+    id: 'sudi', group: '人物', title: '宿敵',
+    start: (s) => (rivalOf(s)?.met || 0) > 0,
+    steps: [
+      [(s) => `${rivalOf(s).name}找上門來：命簿替你寫出來的天驕`, (s) => (rivalOf(s)?.met || 0) > 0],
+      ['他的手裡，是你沒有收下的《潮生訣》', (s) => !!rivalOf(s)?.manual],
+      ['贏了他一回', (s) => (rivalOf(s)?.won || 0) >= 1],
+      ['他那一行，寫完了', (s) => !!rivalOf(s)?.done],
+    ],
+    end: (s) => {
+      const R = rivalOf(s);
+      if (!R?.done) return null;
+      return R.won >= RIVAL_WINS ? '他收了劍：「命簿上，沒寫這一筆。」他不會再來了。' : `他來了${R.met}回。他那一行，寫完了。`;
+    },
+    next: () => '他還會再來。每一回，都剛好比你強一點。',
   },
   // ── 東荒 ──
   {
@@ -602,9 +659,25 @@ export const STORIES = [
       ['月光下，礁石上有人在唱歌', f('alian_seen')],
       ['生在海裡的，命簿上都沒有', f('alian_met')],
       ['一顆鮫珠', f('alian_pearl')],
+      // (2.1) for one with a 金丹, a friend of hers: how to walk on the water
+      ['她教你踏浪', f('talang_learned')],
     ],
     end: () => null,
     next: (s) => (!s.flags.alian_met ? '夜裡再去鮫人礁，站遠一點，等她。' : !s.flags.alian_pearl ? '夜裡去聽她唱歌。' : null),
+  },
+  // (2.1) 龍王廟 on its cape: the god no one can make out, its drop of 龍涎, and what comes up out of the sea in a gale
+  {
+    id: 'wh_longwang', group: '無盡海', title: '龍王廟',
+    start: (s) => visited(s, 'longwang'),
+    steps: [
+      ['披著紅布的神像，看不清是什麼', (s) => visited(s, 'longwang')],
+      ['神像的嘴角，一滴龍涎', (s) => !!(s.flags.lw_longxian || s.flags.lw_longxian_left)],
+      ['廟祝說：颶風天，岬頭底下有鼓聲', f('lw_kui_hint')],
+      ['浪裡站起來的一足獸', (s) => !!(s.flags.kui_seen || s.flags.kui_beaten)],
+      ['打倒了夔', f('kui_beaten')],
+    ],
+    end: (s) => (s.flags.kui_beaten ? '古書上說夔沒有角。寫書的人，大概沒有見過活的。' : null),
+    next: (s) => (s.flags.lw_kui_hint || s.flags.kui_seen ? '颶風天、雷雨天，到岬頭上去。' : null),
   },
   {
     id: 'wh_pages', group: '無盡海', title: '江上漂下來的紙',
