@@ -20,6 +20,8 @@ export const RECIPES = {
   bizhang_pill: { in: { zhangling_zhi: 2, toad_venom: 1 }, out: 2, mp: 10, zone: 0.22, known: 'recipe_bizhang' },
   // 北原: 寒衣's, for one about to form 金丹
   ningjin_pill: { in: { lingsui: 1, xuelian: 2, beast_core: 2 }, out: 1, mp: 40, zone: 0.12, known: 'recipe_ningjin', min: 2 },
+  // (2.1) 無盡海: 燈叟's, for one about to form 元嬰 — the sea's 海芙蓉, a 鮫人's tear, the horn of the 夔
+  jieying_pill: { in: { haifurong: 3, jiaozhu: 1, kui_horn: 1 }, out: 1, mp: 60, zone: 0.1, known: 'recipe_jieying', min: 2 },
 };
 
 /**

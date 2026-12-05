@@ -70,6 +70,18 @@ export const TECHS = {
     elemBonus: 0.3,
     desc: '一個將死的老修士懷裡揣著的功法，吐納如潮起潮落。元嬰中期以前，只發揮得出七八成。',
   },
+  // (2.1) 系統七級's 殘卷推演 (core/actions.js deduce): the rest of 玄水真經, worked out from what the system remembers
+  xuanshui_full: {
+    name: '玄水真經',
+    kind: 'cultivate',
+    grade: '地品下',
+    mult: 2.0,
+    under: 1.75,
+    full: [4, 0],
+    element: '水',
+    elemBonus: 0.3,
+    desc: '古戰場那卷殘經的後面幾層，是系統一個月一個月替你推演出來的。元嬰以前，只發揮得出八九成。',
+  },
   houtu: {
     name: '厚土訣',
     kind: 'cultivate',

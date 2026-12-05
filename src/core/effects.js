@@ -5,7 +5,7 @@ import { genNpc } from '../world/npcs.js';
 import { rumor } from '../world/rumors.js';
 import { sysGain, trySubstitute } from '../world/system.js';
 import { reveal, unseenSpot } from '../world/fog.js';
-import { addXiuwei, stageReq, INJURY, yearsLeft, techMult } from './cultivation.js';
+import { addXiuwei, stageReq, INJURY, yearsLeft, techMult, ROOTS } from './cultivation.js';
 import { DAYS_PER_YEAR } from './calendar.js';
 import { restore, unwearGone, pools } from './body.js';
 import { advance, spendHours } from './time.js';
@@ -319,6 +319,31 @@ export function applyEffects(s, effects, ctx, report) {
         p.insight = Math.max(0, p.insight + a);
         chip(report, `感悟 ${sign(a)}${a}`, a > 0 ? 'good' : 'bad');
         break;
+      // (2.1) a share of this stage's 修為 (培嬰丹)
+      case 'xw_frac': {
+        const amount = Math.round(stageReq(s) * a);
+        addXiuwei(s, amount, report);
+        if (amount) chip(report, `修為 +${amount}`, 'good');
+        break;
+      }
+      // (2.1) 龍涎: your 靈根 a grade purer (an element fewer — kept, the one your 功法 is of), twice in a life at most
+      case 'root_up': {
+        const order = ['five', 'four', 'three', 'dual', 'single'];
+        const i = order.indexOf(p.root.type);
+        if (i < 0 || i === order.length - 1 || (p.rootWash || 0) >= 2) {
+          chip(report, (p.rootWash || 0) >= 2 ? '靈根已經洗過兩次了' : '靈根已是最純', 'bad');
+          break;
+        }
+        const keep = TECHS[p.tech]?.element;
+        const els = [...p.root.els];
+        const drop = els.findIndex((e) => e !== keep);
+        if (els.length > 1) els.splice(drop >= 0 ? drop : els.length - 1, 1);
+        p.root = { ...p.root, type: order[i + 1], els };
+        p.rootWash = (p.rootWash || 0) + 1;
+        chip(report, `靈根：${ROOTS[order[i + 1]].name}（${els.join('、')}）`, 'good');
+        logLife(s, `洗靈根：${ROOTS[order[i + 1]].name}`);
+        break;
+      }
       case 'attr': {
         const names = { gengu: '根骨', wuxing: '悟性', xinxing: '心性', jiyuan: '機緣' };
         p.attrs[a] = clamp(p.attrs[a] + b, 1, 10);

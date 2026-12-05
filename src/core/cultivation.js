@@ -4,6 +4,7 @@ import { nodeQi } from '../world/map.js';
 import { DAYS_PER_YEAR } from './calendar.js';
 import { skySigns } from '../world/weather.js';
 import { refineMult } from './refine.js';
+import { guardOf, GUARD_EDGE } from '../world/guard.js';
 
 export const REALMS = [
   { id: 'fan', name: '凡人', stages: [''], req: [12], base: 1, lifespan: 70, auto: false },
@@ -376,6 +377,18 @@ export function breakthroughInfo(s, { pills = 0, fate = false } = {}) {
         parts.push(['命簿助你', 0.15]);
         chance += 0.15;
       }
+      // (2.1) 結嬰丹 (燈叟's 丹方): each a little, two at most
+      const usable = Math.min(2, pills, p.items.jieying_pill || 0);
+      if (usable > 0) {
+        parts.push([`結嬰丹 ×${usable}`, usable * 0.12]);
+        chance += usable * 0.12;
+      }
+    }
+    // (2.1) one keeping watch for you (world/guard.js), at a great gate from 金丹 on
+    const g = p.realm >= 2 ? guardOf(s) : null;
+    if (g) {
+      parts.push([`${s.npcs[g].name}護法`, GUARD_EDGE]);
+      chance += GUARD_EDGE;
     }
   }
   if (p.realm > 0) {

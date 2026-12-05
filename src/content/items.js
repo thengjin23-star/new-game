@@ -214,6 +214,26 @@ export const ITEMS = {
     name: '蜃珠', kind: 'gear', slot: 'relic', sell: 0, keep: true, stats: { water: 1, def: 0.03 },
     desc: '蜃殼裡的一顆珠子，白裡透著一層霧，握在手裡，看什麼都隔著一層水汽。戴著它，落了水，水會自己讓開一寸：不冷不累，游得也快。（鮫人紗衣也有這個用處。）',
   },
+  // ── (2.1) 元嬰's (docs/2.1命中注定做法.md 四) ──
+  jieying_pill: {
+    // (燈叟's 丹方: content/crafts.js; 孤嶼's stall has one now and then, dear)
+    name: '結嬰丹', kind: 'pill', price: 3200, sell: 0, keep: true,
+    desc: '燈叟教你煉的丹。結嬰的時候吞下：碎丹成嬰的那一下，會順一點。每顆加一成二，兩顆為止。',
+  },
+  peiying_pill: {
+    name: '培嬰丹', kind: 'pill', price: 600, sell: 200, dim: true, minRealm: 4,
+    use: { text: '丹藥化開，一股溫熱沉進丹田，裹住了那個小小的元嬰。', effects: [['xw_frac', 0.08]] },
+    desc: '元嬰修士吃的丹藥，一顆抵得上幾個月的苦修。可是同一種丹藥連著吃，一次比一次沒用——丹藥能幫你，但取代不了時間。',
+  },
+  longxian: {
+    name: '龍涎', kind: 'pill', sell: 0, keep: false,
+    use: { text: '你把那一滴琥珀色的東西含在舌下。它慢慢化開，像一條很細的河，一路流進了你的骨頭裡。', effects: [['root_up']] },
+    desc: '龍王廟神像的嘴角掛著的一滴東西，琥珀色，有海的味道。吃了，靈根升一等——一生最多兩次。',
+  },
+  kui_horn: {
+    name: '夔角', kind: 'material', sell: 400,
+    desc: '一足雷獸夔的角，摸上去麻麻的，像是裡面還關著一聲雷。結嬰丹的主藥。',
+  },
   // ── (2.1) what the 命簿's lines give one who goes along with them ──
   tianming_yu: {
     name: '天命玉', kind: 'gear', slot: 'relic', sell: 0, keep: true, stats: { hp: 0.12, def: 0.06, crit: 0.05 },
@@ -301,7 +321,8 @@ export const ITEMS = {
     use: { text: '你仰頭灌了幾大口。水是溫的，帶著羊皮的膻味，可這是你這輩子喝過最好喝的水。', effects: [['hp', 0.1], ['shade']] },
   },
   qingxin_pill: {
-    name: '清心丹', kind: 'pill', price: 40, sell: 16,
+    // (2.1 丹藥遞減: dim — the same one again within thirty days does less; core/actions.js useItem)
+    name: '清心丹', kind: 'pill', price: 40, sell: 16, dim: true,
     desc: '寧神靜氣，心境 +15。',
     use: { text: '一股清涼直透靈台，雜念如潮水般退去。', effects: [['mind', 15]] },
   },
@@ -836,7 +857,7 @@ export const SHOPS = {
   wangchao: {
     name: '望潮城百貨',
     keeper: '百貨的老闆娘',
-    stock: ['yugan', 'bishui_pill', 'juqi_pill', 'heal_pill', 'swift_talisman', 'return_talisman'],
+    stock: ['yugan', 'bishui_pill', 'juqi_pill', 'heal_pill', 'swift_talisman', 'return_talisman', 'peiying_pill'],
   },
   wangchao_smith: {
     name: '望潮城兵器鋪',
@@ -846,7 +867,7 @@ export const SHOPS = {
   guyu: {
     name: '孤嶼的攤子',
     keeper: '不報名字的散修',
-    stock: ['juqi_pill', 'heal_pill', 'detox_pill', 'bishui_pill', 'hide_talisman', 'mystery'],
+    stock: ['juqi_pill', 'heal_pill', 'detox_pill', 'bishui_pill', 'hide_talisman', 'mystery', 'jieying_pill'],
   },
   guishi: {
     name: '鬼市',

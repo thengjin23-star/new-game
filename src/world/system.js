@@ -4,7 +4,7 @@ import { schedule, isScheduled } from '../core/schedule.js';
 
 // 問道輔助系統. It grows through 見聞 (exploration), never through fighting.
 
-export const SYS_LEVELS = [0, 60, 180, 400, 800, 1600];
+export const SYS_LEVELS = [0, 60, 180, 400, 800, 1600, 3200];
 
 export const SYS_FEATURES = [
   { lv: 1, name: '預感', desc: '面臨選擇時，隱約感到吉凶。' },
@@ -22,6 +22,9 @@ export const SYS_FEATURES = [
   // (1.2) 六級
   { lv: 6, name: '命簿全頁', desc: '在「見聞 → 人物」看得見你改過誰的命：改過的那一行，墨跡是濕的。' },
   { lv: 6, name: '朱筆預警', desc: '血月那一夜，朱筆落下以前，落點會早一點紅起來。' },
+  // (2.1) 七級
+  { lv: 7, name: '你那一頁', desc: '在「系統」頁看得見命簿替你寫的每一行：日子、地點、照著走換來什麼、要沾多少墨。' },
+  { lv: 7, name: '殘卷推演', desc: '推演時，替你把身上的殘卷（例如《玄水真經（殘）》）一層一層推演完。' },
 ];
 
 export function levelFor(exp) {
@@ -51,6 +54,8 @@ export function sysGain(s, n, report) {
     if (s.sys.lv === 5) awaken(s);
     // (1.2) 六級: more of what it was — its forty years in 中州
     if (s.sys.lv === 6) sixth(s);
+    // (2.1) 七級: a little of where it went at the end — a boat, and the sea
+    if (s.sys.lv === 7) seventh(s);
   }
 }
 
@@ -58,6 +63,12 @@ export function sysGain(s, n, report) {
 export function sixth(s) {
   if (!s.flags.sys_awakened || s.flags.sys_six_seen || isScheduled(s, 'sys_six')) return;
   schedule(s, 'sys_six', 0, 1, { expire: 3600 });
+}
+
+/** (2.1) The system at 七級, awake: set its remembering the sea to come (once). */
+export function seventh(s) {
+  if (!s.flags.sys_awakened || s.flags.sys_seven_seen || isScheduled(s, 'sys_seven')) return;
+  schedule(s, 'sys_seven', 0, 1, { expire: 3600 });
 }
 
 /** The system at 五級, not yet having remembered: set its remembering to come (once). */

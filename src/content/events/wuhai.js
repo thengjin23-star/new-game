@@ -287,6 +287,16 @@ export const PEOPLE_EVENTS = [
           effects: [['flag', 'dengsou_story'], ['favor', 'deng_sou', 8], ['insight', 3], ['mind', 5], ['sysexp', 25], ['log', '燈叟說了他的事：三百年前，他是一個氣運之子，在秘境門口轉身走了']],
         },
       },
+      // (2.1) for one about to form 元嬰: his 丹方 for 結嬰丹 (content/crafts.js) — the sea's 海芙蓉, a 鮫人's tear, the
+      // horn of the 夔 out where the storms are
+      {
+        text: '「結嬰的時候，有什麼法子嗎？」',
+        show: (s) => flag(s, 'dengsou_met') && s.player.realm >= 3 && !flag(s, 'recipe_jieying'),
+        out: {
+          text: '燈叟從燈座底下摸出一張發黃的紙，攤開來，紙上是一張丹方。\n\n「三百年前，我也到過那道關前。」他說，「海芙蓉三株，鮫人的眼淚一顆——那個孩子肯給你的話。主藥是夔的角。」\n\n「夔？」\n\n「一隻腳的雷獸，住在外海颶風的眼裡。打雷的時候，像有人在天上擂鼓。」他把丹方塞給你，「我那時候沒有去。你去不去，自己想。」',
+          effects: [['flag', 'recipe_jieying'], ['favor', 'deng_sou', 3], ['sysexp', 15], ['log', '燈叟給了你結嬰丹的丹方：海芙蓉、鮫珠、夔角']],
+        },
+      },
       {
         text: '陪他看一會兒燈。',
         show: (s) => flag(s, 'dengsou_met'),
@@ -533,4 +543,29 @@ const GUILD_EVENTS = [
   },
 ];
 
-export default [...WAYS, ...SHEN_EVENTS, ...PEOPLE_EVENTS, ...GUILD_EVENTS];
+// ── (2.1) 龍王廟: the god on its altar no one can make out (2.2 will say what it is) — for one at 金丹 or past it, once,
+// a drop at the corner of its mouth: 龍涎, a 靈根 a grade purer (twice in a life at most: core/effects.js root_up) ──
+const LONGWANG_EVENTS = [
+  {
+    id: 'lw_longxian',
+    trigger: 'explore',
+    poi: 'lw_shrine',
+    nodes: ['longwang'],
+    priority: 5,
+    cond: (s) => s.player.realm >= 3 && !flag(s, 'lw_longxian'),
+    title: '龍王廟',
+    text: '廟很小，香火卻很旺。神像擺在正中，身上披著紅布，看不清是什麼。\n\n你上了一炷香。抬頭的時候，看見神像的嘴角，掛著一滴東西——琥珀色的，亮晶晶的，像是剛剛才流下來。\n\n廟祝是個駝背的老漁民，看見了，手裡的香掉在地上：「龍王爺……龍王爺流涎了。三十年沒有過了。」',
+    choices: [
+      {
+        text: '用瓶子接下來。',
+        out: {
+          text: '那一滴落進瓶子裡，叮的一聲。廟祝對著神像磕了三個頭：「龍王爺看上你了。」\n\n你把瓶子對著光看。裡面那一滴，在慢慢地轉。',
+          effects: [['flag', 'lw_longxian'], ['item', 'longxian', 1], ['sysexp', 20], ['log', '龍王廟的神像流涎，你接下了一滴龍涎']],
+        },
+      },
+      { text: '不碰。', out: { text: '你對著神像拜了一拜，退了出去。身後，那一滴東西，慢慢縮了回去。', effects: [['flag', 'lw_longxian_left']] } },
+    ],
+  },
+];
+
+export default [...WAYS, ...SHEN_EVENTS, ...PEOPLE_EVENTS, ...GUILD_EVENTS, ...LONGWANG_EVENTS];

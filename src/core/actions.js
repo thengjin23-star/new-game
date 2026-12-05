@@ -15,6 +15,7 @@ import { checkChance } from './checks.js';
 import { priceShare } from '../world/factions.js';
 import { nightDay, nightDone, nightOf, pastNight, missNight } from '../world/night.js';
 import { pageWake, wakeWords, lineOf, settleYing } from '../world/page.js';
+import { guardOf } from '../world/guard.js';
 
 export const MS_PER_DAY = 3000;
 
@@ -208,8 +209,8 @@ function seclusionMonth(s, x) {
       x.lines.push('心魔趁虛而入。你在幻象裡看見了最怕的東西，醒來時嘴角全是血。');
     }
   }
-  // 外擾
-  if (risk && chance(s, risk * 0.12)) {
+  // 外擾 (2.1: not with one keeping watch outside — world/guard.js)
+  if (risk && !guardOf(s) && chance(s, risk * 0.12)) {
     const foe = 12 + NODES[x.node].danger * 12;
     const ok = rand(s) < checkChance(s, { kind: 'power', diff: foe });
     if (ok) {
@@ -280,6 +281,11 @@ export function attemptBreakthrough(s, pills = 0, { fate = false } = {}) {
     ningjin = Math.min(2, pills, p.items.ningjin_pill || 0);
     if (ningjin) applyEffects(s, [['item', 'ningjin_pill', -ningjin]], {}, report);
   }
+  // (2.1) 結嬰丹, swallowed at the gate of 元嬰
+  if (p.realm === 3 && info.kind === 'major' && pills > 0) {
+    const jy = Math.min(2, pills, p.items.jieying_pill || 0);
+    if (jy) applyEffects(s, [['item', 'jieying_pill', -jy]], {}, report);
+  }
   if (p.realm === 1 && info.kind === 'major' && pills > 0) {
     const usable = Math.min(2, pills, (p.items.zhuji_pill || 0) + (p.items.fake_zhuji || 0));
     const real = Math.min(usable, p.items.zhuji_pill || 0);
@@ -320,13 +326,40 @@ export function attemptBreakthrough(s, pills = 0, { fate = false } = {}) {
 
 // ── 物品 ──
 
+/**
+ * (2.1) 丹藥遞減: a pill of the kind that builds you up (dim), taken again within DIM_DAYS of the last one, does less
+ * each time — then as much as ever, after DIM_DAYS without. Counted from 2.1 on (s.vars.pills).
+ */
+export const DIM_DAYS = 30;
+export const DIM = [1, 0.7, 0.5, 0.3];
+function dimOf(s, id) {
+  const P = (s.vars.pills ||= {});
+  const last = P[id];
+  const n = last && s.day - last.day <= DIM_DAYS ? last.n + 1 : 0;
+  P[id] = { day: s.day, n };
+  return DIM[Math.min(n, DIM.length - 1)];
+}
+
 export function useItem(s, id) {
   if (busy(s)) return;
   const it = ITEMS[id];
   if (!it?.use || !(s.player.items[id] > 0)) return;
+  // (2.1) too strong for you yet: not taken
+  if (it.minRealm && s.player.realm < it.minRealm) {
+    notice(s, displayItem(s, id).name, '藥力太猛。你的境界還受不住它——等到元嬰，再吃。');
+    return;
+  }
   const report = newReport();
   if (!it.keep) applyEffects(s, [['item', id, -1]], {}, report);
-  applyEffects(s, it.use.effects, {}, report);
+  let effects = it.use.effects;
+  if (it.dim) {
+    const f = dimOf(s, id);
+    if (f < 1) {
+      effects = effects.map((e) => (Array.isArray(e) && ['mind', 'xw', 'xw_frac'].includes(e[0]) && typeof e[1] === 'number' ? [e[0], e[0] === 'xw_frac' ? e[1] * f : Math.round(e[1] * f)] : e));
+      report.chips.push({ text: `藥力只剩${Math.round(f * 10)}成（三十天內連著吃）`, tone: 'bad' });
+    }
+  }
+  applyEffects(s, effects, {}, report);
   if (s.dead) return;
   notice(s, displayItem(s, id).name, it.use.text || '你用了它。', { chips: report.chips, toasts: report.toasts });
 }
@@ -454,6 +487,9 @@ export function identify(s, id) {
 
 // ── 系統：推演 ──
 
+/** (2.1) Months of 殘卷推演 to work out the rest of 玄水真經. */
+export const CANJUAN_MONTHS = 6;
+
 export function deduceReady(s) {
   return s.sys.bound && s.sys.lv >= 2 && s.day - s.sys.lastDeduce >= 30 && !busy(s);
 }
@@ -462,6 +498,17 @@ export function deduce(s) {
   if (!deduceReady(s)) return;
   s.sys.lastDeduce = s.day;
   const report = newReport();
+  // (2.1) 七級: 殘卷推演 — a month of it at a time, on the 殘卷 you carry, till its rest is worked out
+  if (s.sys.lv >= 7 && s.player.techs.includes('xuanshui') && !s.player.techs.includes('xuanshui_full')) {
+    const n = (s.vars.canjuan = (s.vars.canjuan || 0) + 1);
+    if (n >= CANJUAN_MONTHS) {
+      applyEffects(s, [['tech', 'xuanshui_full'], ['sysexp', 40]], {}, report);
+      notice(s, '推演', '叮——殘卷推演完成。《玄水真經》第四層至第九層，補全。\n\n玄微的聲音很輕：「這部經，是我在中州的時候看過的。……原來我還記得。」', { chips: report.chips, toasts: report.toasts });
+    } else {
+      notice(s, '推演', `叮——殘卷推演：《玄水真經》第${['四', '五', '六', '七', '八'][n - 1] || '九'}層……推演中。（${n} / ${CANJUAN_MONTHS}）`);
+    }
+    return;
+  }
   const hint = DEDUCE.find((d) => d.cond(s));
   if (hint) {
     applyEffects(s, hint.effects, {}, report);

@@ -115,6 +115,7 @@
  "./src/world/feats.js",
  "./src/world/fog.js",
  "./src/world/geo.js",
+ "./src/world/guard.js",
  "./src/world/guide.js",
  "./src/world/happenings.js",
  "./src/world/height.js",

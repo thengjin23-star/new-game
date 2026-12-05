@@ -56,6 +56,7 @@ import { KE } from '../content/wuxing.js';
 import * as END from '../world/ending.js';
 import { refineLevel, refineMult } from '../core/refine.js';
 import * as BM from '../core/benming.js';
+import { guardsFor, guardOf, setGuard } from '../world/guard.js';
 
 const VERSION = '2.0';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
@@ -2318,6 +2319,9 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       if (atCeiling(s)) put(wrap, ceilingCard());
       put(wrap, seclusionOptions());
     }
+    // (2.1) one to keep watch for you
+    const gc = guardCard();
+    if (gc) put(wrap, gc);
     put(wrap, statusCard());
     put(wrap, ladderCard());
     return wrap;
@@ -2375,14 +2379,28 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     );
   }
 
+  /** (2.1) 護法 (world/guard.js): one who trusts you enough keeps watch while you sit — a great gate a little easier, no beast breaks in. */
+  function guardCard() {
+    const s = ui.s;
+    const can = guardsFor(s);
+    if (!can.length) return null;
+    const cur = guardOf(s);
+    return h('section.card.guard',
+      h('h3', '護法'),
+      h('p.muted.small', '請一個信得過的人在外面守著：大境界突破時機率 +6%，閉關時不會被妖獸打擾。心魔劫照舊一個人打。'),
+      h('div.btn-row', [null, ...can].map((id) =>
+        h('button.btn.small' + (cur === id ? '.on' : ''), { type: 'button', onclick: () => { setGuard(s, id); persist(); renderLayer(); } }, id ? s.npcs[id].name : '不用'))),
+    );
+  }
+
   function breakthroughCard() {
     const s = ui.s;
     const p = s.player;
-    // 築基丹 at the gate of 築基; 凝金丹 at the gate of 金丹
-    const pillName = p.realm === 2 ? '凝金丹' : '築基丹';
-    const pillsOwned = p.realm === 2 ? p.items.ningjin_pill || 0 : (p.items.zhuji_pill || 0) + (p.items.fake_zhuji || 0);
+    // 築基丹 at the gate of 築基; 凝金丹 at the gate of 金丹; (2.1) 結嬰丹 at the gate of 元嬰
+    const pillName = p.realm === 3 ? '結嬰丹' : p.realm === 2 ? '凝金丹' : '築基丹';
+    const pillsOwned = p.realm === 3 ? p.items.jieying_pill || 0 : p.realm === 2 ? p.items.ningjin_pill || 0 : (p.items.zhuji_pill || 0) + (p.items.fake_zhuji || 0);
     const atGate = p.stage === REALMS[p.realm].stages.length - 1;
-    const canPill = (p.realm === 1 || (p.realm === 2 && atGate)) && pillsOwned > 0;
+    const canPill = (p.realm === 1 || ((p.realm === 2 || p.realm === 3) && atGate)) && pillsOwned > 0;
     ui.pills = Math.min(ui.pills, canPill ? Math.min(2, pillsOwned) : 0);
     // (2.1) at the gate of 元嬰, the 命簿's line about it still open: let it help you, or not
     const yingAsk = p.realm === 3 && atGate && yingOpen(s);

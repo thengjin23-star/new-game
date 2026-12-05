@@ -2,7 +2,7 @@ import { SAVE_VERSION } from './state.js';
 import { EXITS } from '../world/map.js';
 import { nightDay, nightDone, postponed } from '../world/night.js';
 import { schedule } from './schedule.js';
-import { levelFor, awaken, sixth } from '../world/system.js';
+import { levelFor, awaken, sixth, seventh } from '../world/system.js';
 import { hotbarState } from '../world/skills.js';
 import { NODES } from '../world/map.js';
 import { NAMED } from '../world/npcs.js';
@@ -106,6 +106,8 @@ export function migrate(s) {
   for (const id of EXITS) if (s.nodes[id]) s.nodes[id].known = true;
   // (1.2) a save already past 1600 見聞: its 六級 remembering comes
   if (s.sys.bound && s.sys.lv >= 6) sixth(s);
+  // (2.1) a save already past 3200 見聞: its 七級 remembering comes
+  if (s.sys.bound && s.sys.lv >= 7) seventh(s);
   for (const [id, d] of Object.entries(NAMED)) {
     s.npcs[id] ||= {
       id, name: d.name, title: d.title, gender: d.gender,

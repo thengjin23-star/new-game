@@ -398,6 +398,26 @@ export default [
       },
     ],
   },
+
+  // ── (2.1) 系統七級: 玄微 remembers a little of where he went at the end — a boat, an old ferryman, the sea ──
+  {
+    id: 'sys_seven',
+    trigger: 'scheduled',
+    cond: (s) => s.sys.bound && s.sys.lv >= 7 && flag(s, 'sys_awakened') && !flag(s, 'sys_seven_seen'),
+    title: '玄微',
+    text: (s) =>
+      [
+        '叮——問道系統升至七級。記憶校正……百分之四十九。',
+        '玄微很久沒有說話。再開口的時候，他的聲音裡，像是有水聲。',
+        '「我想起一條船。」他說，「一條很舊的船，一個搖櫓的老人。他不問我去哪裡，我也沒有說。船順著江往下走，走到江沒有了的地方。」',
+        `「然後是海。」${flag(s, 'wuhai_crossed') ? '他停了一下，「就是你去過的那一片。」' : ''}`,
+        '「再往後的，我還想不起來。」',
+      ].join('\n\n'),
+    choices: [
+      { text: '「那個老人，是誰？」', out: { text: '「我不知道。」他說，「我只記得，他的手很穩。」\n\n叮——解鎖：你那一頁、殘卷推演。', effects: [['flag', 'sys_seven_seen'], ['log', '問道系統七級：玄微想起了一條船，和一片海']] } },
+      { text: '「慢慢想。」', out: { text: '玄微沒有回答。過了很久，「叮」了一聲。\n\n叮——解鎖：你那一頁、殘卷推演。', effects: [['flag', 'sys_seven_seen'], ['log', '問道系統七級：玄微想起了一條船，和一片海']] } },
+    ],
+  },
 ];
 
 /** Which of its three the old voice is offering now (0, 1, 2); and, once answered, which it was. */
