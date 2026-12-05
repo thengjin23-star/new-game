@@ -871,6 +871,19 @@ export const FOES = {
       cry: '{name}從石頭後面跳出來，刀尖朝前：「上了岸的事，上了岸再說——東西留下。」', scared: ['那人看了你一眼，轉身就跑。', '那幾個人看了你一眼，轉身就跑。'], broke: '剩下的海盜四散跑了。',
     },
   },
+  // (2.1) 宿敵: the 天驕 the 命簿 wrote for you (world/rival.js) — a little stronger than you by the system's count
+  // (1.1×), and in the fight as hard as that means (share: by simulation, one who keeps out of his way — six blows
+  // in ten — and strikes back beats him every time; one who stands and trades blows loses every time); he yields
+  // rather than dies: his line is not written out yet
+  sudi: {
+    name: '宿敵', hp: 1.25, atk: 1.1,
+    rt: {
+      share: 2, tier: 3, person: true, look: 'tianjiao', weapon: 'qinggang_sword', speed: 185, walk: 40, sight: 320, lose: 500, loseT: 2, leash: 900,
+      body: 10, tall: 38, notice: 0.3, moves: ['slash', 'qifan', 'rush'], keep: [110, 210], dodge: 0.4, yield: 0.1,
+      low: { at: 0.35, mode: 'wary', line: '{name}退開一步，抹了一把嘴角的血，笑了：「命簿上說，我會贏。」' },
+      cry: '{name}拔劍出鞘：「命簿上說，你是我的宿敵。」',
+    },
+  },
   // 沉船灣's captain, once a year on a dark night: the wrecks' own, his crew under the water at his call
   ghost_captain: {
     name: '鬼船長', el: '水', hp: 1.85, atk: 1.2, boss: true, spirit: true, loot: [[1, 'luopan', 1], [1, 'beast_core', 2]],

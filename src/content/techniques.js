@@ -57,6 +57,19 @@ export const TECHS = {
     elemBonus: 0.3,
     desc: '古戰場遺跡中得來的殘卷，只有前三層，卻遠勝坊間功法。',
   },
+  // (2.1) 命簿's first line for you (content/events/page.js pg_manual): a 地品 manual of the sea's water, at its full
+  // only from 元嬰中期 (full); short of that, about what a 玄品 gives (under) — no old save goes slower for it
+  chaosheng: {
+    name: '潮生訣',
+    kind: 'cultivate',
+    grade: '地品下',
+    mult: 2.1,
+    under: 1.7,
+    full: [4, 1],
+    element: '水',
+    elemBonus: 0.3,
+    desc: '一個將死的老修士懷裡揣著的功法，吐納如潮起潮落。元嬰中期以前，只發揮得出七八成。',
+  },
   houtu: {
     name: '厚土訣',
     kind: 'cultivate',

@@ -158,6 +158,16 @@ export function techOf(s) {
 }
 
 /**
+ * (2.1) What a 功法 gives you where you are now: a 地品 one at its full only from the realm it was made for (full:
+ * [realm, stage]); short of that, what it gives (under).
+ */
+export function techMult(p, t) {
+  if (!t) return 0.6;
+  if (t.full && (p.realm < t.full[0] || (p.realm === t.full[0] && p.stage < t.full[1]))) return t.under ?? t.mult;
+  return t.mult;
+}
+
+/**
  * (0.23) 地利: each land beyond 東荒 is of one of the 五行 — 南嶺's green 木, 西漠's sun 火, 北原's ice
  * 水. Cultivating there with a 功法 of the same element goes faster; with a 靈根 of it, a little.
  */
@@ -175,7 +185,7 @@ export function rateParts(s, nodeId = s.player.loc) {
   const r = REALMS[p.realm];
   const root = ROOTS[p.root.type].mult;
   const t = techOf(s);
-  let tech = t ? t.mult : 0.6;
+  let tech = techMult(p, t);
   if (t?.element && p.root.els.includes(t.element)) tech += t.elemBonus || 0;
   const qi = nodeQi(s, nodeId);
   const mind = 0.7 + (p.mind / 100) * 0.6;

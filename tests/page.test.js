@@ -84,12 +84,13 @@ test('a line\'s day, ashore: it comes to you; go along with it and its ink is on
   const { L, text } = writeNight(s);
   assert.match(text, /得一部地品功法/, 'from 五級 the system reads the words');
   waitUntil(s, L.due);
-  untilEvent(s, 'pg_due');
-  assert.match(s.pending.text, /得一部地品功法/);
-  pickText(s, '照著走');
+  untilEvent(s, 'pg_manual');
+  assert.match(s.pending.text, /潮生訣/);
+  pickText(s, '收下');
   finish(s);
   assert.equal(lineOf(s, 'manual').how, 'follow');
   assert.equal(inkOf(s), STROKES.manual.ink);
+  assert.ok(s.player.techs.includes('chaosheng'), 'the manual is yours');
   // the next: not gone along with — no ink
   const n = writeNight(s);
   assert.equal(n.L.id, 'match');

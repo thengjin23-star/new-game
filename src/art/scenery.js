@@ -29,6 +29,8 @@ export const SCENE_LOOKS = {
   watchman: { robe: [84, 80, 74], trim: [60, 56, 50], hair: 'cap', short: true },
   drunk: { robe: [140, 110, 80], trim: [100, 70, 50], hair: 'bun' },
   wounded: { robe: [92, 108, 102], trim: [140, 40, 34], hair: 'bun', sword: true },
+  // (2.1) a 天驕 the 命簿 wrote: white, gold at the hem, a sword on the back
+  tianjiao: { robe: [232, 228, 218], trim: [190, 156, 76], hair: 'topknot', sword: true },
 };
 
 export function lookOf(key) {

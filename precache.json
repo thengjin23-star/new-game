@@ -134,6 +134,7 @@
  "./src/world/places.js",
  "./src/world/quests.js",
  "./src/world/realms.js",
+ "./src/world/rival.js",
  "./src/world/roster.js",
  "./src/world/rumors.js",
  "./src/world/scenes.js",

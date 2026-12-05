@@ -73,8 +73,8 @@ export const WAKE = 3;
 /** What the ink comes to, and when. */
 export const INK_MARKS = [3, 6, 9];
 
-/** The event that makes a line so on its day (2.1 R2–R3 give each its own; until then, the plain one). */
-export const DUE_EVENT = {};
+/** The event that makes a line so on its day (one without its own: the plain one). */
+export const DUE_EVENT = { manual: 'pg_manual', rival: 'pg_rival' };
 export const dueEvent = (id) => DUE_EVENT[id] || 'pg_due';
 
 /** Your page's book-keeping (null before the first stroke). */

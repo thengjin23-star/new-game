@@ -5,7 +5,7 @@ import { genNpc } from '../world/npcs.js';
 import { rumor } from '../world/rumors.js';
 import { sysGain, trySubstitute } from '../world/system.js';
 import { reveal, unseenSpot } from '../world/fog.js';
-import { addXiuwei, stageReq, INJURY, yearsLeft } from './cultivation.js';
+import { addXiuwei, stageReq, INJURY, yearsLeft, techMult } from './cultivation.js';
 import { DAYS_PER_YEAR } from './calendar.js';
 import { restore, unwearGone, pools } from './body.js';
 import { advance, spendHours } from './time.js';
@@ -28,7 +28,8 @@ export function logLife(s, text) {
 export function techValue(s, id) {
   const t = TECHS[id];
   if (!t) return 0;
-  let v = t.mult || 0;
+  // (2.1: what it gives you now — a 地品 one short of its realm, less)
+  let v = t.kind === 'cultivate' ? techMult(s.player, t) : t.mult || 0;
   if (t.element && s.player.root.els.includes(t.element)) v += t.elemBonus || 0;
   return v;
 }

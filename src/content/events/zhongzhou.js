@@ -16,6 +16,7 @@ import { repOf } from '../../world/factions.js';
 import { papers, paperName, passHint } from './tianyan.js';
 import { seaRoute } from '../../world/searoute.js';
 import { inkOf } from '../../world/page.js';
+import { rivalOf } from '../../world/rival.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -79,6 +80,9 @@ export function boardText(s) {
   if (lin === 37) rows.push('第三十七名：林塵（上官家客卿）');
   rows.push('第五十名：南宮燕（南宮家）');
   rows.push('第六十七名：謝玄朗（天劍宗外門・謝家）');
+  // (2.1) the rival the 命簿 wrote for you, once he has come to you: on the board, the ink under his name still wet
+  const R = rivalOf(s);
+  if (R?.met) rows.push(`第九十名：${R.name}（不知師承）——名字底下的墨，還是濕的。`);
   if (lin === 91) rows.push('第九十一名：林塵（上官家客卿）');
   rows.push('第一百名：石敢當（散修）');
   // (2.1) the ink on your page come to 3: the blank under the hundredth has a name in it now
