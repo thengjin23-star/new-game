@@ -43,6 +43,15 @@ import { fallOf, skyLight, drawSkyVeil } from './sky.js';
 import { arid } from '../world/weather.js';
 
 const DEG = Math.PI / 180;
+/**
+ * (2.1) The big beasts too big for a card (32 either side of the foot, 58 up; measured over their poses, a little
+ * room left for the squash of a blow gathering): drawn this much smaller into it, the card shown that much larger.
+ */
+const CARD_FIT = {
+  wolf_king: 0.9, skeleton: 0.8, fire_tiger: 0.7, xuan_turtle: 0.65, gu_mother: 0.6, sand_jiao: 0.65, stone_general: 0.55,
+  bailang_king: 0.8, ice_qilin: 0.9, star_beast: 0.8, yunmeng_jiao: 0.55, bixi: 0.45, baize: 0.85, xiezhi: 0.7,
+  ghost_captain: 0.6, shen: 0.55, shen_ghost: 0.55, shark: 0.8, kui: 0.65,
+};
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
 const ZMIN = 0.45;
 const ZMAX = 1.5;
@@ -422,7 +431,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const busy = b.moving || b.aggro || b.state === 'dead' || b.state === 'yield' || (b.fade || 0) > 0;
       // ((2.1) one of the sea's own: at the face of the water, not down on the sea floor; nothing under it but the sea)
       const bz = b.R.sea ? Math.max(heightAt(b.x, b.y), LEVEL.river + 2) : heightAt(b.x, b.y);
-      cards.add(`beast:${b.uid}`, b.x, bz, b.y, (c) => paintBeast(c, b, t, C.t, { pic }), { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead' });
+      // ((2.1) one too big for its card: drawn smaller into it, and the card shown that much larger)
+      const fit = pic ? 1 : CARD_FIT[b.kind] || 1;
+      const paint = fit < 1 ? (c) => { c.scale(fit, fit); paintBeast(c, b, t, C.t, { pic }); } : (c) => paintBeast(c, b, t, C.t, { pic });
+      cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit });
       if (b.state !== 'dead' && !b.K.spirit && !b.R.sea && !((b.fade || 0) > 0.5)) foot(b.x, b.y, b.R.body + 3, 0.3);
     }
     const sit = !!s.secl;

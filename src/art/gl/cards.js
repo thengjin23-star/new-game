@@ -199,9 +199,11 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
     /**
      * A card this frame. draw(ctx) paints it with its foot at (0, 0) in
      * world units (the slot is `unit` wide; the foot sits at its bottom
-     * middle, `footPad` units up). animated: repaint every frame.
+     * middle, `footPad` units up). animated: repaint every frame. scale:
+     * shown that much larger than its slot ((2.1) for one too big for it,
+     * drawn that much smaller into it: as large as it is, nothing cut off).
      */
-    add(key, x, ground, y, draw, { animated = false, fps = 30, alpha = 1, ghost: seeThrough = false, w = unit, h = unit, footPad = 6 } = {}) {
+    add(key, x, ground, y, draw, { animated = false, fps = 30, alpha = 1, ghost: seeThrough = false, w = unit, h = unit, footPad = 6, scale = 1 } = {}) {
       const sl = slotFor(key);
       if (!sl) return;
       sl.used = frame;
@@ -224,7 +226,7 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
         }
         sl.drawn = true;
       }
-      items.push({ sl, x, ground, y, alpha, seeThrough, w, h, footPad });
+      items.push({ sl, x, ground, y, alpha, seeThrough, w, h, footPad, scale });
     },
     /** After the GPU lost its memory: paint every card again from scratch. */
     reset() {
@@ -255,12 +257,12 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
         const r3 = 1 - sy / height;
         aPos.setXYZ(k, it.x, it.ground, it.y);
         // the whole slot is the card; its foot is footPad up from the bottom middle
-        aSize.setXYZW(k, unit, unit, 0.5, it.footPad / unit);
+        aSize.setXYZW(k, unit * it.scale, unit * it.scale, 0.5, it.footPad / unit);
         aRect.setXYZW(k, r0, r1, r2, r3);
         aAlpha.setX(k, it.alpha);
         if (it.seeThrough) {
           gPos.setXYZ(ghosts, it.x, it.ground, it.y);
-          gSize.setXYZW(ghosts, unit, unit, 0.5, it.footPad / unit);
+          gSize.setXYZW(ghosts, unit * it.scale, unit * it.scale, 0.5, it.footPad / unit);
           gRect.setXYZW(ghosts, r0, r1, r2, r3);
           gAlpha.setX(ghosts, it.alpha);
           ghosts++;
