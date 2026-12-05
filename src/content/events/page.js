@@ -7,7 +7,9 @@ import { fmtDate } from '../../core/calendar.js';
 import { randInt } from '../../core/rng.js';
 import { power } from '../../core/cultivation.js';
 import { NODES } from '../../world/map.js';
-import { atSea, writeNext, lineOf, STROKES, BROKEN_WORDS, lineDue, settle, bringForward } from '../../world/page.js';
+import { schedule } from '../../core/schedule.js';
+import { rumor } from '../../world/rumors.js';
+import { atSea, writeNext, lineOf, STROKES, BROKEN_WORDS, lineDue, settle, bringForward, enterContest, CONTEST_DAYS, CONTEST_WINNER } from '../../world/page.js';
 import { makeRival, rivalOf, rivalPower, meetRival } from '../../world/rival.js';
 
 /** What the system can read of a line just written: nothing below 五級; its words from 五級; from 七級 its day and what it costs. */
@@ -112,7 +114,216 @@ export default [
   // ── the fifth line: 「宿敵。」 — the 天驕 the book wrote for you, the first time he comes; and each time after ──
   rivalEvent('pg_rival', true),
   rivalEvent('pg_rival_again', false),
+
+  // ── the second line: 「訂下一門親事，三年後被退婚。」 — 慕容家 come asking; three years on they break it off; three
+  // years after that, the 三年之約 ──
+  {
+    id: 'pg_match',
+    trigger: 'scheduled',
+    cond: (s) => !atSea(s),
+    title: '命中注定',
+    text: (s) =>
+      lineDue(s, 'match')
+        ? [
+            `一個穿綢衫的管事，帶著兩個家丁，在${here(s)}找到了你。`,
+            `「慕容家家主，」他拱了拱手，「想替府上的${match(s).who}，說一門親事。」`,
+            `他遞上一張紅帖。帖子上，${match(s).name}的生辰八字，和你的，寫在一起——你的那一行是剛寫上去的，墨還沒乾。`,
+            (s.sys?.lv || 0) >= 5 ? `叮——命簿殘影：宿主那一頁的那一行：「${STROKES.match.words}」` : '你手心那一點墨，燙了起來。',
+          ].join('\n\n')
+        : '你覺得好像有什麼事該發生，又沒有發生。',
+    choices: [
+      {
+        text: '訂下。',
+        show: (s) => lineDue(s, 'match'),
+        out: {
+          text: (s) => `你在紅帖上按了手印。管事笑得眼睛都瞇了起來：「慕容家，等著喝你的喜酒。」\n\n他走了以後，你又看了一眼那張帖子。${match(s).name}的名字旁邊，有一行小字，你剛才沒看見：三年。`,
+          effects: [
+            (x) => {
+              settle(x, 'match', 'follow');
+              x.vars.match = { name: match(x).name, who: match(x).who, engaged: x.day, over: null };
+              schedule(x, 'pg_match_break', 1080);
+            },
+            ['rep', 'linjiang', 5],
+            ['log', '慕容家來說親。你訂下了：命簿上的那一行，成了一半'],
+          ],
+        },
+      },
+      {
+        text: '「這門親事，我不應。」',
+        show: (s) => lineDue(s, 'match'),
+        out: {
+          text: '管事的臉一下子沉了下去。他把紅帖收回袖子裡，一句話也沒說，帶著家丁走了。\n\n你知道，慕容家記住你了。',
+          effects: [(x) => { settle(x, 'match', 'refuse'); }, ['rep', 'linjiang', -10], ['flag', 'murong_grudge'], ['rumor', '慕容家去說親，被人當面回絕了。臨江城的茶客們都在猜，是誰這麼大的膽子。'], ['log', '慕容家來說親。你沒有應']],
+        },
+      },
+      { text: '……', show: (s) => !lineDue(s, 'match'), out: {} },
+    ],
+  },
+  {
+    id: 'pg_match_break',
+    trigger: 'scheduled',
+    cond: (s) => !atSea(s) && !s.vars.match?.over,
+    title: '退婚',
+    text: (s) =>
+      [
+        `慕容家的人又來了。這一回，是${s.vars.match.name}自己。`,
+        `${pron(s)}把那張紅帖放在你面前，當著你的面，撕成了兩半：「三年了。命簿上說，這門親事，三年就斷。」`,
+        `${pron(s)}看著你，像是在念一行早就寫好的字：「你，配不上慕容家。」`,
+        '圍著看熱鬧的人，有人笑出了聲。',
+      ].join('\n\n'),
+    choices: [
+      {
+        text: '「三年之後，擂台上見。」',
+        out: {
+          text: (s) => `${s.vars.match.name}愣了一下，嘴角動了動，像是要笑，又沒笑出來：「好。三年之後。」\n\n${pron(s)}走了。你看著地上那兩半紅帖，忽然覺得，這幾句話，你好像不是第一次說。`,
+          effects: [(x) => { x.vars.match.pact = x.day; schedule(x, 'pg_match_duel', 1080); }, ['log', '慕容家來退婚。你說：三年之後，擂台上見']],
+        },
+      },
+      {
+        text: '「也好。」',
+        out: {
+          text: (s) => `${s.vars.match.name}像是沒想到你會這麼說，站了一會兒，才轉身走了。\n\n你把地上的紅帖撿起來，扔進了灶膛。火苗一下子竄得老高。`,
+          effects: [(x) => { x.vars.match.over = 'let'; }, ['mind', 2], ['log', '慕容家來退婚。你說：也好']],
+        },
+      },
+    ],
+  },
+  {
+    id: 'pg_match_duel',
+    trigger: 'scheduled',
+    cond: (s) => !atSea(s) && !!s.vars.match?.pact && !s.vars.match.over,
+    title: '三年之約',
+    text: (s) =>
+      [
+        '三年之約的日子，到了。',
+        `慕容家的少主慕容長風找到了你。他背著劍，身後跟著一大群看熱鬧的人：「${s.vars.match.who === '小姐' ? '家妹' : '舍弟'}的事，慕容家欠你一個交代。今天，我替慕容家接這一戰。」`,
+        '他拔劍的時候，你看見他的手抖了一下——像是有什麼東西，在替你推他的手。',
+      ].join('\n\n'),
+    choices: [
+      {
+        text: '應戰。',
+        check: { kind: 'power', diff: (s) => Math.round(power(s) * 0.9) },
+        fight: { foes: [['swordsman', 1, { name: '慕容長風', tier: 3, rank: '慕容家少主' }]], spar: true },
+        ok: {
+          text: '慕容長風的劍落在地上。他看了你很久，對著你，長長地作了一個揖。\n\n台下靜了一會兒，然後炸開了。「三年之約」四個字，第二天就傳遍了臨江城。\n\n慕容家的管事又來了一次，這一回，手裡捧著一個錦盒：「家主說，慕容家看走了眼。這塊流雲佩，是賠禮。」',
+          effects: [(x) => { x.vars.match.over = 'won'; x.flags.match_won = true; }, ['item', 'liuyun_pei', 1], ['rep', 'linjiang', 20], ['ls', 600], ['insight', 3], ['sysexp', 30], ['rumor', '三年之約，慕容家的少主輸了。臨江城的說書人連夜編了一段新書，叫「莫欺少年窮」。'], ['log', '三年之約：打贏了慕容長風。名聲與機緣都來了，像命簿上寫的一樣']],
+        },
+        fail: {
+          text: '你輸了。慕容長風收了劍，沒有看你，轉身走了。\n\n看熱鬧的人散了。你坐在地上，想不通：命簿上，明明不是這麼寫的。',
+          effects: [(x) => { x.vars.match.over = 'lost'; }, ['mind', -2], ['log', '三年之約：輸給了慕容長風']],
+        },
+      },
+      {
+        text: '「算了。」',
+        out: {
+          text: '你搖了搖頭，從人群裡走了出去。慕容長風在你背後站了很久。\n\n第二天，臨江城的人都說，那個三年之約，有一個人沒有來。',
+          effects: [(x) => { x.vars.match.over = 'declined'; }, ['mind', 1], ['log', '三年之約：你沒有應戰']],
+        },
+      },
+    ],
+  },
+
+  // ── the third line: 「大比，奪魁。」 — an invitation to 臨江城's 大比, your name already on it (the rounds are fought at
+  // its 擂台: content/events/zhongzhou.js) ──
+  {
+    id: 'pg_contest',
+    trigger: 'scheduled',
+    cond: (s) => !atSea(s),
+    title: '命中注定',
+    text: (s) =>
+      lineDue(s, 'contest')
+        ? [
+            `一張燙金的帖子送到了你手上：臨江城天驕榜大比，${CONTEST_DAYS} 天後散場，三輪定魁首。`,
+            '帖子上，你的名字已經寫好了。你不記得自己報過名。',
+            (s.sys?.lv || 0) >= 5 ? `叮——命簿殘影：宿主那一頁的那一行：「${STROKES.contest.words}」` : '你手心那一點墨，燙了起來。',
+          ].join('\n\n')
+        : '你覺得好像有什麼事該發生，又沒有發生。',
+    choices: [
+      {
+        text: '去臨江城。',
+        show: (s) => lineDue(s, 'contest'),
+        out: { text: `你把帖子收了起來。\n\n（${CONTEST_DAYS} 天之內，到臨江城榜樓前的擂台，打三輪。）`, effects: [(x) => { enterContest(x); }, ['log', '一張大比的帖子送到手上，名字已經寫好了。你說：去']] },
+      },
+      {
+        text: '不去。',
+        show: (s) => lineDue(s, 'contest'),
+        out: {
+          text: '你把帖子扔進了火裡。燙金的字燒得很慢，一個一個，像是不甘心。',
+          effects: [(x) => { settle(x, 'contest', 'refuse'); }, ['rumor', `臨江城的大比，魁首是一個叫${CONTEST_WINNER}的年輕人，誰也沒聽過他。`], ['log', '一張大比的帖子送到手上。你沒有去']],
+        },
+      },
+      { text: '……', show: (s) => !lineDue(s, 'contest'), out: {} },
+    ],
+  },
+
+  // ── the fourth line: 「秘境開啟，得一件靈寶。」 — a 秘境 opens beside you, wherever you are, a stone man keeping it ──
+  {
+    id: 'pg_secret',
+    trigger: 'scheduled',
+    cond: (s) => !atSea(s),
+    title: '命中注定',
+    steps: {
+      start: {
+        text: (s) =>
+          lineDue(s, 'secret')
+            ? [
+                `${here(s)}附近，一道光從天上落了下來。`,
+                '地上裂開一道口子，口子裡有光——一座秘境，偏偏在你身邊開了。',
+                (s.sys?.lv || 0) >= 5 ? `叮——命簿殘影：宿主那一頁的那一行：「${STROKES.secret.words}」` : '你手心那一點墨，燙了起來。',
+                '那道口子，看起來撐不了幾天。',
+              ].join('\n\n')
+            : '你覺得好像有什麼事該發生，又沒有發生。',
+        choices: [
+          { text: '走進去。', show: (s) => lineDue(s, 'secret'), out: { text: '你走了進去。', next: 'inside' } },
+          { text: '不進去。', show: (s) => lineDue(s, 'secret'), out: { text: '你轉身走了。身後那道光，又亮了很久。', effects: secretGone('你沒有進去') } },
+          { text: '……', show: (s) => !lineDue(s, 'secret'), out: {} },
+        ],
+      },
+      inside: {
+        text: '秘境不大。一條石廊走到底，是一座石台。台前站著一個石人，手裡握著一把石劍。\n\n它轉過頭來看你。石頭的臉上，沒有表情。',
+        choices: [
+          {
+            text: '動手。',
+            check: { kind: 'power', diff: (s) => Math.round(power(s)) },
+            fight: { foes: [['shiyong', 1, { name: '守寶的石人', tier: 3 }]], close: true },
+            ok: { text: '石人碎成了一地石頭。石劍落在地上，斷成了三截。', next: 'treasure' },
+            fail: { text: '石人一劍把你拍出了秘境。你在地上滾了好幾圈，爬起來的時候，那道口子已經合上了。', effects: secretGone('你沒打過守寶的石人') },
+          },
+          { text: '退出去。', out: { text: '你退了出去。那道口子在你身後，慢慢合上了。', effects: secretGone('你退了出來') } },
+        ],
+      },
+      treasure: {
+        text: '石台上擺著一塊玉，溫溫的，像是在等你。\n\n玉上刻著兩個字：天命。',
+        choices: [
+          {
+            text: '拿起來。',
+            out: {
+              text: '你把玉握在手裡。它暖了一下，像是認得你。\n\n你手心那一點墨，涼涼地滲了進去。',
+              effects: [['item', 'tianming_yu', 1], (x) => { settle(x, 'secret', 'follow'); }, ['sysexp', 25], ['log', '命簿開的秘境裡，拿到了一塊刻著「天命」的玉']],
+            },
+          },
+          {
+            text: '「不是我的。」',
+            out: { text: '你把手收了回來。轉身的時候，石台上的玉，暗了下去。', effects: secretGone('你沒有拿那塊玉') },
+          },
+        ],
+      },
+    },
+  },
 ];
+
+/** Who 慕容家 would have you wed (a daughter, or for a woman, a son) and their name. */
+function match(s) {
+  return s.player.gender === '女' ? { who: '公子', name: '慕容軒' } : { who: '小姐', name: '慕容雪' };
+}
+
+/** 她 or 他, as the match is. */
+const pron = (s) => (s.vars.match?.who === '公子' ? '他' : '她');
+
+/** The secret realm's treasure not taken: the line goes by (someone else's, by the talk after). */
+function secretGone(why) {
+  return [(x) => { settle(x, 'secret', 'refuse'); }, (x) => { rumor(x, `${here(x)}附近開過一座秘境。聽說裡面的靈寶，被一個路過的年輕人拿走了。`, 'arc'); }, ['log', `命簿開的秘境：${why}`]];
+}
 
 /** Where you are, as the old man finds you. */
 function here(s) {

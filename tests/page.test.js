@@ -96,8 +96,8 @@ test('a line\'s day, ashore: it comes to you; go along with it and its ink is on
   assert.equal(n.L.id, 'match');
   assert.ok(n.L.due - n.L.writ >= GAP.next[0] && n.L.due - n.L.writ <= GAP.next[1], 'one to two years on');
   waitUntil(s, n.L.due);
-  untilEvent(s, 'pg_due');
-  pickText(s, '不照著走');
+  untilEvent(s, 'pg_match');
+  pickText(s, '不應');
   finish(s);
   assert.equal(lineOf(s, 'match').how, 'refuse');
   assert.equal(inkOf(s), STROKES.manual.ink, 'no ink for it');
@@ -142,7 +142,7 @@ test('out on the sea on a line\'s day and the ten days after, it passes you by; 
     s.world.cross = 'jiangkou';
     tick(s);
     // (it is there on landing)
-    untilEvent(s, 'pg_due');
+    untilEvent(s, 'pg_match');
     assert.match(s.pending.text, /親事/);
     finish(s);
     assert.ok(lineOf(s, 'match').how);
@@ -275,4 +275,18 @@ test('a 2.0 save with the first stroke on its page: its page opens on loading, t
   // and one without it: nothing
   const u = parseSave(serialize(fresh(3113)));
   assert.equal(pageOf(u), null);
+});
+
+test('the plain event for a line with no event of its own: its words; go along with it, or not', async () => {
+  const { startEvent } = await import('../src/core/events.js');
+  const s = paged(3114);
+  const L = writeLine(s, 'manual', 2);
+  waitUntil(s, L.due);
+  s.pending = null;
+  startEvent(s, 'pg_due', { data: { line: 'manual' } });
+  assert.match(s.pending.text, /得一部地品功法/);
+  pickText(s, '照著走');
+  finish(s);
+  assert.equal(lineOf(s, 'manual').how, 'follow');
+  assert.equal(inkOf(s), STROKES.manual.ink);
 });

@@ -24,7 +24,7 @@ import { SLOTS, STAT_WORD, gearOf, slotOf } from '../core/body.js';
 import { fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
 import { NODES, canSecludeAt, nodeQi, mapOf } from '../world/map.js';
 import { MAPS, CROSSINGS, mapId, wayFrom } from '../world/atlas.js';
-import { pageCard, setPageWake } from '../world/page.js';
+import { pageCard, setPageWake, yingOpen } from '../world/page.js';
 import { WORLD_W, WORLD_H, COLS, ROWS, CELL } from '../world/geo.js';
 import { findPath, regionIdAt, world } from '../world/terrain.js';
 import { heights } from '../world/height.js';
@@ -2384,7 +2384,10 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const atGate = p.stage === REALMS[p.realm].stages.length - 1;
     const canPill = (p.realm === 1 || (p.realm === 2 && atGate)) && pillsOwned > 0;
     ui.pills = Math.min(ui.pills, canPill ? Math.min(2, pillsOwned) : 0);
-    const info = breakthroughInfo(s, { pills: ui.pills });
+    // (2.1) at the gate of 元嬰, the 命簿's line about it still open: let it help you, or not
+    const yingAsk = p.realm === 3 && atGate && yingOpen(s);
+    if (!yingAsk) ui.fate = false;
+    const info = breakthroughInfo(s, { pills: ui.pills, fate: !!ui.fate });
     return h('section.card.bt',
       h('h3', `突破：${info.next}`),
       h('div.chance', h('b', Math.round(info.chance * 100) + '%'), h('span', info.kind === 'major' ? '大境界' : '小境界')),
@@ -2393,13 +2396,19 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         ? h('div.pills', h('span', `服用${pillName}：`), [0, 1, 2].filter((n) => n <= Math.min(2, pillsOwned)).map((n) =>
             h('button.btn.small' + (ui.pills === n ? '.on' : ''), { onclick: () => { ui.pills = n; renderLayer(); } }, n === 0 ? '不用' : `${n} 顆`)))
         : null,
+      yingAsk
+        ? h('div.pills', h('span', '命簿上那一行：'),
+            h('button.btn.small' + (!ui.fate ? '.on' : ''), { onclick: () => { ui.fate = false; renderLayer(); } }, '自己結'),
+            h('button.btn.small' + (ui.fate ? '.on' : ''), { onclick: () => { ui.fate = true; renderLayer(); } }, '讓命簿助你（墨 +3）'))
+        : null,
+      yingAsk ? h('p.muted.small', '「結嬰，天降異象。」——讓它幫你：機率 +15%，心魔弱兩成，往後每一次結嬰都幫；墨 +3。只問這一次。') : null,
       info.kind === 'major' && p.realm >= 1 ? h('p.muted.small', '失敗會損失修為、受傷、心境下降；用掉的丹藥不會回來。') : null,
       info.jie === 'xinmo' ? h('p.warn', '機率過了，還有一關：心魔劫——跟另一個你打一場。輸了，修為與心境都會退，還要折壽十年。找一片空曠的地方。') : null,
       info.jie === 'leijie' ? h('p.warn', '機率過了，還有一關：雷劫——落雷會打在你身邊的一整片地方，看清楚落點，躲開。輸了重傷，還要折壽三十年；帶傷渡劫是找死。') : null,
       h('button.btn.primary', { onclick: () => {
         closeSheet();
         const was = `${p.realm}:${p.stage}`;
-        act((x) => A.attemptBreakthrough(x, ui.pills));
+        act((x) => A.attemptBreakthrough(x, ui.pills, { fate: !!ui.fate }));
         SND.tried(`${ui.s.player.realm}:${ui.s.player.stage}` !== was);
       } }, p.realm === 0 ? '引氣入體' : info.jie === 'xinmo' ? '碎丹成嬰' : info.jie === 'leijie' ? '引動天劫' : '衝擊瓶頸'),
       h('p.muted.small', '也可以繼續閉關：修為已滿，閉關只會讓時間流逝。'),

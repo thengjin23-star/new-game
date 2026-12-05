@@ -486,4 +486,51 @@ export const PEOPLE_EVENTS = [
 const NODE_NAME = (s) => NODE_NAMES[s.player.loc] || '海邊';
 const NODE_NAMES = { jiangkou: '江口的蘆葦邊', baisha: '白沙村的吊腳樓底下', yantian: '鹽田的田埂上', wangchao: '望潮城的客棧裡', wangchao_port: '港口的棧橋上', wh_sea: '棧橋的盡頭', longwang: '龍王廟的屋簷下', chenchuan: '一條破船的船艙裡', dengta: '燈塔底下', guyu: '孤嶼的沙灘上', jiaotan: '灘路邊的礁石上', jiaoren: '鮫人礁的礁石上', shenlou: '蜃樓島的白沙上', wh_wilds: '海邊的坡上' };
 
-export default [...WAYS, ...SHEN_EVENTS, ...PEOPLE_EVENTS];
+// ── (2.1) 散修會館: a stage where nobody asks your name and no book is read — every bout as it truly goes (the 大比 the
+// 命簿 writes for you is fought on land, at 臨江城; out here its ink will not hold) ──
+
+/** The three on its stage, one after another: [flag, name, what they are like, 戰力 against yours, stones]. */
+const GUILD = [
+  ['wh_guild_1', '阮七', '一個赤著膀子的漢子，人稱「浪裡白條」，一手分水刺使得又快又刁。', 1.0, 80],
+  ['wh_guild_2', '獨眼的老舵手', '一個瞎了一隻眼的老人，在外海掌了四十年的舵。他的刀很慢，可是每一刀，都在你最不想它在的地方。', 1.15, 150],
+  ['wh_guild_3', '不說名字的女人', '一個背著長劍的女人。管事說，她來望潮城十年了，沒有人知道她叫什麼——她自己大概也忘了。', 1.3, 260],
+];
+
+const GUILD_EVENTS = [
+  {
+    id: 'wh_guild',
+    trigger: 'explore',
+    poi: 'wh_guild',
+    nodes: WC,
+    priority: 5,
+    title: '散修會館',
+    steps: {
+      start: {
+        text: (s) =>
+          [
+            '會館的牆上貼滿了告示：誰要找人護船，誰要買海獸的內丹，誰家的船在外海沒回來。底下都沒有落款。',
+            '大堂的後頭搭著一座擂台。台邊掛著一塊木牌：「擂台上，不問名字，不看命簿。」',
+            '管事的是個缺了一隻耳朵的老人：「在海上，打贏就是打贏，打輸就是打輸。沒有誰會替你推誰的手。」',
+            flag(s, 'contest_won') ? '他看了你一眼：「臨江城的魁首？在這裡，不算數。」' : '',
+            flag(s, 'wh_guild_3') ? '台上已經沒有人等你了。管事說：「明年，還會有新的人來。」' : '',
+          ].filter(Boolean).join('\n\n'),
+        choices: [
+          ...GUILD.map(([key, name, what, edge, ls], k) => ({
+            text: `上擂台：${name}。`,
+            show: (s) => !flag(s, key) && (k === 0 || flag(s, GUILD[k - 1][0])),
+            check: { kind: 'power', diff: (s) => Math.round(power(s) * edge) },
+            fight: { foes: [['swordsman', 1, { name, tier: 3, rank: '散修' }]], spar: true },
+            ok: {
+              text: `${what}\n\n沒有人失手。你贏得乾乾淨淨。\n\n管事把彩頭推過來，沒有多說一句話。${k === 2 ? '\n\n那個女人收了劍，看著你：「你也忘了自己叫什麼嗎？」她沒等你回答，就走了。' : ''}`,
+              effects: [['flag', key], ['ls', ls], ['sysexp', 10 + 5 * k], ...(k === 2 ? [['insight', 2], ['log', '在望潮城的散修會館，一連贏了三場不看命簿的擂台']] : [])],
+            },
+            fail: { text: `${what}\n\n你輸了。對面的人拱了拱手：「明天再來。」\n\n在這裡，輸了就是輸了。`, effects: [['mind', -1]] },
+          })),
+          { text: '看完了。', out: {} },
+        ],
+      },
+    },
+  },
+];
+
+export default [...WAYS, ...SHEN_EVENTS, ...PEOPLE_EVENTS, ...GUILD_EVENTS];

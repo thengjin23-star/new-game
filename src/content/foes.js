@@ -871,6 +871,15 @@ export const FOES = {
       cry: '{name}從石頭後面跳出來，刀尖朝前：「上了岸的事，上了岸再說——東西留下。」', scared: ['那人看了你一眼，轉身就跑。', '那幾個人看了你一眼，轉身就跑。'], broke: '剩下的海盜四散跑了。',
     },
   },
+  // (2.1) 臨江城's 大比 (the 命簿's line): those you meet on its stage — the book having its way, they slip at just the
+  // wrong moment (the story sets their 戰力 low)
+  dabi: {
+    name: '大比的對手', hp: 1, atk: 1.05,
+    rt: {
+      tier: 3, person: true, look: 'disciple', weapon: 'qinggang_sword', speed: 180, walk: 40, sight: 260, lose: 400, loseT: 1.5, leash: 700,
+      body: 10, tall: 37, notice: 0.4, moves: ['slash', 'qi', 'rush'], keep: [110, 210], dodge: 0.3,
+    },
+  },
   // (2.1) 宿敵: the 天驕 the 命簿 wrote for you (world/rival.js) — a little stronger than you by the system's count
   // (1.1×), and in the fight as hard as that means (share: by simulation, one who keeps out of his way — six blows
   // in ten — and strikes back beats him every time; one who stands and trades blows loses every time); he yields

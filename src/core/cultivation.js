@@ -288,7 +288,10 @@ export function power(s) {
 }
 
 /** Describe the next breakthrough: what it is and its odds with the chosen pills. */
-export function breakthroughInfo(s, { pills = 0 } = {}) {
+/** (2.1) Is the 命簿's line about forming your 元嬰 on your page and not yet settled (world/page.js yingOpen)? */
+const yingOpen = (s) => (s.vars?.page?.lines || []).some((l) => l.id === 'ying' && !l.how);
+
+export function breakthroughInfo(s, { pills = 0, fate = false } = {}) {
   const p = s.player;
   const r = REALMS[p.realm];
   const lastStage = p.stage === r.stages.length - 1;
@@ -367,6 +370,11 @@ export function breakthroughInfo(s, { pills = 0 } = {}) {
       if (g.ying) {
         parts.push([`金丹成色・${g.name}`, g.ying]);
         chance += g.ying;
+      }
+      // (2.1) 「結嬰，天降異象。」— let the book help you (the first time you go for it; once you have, every time)
+      if (s.flags.ying_fate || (fate && yingOpen(s))) {
+        parts.push(['命簿助你', 0.15]);
+        chance += 0.15;
       }
     }
   }

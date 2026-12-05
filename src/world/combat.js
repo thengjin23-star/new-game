@@ -2987,6 +2987,8 @@ export function demonWords(s) {
 
 /** How much stronger than you your 心魔 is (as 戰力: by simulation, one who only stands and strikes loses to it, one who fights well wins). */
 const XINMO_EDGE = 2.5;
+/** (2.1) With the 命簿's help at the gate of 元嬰 (「結嬰，天降異象。」), the 心魔 is a fifth weaker. */
+export const YING_FATE = 0.8;
 
 /** The 劫 begins where you stand: the 心魔 a little way off (as strong as you are, and then some), or the 劫雲 over you. */
 function beginJie(s, C, io) {
@@ -3007,7 +3009,7 @@ function beginJie(s, C, io) {
       { at: 0.25, enrage: true, line: say.last },
     ];
     // (it knows every move you know before you make it: as strong as you, and then some)
-    b = spawn(s, { id: `jie_${++C.uid}`, kind: 'xinmo', name: '心魔', title: '心魔劫', x: spot[0], y: spot[1], r: 100, power: Math.round(power * XINMO_EDGE), tier: s.player.realm, phantom: true, rt: { cry: say.cry, phases } });
+    b = spawn(s, { id: `jie_${++C.uid}`, kind: 'xinmo', name: '心魔', title: '心魔劫', x: spot[0], y: spot[1], r: 100, power: Math.round(power * XINMO_EDGE * (s.flags.ying_fate ? YING_FATE : 1)), tier: s.player.realm, phantom: true, rt: { cry: say.cry, phases } });
     b.weaponSet = weaponLook(s);
   } else {
     const a = Math.atan2(me.dir[1], me.dir[0]);

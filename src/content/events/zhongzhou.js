@@ -15,7 +15,7 @@ import { resolveDuel, duelOf } from '../../world/duel.js';
 import { repOf } from '../../world/factions.js';
 import { papers, paperName, passHint } from './tianyan.js';
 import { seaRoute } from '../../world/searoute.js';
-import { inkOf } from '../../world/page.js';
+import { inkOf, contestOn, contestRound, CONTEST_WINNER } from '../../world/page.js';
 import { rivalOf } from '../../world/rival.js';
 
 const HG = ['heguidu'];
@@ -102,6 +102,13 @@ export function notInBook(s) {
     '榜下的星官翻著冊子，翻了一炷香的工夫，額頭上出了汗。\n\n「查無此人。」他說，又翻了一遍，「……查無此人。」',
   ]);
 }
+
+/** (2.1) The 大比's three you meet on its stage, and how each slips at just the wrong moment (the book's doing). */
+const CONTEST_FOES = [
+  ['南宮燁', '金丹中期', '南宮燁的劍明明已經到了你的喉嚨前面，忽然一滑——他自己都愣住了。'],
+  ['趙無極', '金丹後期', '趙無極一掌拍過來，掌風到了半途，散了。他看著自己的手，像是不認得它。'],
+  [CONTEST_WINNER, '金丹後期', `${CONTEST_WINNER}看著你，笑了一下：「原來命簿上，這一場是你的。」他把劍放了下來。`],
+];
 
 /** The board's challengers: [flag, place, name, what they are like, 戰力 to beat, stones, their realm (tier), as named]. */
 const CHALLENGERS = [
@@ -289,6 +296,31 @@ export default [
               effects: [['mind', -1]],
             },
           })),
+          // (2.1) the 大比 the 命簿 wrote for you (world/page.js contestOn): three rounds — they slip at just the wrong
+          // moment; give it up, and the book's other one takes it
+          ...CONTEST_FOES.map(([name, rank, slip], k) => ({
+            text: `大比・第${['一', '二', '三'][k]}輪：${name}。`,
+            show: (s) => contestOn(s)?.round === k,
+            check: { kind: 'power', diff: (s) => Math.round(power(s) * (0.65 + 0.1 * k)) },
+            fight: { foes: [['dabi', 1, { name, tier: 3, rank }]], spar: true },
+            ok: {
+              text: k < 2
+                ? `${slip}\n\n台下的人叫起好來。下一輪，還在等你。`
+                : `${slip}\n\n執事把魁首的彩頭捧了上來：一把劍，劍身上刻著一行小字。\n\n你低頭看那行字：命中注定。`,
+              effects: k < 2
+                ? [(x) => { contestRound(x, true); }, ['sysexp', 10]]
+                : [(x) => { contestRound(x, true); }, ['item', 'kuishou_sword', 1], ['rep', 'linjiang', 20], ['ls', 500], ['sysexp', 30], ['rumor', '臨江城的大比，魁首是一個散修。三輪下來，他的對手一個個都在要緊的時候失了手。'], ['log', '臨江城大比奪魁：命簿上的那一行，成了']],
+            },
+            fail: { text: `你輸了。${name}收了兵器，有些不敢相信地看著自己的手。\n\n（大比還沒散，還可以再上。）`, effects: [['mind', -1]] },
+          })),
+          {
+            text: '大比：認輸。',
+            show: (s) => !!contestOn(s),
+            out: {
+              text: `你對著執事拱了拱手：「這一場，我認輸。」\n\n台下一片譁然。最後一輪，${CONTEST_WINNER}一個人站在台上，愣了很久，才有人把魁首的彩頭塞到他手裡。`,
+              effects: [(x) => { contestRound(x, false); }, ['mind', 3], ['log', '臨江城大比：你認輸了。魁首給了命簿上的另一個人']],
+            },
+          },
           {
             text: '第六十七名：謝玄朗。',
             show: (s) => flag(s, 'bang_100'),

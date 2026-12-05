@@ -214,6 +214,19 @@ export const ITEMS = {
     name: '蜃珠', kind: 'gear', slot: 'relic', sell: 0, keep: true, stats: { water: 1, def: 0.03 },
     desc: '蜃殼裡的一顆珠子，白裡透著一層霧，握在手裡，看什麼都隔著一層水汽。戴著它，落了水，水會自己讓開一寸：不冷不累，游得也快。（鮫人紗衣也有這個用處。）',
   },
+  // ── (2.1) what the 命簿's lines give one who goes along with them ──
+  tianming_yu: {
+    name: '天命玉', kind: 'gear', slot: 'relic', sell: 0, keep: true, stats: { hp: 0.12, def: 0.06, crit: 0.05 },
+    desc: '命簿替你開的那座秘境裡，石台上擺著的靈寶。拿在手裡溫溫的，像是本來就是你的。',
+  },
+  liuyun_pei: {
+    name: '流雲佩', kind: 'gear', slot: 'charm', sell: 0, keep: true, stats: { mp: 30, crit: 0.05, speed: 0.05 },
+    desc: '三年之約，慕容家輸了，把傳家的玉佩給了你。玉裡有一縷雲，一直在動。',
+  },
+  kuishou_sword: {
+    name: '魁首劍', kind: 'weapon', sell: 0, keep: true, power: 0.85, strike: 'qinggang_sword',
+    desc: '臨江城大比魁首的彩頭。劍身上刻著一行小字：命中注定。',
+  },
   jiaoren_robe: {
     name: '鮫人紗衣', kind: 'gear', slot: 'robe', price: 1600, sell: 600, stats: { hp: 0.12, def: 0.12, water: 1 },
     desc: '望潮城的鋪子裡最貴的一件衣裳，說是鮫人織的紗，薄得透光，入水不濕。穿著它，落了水也像在岸上一樣。',

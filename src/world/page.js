@@ -74,7 +74,7 @@ export const WAKE = 3;
 export const INK_MARKS = [3, 6, 9];
 
 /** The event that makes a line so on its day (one without its own: the plain one). */
-export const DUE_EVENT = { manual: 'pg_manual', rival: 'pg_rival' };
+export const DUE_EVENT = { manual: 'pg_manual', match: 'pg_match', contest: 'pg_contest', secret: 'pg_secret', rival: 'pg_rival' };
 export const dueEvent = (id) => DUE_EVENT[id] || 'pg_due';
 
 /** Your page's book-keeping (null before the first stroke). */
@@ -172,14 +172,15 @@ export function lineDue(s, id) {
  * through its days), 'secl' (sat through it in seclusion), 'gone' (it came and went without you). A dated line
  * settled: the hand writes the next a month or two on.
  */
-export function settle(s, id, how) {
+export function settle(s, id, how, { ink = true } = {}) {
   const P = pageOf(s);
   const L = lineOf(s, id);
   if (!P || !L || L.how) return false;
   L.how = how;
   L.at = s.day;
   s.sched = s.sched.filter((x) => x.data?.line !== id);
-  if (how === 'follow') addInk(s, STROKES[id]?.ink || 0);
+  // (ink: false — gone along with, its ink still to come: the contest's, when you take it)
+  if (how === 'follow' && ink) addInk(s, STROKES[id]?.ink || 0);
   if (L.due != null) writeLater(s);
   return true;
 }
@@ -218,6 +219,54 @@ export function pageDays(s) {
   const P = s.vars.page || openPage(s);
   if (s.player.realm === 3 && !lineOf(s, 'ying')) P.lines.push({ id: 'ying', writ: s.day, due: null, how: null, at: null });
   for (const L of openLines(s)) if (s.day > L.due + WINDOW) settle(s, L.id, atSea(s) ? 'sea' : s.secl ? 'secl' : 'gone');
+  // the contest you said you would go to, over without you
+  const K = s.vars.contest;
+  if (K && !K.over && s.day > K.until) {
+    K.over = 'missed';
+    rumor(s, `臨江城的大比散了。魁首是一個叫${CONTEST_WINNER}的年輕人，誰也沒聽過他。有人說，他名字底下的墨，是濕的。`, 'arc');
+  }
+}
+
+// ── the lines with more to them than a day ──
+
+/** The contest (「大比，奪魁。」): days from saying you will go till it is over, and who takes it if you do not. */
+export const CONTEST_DAYS = 40;
+export const CONTEST_WINNER = '雲逸';
+
+/** The contest you said you would go to, still on (null: none, or over). */
+export const contestOn = (s) => (s.vars.contest && !s.vars.contest.over && s.day <= s.vars.contest.until ? s.vars.contest : null);
+
+/** Said you would go to the contest: the line gone along with (its ink when you take it), the contest on for a while. */
+export function enterContest(s) {
+  settle(s, 'contest', 'follow', { ink: false });
+  s.vars.contest = { until: s.day + CONTEST_DAYS, round: 0, over: null };
+}
+
+/** A round of the contest won (the third: you take it — the line's ink); or given up (the book's other one takes it). */
+export function contestRound(s, won) {
+  const K = s.vars.contest;
+  if (!K || K.over) return;
+  if (!won) {
+    K.over = 'conceded';
+    rumor(s, `臨江城的大比，魁首是一個叫${CONTEST_WINNER}的年輕人。他上台的時候，台下有人說：「這一場，本來該是另一個人的。」`, 'arc');
+    return;
+  }
+  K.round += 1;
+  if (K.round >= 3) {
+    K.over = 'won';
+    s.flags.contest_won = true;
+    addInk(s, STROKES.contest.ink);
+  }
+}
+
+/** Is the line about forming your 元嬰 on your page, and not yet settled? */
+export const yingOpen = (s) => !!lineOf(s, 'ying') && !lineOf(s, 'ying').how;
+
+/** At the gate of 元嬰, the first time you go for it: with the book's help (its ink; and it helps you every time after) or not. */
+export function settleYing(s, fate) {
+  if (!yingOpen(s)) return;
+  settle(s, 'ying', fate ? 'follow' : 'refuse');
+  if (fate) s.flags.ying_fate = true;
 }
 
 /**

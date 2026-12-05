@@ -14,7 +14,7 @@ import { fmtDuration, cnNum } from './calendar.js';
 import { checkChance } from './checks.js';
 import { priceShare } from '../world/factions.js';
 import { nightDay, nightDone, nightOf, pastNight, missNight } from '../world/night.js';
-import { pageWake, wakeWords, lineOf } from '../world/page.js';
+import { pageWake, wakeWords, lineOf, settleYing } from '../world/page.js';
 
 export const MS_PER_DAY = 3000;
 
@@ -264,13 +264,15 @@ function finishSeclusion(s) {
 
 // ── 突破 ──
 
-export function attemptBreakthrough(s, pills = 0) {
+export function attemptBreakthrough(s, pills = 0, { fate = false } = {}) {
   // (a 劫 already waiting on you: the odds were rolled, the gate is that fight now)
   if (busy(s) || s.jie) return;
-  const info = breakthroughInfo(s, { pills });
+  const info = breakthroughInfo(s, { pills, fate });
   if (!info.ready) return;
   const p = s.player;
   const report = newReport();
+  // (2.1) at the gate of 元嬰 the first time: the 命簿's line about it, gone along with or not (world/page.js)
+  if (p.realm === 3 && info.kind === 'major') settleYing(s, fate);
   // pills: real ones first; a fake one does nothing (and you find out the hard way)
   let usedFake = 0;
   let ningjin = 0;
