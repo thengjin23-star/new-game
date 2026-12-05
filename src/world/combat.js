@@ -676,6 +676,8 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   const sneak = b.state === 'idle' || b.state === 'hide';
   // going for those who came to talk (or were coming to): it comes to blows, and the story goes the way of the fight
   if (b.talker && !b.phantom && !C.rt && !s.rtFight && !provoke(s, C, b, io)) return false;
+  // ((2.1) one who had stood aside for you)
+  if (!b.aggro && b.def.peace?.(s)) betrayed(s, C, b, io);
   if (!b.armed) arm(s, C, b);
   const me = C.me;
   const crit = kind !== 'burn' && rand(s) < me.crit;
@@ -1465,7 +1467,11 @@ function think(s, C, b, dt, io) {
         b.calm -= dt;
         break;
       }
-      if (d < sightOf(s, b) && (b.phantom || !outOfReach(s, b))) spotted(s, C, b, io, d, ux, uy);
+      if (d < sightOf(s, b) && (b.phantom || !outOfReach(s, b))) {
+        // ((2.1) those who stand aside for you — 鮫人衛, for 阿漣's friend: a look, and they let you be)
+        if (b.def.peace?.(s)) letBy(C, b, io, ux, uy);
+        else spotted(s, C, b, io, d, ux, uy);
+      }
       break;
     }
     case 'notice': {
@@ -1761,6 +1767,23 @@ function spotted(s, C, b, io, d, ux, uy) {
     Object.assign(x, { state: 'notice', st: x === b ? 0 : -x.rng() * 0.3, moving: false });
     look(x, s.world.x - x.x, s.world.y - x.y);
   }
+}
+
+/** (2.1) It sees you, and stands aside (said once, for the group): it will not look your way again for a while. */
+function letBy(C, b, io, ux, uy) {
+  look(b, ux, uy);
+  b.calm = 6;
+  const key = `by:${b.def.id}`;
+  if (C.heard[key] && C.t - C.heard[key] < 60) return;
+  C.heard[key] = C.t;
+  if (b.R.letBy) io.feed('ambient', b.R.letBy);
+}
+
+/** (2.1) Struck when it had stood aside for you (阿漣's people): it fights now — and she hears of it. */
+function betrayed(s, C, b, io) {
+  s.vars.jrStruck = s.day;
+  applyEffects(s, [['favor', 'a_lian', -10]], {}, newReport());
+  io.feed('bad', '那個鮫人衛愣了一下，接著長長地吹了一聲螺號。礁石那頭，再沒有人讓路了。（阿漣會知道的。）');
 }
 
 /** After you: closing in, waiting its turn, striking. */

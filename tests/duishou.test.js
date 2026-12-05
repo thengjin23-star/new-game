@@ -259,3 +259,77 @@ test('鯊群: gone under in the water (nothing to make the fishermen come sooner
     useMap('donghuang');
   }
 });
+
+/** The guards on the west end of 鮫人礁. */
+const guardsOf = (s) => C.beastsInWorld(s, 9000).filter((b) => b.def.id === 'jiaoren_wei_a');
+
+/** On the sand of the reef's west end, a little way off the guards (the crabs by her rocks kept out of it). */
+function onReef(seed, favor) {
+  const s = atSea(seed, 3);
+  s.vars.sky = 'clear';
+  s.world.mobs ||= {};
+  s.world.mobs.reef_crabs_a = s.day + 30;
+  assert.ok(s.npcs.a_lian, '阿漣 is someone you can know');
+  s.npcs.a_lian.favor = favor;
+  s.tod = 22;
+  E.placeAt(s, 3540, 3420);
+  resolvePending(s);
+  E.takeFeed(s);
+  C.hero(s);
+  return s;
+}
+
+function stepFor(s, secs, until = () => false) {
+  for (let k = 0; k < secs / DT; k++) {
+    E.step(s, DT, null);
+    resolvePending(s);
+    if (until()) return true;
+  }
+  return false;
+}
+
+test('鮫人衛: by night on the west end of 鮫人礁 they come for anyone who is not 阿漣\'s friend; by day they are not there', () => {
+  const s = onReef(7301, 0);
+  try {
+    assert.equal(guardsOf(s).length, 3, 'three of them by night');
+    assert.ok(stepFor(s, 5, () => C.inCombat(s)), 'they come');
+    assert.ok(said(s, /夜裡不許上礁/));
+    assert.ok(guardsOf(s).every((b) => b.aggro));
+    // 阿漣's own rocks are out of their sight
+    const g = guardsOf(s)[0];
+    assert.ok(Math.hypot(3740 - g.def.x, 3420 - g.def.y) > 270, 'her rocks are well away from them');
+    const t = atSea(7302, 3);
+    t.tod = 14;
+    assert.equal(guardsOf(t).length, 0, 'by day the reef is the crabs\' and the gulls\'');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('鮫人衛: for 阿漣\'s friend they stand aside; strike one that did and they all come — and she thinks the less of you', () => {
+  const s = onReef(7303, 25);
+  try {
+    assert.ok(!stepFor(s, 5, () => C.inCombat(s)), 'they let you be');
+    const feed = E.takeFeed(s).filter((f) => /讓開了/.test(f.text));
+    assert.equal(feed.length, 1, 'said once');
+    // up to one of them, and a blow
+    const g = guardsOf(s)[0];
+    E.placeAt(s, g.x - 36, g.y);
+    resolvePending(s);
+    C.hero(s);
+    let struck = false;
+    for (let k = 0; k < 4 / DT && !struck; k++) {
+      C.attackCmd(s);
+      E.step(s, DT, null);
+      resolvePending(s);
+      struck = s.vars.jrStruck === s.day;
+    }
+    assert.ok(struck, 'struck one that stood aside');
+    assert.equal(s.npcs.a_lian.favor, 15, 'she hears of it');
+    assert.ok(said(s, /再沒有人讓路了/));
+    assert.ok(stepFor(s, 3, () => guardsOf(s).filter((b) => b.aggro).length === 3), 'all of them, now');
+    assert.ok(C.inCombat(s));
+  } finally {
+    useMap('donghuang');
+  }
+});

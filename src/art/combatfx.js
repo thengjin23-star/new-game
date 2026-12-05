@@ -101,6 +101,9 @@ const PEOPLE = {
   jinjun: { look: { robe: [34, 32, 32], trim: [160, 44, 36], hair: 'topknot' }, weapon: 'qinggang_sword' },
   xingwei: { look: { robe: [30, 38, 70], trim: [198, 204, 222], hair: 'topknot' }, weapon: 'qinggang_sword' },
   guan_bing: { look: { robe: [86, 80, 66], trim: [140, 60, 40], hair: 'bun' }, weapon: 'sabre' },
+  // (2.1) 鮫人礁's guards: armor of fish scale, the green-black of deep water; skin the pale of the sea's own; the hair long
+  // and wet; a trident each
+  jiaoren_wei: { look: { robe: [38, 66, 74], trim: [150, 196, 190], hair: 'long', skin: [184, 212, 208] }, weapon: 'trident' },
 };
 
 /** (0.26) The 心魔 and its shadows: you, as you are drawn, holding what you hold — washed in ink. */
@@ -347,6 +350,36 @@ function swing(ctx, weapon, face, p, after, blade = null) {
     ctx.beginPath();
     ctx.arc(face * (7 + reach), -20, 1.8, 0, Math.PI * 2);
     ctx.fill();
+    return;
+  }
+  if (weapon === 'trident') {
+    // (2.1) 鮫人衛's trident: a long shaft held level at the hip — drawn back as it gathers (p), driven out as the blow
+    // lands, then eased back (after)
+    const pos = p < 1 ? -8 * p : 14 * (1 - after) - 2;
+    const y0 = -17;
+    const x0 = face * (-15 + pos);
+    const x1 = face * (24 + pos);
+    ctx.strokeStyle = 'rgba(92,72,52,1)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + 1.5);
+    ctx.lineTo(x1, y0 - 0.5);
+    ctx.stroke();
+    // the head: three prongs, bronze gone green with the sea
+    ctx.strokeStyle = 'rgba(132,166,150,1)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y0 - 0.5);
+    ctx.lineTo(x1 + face * 7, y0 - 0.8);
+    for (const sd of [-1, 1]) {
+      ctx.moveTo(x1, y0 - 0.5);
+      ctx.lineTo(x1 + face * 1.5, y0 - 0.5 + sd * 3);
+      ctx.lineTo(x1 + face * 6, y0 - 0.6 + sd * 3);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = rgba(INK, 0.5);
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
     return;
   }
   // the angle as if facing right: up and behind, round to forward and down

@@ -427,11 +427,16 @@ const POIS = [
 const dark = (s) => s.tod >= 19.5 || s.tod < 5;
 const killed = (s, kind) => (s.vars.kills?.[kind] || 0) > 0;
 
+/** (2.1) How much 阿漣 must think of you for her people's guards to stand aside for you (as she gives you a 鮫珠). */
+export const GUARD_FAVOR = 20;
+/** …and not on a night you struck one of them when they had. */
+const alianFriend = (s) => (s.npcs?.a_lian?.favor ?? 0) >= GUARD_FAVOR && s.vars.jrStruck !== s.day;
+
 /**
  * What roams (places.js BEASTS, for this map): sea snakes on 孤嶼's shore and in the bay; crabs on the reef and the
  * mud at the river's mouth; 海盜 on the coast road east of the city and in the hills; (2.1) sharks out on the open sea;
- * after dark, the drowned in the bay, and once, their captain (蜃樓島's 蜃 is a story's fight: content/events/wuhai.js
- * sl_shen).
+ * after dark, the drowned in the bay, and once, their captain; (2.1) and 鮫人礁's guards (蜃樓島's 蜃 is a story's fight:
+ * content/events/wuhai.js sl_shen).
  */
 const BEASTS = [
   { id: 'sea_snakes_a', kind: 'sea_snake', n: 2, title: '海蛇', x: 2500, y: 3380, r: 140, respawn: 30, power: 380 },
@@ -441,6 +446,8 @@ const BEASTS = [
   { id: 'sea_pirates_a', kind: 'sea_pirate', n: 3, title: '海盜', x: 3620, y: 1760, r: 150, respawn: 40, power: 460 },
   { id: 'sea_pirates_b', kind: 'sea_pirate', n: 2, title: '海盜', x: 2560, y: 800, r: 150, respawn: 40, power: 440 },
   { id: 'drowned_a', kind: 'drowned', n: 3, title: '水鬼', x: 4080, y: 1900, r: 130, respawn: 20, power: 450, cond: dark },
+  // (2.1) by night on the west end of 鮫人礁: 阿漣's people's guards, up out of the sea (peace: they stand aside)
+  { id: 'jiaoren_wei_a', kind: 'jiaoren_wei', n: 3, title: '鮫人衛', x: 3420, y: 3400, r: 50, respawn: 10, power: 460, cond: dark, peace: alianFriend },
   // (2.1) out on the open sea: sharks (they see only one who is in the water with them)
   { id: 'sharks_a', kind: 'shark', n: 2, title: '鯊群', x: 1500, y: 3600, r: 260, respawn: 20, power: 460 },
   { id: 'sharks_b', kind: 'shark', n: 3, title: '鯊群', x: 4300, y: 3000, r: 260, respawn: 20, power: 490 },

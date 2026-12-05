@@ -871,6 +871,18 @@ export const FOES = {
       cry: '{name}從石頭後面跳出來，刀尖朝前：「上了岸的事，上了岸再說——東西留下。」', scared: ['那人看了你一眼，轉身就跑。', '那幾個人看了你一眼，轉身就跑。'], broke: '剩下的海盜四散跑了。',
     },
   },
+  // (2.1) 鮫人礁's guards (docs/2.1命中注定做法.md 六): up out of the sea onto the west end of the reef by night, in armor of
+  // fish scale, tridents in their hands. For one 阿漣 thinks well of they stand aside (letBy; world/maps/wuhai.js)
+  jiaoren_wei: {
+    name: '鮫人衛', el: '水', hp: 1.2, atk: 1.1, loot: [[0.35, 'jiaozhu', 1], [0.6, 'haizao', 2]],
+    rt: {
+      share: 1.2, tier: 3, person: true, weapon: 'trident', speed: 176, walk: 30, sight: 210, lose: 420, loseT: 1.6, leash: 520,
+      body: 11, tall: 40, notice: 0.6, moves: ['trident', 'jet', 'rush'], keep: [56, 150], dodge: 0.3, tokens: 1, ring: 110, night: 1.15,
+      warn: '礁石那頭有人吹了一聲螺號，一長，一短。', cry: '水裡站起來一個人，一身青黑的魚鱗甲，三叉戟對著你：「岸上的人，夜裡不許上礁。」',
+      letBy: '礁石上的鮫人衛看見你，把三叉戟往石頭上一頓，讓開了。',
+      scared: ['那個鮫人衛退回了水裡。', '鮫人衛們退回了水裡。'], broke: '剩下的鮫人衛退回了海裡。',
+    },
+  },
   // (2.1) 外海's sharks (docs/2.1命中注定做法.md 十·9): only ever in the sea, and only after one who is in it with them
   // (sea: world/combat.js) — from the shore or the air you see a fin go round; in the water they circle you, and one at
   // a time comes in
