@@ -589,6 +589,17 @@ export const FOES = {
       cry: '朱墨裡爬出了一個東西！',
     },
   },
+  // (2.2) 海上的血月: the ring 欽天監 draws round 望潮城, half drawn, gathers its ink into one great 朱墨傀 at the city's
+  // east corner as the watch runs out (world/combat.js knotRises) — bring it down, and that corner of the ring is broken
+  zhumo_big: {
+    name: '大朱墨傀', el: '水', hp: 3.2, atk: 1.15, boss: true,
+    rt: {
+      tier: 2, speed: 70, walk: 30, sight: 1600, lose: 99999, loseT: 99, leash: 99999, body: 24, bulk: 2.2, tall: 62, notice: 0,
+      moves: ['inkslam', 'inkspit'], inkTrail: { kind: 'ink', secs: 5, dps: 0.12, r: 28 },
+      phases: [{ at: 0.4, enrage: true, line: '大朱墨傀身上的墨往下淌，淌到地上又爬了回去——它越打越快了！' }],
+      cry: '圈上的朱墨堆成了一個東西，朝你走了過來！',
+    },
+  },
   // (1.3) the top of 玉指峰, after the night (content/events/finale.js): the beast that keeps the peak, and 欽天監's
   // 監正 himself — whose star art aims by the 命簿, and so cannot find you: it can only break the ground about you
   xiezhi: {

@@ -15,6 +15,7 @@ import bloodnight from './events/bloodnight.js';
 import finale from './events/finale.js';
 import wuhai from './events/wuhai.js';
 import guixu from './events/guixu.js';
+import seanight from './events/seanight.js';
 import page from './events/page.js';
 import pass from './events/pass.js';
 import nanling from './events/nanling.js';
@@ -32,7 +33,7 @@ import generic, { GENERIC_EXPLORE } from './events/generic.js';
 
 export const EVENT_LIST = [
   ...opening, ...town, ...hill, ...temple, ...forest, ...market, ...valley,
-  ...sect, ...ruins, ...shrine, ...ferry, ...pass, ...nanling, ...ximo, ...beiyuan, ...zhongzhou, ...tianyan, ...bloodnight, ...finale, ...wuhai, ...guixu, ...page, ...fields, ...travel, ...air, ...realms, ...world, ...chapter, ...lore, ...inquire, ...generic,
+  ...sect, ...ruins, ...shrine, ...ferry, ...pass, ...nanling, ...ximo, ...beiyuan, ...zhongzhou, ...tianyan, ...bloodnight, ...finale, ...wuhai, ...guixu, ...seanight, ...page, ...fields, ...travel, ...air, ...realms, ...world, ...chapter, ...lore, ...inquire, ...generic,
   GENERIC_INQUIRE, GENERIC_EXPLORE,
 ];
 

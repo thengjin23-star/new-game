@@ -55,6 +55,7 @@
  "./src/content/events/pass.js",
  "./src/content/events/realms.js",
  "./src/content/events/ruins.js",
+ "./src/content/events/seanight.js",
  "./src/content/events/sect.js",
  "./src/content/events/shrine.js",
  "./src/content/events/temple.js",

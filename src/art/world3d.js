@@ -50,7 +50,7 @@ const DEG = Math.PI / 180;
 const CARD_FIT = {
   wolf_king: 0.9, skeleton: 0.8, fire_tiger: 0.7, xuan_turtle: 0.65, gu_mother: 0.6, sand_jiao: 0.65, stone_general: 0.55,
   bailang_king: 0.8, ice_qilin: 0.9, star_beast: 0.8, yunmeng_jiao: 0.55, bixi: 0.45, baize: 0.85, xiezhi: 0.7,
-  ghost_captain: 0.6, shen: 0.55, shen_ghost: 0.55, shark: 0.8, kui: 0.65,
+  ghost_captain: 0.6, shen: 0.55, shen_ghost: 0.55, shark: 0.8, kui: 0.65, zhumo_big: 0.6,
 };
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
 const ZMIN = 0.45;

@@ -13,7 +13,7 @@
 // Positions come through proj(x, y, up) and px is the size of one screen pixel
 // in the drawing's own units.
 
-import { drawPerson, drawWolf, drawSnake, drawGhost, LOOKS } from './figures.js';
+import { drawPerson, drawWolf, drawSnake, drawGhost, drawInkHulk, LOOKS } from './figures.js';
 import { drawBigBeast, drawPose, lookOf } from './scenery.js';
 import { INK, rgba } from './ink.js';
 import { BEAST_MOVES } from '../content/moves.js';
@@ -153,7 +153,9 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
   const person = !!b.R.person;
   const spirit = !!b.K.spirit;
   let alpha = 1 - (b.fade || 0);
-  if (b.phantom) alpha *= 0.8;
+  // (a phantom is thin; what came up out of the ink is ink, all of it there)
+  const ink = b.kind === 'zhumo_kui' || b.kind === 'zhumo_big';
+  if (b.phantom && !ink) alpha *= 0.8;
   ctx.globalAlpha *= alpha;
   const M = b.move ? BEAST_MOVES[b.move] : null;
   const p = st === 'windup' ? Math.min(1, b.st / (b.wind || 0.5)) : 0;
@@ -210,8 +212,8 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
     ctx.globalCompositeOperation = 'source-atop';
     // (1.3) the night's beasts, those at your side that night, are flesh and blood, not phantoms; what came up out of
     // the ink is ink
-    if (b.kind === 'zhumo_kui') {
-      ctx.fillStyle = 'rgba(150,22,18,0.72)';
+    if (ink) {
+      ctx.fillStyle = 'rgba(150,22,18,0.16)';
       ctx.fillRect(-70, -90, 140, 100);
     } else if (b.phantom && !b.def.nightPack && !b.def.nightAlly) {
       ctx.fillStyle = mirrorOf(b) ? 'rgba(16,12,20,0.62)' : 'rgba(120,170,235,0.42)';
@@ -242,11 +244,15 @@ function figure(ctx, b, t, now, p) {
   if (b.R.person) return personOf(ctx, b, tt, now, p);
   if (b.kind === 'wolf') return drawWolf(ctx, 0, 0, { t: tt, moving, face });
   if (b.kind === 'snake') return drawSnake(ctx, 0, 0, { t: st === 'windup' ? tt * 3 : tt, face });
-  // (1.3) 朱墨傀: a great slow lump of ink in a man's shape
-  if (b.kind === 'zhumo_kui') {
+  // (1.3) 朱墨傀: a great slow lump of ink in a man's shape — an arm raised before it comes down, the head thrown
+  // forward before it spits
+  if (b.kind === 'zhumo_kui' || b.kind === 'zhumo_big') {
+    const k = b.kind === 'zhumo_big' ? 2.2 : 1.4;
+    const lift = st === 'windup' && M?.shape === 'fan' ? p : 0;
+    const spit = st === 'windup' && M?.shape === 'zone' ? p : 0;
     ctx.save();
-    ctx.scale(1.4, 1.4);
-    drawGhost(ctx, 0, 0, { t: tt * 0.5, face });
+    ctx.scale(k, k);
+    drawInkHulk(ctx, 0, 0, { t: tt * 0.5, face, lift, spit });
     ctx.restore();
     return;
   }

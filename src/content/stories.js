@@ -8,6 +8,7 @@ import { WINDOWS } from '../world/arcs.js';
 import { lineOf, openLine } from '../world/page.js';
 import { rivalOf, RIVAL_WINS } from '../world/rival.js';
 import { duel2Due } from '../world/duel.js';
+import { seaNightDate } from '../world/night.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -24,6 +25,8 @@ const NIGHT_WHERE = {
   qingshi: '守在青石鎮', qingxu: '守在清虛觀', fox: '守在狐仙廟', luoxia: '守在落霞坊市', ferry: '守在白鶴渡',
   peak: '在天衍城，闖玉指峰', away: '在遠處，看著天', slept: '睡過去了', secl: '在閉關，坐過去了', east: '在東荒的野地裡',
 };
+/** (2.2) the side you took that night on the sea, as the story has it */
+const SEA_TOOK = { city: '站在望潮城那一邊', court: '接過筆，替欽天監畫圈' };
 /** (2.1) The lines the hand writes on your page, as you lived them — or, not there, only that one came and went. */
 const LINES = ['manual', 'match', 'contest', 'secret', 'rival', 'ying'];
 const LINE_SEEN = { manual: '將死的老修士', match: '慕容家的親事', contest: '大比', secret: '命簿開的秘境', rival: '命簿寫給你的宿敵', ying: '結嬰的異象' };
@@ -689,6 +692,30 @@ export const STORIES = [
     ],
     end: (s) => (s.flags.torn_pages_kept ? '那幾頁紙，你還帶在身上。' : s.flags.torn_pages_freed ? '那幾頁紙，漂到海裡去了。' : null),
     next: () => null,
+  },
+  // (2.2) 海上的血月: 欽天監's letter to its 客卿, the ring round 望潮城, and the side you took
+  {
+    id: 'wh_seanight', group: '無盡海', title: '海上的血月',
+    start: f('sn_letter'),
+    steps: [
+      ['欽天監的信：把望潮城那一頁補回去', f('sn_letter')],
+      ['告訴潮娘：欽天監要來', f('sn_told')],
+      ['月亮紅在海上', (s) => !!s.vars.seaNight],
+      [(s) => SEA_TOOK[s.vars.seaNight?.took] || '那一夜，沒有動手', (s) => !!s.vars.seaNight?.done || !!s.vars.seaNight?.took],
+      ['城東那一角：打倒大朱墨傀，圈斷了', (s) => !!s.vars.seaNight?.knotDown],
+      ['天亮', f('sea_night_done')],
+      ['一年以後，海水把圈洗掉了', f('sn_ring_gone')],
+    ],
+    end: (s) => {
+      const n = s.vars.seaNight;
+      if (!n?.done) return null;
+      return n.ring === 'broken' ? '圈斷了。望潮城照舊寫不住墨。' : `圈合上了。${n.dead ? `城裡有${n.dead}個散修，沒有熬過那一夜。` : '城裡的散修，一個也沒有少。'}`;
+    },
+    next: (s) => {
+      const n = s.vars.seaNight;
+      if (n) return n.done ? null : '天亮以前，那一夜還沒有完。';
+      return s.vars.seaNightDay != null ? `${seaNightDate(s).replace('天元', '')}戌時。那時人在望潮城裡，才站得到你要站的那一邊。` : null;
+    },
   },
   {
     id: 'zz_xiaoqi', group: '中州', title: '鬼市的蕭七',

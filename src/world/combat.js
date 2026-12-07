@@ -33,7 +33,7 @@ import { jieOver } from '../core/jie.js';
 import { newReport, spendHours } from '../core/time.js';
 import { rand } from '../core/rng.js';
 import { weatherNow, moonTonight } from './weather.js';
-import { watchOn, nightOf, fieldOf, pastNight, watchBegins, strokeLanded, helpersAt, scarredAt, hillHolds, tonight, INK_MAX, WATCH_SECONDS, STROKE_FIRST } from './night.js';
+import { watchOn, nightOf, fieldOf, pastNight, watchBegins, strokeLanded, helpersAt, scarredAt, hillHolds, tonight, INK_MAX, WATCH_SECONDS, STROKE_FIRST, RING_CORNER, RING_KNOT_AT } from './night.js';
 import { onBeaten, banditsHostile } from './factions.js';
 import { SHENTONG } from '../content/shentong.js';
 import { shenOf, knowsShen } from './shentong.js';
@@ -892,10 +892,15 @@ function fell(s, C, b, io) {
     const n = nightOf(s);
     if (n) n.kills = (n.kills || 0) + 1;
     io.feed('good', `${b.name}倒下了。`);
+    // (2.2) the knot the ring gathered into, brought down: that corner of it is broken
+    if (b.def.knot && n) {
+      n.knotDown = true;
+      io.feed('good', '大朱墨傀轟的一聲塌成了一灘墨——圈上那一角，斷了！');
+    }
     return;
   }
   if (b.phantom) {
-    io.feed('good', b.def.night ? fieldNow(s).turned(tonight(s), b.def.night) : b.def.cloud ? '最後一道雷落下，劫雲散了。' : `${b.name}散成了一縷青煙。`);
+    io.feed('good', b.def.night ? fieldNow(s).turned(tonight(s), b.def.night, s) : b.def.cloud ? '最後一道雷落下，劫雲散了。' : `${b.name}散成了一縷青煙。`);
     return;
   }
   if (b.summon) {
@@ -3296,14 +3301,34 @@ const ALLY_INK = 0.45;
  */
 const FIELD = {
   blood: {
-    kinds: NIGHT_KINDS,
+    kinds: (s, place) => NIGHT_KINDS[place] || NIGHT_KINDS.qingshi,
     waveEvery: WAVE_EVERY,
     waveSize: WAVE_SIZE,
-    pack: '紅眼的獸',
+    pack: () => '紅眼的獸',
     book: '天上的書',
     open: (T, phase) => (phase === 1 ? '天上的書攤開了。月亮紅得像血——山裡的東西，紅著眼睛下來了！' : `${T.watchName[phase]}。天上的書又翻開了一頁。`),
     wave: (k) => (k === 1 ? '山坡上一雙一雙紅色的眼睛亮了起來——狼群衝下來了！' : '又一群紅了眼的東西，從黑暗裡撲了出來！'),
     turned: (T, phase) => `${T.watchName[phase]}過去了。天上的書，翻過了一頁。`,
+  },
+  // (2.2) 海上的血月 over 望潮城: with the city, 欽天監's 星衛 and the ink off the ring come at you, and as the watch
+  // runs out the great 朱墨傀 gathers on the ring (the knot: bring it down and the ring breaks); drawing the ring for
+  // 欽天監, it is the city's 散修 who come
+  sea: {
+    kinds: (s) => (s.vars.seaPath === 'court' ? ['swordsman', 'cultivator', 'swordsman'] : ['xingwei', 'xingwei', 'zhumo_kui']),
+    waveEvery: [null, 18],
+    waveSize: [null, 3],
+    pack: (s) => (s.vars.seaPath === 'court' ? '城裡的散修' : '欽天監的人'),
+    book: '朱墨的圈',
+    open: (T, phase, s) =>
+      s.vars.seaPath === 'court'
+        ? '星官把筆遞到你手裡。城外的海面上，那道紅線亮了起來，一點一點地往兩頭爬——'
+        : '城外的海面上，一道紅線亮了起來，一點一點地往兩頭爬。屋頂上，星官們舉起了筆——',
+    wave: (k, s) =>
+      s.vars.seaPath === 'court'
+        ? (k === 1 ? '巷子裡衝出來幾個散修，刀都出了鞘：「欽天監的狗！」' : '又有散修從屋頂上跳了下來！')
+        : (k === 1 ? '屋頂上落下來幾道人影，劍上亮著星光——欽天監的星衛！' : '又一隊星衛，從圈上走了下來！'),
+    turned: (T, phase, s) => (nightOf(s)?.knotDown ? '一更過去了。圈上缺了一角，再也合不攏。' : '一更過去了。朱墨的圈，合上了。'),
+    knot: (s) => s.vars.seaPath === 'city',
   },
 };
 /** Tonight's, on the field. */
@@ -3331,7 +3356,7 @@ function beginNight(s, C, io) {
   beastsOf(s, C).push(book);
   arm(s, C, book);
   Object.assign(book, { state: 'chase', st: 0, aggro: true, lostT: 0 });
-  engage(s, C, book, io, FD.open(T, phase));
+  engage(s, C, book, io, FD.open(T, phase, s));
   // those who said they would be there, at your side
   const helpers = helpersAt(s, n.place);
   if (helpers.length) {
@@ -3396,11 +3421,13 @@ function nightTick(s, C, dt, io) {
   }
   strokeTick(s, C, N, n, book, io);
   if (s.pending || s.dead || N.ending) return;
+  // (2.2) the ring, half drawn: as the watch runs out, the great 朱墨傀 gathers on it
+  if (FD.knot?.(s) && !N.knot && book.maxHp && book.hp / book.maxHp <= RING_KNOT_AT) knotRises(s, C, N, io);
   // one wave after another: the next comes down when its time is up, and only once most of the last are down
   const left = nightFoes(s, C);
   if (C.t < N.next || left > WAVE_ROOM) return;
   N.next = C.t + FD.waveEvery[N.phase];
-  const kinds = FD.kinds[n.place] || FD.kinds[tonight(s).home];
+  const kinds = FD.kinds(s, n.place);
   const size = Math.min(FD.waveSize[N.phase], NIGHT_MAX - left);
   if (size <= 0) return;
   N.waves += 1;
@@ -3416,7 +3443,7 @@ function nightTick(s, C, dt, io) {
   if (!at) return;
   const off = N.waves % kinds.length;
   const def = {
-    id: `nightpack_${++C.uid}`, kinds: Array.from({ length: size }, (_, k) => kinds[(k + off) % kinds.length]), n: size, title: FD.pack, x: at[0], y: at[1], r: 90,
+    id: `nightpack_${++C.uid}`, kinds: Array.from({ length: size }, (_, k) => kinds[(k + off) % kinds.length]), n: size, title: FD.pack(s), x: at[0], y: at[1], r: 90,
     power: Math.max(8, Math.round(me.P * (0.45 + 0.08 * (N.phase - 1)))), phantom: true, nightPack: true, rt: NIGHT_RT,
   };
   const pack = Array.from({ length: size }, (_, k) => spawn(s, def, k));
@@ -3426,7 +3453,22 @@ function nightTick(s, C, dt, io) {
     // red-eyed (the blood moon makes them bite harder already: world/combat.js arm)
     Object.assign(b, { state: 'chase', st: 0, aggro: true, lostT: 0, redEyes: true });
   }
-  engage(s, C, pack[0], io, FD.wave(N.waves));
+  engage(s, C, pack[0], io, FD.wave(N.waves, s));
+}
+
+/** (2.2) The great 朱墨傀 the ring gathers into, at the city's east corner (bring it down, and the ring breaks). */
+function knotRises(s, C, N, io) {
+  const me = hero(s, C);
+  N.knot = true;
+  const [x, y] = nearestOpen(s, RING_CORNER[0], RING_CORNER[1], 6) || RING_CORNER;
+  const def = { id: `zhumo_big_${++C.uid}`, kind: 'zhumo_big', n: 1, x, y, r: 50, power: Math.max(10, Math.round(me.P * 0.8)), phantom: true, nightPack: true, knot: true, rt: NIGHT_RT };
+  const b = spawn(s, def, 0);
+  beastsOf(s, C).push(b);
+  arm(s, C, b);
+  Object.assign(b, { state: 'chase', st: 0, aggro: true, lostT: 0, pause: 1.2 });
+  C.foes.add(b.uid);
+  C.fx.push({ kind: 'zhumo', x, y, r: 60, t0: C.t, dur: 10 });
+  io.feed('bad', '城東那一角，畫到一半的圈上，朱墨一層一層堆了起來——堆成了一個比屋子還高的東西！');
 }
 
 /** The watch is over (the page turned, or you left the field): all of it that is the night's goes. */
@@ -3489,7 +3531,10 @@ function strokeTick(s, C, N, n, book, io) {
     const pool = free.length ? free : marks;
     const m = pool[Math.min(pool.length - 1, Math.floor(r1 * pool.length))];
     const wind = STROKE_WIND + (N.warn ? STROKE_WARN : 0);
-    N.strokes.push({ id: ++C.uid, mark: m.id, name: m.name, x: m.at[0], y: m.at[1], r: STROKE_R, t0: C.t, at: C.t + wind, wind, done: false });
+    // (2.2) a night whose brush can find you (墨到 6): every other stroke comes down where you stand
+    if (T.findsYou?.(s) && (N.made = (N.made || 0) + 1) % 2 === 0) {
+      N.strokes.push({ id: ++C.uid, mark: 'you', name: '你', x: s.world.x, y: s.world.y, r: STROKE_R, t0: C.t, at: C.t + wind, wind, done: false });
+    } else N.strokes.push({ id: ++C.uid, mark: m.id, name: m.name, x: m.at[0], y: m.at[1], r: STROKE_R, t0: C.t, at: C.t + wind, wind, done: false });
     N.nextStroke = C.t + (T.strokeEvery[N.phase] / (T.density[n.place] || 1)) * (0.75 + 0.5 * r2);
   }
   for (const k of N.strokes) {
@@ -3505,6 +3550,18 @@ function strokeTick(s, C, N, n, book, io) {
 function strokeFalls(s, C, n, k, book, io) {
   const w = s.world;
   const me = hero(s, C);
+  // (2.2) come down where you stood (this night's brush can find you): still in it, it finds your word; out of it, nothing
+  if (k.mark === 'you') {
+    if (!w.fly && Math.hypot(w.x - k.x, w.y - k.y) <= k.r + PLAYER_R * 0.5) {
+      C.fx.push({ kind: 'zhubi', x: k.x, y: k.y, r: k.r, t0: C.t, dur: 0.8, held: true, onMe: true });
+      io.feed('bad', '朱筆落在你身上——這一夜的筆，找得到你的字。');
+      hurtMe(s, C, book, (me.cap * INK_HURT) / Math.max(1, book.dmg), io, null);
+    } else {
+      C.fx.push({ kind: 'zhubi', x: k.x, y: k.y, r: k.r, t0: C.t, dur: 0.7 });
+      io.feed('good', '朱筆落在你剛才站的地方，落了個空。');
+    }
+    return;
+  }
   // (狐仙廟) 胡三娘's hill: half of what comes down on it turned aside
   if (n.place === 'fox' && hillHolds(s)) {
     const N = C.night;

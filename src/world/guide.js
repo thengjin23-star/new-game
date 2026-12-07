@@ -3,7 +3,7 @@
 // at the buttons (each shown once on this device).
 
 import { atBottleneck, REALMS } from '../core/cultivation.js';
-import { nightDay, nightDone, nightDate } from './night.js';
+import { nightDay, nightDone, nightDate, seaNightDone, seaNightDate } from './night.js';
 import { pools } from '../core/body.js';
 import { NODES, mapOf } from './map.js';
 import { happenings, tideTonight } from './happenings.js';
@@ -230,6 +230,11 @@ export function nextGoal(s) {
   const nd = nightDay(s);
   if (!nightDone(s) && nd >= s.day && nd - s.day <= 3 && (s.flags.night_warned || s.flags.ty_truth)) {
     return { key: 'night', text: `血月：${nightDate(s).replace('天元', '')}`, why: '戌時月亮升起。那時你在哪裡，那一夜就在哪裡：東荒的青石鎮、清虛觀、狐仙廟、落霞坊市、白鶴渡，可以守；人在天衍城，可以闖玉指峰。' };
+  }
+  // (2.2) 海上的血月, three days off (for 欽天監's 客卿)
+  const sd = s.vars.seaNightDay;
+  if (sd != null && !seaNightDone(s) && sd >= s.day && sd - s.day <= 3) {
+    return { key: 'seanight', text: `海上的血月：${seaNightDate(s).replace('天元', '')}`, why: '戌時月亮升起，欽天監要在望潮城外畫圈。那時人在望潮城裡，就站得到你要站的那一邊；在別處，只看得見。' };
   }
   // (2.0) 第三章: with the second done (or the book begun on you), the sea, down the river
   if (nightDone(s) && (s.flags.finger_done || s.flags.page_first) && !s.flags.wuhai_crossed && p.realm >= 2) {

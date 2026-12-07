@@ -612,6 +612,86 @@ export function drawGhost(ctx, x, y, opts = {}) {
   ctx.restore();
 }
 
+/**
+ * (1.3) 朱墨傀: a lump of red ink in a man's shape — broad, heavy-armed, never quite done running back down into the
+ * pool it stands in. lift: the near arm raised to come down (0..1); spit: the head thrown forward to spit (0..1).
+ */
+export function drawInkHulk(ctx, x, y, opts = {}) {
+  const { t = 0, face = 1, lift = 0, spit = 0 } = opts;
+  const sway = Math.sin(t * 1.6) * 0.8;
+  ctx.save();
+  ctx.translate(x, y);
+  // the pool it stands in
+  ctx.fillStyle = 'rgba(70,10,10,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 13 + Math.sin(t * 1.3) * 0.8, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.scale(1, 1 + Math.sin(t * 2.1) * 0.025);
+  const ink = ctx.createLinearGradient(0, -32, 0, 0);
+  ink.addColorStop(0, 'rgb(132,24,19)');
+  ink.addColorStop(0.55, 'rgb(100,15,12)');
+  ink.addColorStop(1, 'rgb(66,9,8)');
+  const arm = (side, up, col) => {
+    const sx = side * 8.6 + sway;
+    const hx = side * (12.5 - 6.5 * up) + sway * 0.5;
+    const hy = -5 + Math.sin(t * 1.6 + side) * 0.8 - 30 * up;
+    const ex = side * (13.5 + 0.5 * up) + sway * 0.7;
+    const ey = -12 - 15 * up;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, -19.5);
+    ctx.quadraticCurveTo(ex, ey, hx, hy);
+    ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 3.7, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  // the far arm, hanging
+  arm(-face, 0, 'rgb(74,11,9)');
+  // the trunk: broad shoulders over a body that spreads into the pool
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.moveTo(-10, 0);
+  ctx.quadraticCurveTo(-11 + sway * 0.3, -10, -10 + sway, -19);
+  ctx.quadraticCurveTo(-8 + sway, -24, -3 + sway, -23.5);
+  ctx.lineTo(3 + sway, -23.5);
+  ctx.quadraticCurveTo(8 + sway, -24, 10 + sway, -19);
+  ctx.quadraticCurveTo(11 + sway * 0.3, -10, 10, 0);
+  ctx.closePath();
+  ctx.fill();
+  // the head, sunk between the shoulders (thrown forward to spit)
+  const hx = face * (1.2 + 3 * spit) + sway;
+  const hy = -26.5 + 2 * spit;
+  ctx.beginPath();
+  ctx.arc(hx, hy, 4.6, 0, Math.PI * 2);
+  ctx.fill();
+  // the near arm, raised to come down
+  arm(face, lift, 'rgb(112,17,14)');
+  // wet light along the shoulders
+  ctx.strokeStyle = 'rgba(232,128,100,0.42)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-face * 8 + sway, -19.5);
+  ctx.quadraticCurveTo(-face * 6 + sway, -23, -face * 1 + sway, -23);
+  ctx.stroke();
+  // two pale eyes
+  ctx.fillStyle = 'rgba(255,214,160,0.95)';
+  ctx.fillRect(hx + face * 0.6 - 0.7, hy - 1, 1.4, 1.1);
+  ctx.fillRect(hx + face * 3.0 - 0.7, hy - 1, 1.4, 1.1);
+  // ink running down it, back into the pool
+  for (let i = 0; i < 3; i++) {
+    const q = (t * 0.45 + i * 0.37) % 1;
+    ctx.fillStyle = `rgba(150,26,20,${0.85 * (1 - q)})`;
+    ctx.beginPath();
+    ctx.ellipse([-7, 2, 8][i] + sway * (1 - q), -17 + q * 16, 0.9, 1.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** A creature from places.js MOBS by kind. */
 export function drawMob(ctx, kind, x, y, opts) {
   if (kind === 'wolf') drawWolf(ctx, x, y, opts);

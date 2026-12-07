@@ -7,6 +7,7 @@ import { power } from '../../core/cultivation.js';
 import { seaRoute } from '../../world/searoute.js';
 import { atSea } from '../../world/page.js';
 import { weatherAt } from '../../world/weather.js';
+import { seaShuns } from '../../world/factions.js';
 
 const LD = ['linjiang_docks'];
 const JK = ['jiangkou'];
@@ -357,6 +358,33 @@ export const PEOPLE_EVENTS = [
         },
       },
       {
+        // (2.2) 欽天監's letter came (content/events/seanight.js): you can tell her before the night
+        text: '「七月十五，欽天監要來。」',
+        show: (s) => flag(s, 'chaoniang_met') && flag(s, 'sn_letter') && !flag(s, 'sea_night_done') && !flag(s, 'sn_told'),
+        out: {
+          text: '「我知道。」她說，「港口外頭泊了三條沒掛旗的船，半個月了。」\n\n她看著海：「三千年了，總有人想把我們寫回去。」\n\n「那一夜，城東那一角，我守。」',
+          effects: [['flag', 'sn_told'], ['favor', 'chao_niang', 3], ['log', '告訴潮娘：七月十五，欽天監要來']],
+        },
+      },
+      {
+        // (2.2) and after it
+        text: '「那一夜……」',
+        show: (s) => flag(s, 'chaoniang_met') && flag(s, 'sea_night_done') && !flag(s, 'sn_talked'),
+        out: {
+          text: (s) => {
+            const n = s.vars.seaNight || {};
+            if (n.took === 'city') {
+              return n.ring === 'broken'
+                ? '她給你倒了一碗酒。\n\n「那一角，」她說，「我記著。」'
+                : '「圈合上了。」她說，「一年以後，海會把它洗掉。」\n\n她看著海：「海比他們有耐心。」';
+            }
+            if (n.took === 'court') return '她看了你很久。\n\n「上了岸的事，上了岸再說。」她說，「可是那一夜的事，城裡的人都記著。」';
+            return '「那一夜你在哪裡，」她說，「我不問。」\n\n她看著海：「在望潮城，不問。」';
+          },
+          effects: (x) => [['flag', 'sn_talked'], ...(x.vars.seaNight?.took === 'court' ? [] : [['favor', 'chao_niang', 2]])],
+        },
+      },
+      {
         text: '陪她看一會兒潮。',
         show: (s) => flag(s, 'chaoniang_met'),
         out: {
@@ -370,6 +398,19 @@ export const PEOPLE_EVENTS = [
       },
       { text: '告辭。', out: {} },
     ],
+  },
+
+  // ── (2.2) the city will not forgive you (content/events/seanight.js): she turns away ──
+  {
+    id: 'chaoniang_cold',
+    trigger: 'visit',
+    npc: 'chao_niang',
+    nodes: WC,
+    priority: 5,
+    cond: (s) => flag(s, 'chaoniang_met') && seaShuns(s),
+    title: '潮娘',
+    text: '潮娘看見你，轉過身去，接著看她的潮。',
+    choices: [{ text: '走。', out: {} }],
   },
 
   // ── 阿漣, on the reef by night ──
@@ -538,11 +579,13 @@ const GUILD_EVENTS = [
             '管事的是個缺了一隻耳朵的老人：「在海上，打贏就是打贏，打輸就是打輸。沒有誰會替你推誰的手。」',
             flag(s, 'contest_won') ? '他看了你一眼：「臨江城的魁首？在這裡，不算數。」' : '',
             flag(s, 'wh_guild_3') ? '台上已經沒有人等你了。管事說：「明年，還會有新的人來。」' : '',
+            // (2.2) one who drew 欽天監's ring round the city
+            seaShuns(s) ? '管事站到擂台前頭，擋住了台階：「這裡的擂台不看命簿——也不給替欽天監畫圈的人上。」' : '',
           ].filter(Boolean).join('\n\n'),
         choices: [
           ...GUILD.map(([key, name, what, edge, ls], k) => ({
             text: `上擂台：${name}。`,
-            show: (s) => !flag(s, key) && (k === 0 || flag(s, GUILD[k - 1][0])),
+            show: (s) => !flag(s, key) && (k === 0 || flag(s, GUILD[k - 1][0])) && !seaShuns(s),
             check: { kind: 'power', diff: (s) => Math.round(power(s) * edge) },
             fight: { foes: [['swordsman', 1, { name, tier: 3, rank: '散修' }]], spar: true },
             ok: {

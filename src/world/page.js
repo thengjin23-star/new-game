@@ -15,7 +15,7 @@
 //
 // Kept in s.vars.page: { ink, lines: [{ id, writ, due, how, at, woke }], wake, marks }. Its lines are their own
 // table here, never world/arcs.js BEATS (a save keeps an index into those).
-import { nightDay } from './night.js';
+import { nightDay, ringHolds } from './night.js';
 import { schedule } from '../core/schedule.js';
 import { randInt } from '../core/rng.js';
 import { fmtDate } from '../core/calendar.js';
@@ -23,8 +23,11 @@ import { rumor } from './rumors.js';
 
 /** The maps of 無盡海 (2.0 望潮一帶; 2.2 歸墟一帶), where the book's ink will not hold. */
 export const SEA_MAPS = ['wuhai', 'guixu'];
-/** Is this the sea (a map on it), where the book's ink will not hold? */
-export const atSea = (s) => SEA_MAPS.includes(s.world?.map);
+/**
+ * Is this the sea (a map on it), where the book's ink will not hold? (2.2: but for 望潮城 itself, within the year
+ * after 欽天監's ring was drawn round it — one in the city is not hiding on the sea: world/night.js ringHolds.)
+ */
+export const atSea = (s) => SEA_MAPS.includes(s.world?.map) && !ringHolds(s);
 
 /** How many days after the night the first stroke comes: half a year, or a quarter for one with the ink on them. */
 export function firstStrokeDay(s) {
@@ -82,9 +85,9 @@ export const dueEvent = (id) => DUE_EVENT[id] || 'pg_due';
 /** Your page's book-keeping (null before the first stroke). */
 export const pageOf = (s) => s.vars?.page || null;
 
-/** Ink you start with: the night's (墨滿 +2), the finger's (taken: +3). */
+/** Ink you start with: the night's (墨滿 +2), the finger's (taken: +3); (2.2) 望潮城's ring, drawn with your own hand (+2). */
 export function startInk(s) {
-  return (s.flags?.night_ink_full ? 2 : 0) + (s.flags?.finger_taken ? 3 : 0);
+  return (s.flags?.night_ink_full ? 2 : 0) + (s.flags?.finger_taken ? 3 : 0) + (s.flags?.sea_court_drew && s.vars?.seaNight?.held?.[1] ? 2 : 0);
 }
 
 /** How fast the hand writes you: with the finger in your keeping, faster; with it destroyed, slower (old ink). */

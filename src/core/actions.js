@@ -138,6 +138,11 @@ function wakers(s) {
   if (!nightDone(s) && !s.flags.night_warned) {
     out.push({ at: nightDay(s) - 3, until: nightDay(s), why: 'bloodmoon', say: '叮——天象異常。本系統建議宿主：出關。', mark: () => { s.flags.night_warned = true; } });
   }
+  // (2.2) three days before 海上的血月 (world/night.js SEA)
+  const sd = s.vars?.seaNightDay;
+  if (sd != null && !s.vars?.seaNight && !s.flags.sn_warned) {
+    out.push({ at: sd - 3, until: sd, why: 'seanight', say: '叮——天象異常。本系統建議宿主：出關。', mark: () => { s.flags.sn_warned = true; } });
+  }
   const pw = pageWake(s);
   if (pw) {
     out.push({ at: pw.at, until: pw.until, why: 'page', say: wakeWords(s, pw.line), mark: () => { lineOf(s, pw.line).woke = true; } });

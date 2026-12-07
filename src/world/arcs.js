@@ -2,7 +2,7 @@ import { dayAt, DAYS_PER_YEAR } from '../core/calendar.js';
 import { schedule } from '../core/schedule.js';
 import { rumor } from './rumors.js';
 import { inTide, bloodMoon } from './weather.js';
-import { nightDay, nightDone } from './night.js';
+import { nightDay, nightDone, seaNightDone, SEA_LETTER_AFTER } from './night.js';
 import { boatOf } from './roster.js';
 import { SECRET_REALMS } from './realms.js';
 import { tideNight, omensOf, OMEN_WHERE } from './happenings.js';
@@ -10,6 +10,7 @@ import { resolveDuel, duel2As, duel2Due, resolveDuel2 } from './duel.js';
 import { seaRoute } from './searoute.js';
 import { firstStrokeDay, pageDays } from './page.js';
 import { isScheduled } from '../core/schedule.js';
+import { addRep, seaShuns } from './factions.js';
 
 // The world's own timeline. These beats happen whether or not the player is
 // there; content events let the player witness or change them inside their
@@ -278,6 +279,20 @@ function seaYears(s) {
   if (f.page_first && !f.sea_sleep && !isScheduled(s, 'sea_sleep')) schedule(s, 'sea_sleep', 0);
   // (2.1) and line by line after that (world/page.js)
   pageDays(s);
+  // (2.2) 海上的血月 (world/night.js SEA; content/events/seanight.js): to 欽天監's 客卿, 欽天監's letter; three days
+  // before the night, the warning; and a year after the ring was drawn, the sea has washed it off
+  if (f.finger_court && !f.sn_letter && s.vars.seaNightDay == null && !isScheduled(s, 'sn_letter') && s.pending?.id !== 'sn_letter') schedule(s, 'sn_letter', SEA_LETTER_AFTER);
+  const sd = s.vars.seaNightDay;
+  if (sd != null && !seaNightDone(s) && s.day === sd - 3 && !f.sn_warned) schedule(s, 'sn_warn', 0, 0, { expire: 3 });
+  if (s.vars.wangchao_ink_until != null && s.day >= s.vars.wangchao_ink_until && !f.sn_ring_gone) {
+    f.sn_ring_gone = true;
+    rumor(s, '望潮城外海面上的那道紅線，不見了。漁民說，是一年的潮水，一點一點把它洗掉的。', 'arc');
+    // (and the city's grudge against the one who drew it goes some way out with it: 不受歡迎 to 生人)
+    if (f.sea_court_drew && seaShuns(s)) {
+      addRep(s, 'sea', 25);
+      rumor(s, '望潮城的散修說起那個替欽天監畫圈的客卿，不像去年那樣咬牙切齒了。「上了岸的事，上了岸再說。」', 'hint');
+    }
+  }
 }
 
 /**

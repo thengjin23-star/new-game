@@ -132,8 +132,135 @@ export const BLOOD = {
   cards: { rise: 'night_rise', watch: 'night_watch', dawn: 'night_dawn', fled: 'night_fled', fell: 'night_fell' },
   settle: (s) => settleBlood(s),
 };
+
+// ── (2.2) 海上的血月: 望潮城's night (content/events/seanight.js; docs/2.2擺渡人做法.md 三) ──
+//
+// Only for one who gave the finger to the court (finger_court: 欽天監's 客卿). 欽天監 means to draw a ring of 朱墨 round
+// 望潮城, the place in 無盡海 where the 命簿 leaks worst, and so "write its page back": a letter comes (s.vars.seaPath:
+// what you said you would do — 'city': stand with the city and break the ring; 'aside': keep out of it; 'court': draw
+// it for them), and the night is the next 七月十五 at least half a year on (s.vars.seaNightDay). One watch, in the city
+// only. s.vars.seaNight is kept as 1.3's s.vars.night is, and at dawn: ring ('broken' | 'drawn'), dead, hurt.
+
+/** Where the sea night is fought: 望潮城 (anywhere else, all there is to do is watch). */
+export const SEA_PLACES = {
+  wangchao: { region: 'wangchao', name: '望潮城', at: [2800, 1730] },
+};
+/** Where its brush comes down: where the city's 散修 put up (they are the ones who got out of the book). */
+export const SEA_MARKS = {
+  wangchao: [
+    { id: 'guild', name: '散修會館', at: [2900, 1496] },
+    { id: 'inn', name: '客棧', at: [2520, 1852] },
+    { id: 'tavern', name: '酒肆', at: [2519, 1919] },
+    { id: 'market', name: '海市', at: [2960, 1950] },
+    { id: 'smith', name: '兵器鋪', at: [3080, 1850] },
+    { id: 'hall', name: '望潮樓下', at: [2700, 1510] },
+  ],
+};
+/** Where on the ring, half drawn, the great 朱墨傀 gathers as the watch runs out (the city's east corner). */
+export const RING_CORNER = [3065, 1553];
+/** How much of the watch is left when it gathers. */
+export const RING_KNOT_AT = 0.45;
+/** How long the ink holds in 望潮城 once the ring is drawn (then the sea washes it off). */
+export const RING_HOLDS = DAYS_PER_YEAR;
+/** Days the letter is on its way, after the finger is given (or after a save that had given it comes to 2.2). */
+export const SEA_LETTER_AFTER = 20;
+/** The sea night comes on a 七月十五 at least this long after the letter. */
+const SEA_NOTICE = 180;
+
+export const SEA = {
+  id: 'sea',
+  key: 'seaNight',
+  day: (s) => s.vars?.seaNightDay ?? null,
+  places: SEA_PLACES,
+  home: 'wangchao',
+  // in the city ('wangchao'); out on its sea, somewhere else on it ('sea'); or anywhere else ('away')
+  placeOf: (s) => (s.world?.map !== 'wuhai' ? 'away' : s.player?.loc === 'wangchao' ? 'wangchao' : 'sea'),
+  marks: SEA_MARKS,
+  density: { wangchao: 0.8 },
+  watches: 1,
+  watchEnd: [null, 22],
+  watchName: [null, '一更'],
+  strokeEvery: [null, 9],
+  cards: { rise: 'sn_rise', watch: 'sn_dawn', dawn: 'sn_dawn', fled: 'sn_fled', fell: 'sn_fell' },
+  settle: (s) => settleSea(s),
+  // (墨到 6, docs/2.2擺渡人做法.md 三) this night's brush can find you: every other stroke comes down where you stand
+  findsYou: (s) => !!s.flags?.page_ink6,
+};
 /** Every night of the brush there is. */
-export const NIGHTS = [BLOOD];
+export const NIGHTS = [BLOOD, SEA];
+
+/** The sea night's day: the next 七月十五 at least half a year from a day (the letter's). */
+export function seaNightAfter(day) {
+  let d = dayAt(Math.floor(day / DAYS_PER_YEAR), 7, 15);
+  while (d < day + SEA_NOTICE) d += DAYS_PER_YEAR;
+  return d;
+}
+
+/** Is the sea night over (dawn has come and been reckoned)? */
+export const seaNightDone = (s) => !!s.vars?.seaNight?.done;
+
+/** The sea night's date, written out. */
+export function seaNightDate(s) {
+  const d = SEA.day(s);
+  return d == null ? '' : `天元${yearText(START_YEAR + Math.floor(d / DAYS_PER_YEAR))}年七月十五`;
+}
+
+/** (望潮城, within the year after its ring was drawn) Does the book's ink hold where you stand: in the city itself? */
+export function ringHolds(s) {
+  return s.world?.map === 'wuhai' && s.player?.loc === 'wangchao' && s.day < (s.vars?.wangchao_ink_until ?? -Infinity);
+}
+
+/**
+ * (2.2) Dawn over 望潮城: the strokes where nobody stood; then the ring — broken only by one who stood with the city
+ * and brought down the great 朱墨傀 it gathered into (n.knotDown); else drawn, and for a year the ink holds in the city.
+ * Drawn, what came down on the city's 散修 holds too: three strokes on a door and one of them is gone, one and they
+ * are hurt. Broken, none of it holds. (What the court and the city make of you: the card after dawn.)
+ */
+function settleSea(s) {
+  const n = s.vars?.seaNight || null;
+  if (!n || n.done) return n;
+  n.phase = SEA.watches + 1;
+  n.done = true;
+  s.flags.sea_night_done = true;
+  const path = s.vars.seaPath || 'aside';
+  let seed = (((s.seed >>> 0) * 7 + 3) % 2147483646) + 1;
+  const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const marks = SEA_MARKS.wangchao;
+  // the watch not stood through to its end there: what came down on the city with nobody in the way
+  if (!(n.place === 'wangchao' && n.held?.[1])) {
+    let count = strokesIn('wangchao', 1, SEA);
+    if (n.left?.place === 'wangchao') count = Math.round(count * n.left.frac);
+    for (let i = 0; i < count; i++) {
+      const m = marks[Math.min(marks.length - 1, Math.floor(roll() * marks.length))];
+      const key = `wangchao.${m.id}`;
+      n.landed[key] = (n.landed[key] || 0) + 1;
+    }
+  }
+  n.total = Object.values(n.landed).reduce((a, b) => a + b, 0);
+  // (you took a side on the field: the card at dusk says which)
+  const fought = n.place === 'wangchao' && !!n.took;
+  n.path = path;
+  n.ring = path === 'city' && fought && n.knotDown ? 'broken' : 'drawn';
+  n.dead = 0;
+  n.hurt = 0;
+  if (n.ring === 'drawn') {
+    for (const m of marks) {
+      const k = n.landed[`wangchao.${m.id}`] || 0;
+      if (k >= DEADLY) n.dead += 1;
+      else if (k >= 1) n.hurt += 1;
+    }
+    // (drawn with your own hand: those who came at you that night, and did not get up)
+    if (path === 'court' && fought && n.held?.[1]) n.dead += 2;
+    s.vars.wangchao_ink_until = s.day + RING_HOLDS;
+    rumor(s, n.dead
+      ? `望潮城的人說，七月十五那一夜，城裡有${n.dead}個散修沒有熬過去。他們本來早就該死了——命簿上是這麼寫的。`
+      : '望潮城的人說，七月十五那一夜，城外的海上亮起了一道紅線，繞著城，合上了。', 'arc');
+    rumor(s, '望潮城外的海面上，那道紅線一直沒有散。漁民說，一年之內，城裡寫得住墨了。', 'hint');
+  } else {
+    rumor(s, '望潮城的人說，七月十五那一夜，欽天監在城外畫了一個圈，畫到一半，斷了。城東那一角，有人守了一夜。', 'arc');
+  }
+  return n;
+}
 
 /**
  * The night that goes now: the one under way (begun and not yet reckoned), else the one whose hours these are or
@@ -207,6 +334,20 @@ export function helpersAt(s, place, all = false) {
   if (place === 'fox' && f('roster_fox') && alive('hu_sanniang') && !f('fox_betrayed')) {
     add('fox1', 'fox_phantom', { name: '狐影' });
     add('fox2', 'fox_phantom', { name: '狐影' });
+  }
+  // (2.2) 望潮城 on the sea night: with the city, 潮娘 and 燈叟 and the city's 散修; drawing the ring, 欽天監's 星衛
+  if (place === 'wangchao') {
+    const path = s.vars?.seaPath;
+    if (path === 'city') {
+      if (alive('chao_niang')) add('chao_niang', 'cultivator', 'chao_niang');
+      if (alive('deng_sou')) add('deng_sou', 'cultivator', 'deng_sou');
+      add('sx1', 'swordsman', { name: '城裡的散修' });
+      add('sx2', 'swordsman', { name: '城裡的散修' });
+    }
+    if (path === 'court') {
+      add('xw1', 'xingwei', { name: '欽天監星衛' });
+      add('xw2', 'xingwei', { name: '欽天監星衛' });
+    }
   }
   return out;
 }

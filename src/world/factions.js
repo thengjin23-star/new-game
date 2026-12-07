@@ -69,6 +69,20 @@ export const FACTIONS = {
       [140, '天子腳下的貴客', '打八五折。'],
     ],
   },
+  // 2.2 無盡海: 望潮城 and the sea's 散修, who do not ask your name or read the 命簿 — only what you have done (shown
+  // once you have been out on the sea; the night 欽天監 drew its ring round the city is what moves it, so far)
+  sea: {
+    name: '望潮城',
+    who: '望潮城與海上的散修',
+    desc: '無盡海上不問名字、不問來歷的人。他們不看命簿，只記得你做過的事。',
+    show: (s) => !!s.flags.wuhai_crossed,
+    tiers: [
+      [-999, '不受歡迎', '散修不跟你說話，會館不讓你上擂台；城裡的東西都貴一成。'],
+      [-20, '生人', ''],
+      [25, '熟人', '散修見了你，點個頭。'],
+      [70, '自己人', '海上的散修，把你當自己人。'],
+    ],
+  },
 };
 
 const RANGE = [-200, 300];
@@ -107,6 +121,11 @@ export function priceShare(s) {
   if (v >= 25) return 0.95;
   if (v < -20) return 1.1;
   return 1;
+}
+
+/** (2.2) Have 望潮城's 散修 turned their backs on you (you drew 欽天監's ring round their city)? */
+export function seaShuns(s) {
+  return repOf(s, 'sea') < -20;
 }
 
 /** Will the 黑風寨 let you pass? (Friends of the road, and their own.) */

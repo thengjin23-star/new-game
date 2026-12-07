@@ -248,6 +248,11 @@ export const ITEMS = {
     name: '流雲佩', kind: 'gear', slot: 'charm', sell: 0, keep: true, stats: { mp: 30, crit: 0.05, speed: 0.05 },
     desc: '三年之約，慕容家輸了，把傳家的玉佩給了你。玉裡有一縷雲，一直在動。',
   },
+  // (2.2) 欽天監's reward to its 客卿, for the ring drawn round 望潮城 (content/events/seanight.js)
+  xingpan: {
+    name: '周天星盤', kind: 'gear', slot: 'relic', sell: 0, keep: true, stats: { mp: 40, def: 0.08, crit: 0.06 },
+    desc: '欽天監賞給客卿的星盤，巴掌大，上面的星會自己走。夜裡拿出來，看得見命簿上別人的名字——你的那一行，是空的。',
+  },
   kuishou_sword: {
     name: '魁首劍', kind: 'weapon', sell: 0, keep: true, power: 0.85, strike: 'qinggang_sword',
     desc: '臨江城大比魁首的彩頭。劍身上刻著一行小字：命中注定。',
@@ -863,11 +868,13 @@ export const SHOPS = {
     name: '望潮城百貨',
     keeper: '百貨的老闆娘',
     stock: ['yugan', 'bishui_pill', 'juqi_pill', 'heal_pill', 'swift_talisman', 'return_talisman', 'peiying_pill'],
+    share: (s) => seaShare(s),
   },
   wangchao_smith: {
     name: '望潮城兵器鋪',
     keeper: '打魚叉的鐵匠',
     stock: ['hantie_sword', 'qingfeng_sword', 'liuyun_robe', 'jiaoren_robe'],
+    share: (s) => seaShare(s),
   },
   guyu: {
     name: '孤嶼的攤子',
@@ -881,6 +888,16 @@ export const SHOPS = {
     share: (s) => zzShare(s) * 1.1,
   },
 };
+
+/**
+ * (2.2) What 望潮城's shops ask of you: by your standing in the 坊市, as before (world/factions.js priceShare), and a
+ * tenth more once the city's 散修 have turned their backs on you (world/factions.js seaShuns).
+ */
+function seaShare(s) {
+  const v = s.rep?.market || 0;
+  const base = v >= 140 ? 0.85 : v >= 70 ? 0.9 : v >= 25 ? 0.95 : v < -20 ? 1.1 : 1;
+  return base * ((s.rep?.sea || 0) < -20 ? 1.1 : 1);
+}
 
 /** (1.2) What the capital's shops ask of you, by your standing there (world/factions.js FACTIONS.tianyan). */
 function tyShare(s) {
