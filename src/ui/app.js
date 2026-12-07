@@ -3438,21 +3438,34 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     );
   }
 
-  /** The clouds as a small image: white where unseen. */
+  /**
+   * The clouds as a small image, a pixel a cell: white where unseen. Kept until something new is seen, and drawn as
+   * runs of cells, not put in as pixels (pixels put into a canvas the GPU holds wait on everything it has still to
+   * draw: on a slow one, the map sheet stood frozen for seconds each time it was drawn again).
+   */
   function fogImage(s) {
     const f = fogOf(s);
+    if (ui.fogPic && ui.fogPicOf === f && ui.fogPicAt === f.version) return ui.fogPic;
     const c = document.createElement('canvas');
     c.width = COLS;
     c.height = ROWS;
     const g = c.getContext('2d');
-    const img = g.createImageData(COLS, ROWS);
-    for (let k = 0; k < f.bits.length; k++) {
-      img.data[k * 4] = 241;
-      img.data[k * 4 + 1] = 238;
-      img.data[k * 4 + 2] = 230;
-      img.data[k * 4 + 3] = f.bits[k] ? 0 : 245;
+    g.fillStyle = `rgba(241,238,230,${245 / 255})`;
+    for (let j = 0; j < ROWS; j++) {
+      const row = j * COLS;
+      for (let i = 0; i < COLS; ) {
+        if (f.bits[row + i]) {
+          i++;
+          continue;
+        }
+        const from = i;
+        while (i < COLS && !f.bits[row + i]) i++;
+        g.fillRect(from, j, i - from, 1);
+      }
     }
-    g.putImageData(img, 0, 0);
+    ui.fogPic = c;
+    ui.fogPicOf = f;
+    ui.fogPicAt = f.version;
     return c;
   }
 

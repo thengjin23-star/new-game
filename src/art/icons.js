@@ -520,7 +520,9 @@ export function iconUrl(key, el = '') {
   if (!paint || typeof document === 'undefined') return null;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 128;
-  const c = cv.getContext('2d');
+  // (read back at once, as a picture: a canvas kept off the GPU gives it up without waiting on everything the GPU has
+  // still to draw — on a slow one, the first fight's dozen icons were seconds of a frozen screen)
+  const c = cv.getContext('2d', { willReadFrequently: true });
   c.scale(1.28, 1.28);
   paint(c, EL[el] || [120, 116, 108]);
   const url = cv.toDataURL('image/png');
