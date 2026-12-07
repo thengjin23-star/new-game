@@ -15,7 +15,7 @@ const WP = ['wangchao_port'];
 
 /** What the 樓船 costs (上官家 keeps no favourites — but she keeps her accounts: one she thinks well of goes free). */
 export const SHIP_FARE = 120;
-const shipFree = (s) => favor(s, 'shangguan_jin') >= 40 || flag(s, 'sg_boat_owed');
+export const shipFree = (s) => favor(s, 'shangguan_jin') >= 40 || flag(s, 'sg_boat_owed');
 
 /** Paying for the 樓船, or going as her guest (only while it sails: seaRoute). */
 const shipChoices = (way, go) => [

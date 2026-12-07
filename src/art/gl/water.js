@@ -4,7 +4,7 @@
 // where the stream runs steep.
 
 import * as THREE from './three.js';
-import { WORLD_W, WORLD_H, EDGE_RIVER } from '../../world/geo.js';
+import { WORLD_W, WORLD_H, EDGE_RIVER, SEA_REGION } from '../../world/geo.js';
 import { heights, LEVEL } from '../../world/height.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
 
@@ -163,6 +163,10 @@ export function createWater(env) {
     let minX = WORLD_W;
     for (const [x] of river.pts) minX = Math.min(minX, x);
     wide = new THREE.Mesh(sheet(minX - river.width / 2 - 260, -600, WORLD_W + 2400, WORLD_H + 1200, LEVEL.river), flowing);
+    group.add(wide);
+  } else if (SEA_REGION) {
+    // ((2.2) a map that is sea on every side, with no river at all: 歸墟一帶)
+    wide = new THREE.Mesh(sheet(-2400, -1200, WORLD_W + 2400, WORLD_H + 1200, LEVEL.river), flowing);
     group.add(wide);
   }
   for (const L of H.lakes) group.add(new THREE.Mesh(pond(L.cx, L.cy, L.rx * 1.3, L.ry * 1.3, L.level), still));

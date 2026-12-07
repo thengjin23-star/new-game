@@ -53,6 +53,15 @@ export const CROSSINGS = {
   jiangkou_zz: { from: 'jiangkou', to: 'zhongzhou', at: [800, 3900], hours: 26, by: 'boat' },
   linjiang_docks: { to: 'wuhai', at: [3080, 2290], hours: 72, by: 'ship', show: seaRoute },
   wangchao_port: { to: 'zhongzhou', at: [800, 2900], hours: 72, by: 'ship' },
+  // (2.2) on to 歸墟一帶 (content/events/guixu.js): 上官家's bone ship from 望潮港's west pier to 鯨落 and back, five
+  // days each way; or flying it yourself, off 外海's east edge or 歸墟一帶's west (the long way's card), two days —
+  // and, the 靈力 run out halfway, down into the sea (swim: you come out in the water, at its west; the sea runs east,
+  // into 歸墟, and takes you with it whichever way you were going: never on the map page)
+  wp_guixu: { from: 'wangchao_port', to: 'guixu', at: [2600, 760], hours: 120, by: 'ship', show: seaRoute },
+  jingluo: { to: 'wuhai', at: [2560, 2300], hours: 120, by: 'ship' },
+  wh_far: { from: 'wh_sea', to: 'guixu', at: [880, 1120], hours: 48, by: 'fly' },
+  wh_far_sea: { from: 'wh_sea', to: 'guixu', at: [240, 1900], hours: 40, by: 'fly', swim: true, show: () => false },
+  gx_far: { from: 'gx_sea', to: 'wuhai', at: [4700, 2440], hours: 48, by: 'fly' },
 };
 
 /** (2.0) The region a way sets off from (its own key, unless it names one). */

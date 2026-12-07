@@ -3,7 +3,7 @@
 // have not seen, and the light of the hour.
 
 import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION } from '../world/geo.js';
-import { tideAt, COVERS } from '../world/tide.js';
+import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
 import { world, idxOf, cellX, cellY, hash2, REGION_IDS, colOf, rowOf } from '../world/terrain.js';
 import { STRUCTURES, POIS } from '../world/places.js';
 import { NODES, mapOf } from '../world/map.js';
@@ -156,8 +156,10 @@ function chunkOf(x, y) {
 // ── painting the ground ──
 
 
-export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1) {
+export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = null) {
   const g = world();
+  // ((2.2) asSea: cells painted as the open sea whatever they are — 海市's stones, when the sea has them)
+  const terrOf = asSea ? (k) => (asSea[k] ? T.WATER : g.terr[k]) : (k) => g.terr[k];
   ctx.fillStyle = PAPER_BG[season];
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   const i0 = Math.max(0, colOf(x0) - 2);
@@ -167,7 +169,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1) {
   // 1. soft washes, cell by cell, so neighbours bleed into each other
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
-      let t = g.terr[idxOf(i, j)];
+      let t = terrOf(idxOf(i, j));
       if (t === T.FARM) continue;
       if (t === T.PEAK || t === T.CLIFF) t = UNDER_MOUNTAIN[REGION_IDS[g.reg[idxOf(i, j)]]] || T.GRASS;
       const c = groundColor(t, season);
@@ -182,7 +184,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1) {
   // 2. fields: a patchwork with ridges between
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
-      if (g.terr[idxOf(i, j)] !== T.FARM) continue;
+      if (terrOf(idxOf(i, j)) !== T.FARM) continue;
       const base = groundColor(T.FARM, season);
       const v = hash2(i >> 1, j >> 1, 3);
       const c = [base[0] + (v - 0.5) * 26, base[1] + (v - 0.5) * 20, base[2] + (v - 0.5) * 18].map((n) => Math.round(n));
@@ -226,7 +228,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1) {
     const rnd = stream(Math.floor(x0 * 7 + y0 * 13));
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        const t = g.terr[idxOf(i, j)];
+        const t = terrOf(idxOf(i, j));
         const cx = cellX(i);
         const cy = cellY(j);
         if (cx < x0 - CELL || cx > x1 + CELL || cy < y0 - CELL || cy > y1 + CELL) continue;
@@ -237,7 +239,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1) {
   // 4. paved areas get flagstones
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
-      const t = g.terr[idxOf(i, j)];
+      const t = terrOf(idxOf(i, j));
       if (t !== T.PAVED && t !== T.WALL) continue;
       ctx.strokeStyle = rgba(INK, 0.1);
       ctx.lineWidth = 0.6;
@@ -255,7 +257,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1) {
     }
   }
   // 5. water: rivers and lakes, with inked banks
-  waterLayer(ctx, g, x0, y0, x1, y1, season);
+  waterLayer(ctx, g, x0, y0, x1, y1, season, terrOf);
   // 6. roads, trails, bridges
   roadLayer(ctx, g, x0, y0, x1, y1, season);
 }
@@ -479,7 +481,7 @@ function strokePath(ctx, path, w, color) {
   ctx.stroke();
 }
 
-function waterLayer(ctx, g, x0, y0, x1, y1, season) {
+function waterLayer(ctx, g, x0, y0, x1, y1, season, terrOf = (k) => g.terr[k]) {
   const wc = groundColor(T.WATER, season);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -518,7 +520,7 @@ function waterLayer(ctx, g, x0, y0, x1, y1, season) {
   ctx.beginPath();
   for (let j = Math.max(0, rowOf(y0) - 1); j <= Math.min(ROWS - 1, rowOf(y1) + 1); j++) {
     for (let i = Math.max(0, colOf(x0) - 1); i <= Math.min(COLS - 1, colOf(x1) + 1); i++) {
-      if (g.terr[idxOf(i, j)] !== T.WATER) continue;
+      if (terrOf(idxOf(i, j)) !== T.WATER) continue;
       for (let k = 0; k < 2; k++) {
         const x = cellX(i) + (rnd() - 0.5) * CELL;
         const y = cellY(j) + (rnd() - 0.5) * CELL;
@@ -970,6 +972,12 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         ctx.drawImage(flatsPicture(), 0, 0, COLS * CELL, ROWS * CELL);
         ctx.restore();
       }
+      // (2.2) 海市's stones: under the sea but on the night of the full moon (world/tide.js sunkCovers) — the sea
+      // painted over them as it is painted all round them
+      if (world().sunk && sunkCovers(s)) {
+        const p = sunkPicture();
+        ctx.drawImage(p.c, p.x0, p.y0, p.w, p.h);
+      }
     }
     // paint one or two waiting chunks per frame
     const budget = snap ? 9 : 2;
@@ -994,6 +1002,15 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     for (let k = 0; k < g.flat.length; k++) if (g.flat[k]) x.fillRect(k % COLS, (k - (k % COLS)) / COLS, 1, 1);
     flatsPic = { c, g, season };
     return c;
+  }
+
+  /** (2.2) The sea over the cells of the map that are under it but one night a month (海市), as the ground is painted. */
+  let sunkPic = null;
+  function sunkPicture() {
+    const g = world();
+    if (sunkPic && sunkPic.g === g && sunkPic.season === season) return sunkPic.p;
+    sunkPic = { p: seaOver(g.sunk, season, GROUND_RES), g, season };
+    return sunkPic.p;
   }
 
   // things on the ground that are not standing: rings, marks, miasma
@@ -1712,9 +1729,10 @@ export function paintWorldThumb(season, scale = 0.12) {
   c.height = Math.round(WORLD_H * scale);
   const ctx = c.getContext('2d');
   ctx.scale(scale, scale);
-  paintGround(ctx, 0, 0, WORLD_W, WORLD_H, season, 0);
-  // mountains as little inked peaks
   const g = world();
+  // ((2.2) 海市 is sea on the map: the night its stones come up is not a night a map is drawn on)
+  paintGround(ctx, 0, 0, WORLD_W, WORLD_H, season, 0, g.sunk);
+  // mountains as little inked peaks
   for (const m of [...g.mountains].sort((a, b) => a.y - b.y)) {
     const w = m.w * 0.8;
     const h = Math.min(m.h * 0.7, w * 0.8);
@@ -1742,4 +1760,56 @@ export function paintWorldThumb(season, scale = 0.12) {
     ctx.fillRect(st.x - st.w / 2, st.y - st.h / 2, st.w, st.h);
   }
   return c;
+}
+
+/**
+ * (2.2) The sea painted over the cells a mask holds (海市's stones), as the ground round them is painted (pixels per
+ * world unit: res), to lay over them: a cell's width more all round, and soft at that edge, so nothing of them shows.
+ * Returns the picture and where it lies: { c, x0, y0, w, h }.
+ */
+function seaOver(mask, season, res) {
+  const grown = new Uint8Array(mask.length);
+  let i0 = COLS;
+  let i1 = -1;
+  let j0 = ROWS;
+  let j1 = -1;
+  for (let k = 0; k < mask.length; k++) {
+    if (!mask[k]) continue;
+    const i = k % COLS;
+    const j = (k - i) / COLS;
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        const a = i + di;
+        const b = j + dj;
+        if (a >= 0 && a < COLS && b >= 0 && b < ROWS) grown[b * COLS + a] = 1;
+      }
+    }
+    i0 = Math.min(i0, i - 2);
+    i1 = Math.max(i1, i + 2);
+    j0 = Math.min(j0, j - 2);
+    j1 = Math.max(j1, j + 2);
+  }
+  const x0 = Math.max(0, i0) * CELL;
+  const y0 = Math.max(0, j0) * CELL;
+  const x1 = (Math.min(COLS - 1, i1) + 1) * CELL;
+  const y1 = (Math.min(ROWS - 1, j1) + 1) * CELL;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round((x1 - x0) * res));
+  c.height = Math.max(1, Math.round((y1 - y0) * res));
+  const ctx = c.getContext('2d');
+  ctx.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
+  paintGround(ctx, x0, y0, x1, y1, season, 1, grown);
+  // keep only the grown cells, the outer half of the ring fading out (a pixel a cell, drawn large and smooth)
+  const m = document.createElement('canvas');
+  m.width = COLS;
+  m.height = ROWS;
+  const mc = m.getContext('2d');
+  mc.fillStyle = '#000';
+  for (let k = 0; k < grown.length; k++) if (grown[k]) mc.fillRect(k % COLS, (k - (k % COLS)) / COLS, 1, 1);
+  ctx.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(m, 0, 0, COLS * CELL, ROWS * CELL);
+  ctx.globalCompositeOperation = 'source-over';
+  return { c, x0, y0, w: x1 - x0, h: y1 - y0 };
 }

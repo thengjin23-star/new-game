@@ -5,7 +5,7 @@
 
 import * as THREE from './three.js';
 import { WORLD_W, WORLD_H, T } from '../../world/geo.js';
-import { heights, HS, HW, HH } from '../../world/height.js';
+import { heights, HS, HW, HH, sunkSamples, SUNK_FLOOR } from '../../world/height.js';
 import { world } from '../../world/terrain.js';
 import { STRUCTURES } from '../../world/places.js';
 import { paintGround } from '../worldview.js';
@@ -31,6 +31,27 @@ void main() {
   vUv = uv;
   vCav = aCav;
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+}
+`;
+
+// (2.2) on a map with ground the sea takes back by day (海市's stones): that ground goes down to the sea floor while
+// uSink is on (a map without any keeps the shader above, untouched)
+const VERT_SUNK = /* glsl */ `
+attribute float aCav;
+attribute float aSunk;
+uniform float uSink;
+varying vec3 vPos;
+varying vec3 vNor;
+varying vec2 vUv;
+varying float vCav;
+void main() {
+  vec3 p = position;
+  p.y = mix(p.y, ${SUNK_FLOOR.toFixed(1)}, uSink * aSunk);
+  vPos = p;
+  vNor = normal;
+  vUv = uv;
+  vCav = aCav;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
 
@@ -181,6 +202,14 @@ function tileGeometry(tx, ty, H) {
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('aCav', new THREE.BufferAttribute(cav, 1));
+  // (2.2) which of its points go down with 海市's stones by day
+  const sunkAt = sunkSamples();
+  if (sunkAt) {
+    const sunk = new Float32Array(nv);
+    let q = 0;
+    for (let j = 0; j <= nj; j++) for (let i = 0; i <= ni; i++) sunk[q++] = sunkAt[(j0 + j) * HW + i0 + i];
+    geo.setAttribute('aSunk', new THREE.BufferAttribute(sunk, 1));
+  }
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeBoundingSphere();
   geo.computeBoundingBox();
@@ -230,8 +259,9 @@ export function createTerrain(renderer, env) {
   globalTex.colorSpace = THREE.NoColorSpace;
   let globalSeason = null;
 
+  const vert = sunkSamples() ? VERT_SUNK : VERT;
   const base = new THREE.ShaderMaterial({
-    vertexShader: VERT,
+    vertexShader: vert,
     fragmentShader: FRAG,
     uniforms: { ...env.u, uPaint: { value: null }, uGlobal: { value: globalTex }, uPainted: { value: 0 }, uRock: { value: new THREE.Vector3(...(MAPS[mapId()]?.rock || [1, 1, 1])) } },
   });
@@ -243,7 +273,7 @@ export function createTerrain(renderer, env) {
       // a material per tile for its own painting; everything else is shared
       // by reference (cloning would copy every texture's data, per tile)
       const mat = new THREE.ShaderMaterial({
-        vertexShader: VERT,
+        vertexShader: vert,
         fragmentShader: FRAG,
         uniforms: { ...env.u, uGlobal: base.uniforms.uGlobal, uPaint: { value: null }, uPainted: { value: 0 }, uRock: base.uniforms.uRock },
       });

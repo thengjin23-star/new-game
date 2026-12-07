@@ -1,0 +1,339 @@
+// 無盡海・歸墟一帶 (2.2「擺渡人」, docs/2.2擺渡人做法.md 第一節): far out on the sea, east of 望潮一帶 — a map that
+// is sea on every side. In the north-west the 浮島, a scatter of wooded isles whose trees walk; in the north 鯨落,
+// where a whale the size of a town sank and its bones came up as an island (上官家's bone-pickers camp under the
+// ribs; the 樓船 from 望潮港 puts in at their pier); in the middle 鰲背島, the forest grown on the back of a sleeping
+// 鰲, its head to the east and the sea at its mouth always turning; south of it a ring of stone pillars standing out
+// of the water (石柱圈), and in their middle, at low water, a stair going down — to 沉城, the city that sank on its
+// way to 歸墟. In the south-west, open sea that on the night of the full moon is not (海市). And in the east, 歸墟:
+// where the sea goes down into the dark. A rim of reefs round it can be walked; past them nothing flies or swims
+// (world/air.js, explore.js: DEEP), and the reef further in, where someone sits, is 2.3's.
+//
+// Laid down once, here, with what 2.3 will need (歸墟's rim, the reef in the dark, the dark itself; 2.3's 墟底 will
+// be a place down under the sea like 沉城, at [4880, 3200], in the dark where no eye from the rim reaches). Region
+// ids are this map's own.
+
+import { T } from '../geo.js';
+import { fbm } from '../noise.js';
+
+// ── the land ──
+
+/** Where the sea goes down into the dark: an ellipse, its middle out past the east edge of the world. */
+const DEEP = {
+  at: [5300, 2300],
+  r: [1500, 2700],
+  say: '海水在這裡往下流——不是往前，是往下，流進一片黑裡。一股往下拉的力道把你推了回來，像大江推回想飛過去的人。',
+};
+/** The rim of reefs round 歸墟: out to this many times its size. */
+const RIM = 1.12;
+/** Where the reefs of the rim surely stand (its landing), and the reef further in (2.3: someone sits on it). */
+const RIM_AT = [3690, 2300];
+const INNER = [4250, 2300];
+/** 沉城, down under the sea (in the dark, out of sight of the rim): its middle, and its stair up. */
+const CHEN = [4880, 1500];
+/** 海市: the open sea that on its night is not. */
+const SHI = [1250, 3350];
+/** 石柱圈: the ring of stone pillars south of 鰲背島, the stair in their middle. */
+const RING = [2300, 3120];
+
+/** The isles, each as lobes [cx, cy, rx, ry] (its shore wanders a little in and out of them). */
+const FUDAO = [[1050, 1100, 330, 230], [600, 760, 150, 100], [1520, 780, 160, 110], [700, 1520, 170, 120], [1450, 1480, 140, 100]];
+const JINGLUO = [[2600, 650, 480, 150], [2110, 630, 170, 150], [3130, 660, 110, 60]];
+/** 鰲背島: its shell (the forest), the neck and the head to the east, four flippers, a tail. */
+const SHELL = [2300, 2300, 640, 400];
+const AOBEI = [SHELL, [2900, 2295, 160, 95], [3060, 2290, 190, 120], [1820, 2000, 210, 120], [1820, 2600, 210, 120], [2760, 1960, 210, 115], [2760, 2640, 210, 115], [1600, 2310, 130, 70]];
+
+const ellE = (cx, cy, rx, ry, x, y) => Math.hypot((x - cx) / rx, (y - cy) / ry);
+
+/** Is (x, y) on one of the lobes of an isle (its shore wobbling by wob)? */
+function onIsle(lobes, x, y, seed, wob = 0.18) {
+  let e = Infinity;
+  for (const [cx, cy, rx, ry] of lobes) e = Math.min(e, ellE(cx, cy, rx, ry, x, y));
+  return e < 1 - wob / 2 + wob * fbm(x / 110, y / 110, seed);
+}
+
+/**
+ * Regions, in priority order (the first shape containing a cell owns it): down under the sea first, then the
+ * ring of pillars and the market's sea, the isles, the rim of 歸墟 (a band round it), and the open sea — which
+ * is everything else, 歸墟 itself with it.
+ */
+const REGION_SHAPES = [
+  { id: 'gx_chencheng', circle: [CHEN[0], CHEN[1], 300] },
+  { id: 'gx_shizhu', circle: [RING[0], RING[1], 230] },
+  { id: 'gx_haishi', circle: [SHI[0], SHI[1], 330] },
+  { id: 'jingluo', ellipse: [2550, 640, 760, 380] },
+  { id: 'fudao', ellipse: [1050, 1150, 760, 620] },
+  { id: 'aobei', ellipse: [2420, 2300, 1060, 560] },
+  { id: 'gx_rim', ring: [DEEP.at[0], DEEP.at[1], DEEP.r[0], DEEP.r[1], RIM] },
+  { id: 'gx_sea', default: true },
+];
+
+/** Rock: [cx, cy, rx, ry, 'pillar']. The pillars of 石柱圈, standing up out of their ring; stacks off 鰲背島's head and in the rim. */
+const PEAKS = [
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => [RING[0] + 168 * Math.cos((k * Math.PI) / 4 + 0.3), RING[1] + 168 * Math.sin((k * Math.PI) / 4 + 0.3), 20, 16, 'pillar']),
+  [3330, 2160, 30, 24, 'pillar'],
+  [3600, 1700, 34, 26, 'pillar'],
+  [3610, 2900, 30, 24, 'pillar'],
+];
+
+/** The tidal flats (flat: sand over the sea, bare at low water): from 鰲背島's south beach out to the pillars, and inside their ring. */
+const ROADS = [
+  { kind: 'flat', width: 90, pts: [[2300, 2690], [2310, 2850], [2300, 3000]] },
+  { kind: 'flat', width: 210, pts: [[2250, 3120], [2350, 3120]] },
+  // 鯨落: the bone-pickers' pier, where the 樓船 ties up; a trail along the spine
+  { kind: 'pier', width: 28, pts: [[2560, 790], [2560, 1000]] },
+  { kind: 'trail', width: 26, pts: [[2140, 640], [2400, 660], [2700, 640], [3000, 660]] },
+  // 鰲背島: from the west beach in under the trees to the warm spring, and on to the head
+  { kind: 'trail', width: 24, pts: [[1660, 2310], [1950, 2290], [2250, 2240], [2450, 2230], [2750, 2280], [3000, 2290], [3150, 2290]] },
+];
+
+/** The edge: none of the world's — sea on every side (and in the east, 歸墟). */
+const BORDER = { north: -9999, south: 99999, gaps: [] };
+
+/**
+ * The lie of the land: 鰲背島's shell a long low dome, its head lifted; 鯨落 a hump of bone; the 浮島 low and
+ * wooded; the reefs barely out of the water.
+ */
+const UPLAND = [
+  [2300, 2300, 70, 480], [3060, 2290, 34, 190], [1820, 2000, 12, 160], [1820, 2600, 12, 160], [2760, 1960, 14, 160], [2760, 2640, 14, 160],
+  [2600, 650, 16, 380], [2110, 630, 22, 160],
+  [1050, 1100, 26, 280], [600, 760, 12, 150], [1520, 780, 14, 160], [700, 1520, 12, 160], [1450, 1480, 10, 140],
+  [RIM_AT[0], RIM_AT[1], -6, 500], [4300, 600, -6, 600], [4300, 4000, -6, 600], [INNER[0], INNER[1], -4, 200],
+  [600, 2500, -4, 300], [SHI[0], SHI[1], -6, 400], [RING[0], RING[1], -6, 260],
+];
+
+export const GUIXU_GEO = {
+  REGION_SHAPES,
+  PEAKS, AIRY: [], CLIFF_LINES: [], VALLEY: null, SECT: null, RIVERS: [], LAKES: [], ROADS,
+  MARKET_WALL: null, BORDER,
+  SEA_REGION: 'gx_sea',
+  ISLES: true,
+  DEEP,
+  // 沉城: in by the stair at 石柱圈, out by it (content/events/guixu.js); the whole of the sea over your head
+  POCKETS: { gx_chencheng: { at: CHEN, say: '頭頂上是整片海。你飛不出去。' } },
+  // 海市: its stones bare only on the night of the full moon (world/tide.js sunkCovers)
+  SUNK: { region: 'gx_haishi', when: 'fullmoon' },
+  // off the west edge, back over the open sea to 望潮一帶 (content/events/guixu.js gx_far)
+  FAR: { side: 'west', event: 'gx_far' },
+  // nobody fishes here: whoever is pulled out of the sea is pulled out by the bone-pickers
+  RESCUE: ['jingluo'],
+  RESCUE_SAY: '你眼前一黑。……醒過來的時候，你躺在一條小船的船底，身上壓著幾根鯨骨。拾骨人把你從海裡撈了上來，送回了鯨落。「海上撿到的東西都歸我，」他說，「人除外。」',
+  EDGE_SAY: {
+    north: '再往外，是望不到頭的海。',
+    south: '再往外，是望不到頭的海。風一陣比一陣大，你不敢再往外飛了。',
+    east: '再往外，是望不到頭的海。',
+  },
+  // the bone-pickers build of driftwood and bone, under tarred sailcloth (art/gl/buildings.js)
+  BUILD_PALETTE: { plaster: [222, 218, 206], wallCream: [214, 208, 194], tile: [58, 60, 66], tile2: [70, 70, 74], stone: [204, 200, 188], stoneDark: [140, 138, 132] },
+  HOME_REGION: 'gx_sea', REACH_FROM: [2600, 650], UPLAND,
+};
+
+// ── what lies on it, and how (by region; merged into the tables kept elsewhere) ──
+
+/** The ground of each region (terrain.js BASE): out on the water it is water, but for the isles and the reefs. */
+const ground = {
+  // 沉城: its streets, and the rock the sea pressed in round it
+  gx_chencheng: (x, y) => (Math.hypot(x - CHEN[0], y - CHEN[1]) < 235 ? (fbm(x / 60, y / 60, 1316) > 0.66 ? T.WASTE : T.PAVED) : T.CLIFF),
+  // 石柱圈: a ring of reef round a pool (the pool a flat at low water: ROADS)
+  gx_shizhu: (x, y) => {
+    const d = Math.hypot(x - RING[0], y - RING[1]);
+    return d >= 120 && d < 200 ? T.SAND : T.WATER;
+  },
+  // 海市: flagstones, worn smooth (bare only on its night: SUNK)
+  gx_haishi: (x, y) => (Math.hypot(x - SHI[0], y - SHI[1]) < 250 + 30 * fbm(x / 60, y / 60, 1314) ? (fbm(x / 50, y / 50, 1315) > 0.7 ? T.WASTE : T.PAVED) : T.WATER),
+  // 鯨落: bone, and the grass that has taken hold between the bones
+  jingluo: (x, y) => (onIsle(JINGLUO, x, y, 1312, 0.14) ? (fbm(x / 80, y / 80, 1313) > 0.62 ? T.TALLGRASS : T.WASTE) : T.WATER),
+  fudao: (x, y) => {
+    if (!onIsle(FUDAO, x, y, 1310)) return T.WATER;
+    const n = fbm(x / 90, y / 90, 1311);
+    return n > 0.5 ? T.FOREST : n > 0.38 ? T.TALLGRASS : T.GRASS;
+  },
+  aobei: (x, y) => {
+    if (!onIsle(AOBEI, x, y, 1318, 0.12)) return T.WATER;
+    const n = fbm(x / 100, y / 100, 1319);
+    if (ellE(...SHELL, x, y) < 0.82) return n > 0.62 ? T.DEEP : n > 0.36 ? T.FOREST : T.GRASS;
+    return n > 0.6 ? T.HILL : n > 0.42 ? T.TALLGRASS : T.GRASS;
+  },
+  // 歸墟's rim: reefs wherever the noise runs high, and surely at its landing
+  gx_rim: (x, y) => {
+    if (Math.hypot(x - RIM_AT[0], y - RIM_AT[1]) < 100 + 40 * fbm(x / 50, y / 50, 1321)) return T.SAND;
+    return fbm(x / 70, y / 70, 1317) > 0.58 ? T.SAND : T.WATER;
+  },
+  // the open sea: water — but a lone reef out west, where a flier coming in might stand; and the reef in the dark
+  gx_sea: (x, y) => {
+    if (Math.hypot(x - 620, y - 2500) < 70 + 24 * fbm(x / 40, y / 40, 1320)) return T.SAND;
+    if (Math.hypot(x - INNER[0], y - INNER[1]) < 76) return T.HILL;
+    return T.WATER;
+  },
+};
+
+/** Which trees (terrain.js TREE_MIX). */
+const trees = {
+  gx_chencheng: [['dead', 100]],
+  gx_shizhu: [['dead', 100]],
+  gx_haishi: [['dead', 100]],
+  jingluo: [['dead', 100]],
+  fudao: [['leaf', 55], ['pine', 45]],
+  aobei: [['pine', 45], ['leaf', 35], ['bamboo', 20]],
+  gx_rim: [['dead', 100]],
+  gx_sea: [['dead', 100]],
+};
+
+/**
+ * Settled ground sits level (height.js SETTLED): [height, roll]. 海市's stones lie just over the highest tide (the sea's
+ * sheet goes up to −8.6: on their night not a wave on them; any other time they lie down on the sea floor, art/gl/env.js
+ * sink, and in the flat picture the sea is painted over them); 石柱圈's sand; 沉城's streets.
+ */
+const settled = { gx_haishi: [-8, 0], gx_shizhu: [-7, 0], gx_chencheng: [-4, 1] };
+
+/** How much wild ground rolls (height.js ROLL). */
+const roll = { fudao: 8, aobei: 10, jingluo: 4, gx_rim: 2, gx_sea: 2 };
+
+/** Under a mountain, the ground is the land's (art/worldview.js). */
+const under = {
+  gx_chencheng: T.PAVED, gx_shizhu: T.SAND, gx_haishi: T.PAVED, jingluo: T.WASTE, fudao: T.GRASS, aobei: T.GRASS, gx_rim: T.SAND, gx_sea: T.SAND,
+};
+
+/** Woods in the open (terrain.js GROVE): a tree now and then. */
+const grove = { fudao: 0.03, aobei: 0.025 };
+
+/** What each region sounds like (audio/director.js PLACE). */
+const sound = {
+  gx_chencheng: 'cave', gx_shizhu: 'ruins', gx_haishi: 'mirage', jingluo: 'wreck', fudao: 'forest', aobei: 'forest', gx_rim: 'sea', gx_sea: 'sea',
+};
+
+export const GUIXU_LAND_BASE = { ground, trees, settled, roll, under, grove, sound };
+
+/** The far sea's colours (art/worldview.js): the water darker than 望潮一帶's, the bone white, the reefs pale. */
+export const GUIXU_PALETTE = {
+  [T.WASTE]: { all: [228, 224, 212] },
+  [T.SAND]: { all: [214, 206, 182] },
+  [T.WATER]: { spring: [96, 134, 152], summer: [88, 128, 148], autumn: [96, 128, 144], winter: [124, 150, 166] },
+};
+
+// ── places ──
+
+/** The regions as places (map.js NODES). Whichever way you come, 鯨落 is what you hear of first. */
+export const GUIXU_NODES = {
+  jingluo: {
+    name: '鯨落', kind: 'town', qi: 1.5, danger: 2, at: [2600, 700], label: [2600, 380],
+    desc: '一頭比城還大的鯨沉了下去，骨頭露出海面，成了一座島。肋骨一根一根拱在天上，底下搭著拾骨人的棚子。上官家的樓船，靠的就是這裡。',
+  },
+  fudao: {
+    name: '浮島', kind: 'forest', qi: 1.7, danger: 3, secludeRisk: 0.3, at: [1050, 1120], label: [1050, 840],
+    desc: '西北邊的一群小島，島上的林子很密。望潮城的人說「島上的樹會走路」，你原本當是醉話。',
+  },
+  aobei: {
+    name: '鰲背島', kind: 'forest', qi: 1.9, danger: 2, secludeRisk: 0.25, at: [2450, 2240], label: [2300, 1960],
+    desc: '這一帶最大的島，一整座林子。林子底下的地，一起一伏，像在喘氣。島的東頭伸出去一塊，像一個頭；頭前面的海水，一直在轉。',
+  },
+  gx_haishi: {
+    name: '海市', kind: 'market', qi: 1.6, danger: 1, at: [SHI[0], SHI[1]], label: [SHI[0], SHI[1] - 330],
+    desc: '鰲背島西南的一片海。平常什麼也沒有；拾骨人說，月圓的夜裡，海面上會浮起一座市集。',
+  },
+  gx_shizhu: {
+    name: '石柱圈', kind: 'ruins', qi: 1.7, danger: 2, at: [RING[0], RING[1] - 160], label: [RING[0] + 260, RING[1]],
+    desc: '鰲背島南邊，一圈石柱立在海裡，柱子上刻著看不懂的字。退潮的時候，柱子圈著的那一池水退乾了，底下有台階，一級一級往下走。',
+  },
+  gx_chencheng: {
+    name: '沉城', kind: 'cave', qi: 2.0, danger: 4, secludeRisk: 0.4, at: [CHEN[0], CHEN[1] + 160],
+    desc: '石柱圈底下的台階，一直走到海底。這裡是一座城：街道、房子、城門，都在；頭頂上是整片海，海水不往下掉。',
+  },
+  gx_rim: {
+    name: '歸墟邊上', kind: 'lake', qi: 2.2, danger: 3, at: [RIM_AT[0], RIM_AT[1]], label: [RIM_AT[0] - 120, RIM_AT[1] - 240],
+    desc: '東邊的海，到這裡往下流，流進一片黑裡。邊上一圈礁石，站得住。再往裡，誰也過不去。更裡面有一塊礁石，礁石上，好像坐著一個人。',
+  },
+  gx_sea: {
+    name: '外海', kind: 'sea', qi: 1.4, danger: 3, at: [620, 2500], label: [620, 2380],
+    desc: '歸墟一帶的海，比望潮那邊的深，顏色也暗。西邊一塊孤零零的礁石，飛過來的人，常在這裡落腳喘口氣。',
+  },
+};
+
+/** Buildings, places to walk up to (places.js STRUCTURES / POIS, for this map). */
+const STRUCTURES = [
+  // 鯨落: a stele by the pier; the bone-pickers' huts under the ribs
+  { x: 2600, y: 760, w: 18, h: 8, sprite: 'stele', block: false, name: '鯨落', landmark: true },
+  { x: 2480, y: 620, w: 52, h: 36, sprite: 'hut' },
+  { x: 2760, y: 610, w: 52, h: 36, sprite: 'hut' },
+  { x: 2620, y: 1000, w: 120, h: 34, sprite: 'boat', block: false },
+];
+
+/** Places you can walk up to (places.js POIS, for this map). */
+const POIS = [
+  // 鯨落: the pier, where the 樓船 to 望潮港 ties up
+  { id: 'jl_pier', region: 'jingluo', x: 2600, y: 790, name: '棧橋', verb: '查看', text: '拿鯨骨和船板拼起來的棧橋，一直伸到深水裡。上官家的樓船隔幾天來一趟，載走鯨骨，送來米和淡水。' },
+  // 石柱圈: the stair down (bare only at low water), and the pillars
+  { id: 'sz_stair', region: 'gx_shizhu', x: RING[0], y: RING[1], name: '台階', verb: '走下去', lowTide: true },
+  { id: 'sz_pillar', region: 'gx_shizhu', x: RING[0], y: RING[1] - 160, name: '石柱', verb: '查看', text: '石柱比人還高，被海水泡得發黑。柱子上刻著字，一個也不認得；可是有一根柱子上，刻著一條船。' },
+  // 沉城: the stair up
+  { id: 'cc_stair', region: 'gx_chencheng', x: CHEN[0], y: CHEN[1] + 200, name: '台階', verb: '走上去' },
+  // 歸墟邊上
+  { id: 'gr_edge', region: 'gx_rim', x: RIM_AT[0] + 60, y: RIM_AT[1], name: '礁石邊', verb: '查看', text: '礁石的另一邊，海水不是往前流，是往下流。水面一層一層地矮下去，矮到最後，是黑的。' },
+  // 外海: the lone reef
+  { id: 'gs_reef', region: 'gx_sea', x: 620, y: 2500, name: '孤礁', verb: '查看', text: '一塊孤零零的礁石，比一張床大不了多少。石頭上有幾道刻痕，像是有人在這裡數過日子。' },
+];
+
+export const GUIXU_PLACES = { STRUCTURES, POIS, BEASTS: [] };
+
+// ── who lives here ──
+
+/** The people of 歸墟一帶 (world/npcs.js NAMED): 2.2 Q3. */
+export const GUIXU_PEOPLE = {};
+
+// ── the rest of how it lives (by region; merged into the tables kept elsewhere) ──
+
+/** How far you walk before something may happen, and how likely it is (world/explore.js ENCOUNTER). */
+const encounter = {
+  gx_chencheng: [900, 0.4], gx_shizhu: [1200, 0.3], gx_haishi: [1500, 0.2], jingluo: [1400, 0.25], fudao: [1100, 0.4], aobei: [1200, 0.35], gx_rim: [1000, 0.35], gx_sea: [1200, 0],
+};
+
+/** What you notice as you walk (world/explore.js; by region, before the lines kept by kind of place). */
+const ambient = {
+  jingluo: ['風從鯨骨中間穿過去，嗚嗚地響。', '肋骨的影子一根一根橫在地上，像一道一道的門檻。', '拾骨人的鋸子聲，從骨頭底下傳出來。'],
+  fudao: ['林子裡有東西在動。你回頭看，只有樹。', '你記得那棵樹剛才不在這裡。', '海風吹過，滿林子的葉子一起往東邊倒。'],
+  aobei: ['腳底下的地，一起一伏，很慢。', '林子裡很暖，暖得不像在海上。', '島的東頭，海水嘩嘩地轉。'],
+  gx_haishi: ['腳底下的石板濕漉漉的，縫裡夾著海草。', '燈籠的光照在海面上，海面底下，好像也有一座燈火通明的市集。'],
+  gx_shizhu: ['海水從石柱中間進進出出。', '石柱上的字，被浪打得發亮。'],
+  gx_chencheng: ['頭頂上隔著一層水，水外面是天。', '街上沒有聲音，連你的腳步聲都被吞掉了。', '一條魚從你頭頂上游過去，影子落在石板上。'],
+  gx_rim: ['腳下的礁石在抖，很輕。', '往東看，海一層一層地矮下去。', '水聲很低，低得像是從地底下傳上來的。'],
+  gx_sea: ['海是暗的，比望潮那邊的暗。', '浪一個接著一個，看不到頭。'],
+};
+
+/** Looking around properly (content/events/generic.js): what you find, by region. */
+const flavor = {
+  jingluo: ['你在鯨骨底下走了一圈。最大的一根肋骨上，有人刻了一行字：「某年某月，上官家第一船，到此。」字被風磨得只剩一半。'],
+  fudao: ['你在林子邊上坐了一會兒。等你站起來，你坐的那棵樹，好像往東挪了一步。'],
+  aobei: ['你在林子裡走了很久。地上的土很薄，扒開來，底下是一片一片的硬殼，像龜甲。'],
+  gx_haishi: ['你在石板上站了一會兒。石板上刻著格子，一格一格，像是攤位。'],
+  gx_shizhu: ['你繞著石柱走了一圈。八根柱子，每一根上都刻著字；只有一根上刻的是畫：一條船，船上站著一個撐竿的人。'],
+  gx_chencheng: ['你在城裡走了一段。家家戶戶的門都開著，桌上的碗筷還擺著，像是人剛走。'],
+  gx_rim: ['你在礁石上坐了很久。海水從你腳邊流過去，往下，流進黑裡。你一直盯著看，到後來，好像是那片黑在看你。'],
+  gx_sea: ['你在孤礁上站了一會兒。往西，是你來的地方；往東，海的顏色一路暗下去。'],
+};
+const loot = {
+  jingluo: [['mind', 1]],
+  fudao: [['insight', 1]],
+  aobei: [['insight', 1]],
+  gx_haishi: [['insight', 1]],
+  gx_shizhu: [['insight', 1]],
+  gx_chencheng: [['maybe', 0.3, [['ls', 12]]]],
+  gx_rim: [['insight', 2]],
+  gx_sea: [['mind', 1]],
+};
+
+/** The air of each region in the 3D world (art/world3d.js MOODS). */
+const moods = {
+  gx_chencheng: { tint: [0.72, 0.82, 0.9], amount: 0.5, dim: 0.8, motes: 'mote' },
+  gx_shizhu: { tint: [0.86, 0.9, 0.92], amount: 0.24, dim: 0.98, motes: null },
+  gx_haishi: { tint: [0.9, 0.9, 0.98], amount: 0.3, dim: 1, motes: 'mote' },
+  jingluo: { tint: [0.96, 0.96, 0.94], amount: 0.16, dim: 1.04, motes: null },
+  fudao: { tint: [0.88, 0.95, 0.88], amount: 0.2, dim: 1, motes: null },
+  aobei: { tint: [0.88, 0.94, 0.88], amount: 0.22, dim: 1, motes: 'mote' },
+  gx_rim: { tint: [0.78, 0.82, 0.86], amount: 0.34, dim: 0.9, motes: null },
+  gx_sea: { tint: [0.84, 0.89, 0.93], amount: 0.3, dim: 0.98, motes: null },
+};
+
+/** (world/weather.js) All of it is sea country; the open water and the rim keep their mists. */
+const salt = Object.fromEntries(Object.keys(GUIXU_NODES).map((id) => [id, true]));
+const misty = { gx_sea: 0.14, gx_rim: 0.2, fudao: 0.1, gx_haishi: 0.15, gx_shizhu: 0.1 };
+
+export const GUIXU_LAND = { ...GUIXU_LAND_BASE, encounter, ambient, flavor, loot, moods, salt, misty };

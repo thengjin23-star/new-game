@@ -13,7 +13,7 @@ import { VALLEY, LAKES } from '../world/geo.js';
 import { NODES, mapOf } from '../world/map.js';
 import { heightAt, waterAt, LEVEL } from '../world/height.js';
 import { SEA_REGION } from '../world/geo.js';
-import { tideAt, COVERS } from '../world/tide.js';
+import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
 
 /** (2.0) How far the sea rises from low water to high (world units). */
 const TIDE_SWING = 6;
@@ -875,6 +875,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     water.update(season);
     // (2.0) on the sea, the tide: up over the flats at high water (as high as they stand when they go under), down at low
     if (SEA_REGION) water.tide(TIDE_SWING * (tideAt(s.tod) - COVERS) + 1);
+    // (2.2) and 海市's stones down under the sea, but on the night of the full moon
+    env.sink(sunkCovers(s));
     standing();
     lightsAndMists();
     renderer.render(scene, camera);

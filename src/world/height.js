@@ -66,6 +66,35 @@ export function heights() {
   return BUILT[id] || (BUILT[id] = buildHeights());
 }
 
+/** (2.2) How deep 海市's stones lie when the sea has them (by day; drawn so, in three dimensions): as deep as the sea floor round them. */
+export const SUNK_FLOOR = LEVEL.river - 10;
+
+let sunkSamp = null;
+
+/**
+ * (2.2) The height samples that go down with 海市's stones (a sample any of whose cells is theirs, so no edge of them
+ * is left standing out of the water): 1 each, by sample; null on a map with no such ground.
+ */
+export function sunkSamples() {
+  const g = world();
+  if (!g.sunk) return null;
+  if (sunkSamp?.g === g) return sunkSamp.at;
+  const at = new Uint8Array(HW * HH);
+  const span = (v, n) => {
+    const c = v / CELL;
+    return Number.isInteger(c) ? [c - 1, c].filter((q) => q >= 0 && q < n) : [Math.min(n - 1, Math.floor(c))];
+  };
+  for (let j = 0; j < HH; j++) {
+    const rows = span(j * HS, ROWS);
+    for (let i = 0; i < HW; i++) {
+      const cols = span(i * HS, COLS);
+      if (rows.some((r) => cols.some((c) => g.sunk[r * COLS + c]))) at[j * HW + i] = 1;
+    }
+  }
+  sunkSamp = { g, at };
+  return at;
+}
+
 export function heightAt(x, y) {
   return bilerp(heights().h, x, y);
 }
@@ -216,7 +245,9 @@ function buildHeights() {
     const [north, west, south, east] = edgeAt(x, y);
     const d = Math.max(north - y, west - x, y - south, x - east);
     if (d > 0) m = 430 * (1 - Math.exp(-d / 200)) * (d / (d + 40)) * (0.65 + 0.6 * ridged(x, y));
-    for (const [cx, cy, rx, ry] of PEAKS) {
+    for (const [cx, cy, rx, ry, look] of PEAKS) {
+      // ((2.2) a pillar is no mountain: its own pillar stands there, on level ground)
+      if (look === 'pillar') continue;
       if (Math.abs(x - cx) > rx * 1.2 || Math.abs(y - cy) > ry * 1.2) continue;
       const wob = 0.86 + 0.28 * fbm(x / 90, y / 90, 31);
       // a touch inside the cells' outline, so the foot is not cut square by the grid
@@ -417,7 +448,8 @@ function buildHeights() {
   function seaBed() {
     const dSea = cellDistance((k) => !g.sea[k]);
     const dLand = cellDistance((k) => !!g.sea[k]);
-    for (let k = 0; k < N; k++) if (g.sea[k]) water[k] = LEVEL.river;
+    // ((2.2) and the water under a pier is the sea's: on a map with no river to give it its level, it has none yet)
+    for (let k = 0; k < N; k++) if (g.sea[k] || (water[k] < -1e5 && isWet(g.terr[k]))) water[k] = LEVEL.river;
     eachIn(0, 0, WORLD_W, WORLD_H, (k, x, y) => {
       const c = idxOf(colOf(x), rowOf(y));
       if (g.sea[c]) {

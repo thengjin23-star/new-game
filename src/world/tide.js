@@ -3,7 +3,12 @@
 // (world/terrain.js g.flat: the sandy way out to 孤嶼, the bars among the reefs) are under the sea: no path goes
 // over them, and one standing on them is in the water (world/explore.js). Only a state that keeps a clock has a
 // tide (a bare one, in a tool or a test, has none).
-import { SEA_REGION } from './geo.js';
+//
+// (2.2) And the other ground the sea keeps under it (geo.js SUNK: 海市, 歸墟一帶): bare only on its night (the full
+// moon's), from dusk to the small hours; then the sea has it back, and whoever stands on it. A bare state (no clock),
+// like the flats, has no sea over it.
+import { SEA_REGION, SUNK } from './geo.js';
+import { moonTonight } from './weather.js';
 
 /** The hours of high water. */
 export const HIGH_WATER = [10, 22];
@@ -31,4 +36,10 @@ export function hoursToCover(tod) {
 export function hoursToBare(tod) {
   for (let h = 0; h <= 12; h += 0.05) if (tideAt((tod + h) % 24) <= COVERS) return h;
   return 12;
+}
+
+/** (2.2) Is the sea over the ground it gives up only on its night (海市) now? (No such ground, or no clock: no.) */
+export function sunkCovers(s) {
+  if (!SUNK || typeof s?.tod !== 'number' || typeof s?.day !== 'number') return false;
+  return !moonTonight(s, SUNK.when || 'fullmoon');
 }

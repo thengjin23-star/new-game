@@ -3,10 +3,10 @@
 // road itself. The UI feeds it input every frame; it changes the save and
 // starts events, and leaves notes (toasts, banners) for the UI to show.
 
-import { world, regionAt, collides, speedAt, findPath, nearestOpen, canStand, isSea, isFlat, terrainAt } from './terrain.js';
-import { RIVER_REGION, NO_FLY, RESCUE, T, TERRAIN } from './geo.js';
+import { world, regionAt, collides, speedAt, findPath, nearestOpen, canStand, isSea, isFlat, isSunk, inDeep, terrainAt } from './terrain.js';
+import { RIVER_REGION, NO_FLY, RESCUE, RESCUE_SAY, DEEP, POCKETS, T, TERRAIN } from './geo.js';
 import { heightAt, LEVEL } from './height.js';
-import { tideCovers, hoursToCover } from './tide.js';
+import { tideCovers, hoursToCover, sunkCovers } from './tide.js';
 import { POIS, POI_BY_ID, GATHER, GATHER_RESPAWN } from './places.js';
 import { NODES, mapOf } from './map.js';
 import { MAPS, CROSSINGS, mapId, useMap, wayFrom } from './atlas.js';
@@ -20,7 +20,7 @@ import { sysGain } from './system.js';
 import { ITEMS, displayItem } from '../content/items.js';
 import { pickEvent, startEvent, takeDue, notice } from '../core/events.js';
 import { updateCombat, beastTargets, strikeAt, FIGHT_HOURS, combatOf, inCombat, leaveMap, nightFight } from './combat.js';
-import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, flyBlocked, landingNear, flyCost } from './air.js';
+import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, flyBlocked, farEdge, landingNear, flyCost } from './air.js';
 import { weatherNow, frigid } from './weather.js';
 import { nightWants, openNight, missNight } from './night.js';
 import { TECHS } from '../content/techniques.js';
@@ -324,6 +324,11 @@ export function step(s, dt, input) {
       L.feed.push({ kind: 'bad', text: '海水開始漲了。灘路兩邊的水，一點一點往中間合。' });
     }
   } else if (L.tideSaid && !isFlat(w.x, w.y)) L.tideSaid = false;
+  // (2.2) on 海市's ground when its night is over: the sea has it back, and you with it
+  if (!w.fly && !L.leap && !fight.on && isSunk(w.x, w.y) && sunkCovers(s)) {
+    intoSea(s, L, 'sunk');
+    return;
+  }
   // up in the air, or in the middle of a leap: that is how you move now
   if (w.fly) return flyStep(s, L, dt, input);
   if (L.leap) return leapStep(s, L, dt);
@@ -506,6 +511,12 @@ export function takeOff(s, by = flyMeans(s).by) {
   const w = ensureWorld(s);
   const L = liveOf(s);
   if (busy(s) || !by || !FLIGHT[by] || w.fly || L.leap || inCombat(s)) return false;
+  // (2.2) down under the sea (沉城): the whole of it is over your head
+  const under = POCKETS?.[regionAt(s, w.x, w.y)];
+  if (under) {
+    L.feed.push({ kind: 'bad', text: under.say });
+    return false;
+  }
   const F = FLIGHT[by];
   if (F.mp && pools(s).mp < 4) {
     L.feed.push({ kind: 'bad', text: '靈力不足，飛不起來。' });
@@ -662,9 +673,22 @@ function flyStep(s, L, dt, input) {
         }
         break;
       }
+      // (2.2) out past the edge you could fly on from, over the open sea to another map: the long way (its card)
+      const far = !F.forced && farEdge(nx, ny);
+      if (far) {
+        L.path = null;
+        L.landing = null;
+        startEvent(s, far.event);
+        break;
+      }
       // (gliding down with nothing left to hold you up, a high ridge on the way is no bar)
       const why = flyBlocked(s, nx, ny, F.forced ? 'sword' : F.by);
       if (why) {
+        // ((2.2) 歸墟 throws you back out over its rim)
+        if (inDeep(nx, ny)) {
+          w.x -= dx * 14;
+          w.y -= dy * 14;
+        }
         if (L.t - (L.saidT || -9) > 3) {
           L.saidT = L.t;
           L.feed.push({ kind: 'ambient', text: why });
@@ -928,9 +952,13 @@ export function swimming(s) {
   return !!s.world?.swim;
 }
 
-/** Water you can swim in: the sea, and a tidal flat while the tide is over it (the great river is the old one's). */
+/**
+ * Water you can swim in: the sea, and a tidal flat while the tide is over it (the great river is the old one's);
+ * (2.2) 海市's ground while the sea is over it — but not in past 歸墟's rim, where the sea goes down into the dark.
+ */
 function swimmable(s, x, y) {
-  return isSea(x, y) || (isFlat(x, y) && tideCovers(s));
+  if (inDeep(x, y)) return false;
+  return isSea(x, y) || (isFlat(x, y) && tideCovers(s)) || (isSunk(x, y) && sunkCovers(s));
 }
 
 /** Out of the water here: ground that will take you — not up a rock, into the great river, or out past the edge of the world. */
@@ -939,7 +967,15 @@ function climbable(s, x, y) {
   return !!TERRAIN[t]?.pass && t !== T.VOID && !flyBlocked(s, x, y, 'sword');
 }
 
-/** Into the sea: fallen out of the air, or caught out on a flat by the tide. */
+/** How you came to be in the sea. */
+const INTO_SEA = {
+  fall: '你一頭栽進了海裡。海水又冷又鹹，灌了你一嘴。',
+  tide: '潮水漫上來了。腳底下的沙一下子沒了，你一腳踩空，整個人掉進了海裡。',
+  // (2.2) 海市, when its night is over
+  sunk: '天邊亮了。腳底下的石板一軟，像是浮在水上的一層油——攤子、燈籠、人，一下子全沉了下去。你也跟著掉進了海裡。',
+};
+
+/** Into the sea: fallen out of the air, or caught out on a flat by the tide ((2.2) or on 海市's ground at dawn). */
 function intoSea(s, L, why) {
   const w = s.world;
   stopWalking(L);
@@ -948,7 +984,7 @@ function intoSea(s, L, why) {
   L.leap = null;
   w.swim = { t: 0 };
   s.vars.swam = true;
-  L.feed.push({ kind: 'bad', text: why === 'tide' ? '潮水漫上來了。腳底下的沙一下子沒了，你一腳踩空，整個人掉進了海裡。' : '你一頭栽進了海裡。海水又冷又鹹，灌了你一嘴。' });
+  L.feed.push({ kind: 'bad', text: INTO_SEA[why] || INTO_SEA.fall });
 }
 
 function swimStep(s, L, dt, input) {
@@ -1000,6 +1036,20 @@ function swimStep(s, L, dt, input) {
   const ny = w.y + dy * want;
   if (Math.abs(dx) > 0.2) w.face = dx < 0 ? -1 : 1;
   if (!swimmable(s, nx, ny)) {
+    // (2.2) at 歸墟's rim: the water pulls down, and throws back whatever comes at it — back the way you came
+    if (inDeep(nx, ny)) {
+      const back = want * 0.6;
+      if (swimmable(s, w.x - dx * back, w.y - dy * back)) {
+        w.x -= dx * back;
+        w.y -= dy * back;
+      }
+      L.moving = false;
+      if (L.t - (L.saidT || -9) > 3) {
+        L.saidT = L.t;
+        L.feed.push({ kind: 'bad', text: DEEP.say });
+      }
+      return;
+    }
     if (climbable(s, nx, ny)) return ashore(s, L, nx, ny);
     L.moving = false;
     if (RIVER_REGION && regionAt(s, nx, ny) === RIVER_REGION && L.t - (L.saidT || -9) > 3) {
@@ -1051,7 +1101,8 @@ function rescued(s, L) {
     const spot = landingNear(s, w.x, w.y, 6000) || nearestOpen(s, w.x, w.y, 30);
     if (spot) placeAt(s, spot[0], spot[1]);
   }
-  L.feed.push({ kind: 'bad', text: `你眼前一黑。……醒過來的時候，你躺在一條漁船的船底，身上蓋著一張破網。漁民把你送上了岸${home ? `：${NODES[home].name}` : ''}。「海上的事，」他說，「上了岸就不算數了。」` });
+  // ((2.2) far out on the sea there are no fishermen: the map says who it is)
+  L.feed.push({ kind: 'bad', text: RESCUE_SAY || `你眼前一黑。……醒過來的時候，你躺在一條漁船的船底，身上蓋著一張破網。漁民把你送上了岸${home ? `：${NODES[home].name}` : ''}。「海上的事，」他說，「上了岸就不算數了。」` });
 }
 
 export function liftOf(s) {
@@ -1219,6 +1270,8 @@ export function poiVisible(s, p) {
   if (p.hidden && !(p.id in w.found)) return false;
   if (p.treasure && p.id in w.taken) return false;
   if (p.show && !p.show(s)) return false;
+  // ((2.2) under the sea but at low water: 石柱圈's stair)
+  if (p.lowTide && tideCovers(s)) return false;
   return true;
 }
 
@@ -1584,6 +1637,7 @@ export function crossTo(s, from) {
   w.fog = back?.fog || '';
   w.herbs = back?.herbs || {};
   w.fly = null;
+  w.swim = null;
   w.region = null;
   w.enc = 0;
   useMap(way.to);
@@ -1597,6 +1651,19 @@ export function crossTo(s, from) {
   L.signals.push({ map: way.to });
   passHours(s, L, way.hours);
   if (s.dead) return true;
+  // (2.2) a way that ends in the sea (the long way flown, the 靈力 gone halfway): in the water where it comes out,
+  // swimming — what waits where you come ashore waits until you do
+  if (way.swim) {
+    w.x = way.at[0];
+    w.y = way.at[1];
+    w.swim = { t: 0 };
+    s.vars.swam = true;
+    L.lastReveal = [w.x, w.y];
+    clearClouds(s, L, w.x, w.y, revealRadius(s));
+    const region = regionAt(s, w.x, w.y);
+    if (region !== w.region) enterRegion(s, L, region, true);
+    return true;
+  }
   const spot = nearestOpen(s, way.at[0], way.at[1], 6) || way.at;
   placeAt(s, spot[0], spot[1]);
   return true;

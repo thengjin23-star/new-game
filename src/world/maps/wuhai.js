@@ -130,6 +130,8 @@ export const WUHAI_GEO = {
     east: '再往外，是望不到頭的海。',
     north: '再往外，是望不到頭的群山。山那邊是中州。',
   },
+  // (2.2) off the east edge, on over the open sea to 歸墟一帶 (content/events/guixu.js wh_far)
+  FAR: { side: 'east', event: 'wh_far' },
   // a port on the sea builds in lime plaster under grey tile, its stone weathered pale by the salt (art/gl/buildings.js)
   BUILD_PALETTE: { plaster: [232, 228, 216], wallCream: [226, 220, 206], tile: [66, 70, 78], tile2: [76, 78, 84], stone: [196, 190, 178], stoneDark: [150, 146, 138] },
   HOME_REGION: 'wh_wilds', REACH_FROM: [2800, 1700], UPLAND,
@@ -393,6 +395,8 @@ const POIS = [
   { id: 'wh_market', region: 'wangchao', x: 2960, y: 1920, name: '海市', verb: '逛逛', crowd: (s) => s.tod >= 6 && s.tod < 14, text: (s) => (s.tod >= 6 && s.tod < 14 ? '一早出海的船回來了，海市上擺滿了剛撈上來的東西，還在攤子上跳。' : '海市散了，地上只剩下一灘一灘的水和幾片魚鱗。') },
   // 望潮港
   { id: 'wp_pier', region: 'wangchao_port', x: 3080, y: 2280, name: '樓船', verb: '查看', text: '上官家的樓船泊在最東邊的棧橋旁，船頭雕著一隻鷁鳥。船上的人說，從臨江城順江出海，一趟要三天。' },
+  // (2.2) 上官家's bone ship, at the west pier: out to 鯨落 and back (content/events/guixu.js)
+  { id: 'wp_bone', region: 'wangchao_port', x: 2560, y: 2320, name: '鯨骨船', verb: '查看' },
   { id: 'wp_dock', region: 'wangchao_port', x: 2510, y: 2160, name: '船塢', verb: '查看', text: '船塢裡架著一條造了一半的船，船肋像一副魚骨頭。幾個木匠在上面敲敲打打。' },
   { id: 'wp_fish', region: 'wangchao_port', x: 2690, y: 2190, name: '魚市', verb: '逛逛', crowd: (s) => s.tod >= 5 && s.tod < 11, text: '碼頭上的魚市，天不亮就開，太陽一高就散。賣魚的扯著嗓子喊，每一條魚都說是今早才撈上來的。' },
   { id: 'wp_charter', region: 'wangchao_port', x: 2600, y: 2300, name: '船家', verb: '打聽', action: 'inquire' },

@@ -100,7 +100,10 @@ export let REGION_SHAPES = [
   { id: 'wilds', default: true },
 ];
 
-/** Impassable mountain masses inside the playable world: [cx, cy, rx, ry]. */
+/**
+ * Impassable mountain masses inside the playable world: [cx, cy, rx, ry]. ((2.2) a fifth, 'pillar': no mountain, but a
+ * stone pillar standing there — too slight to rise as a mountain, it would not be seen in three dimensions.)
+ */
 export let PEAKS = [
   // 青石山
   [1000, 2300, 170, 120],
@@ -244,6 +247,24 @@ export let EDGE_SAY = null;
 /** (2.0) Where a fishing boat puts ashore one it pulled out of the sea (the nearest of these places). */
 export let RESCUE = [];
 
+/**
+ * (2.2) A map of islands (無盡海・歸墟一帶):
+ * - ISLES: every shore a swimmer could climb out on is ground a foot can be on (world/terrain.js reachable floods out
+ *   from each of them, not only from REACH_FROM);
+ * - DEEP: where the sea goes down into the dark ({ at, r: an ellipse, say }): nothing flies or swims in past its rim;
+ * - POCKETS: the places down under the sea, reached only by the way down ({ region: { at: a spot surely in it, say:
+ *   what you are told if you would fly up out of it } });
+ * - SUNK: ground the sea gives up only on some nights ({ region, when }: 海市, on the night of the full moon);
+ * - FAR: the edge you fly off over the open sea to another map ({ side, event });
+ * - RESCUE_SAY: who pulls you out of the sea there, if not the fishermen.
+ */
+export let ISLES = false;
+export let DEEP = null;
+export let POCKETS = null;
+export let SUNK = null;
+export let FAR = null;
+export let RESCUE_SAY = null;
+
 /** The region a cell belongs to when no shape claims it. */
 export let HOME_REGION = 'wilds';
 
@@ -300,6 +321,12 @@ export function setGeo(g) {
   SEA_REGION = g.SEA_REGION || null;
   EDGE_SAY = g.EDGE_SAY || null;
   RESCUE = g.RESCUE || [];
+  ISLES = !!g.ISLES;
+  DEEP = g.DEEP || null;
+  POCKETS = g.POCKETS || null;
+  SUNK = g.SUNK || null;
+  FAR = g.FAR || null;
+  RESCUE_SAY = g.RESCUE_SAY || null;
   HOME_REGION = g.HOME_REGION;
   REACH_FROM = g.REACH_FROM;
   UPLAND = g.UPLAND || [];

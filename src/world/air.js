@@ -4,9 +4,10 @@
 
 import { TECHS } from '../content/techniques.js';
 import { ITEMS } from '../content/items.js';
-import { T, TERRAIN, WORLD_W, WORLD_H, BORDER, SECT, CELL, MIST_SAY, EDGE_SAY } from './geo.js';
-import { world, collides, canStand, terrainAt, insidePoly, idxOf, colOf, rowOf, cellX, cellY } from './terrain.js';
+import { T, TERRAIN, WORLD_W, WORLD_H, BORDER, SECT, CELL, MIST_SAY, EDGE_SAY, DEEP, FAR } from './geo.js';
+import { world, collides, canStand, terrainAt, insidePoly, idxOf, colOf, rowOf, cellX, cellY, inDeep, isFlat, isSunk } from './terrain.js';
 import { heightAt } from './height.js';
+import { tideCovers, sunkCovers } from './tide.js';
 
 // ── 輕功 ──
 
@@ -162,22 +163,41 @@ function pastEdge(x, y) {
   return null;
 }
 
+/**
+ * (2.2) The edge of the world you could fly on past, out over the open sea to another map (geo.js FAR: 望潮一帶's
+ * east, 歸墟一帶's west), if (x, y) is out past it.
+ */
+export function farEdge(x, y) {
+  return FAR && pastEdge(x, y) === FAR.side ? FAR : null;
+}
+
 /** Why you cannot fly over (x, y) this way (null: you can). */
 export function flyBlocked(s, x, y, by) {
   const F = FLIGHT[by];
   const edge = pastEdge(x, y);
   // (2.0) a map on the sea says so on its sea's sides
   if (edge) return EDGE_SAY?.[edge] || '再往外，是望不到頭的群山。';
+  // (2.2) where the sea goes down into the dark: it pushes back whatever comes at it, flying or swimming
+  if (inDeep(x, y)) return DEEP.say;
   if (terrainAt(x, y) === T.VOID) return MIST_SAY;
   if (!s.flags?.[SECT?.member || 'sect_member'] && sectAir(x, y)) return `一層看不見的光幕擋住了你：${SECT?.name || '宗門'}的${SECT?.ward || '護山大陣'}。`;
   if (heightAt(x, y) + F.clear > F.ceil) return '山太高了，飛不上去。';
   return null;
 }
 
-/** Can you come down here? */
+/**
+ * Can you come down here? ((2.2) Not in past 歸墟's rim, where nothing flies; nor on ground the sea has over it now —
+ * a flat at high water, 海市's stones but on their night — which would only be coming down into the sea.)
+ */
 export function canLand(s, x, y) {
   if (!s.flags?.[SECT?.member || 'sect_member'] && sectAir(x, y)) return false;
+  if (inDeep(x, y) || underSea(s, x, y)) return false;
   return canStand(s, x, y);
+}
+
+/** (2.2) Ground the sea has over it now: a tidal flat while the tide is in, 海市's stones but on their night. */
+function underSea(s, x, y) {
+  return (isFlat(x, y) && tideCovers(s)) || (isSunk(x, y) && sunkCovers(s));
 }
 
 /** The nearest spot to come down on, looking out from (x, y) ring by ring (null if none within reach). */

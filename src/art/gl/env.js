@@ -4,7 +4,7 @@
 
 import * as THREE from './three.js';
 import { WORLD_W, WORLD_H, COLS, ROWS } from '../../world/geo.js';
-import { heights, HW, HH, HS } from '../../world/height.js';
+import { heights, HW, HH, HS, sunkSamples, SUNK_FLOOR } from '../../world/height.js';
 
 /** GLSL helpers every shader may include. */
 export const GLSL_COMMON = /* glsl */ `
@@ -106,7 +106,11 @@ export function createEnv() {
     // the picture, and where it lies (x0, z0, span, on)
     uMarks: { value: null },
     uMarkRect: { value: new THREE.Vector4(0, 0, 1, 0) },
+    // (2.2) 海市's stones gone down under the sea (1), or up on the night of the full moon (0)
+    uSink: { value: 0 },
   };
+  const sunkAt = sunkSamples();
+  let sunkNow = false;
 
   // the marks are drawn on a small canvas each frame, laid on the ground around you
   const MARK_PX = 512;
@@ -148,6 +152,18 @@ export function createEnv() {
       markTex.needsUpdate = true;
       u.uMarkRect.value.set(x0, z0, MARK_SPAN, 1);
       marksOn = true;
+    },
+    /**
+     * (2.2) 海市's stones under the sea or up out of it: the ground drops (terrain/water read it from the height
+     * picture and uSink), and the open sea closes over it as over any other deep water.
+     */
+    sink(down) {
+      if (!sunkAt || down === sunkNow) return;
+      sunkNow = down;
+      u.uSink.value = down ? 1 : 0;
+      const floor = THREE.DataUtils.toHalfFloat(SUNK_FLOOR);
+      for (let k = 0; k < hdata.length; k++) if (sunkAt[k]) hdata[k] = down ? floor : THREE.DataUtils.toHalfFloat(H.h[k]);
+      heightTex.needsUpdate = true;
     },
     /** Let go of the textures (the world is being taken down: another map, or the flat picture). */
     dispose() {

@@ -6,10 +6,11 @@
 import {
   WORLD_W, WORLD_H, CELL, COLS, ROWS, T, TERRAIN, REGION_SHAPES, PEAKS, CLIFF_LINES,
   VALLEY, SECT, RIVERS, LAKES, ROADS, BORDER, MARKET_WALL, AIRY, EDGE_RIVER, RIVER_REGION, EDGE_SIDE, HOME_REGION, REACH_FROM, SEA_REGION,
+  ISLES, DEEP, SUNK, POCKETS,
 } from './geo.js';
 import { STRUCTURES, POIS, GATHER, NPC_SPOTS } from './places.js';
 import { hash2, vnoise, fbm } from './noise.js';
-import { tideCovers } from './tide.js';
+import { tideCovers, sunkCovers } from './tide.js';
 import { mapId, onMapChange } from './atlas.js';
 import { landTable } from './maps/index.js';
 
@@ -70,6 +71,11 @@ function inShape(r, x, y) {
   if (r.poly) return insidePoly(r.poly, x, y);
   if (r.circle) return Math.hypot(x - r.circle[0], y - r.circle[1]) <= r.circle[2];
   if (r.ellipse) return ellipseE(...r.ellipse, x, y) <= 1;
+  // ((2.2) a band round an ellipse, [cx, cy, rx, ry, out]: outside it, but inside it grown by out — 歸墟's rim of reefs)
+  if (r.ring) {
+    const e = ellipseE(r.ring[0], r.ring[1], r.ring[2], r.ring[3], x, y);
+    return e >= 1 && e < r.ring[4];
+  }
   return false;
 }
 
@@ -334,6 +340,10 @@ function build() {
     });
   }
 
+  // ((2.2) a pillar, however slight, stands on rock whatever way runs by it: at the least the cell it stands in — no
+  // walking through it)
+  for (const [cx, cy, , , look] of PEAKS) if (look === 'pillar') terr[idxOf(colOf(cx), rowOf(cy))] = T.PEAK;
+
   // 青雲宗's gate (a terrace whose stair is kept by people, not a gate, has none: 1.2 天衍城's 皇城)
   if (SECT && SECT.gateX) {
     each((k, x, y) => {
@@ -364,6 +374,14 @@ function build() {
     });
   }
 
+  // (2.2) the ground the sea gives up only on its night (海市): all the open ground of its region
+  let sunk = null;
+  if (SUNK && RIDX[SUNK.region] !== undefined) {
+    sunk = new Uint8Array(N);
+    const r = RIDX[SUNK.region];
+    for (let k = 0; k < N; k++) if (reg[k] === r && TERRAIN[terr[k]].pass) sunk[k] = 1;
+  }
+
   // buildings are solid rectangles
   const solids = STRUCTURES.filter((st) => st.sprite && st.block !== false).map((st) => ({
     x0: st.x - st.w / 2, y0: st.y - st.h / 2, x1: st.x + st.w / 2, y1: st.y + st.h / 2,
@@ -379,11 +397,13 @@ function build() {
     }
   }
 
-  const g = { terr, reg, solids, solidCell, rivers, roads, sea, flat };
+  const g = { terr, reg, solids, solidCell, rivers, roads, sea, flat, sunk };
   g.reach = reachable(g);
   g.air = airborne(g);
   g.regionCells = countRegionCells(g);
   g.decor = makeDecor(g);
+  // ((2.2) nothing stands on 海市's stones but what the night brings: by day they are under the sea)
+  if (sunk) g.decor = g.decor.filter((d) => !sunk[idxOf(colOf(d.x), rowOf(d.y))]);
   g.mountains = makeMountains(g);
   g.herbs = makeHerbs(g);
   return g;
@@ -434,13 +454,45 @@ export function isFlat(x, y) {
   return !!world().flat?.[idxOf(colOf(x), rowOf(y))];
 }
 
-/** Cells the player can ever stand on, flooding out from somewhere surely on it (the temple, in 東荒; gate open). */
+/** (2.2) Is this ground the sea gives up only on its night (海市)? */
+export function isSunk(x, y) {
+  if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return false;
+  return !!world().sunk?.[idxOf(colOf(x), rowOf(y))];
+}
+
+/** (2.2) Is this in where the sea goes down into the dark (歸墟: past the rim of its reefs)? */
+export function inDeep(x, y) {
+  return !!DEEP && ellipseE(DEEP.at[0], DEEP.at[1], DEEP.r[0], DEEP.r[1], x, y) < 1;
+}
+
+/**
+ * Cells the player can ever stand on, flooding out from somewhere surely on it (the temple, in 東荒; gate open) —
+ * (2.2) and, on a map of islands, from every shore a swimmer could climb out on (but none in past 歸墟's rim, where
+ * no swimmer gets), and from the middle of each place down under the sea (POCKETS: reached only by the way down).
+ */
 function reachable(g) {
   const N = COLS * ROWS;
   const seen = new Uint8Array(N);
   const start = idxOf(colOf(REACH_FROM[0]), rowOf(REACH_FROM[1]));
   const queue = [start];
   seen[start] = 1;
+  if (ISLES && g.sea) {
+    for (let k = 0; k < N; k++) {
+      if (seen[k] || g.sea[k] || !cellOpen(g, k, true)) continue;
+      const i = k % COLS;
+      const j = (k - i) / COLS;
+      const shore = (i > 0 && g.sea[k - 1]) || (i < COLS - 1 && g.sea[k + 1]) || (j > 0 && g.sea[k - COLS]) || (j < ROWS - 1 && g.sea[k + COLS]);
+      if (!shore || inDeep(cellX(i), cellY(j))) continue;
+      seen[k] = 1;
+      queue.push(k);
+    }
+  }
+  for (const P of Object.values(POCKETS || {})) {
+    const k = idxOf(colOf(P.at[0]), rowOf(P.at[1]));
+    if (seen[k] || !cellOpen(g, k, true)) continue;
+    seen[k] = 1;
+    queue.push(k);
+  }
   while (queue.length) {
     const k = queue.pop();
     const i = k % COLS;
@@ -588,11 +640,21 @@ export function canStand(s, x, y) {
   return !!(g.reach[k] || g.air[k]);
 }
 
-/** (drowned: the tide is in — (2.0) no path goes over the flats then) */
-function pathOpen(g, k, gateOpen, drowned = false) {
+/**
+ * What the sea has over it now (null: nothing): the flats, while the tide is in (2.0); 海市's ground, but on its
+ * night (2.2). No path goes over either.
+ */
+function wetNow(s) {
+  const flat = tideCovers(s);
+  const sunk = sunkCovers(s);
+  return flat || sunk ? { flat, sunk } : null;
+}
+
+/** (drowned: what the sea has over it now — wetNow) */
+function pathOpen(g, k, gateOpen, drowned = null) {
   const t = g.terr[k];
   if (t === T.GATE) return gateOpen;
-  if (drowned && g.flat?.[k]) return false;
+  if (drowned && ((drowned.flat && g.flat?.[k]) || (drowned.sunk && g.sunk?.[k]))) return false;
   return TERRAIN[t].pass && !g.solidCell[k];
 }
 
@@ -600,7 +662,7 @@ function pathOpen(g, k, gateOpen, drowned = false) {
 export function nearestOpen(s, x, y, maxRing = 12) {
   const g = world();
   const gateOpen = gateOpenFor(s);
-  const drowned = tideCovers(s);
+  const drowned = wetNow(s);
   const ci = colOf(x);
   const cj = rowOf(y);
   if (pathOpen(g, idxOf(ci, cj), gateOpen, drowned) && !collides(s, x, y)) return [x, y];
@@ -642,7 +704,7 @@ const LEAP_COST = 60;
 export function findPath(s, x0, y0, x1, y1, leap = null) {
   const g = world();
   const gateOpen = gateOpenFor(s);
-  const drowned = tideCovers(s);
+  const drowned = wetNow(s);
   const goal = nearestOpen(s, x1, y1);
   if (!goal) return null;
   const [gx, gy] = goal;
@@ -1001,6 +1063,10 @@ function makeDecor(g) {
       }
     }
   }
+  // ((2.2) rock too slight to be a mountain: a stone pillar stands there instead, as tall as the rock is broad)
+  PEAKS.forEach(([cx, cy, rx, ry, look], n) => {
+    if (look === 'pillar') out.push({ kind: 'pillar', x: cx, y: cy + ry * 0.5, v: n % 8, s: Math.max(1.2, (rx + ry) / 24) });
+  });
   return out;
 }
 
@@ -1104,6 +1170,9 @@ function makeMountains(g) {
   for (const [[ax, ay], [bx, by]] of CLIFF_LINES) {
     out.push({ kind: 'bigcliff', x: (ax + bx) / 2, y: Math.max(ay, by) + 14, w: Math.hypot(bx - ax, by - ay) + 50, h: 150, v: 0 });
   }
+  // ((2.2) a pillar's rock is no mountain: its pillar (makeDecor) is what stands there)
+  const pillars = PEAKS.filter((p) => p[4] === 'pillar');
+  if (pillars.length) return out.filter((m) => m.kind !== 'mount' || !pillars.some(([cx, cy, rx, ry]) => Math.abs(m.x - cx) < rx + CELL && Math.abs(m.y - cy) < ry + CELL));
   return out;
 }
 

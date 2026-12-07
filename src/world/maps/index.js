@@ -11,6 +11,7 @@ import { BEIYUAN_GEO, BEIYUAN_LAND, BEIYUAN_NODES, BEIYUAN_PLACES, BEIYUAN_PEOPL
 import { ZHONGZHOU_GEO, ZHONGZHOU_LAND, ZHONGZHOU_NODES, ZHONGZHOU_PLACES, ZHONGZHOU_PEOPLE, ZHONGZHOU_PALETTE } from './zhongzhou.js';
 import { TIANYAN_GEO, TIANYAN_LAND, TIANYAN_NODES, TIANYAN_PLACES, TIANYAN_PEOPLE, TIANYAN_PALETTE, tianyanRegion } from './tianyan.js';
 import { WUHAI_GEO, WUHAI_LAND, WUHAI_NODES, WUHAI_PLACES, WUHAI_PEOPLE, WUHAI_PALETTE } from './wuhai.js';
+import { GUIXU_GEO, GUIXU_LAND, GUIXU_NODES, GUIXU_PLACES, GUIXU_PEOPLE, GUIXU_PALETTE } from './guixu.js';
 
 export const LANDS = [
   { id: 'nanling', name: '南嶺', title: '南嶺・青竹一帶', realm: '煉氣中期～築基初期', home: 'qingzhu_village', geo: NANLING_GEO, land: NANLING_LAND, nodes: NANLING_NODES, places: NANLING_PLACES, people: NANLING_PEOPLE },
@@ -23,6 +24,8 @@ export const LANDS = [
   { id: 'tianyan', name: '天衍城', title: '中州・天衍城', realm: '築基後期～金丹', home: 'waicheng', rock: [1.1, 1.1, 1.08], palette: TIANYAN_PALETTE, geo: TIANYAN_GEO, land: TIANYAN_LAND, nodes: TIANYAN_NODES, places: TIANYAN_PLACES, people: TIANYAN_PEOPLE, onRegion: tianyanRegion },
   // (2.0) 第三章: where the 大江 runs out into the sea (its rock grey and salt-worn)
   { id: 'wuhai', name: '無盡海', title: '無盡海・望潮一帶', realm: '金丹初期～後期', home: 'wangchao', rock: [0.96, 0.98, 1.0], palette: WUHAI_PALETTE, geo: WUHAI_GEO, land: WUHAI_LAND, nodes: WUHAI_NODES, places: WUHAI_PLACES, people: WUHAI_PEOPLE },
+  // (2.2) 無盡海's far side: five days east by the bone ship, or two days flying, to where the sea goes down (its rock dark with the deep)
+  { id: 'guixu', name: '無盡海', title: '無盡海・歸墟一帶', realm: '金丹後期～元嬰', home: 'jingluo', rock: [0.88, 0.92, 0.96], palette: GUIXU_PALETTE, geo: GUIXU_GEO, land: GUIXU_LAND, nodes: GUIXU_NODES, places: GUIXU_PLACES, people: GUIXU_PEOPLE },
 ];
 
 /** One table from every map's entries of a kind (by region): e.g. landTable('trees'). */
