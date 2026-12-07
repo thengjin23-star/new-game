@@ -19,6 +19,7 @@ import { pools } from '../src/core/body.js';
 import { serialize, parseSave } from '../src/core/save.js';
 import { BONE_FARE, FAR_NEED, farNeed } from '../src/content/events/guixu.js';
 import { continueEvent } from '../src/core/events.js';
+import { atSea as pageAtSea } from '../src/world/page.js';
 import { fresh, resolvePending, goToPoi, pickText, finish } from './helpers.js';
 
 /** The world takes a step (a way over, taken, is gone over on the next one). */
@@ -452,6 +453,19 @@ test('an old save (2.1, out on the sea): 歸墟一帶\'s places are there, none 
     finish(s);
     tick(s);
     assert.equal(s.world.map, 'guixu');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('歸墟一帶 is the sea as your page has it: the book\'s ink will not hold there either (a line coming due passes you by)', () => {
+  const s = fresh(2214);
+  try {
+    assert.ok(!pageAtSea(s), 'ashore in 東荒');
+    s.world.map = 'wuhai';
+    assert.ok(pageAtSea(s), '望潮一帶');
+    s.world.map = 'guixu';
+    assert.ok(pageAtSea(s), '歸墟一帶 too');
   } finally {
     useMap('donghuang');
   }

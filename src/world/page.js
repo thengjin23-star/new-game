@@ -21,8 +21,10 @@ import { randInt } from '../core/rng.js';
 import { fmtDate } from '../core/calendar.js';
 import { rumor } from './rumors.js';
 
-/** Is this the sea (the map on it), where the book's ink will not hold? */
-export const atSea = (s) => s.world?.map === 'wuhai';
+/** The maps of 無盡海 (2.0 望潮一帶; 2.2 歸墟一帶), where the book's ink will not hold. */
+export const SEA_MAPS = ['wuhai', 'guixu'];
+/** Is this the sea (a map on it), where the book's ink will not hold? */
+export const atSea = (s) => SEA_MAPS.includes(s.world?.map);
 
 /** How many days after the night the first stroke comes: half a year, or a quarter for one with the ink on them. */
 export function firstStrokeDay(s) {
