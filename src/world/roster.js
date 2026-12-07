@@ -8,7 +8,7 @@
 // Kept in s.vars.roster: { person: plan }.
 
 import { mapOf } from './map.js';
-import { nightDay, nightOf, nightDone } from './night.js';
+import { nightDay, nightDone } from './night.js';
 
 export { nightDate } from './night.js';
 
@@ -16,6 +16,8 @@ export { nightDate } from './night.js';
 const f = (s, k) => !!s.flags?.[k];
 const npc = (s, id) => s.npcs?.[id];
 const alive = (s, id) => !!npc(s, id)?.alive;
+/** 1.3's night as it stands (the 名冊 is that night's: not whichever night is tonight's — world/night.js tonight). */
+const bloodNight = (s) => s.vars?.night || null;
 
 /**
  * Who is on it, and whether each would go over the river (null: they would; else what they say).
@@ -125,10 +127,10 @@ export function rosterOf(s) {
       plan: planOf(s, r.id),
       planName: PLAN_NAME[planOf(s, r.id)] || '不管',
       refuse: here ? r.go(s) : null,
-      options: here && !nightOf(s) ? PLANS.map(([id, name, desc]) => ({ id, name, desc, why: planBlocked(s, r.id, id) })) : [],
+      options: here && !bloodNight(s) ? PLANS.map(([id, name, desc]) => ({ id, name, desc, why: planBlocked(s, r.id, id) })) : [],
       met: !!n?.met,
       // (1.3) after the night: what became of them
-      fate: nightDone(s) ? nightOf(s).fates?.[r.id]?.fate || null : null,
+      fate: nightDone(s) ? bloodNight(s).fates?.[r.id]?.fate || null : null,
     };
   });
 }
@@ -159,7 +161,7 @@ export const daysLeft = (s) => Math.max(0, nightDay(s) - s.day);
 export function starWatch(s) {
   const su = alive(s, 'su_qingyao') && f(s, 'su_archive');
   const ye = alive(s, 'ye_guhan') && f(s, 'roster_tj');
-  return { open: su, can: su && ye && !nightOf(s), on: f(s, 'roster_ye_star'), why: !su ? null : !ye ? '要先請葉孤寒答應（天劍宗）' : nightOf(s) ? '那一夜已經來了' : null };
+  return { open: su, can: su && ye && !bloodNight(s), on: f(s, 'roster_ye_star'), why: !su ? null : !ye ? '要先請葉孤寒答應（天劍宗）' : bloodNight(s) ? '那一夜已經來了' : null };
 }
 
 /** Ask 葉孤寒 to stand with her on the 觀星台 (or not). */

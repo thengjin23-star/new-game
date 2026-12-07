@@ -33,7 +33,7 @@ import { jieOver } from '../core/jie.js';
 import { newReport, spendHours } from '../core/time.js';
 import { rand } from '../core/rng.js';
 import { weatherNow, moonTonight } from './weather.js';
-import { watchOn, nightOf, fieldOf, pastNight, watchBegins, strokeLanded, helpersAt, scarredAt, hillHolds, MARKS, INK_MAX, WATCH_NAME, WATCH_SECONDS, WATCHES, STROKE_EVERY, STROKE_FIRST, DENSITY } from './night.js';
+import { watchOn, nightOf, fieldOf, pastNight, watchBegins, strokeLanded, helpersAt, scarredAt, hillHolds, tonight, INK_MAX, WATCH_SECONDS, STROKE_FIRST } from './night.js';
 import { onBeaten, banditsHostile } from './factions.js';
 import { SHENTONG } from '../content/shentong.js';
 import { shenOf, knowsShen } from './shentong.js';
@@ -895,7 +895,7 @@ function fell(s, C, b, io) {
     return;
   }
   if (b.phantom) {
-    io.feed('good', b.def.night ? `${WATCH_NAME[b.def.night]}過去了。天上的書，翻過了一頁。` : b.def.cloud ? '最後一道雷落下，劫雲散了。' : `${b.name}散成了一縷青煙。`);
+    io.feed('good', b.def.night ? fieldNow(s).turned(tonight(s), b.def.night) : b.def.cloud ? '最後一道雷落下，劫雲散了。' : `${b.name}散成了一縷青煙。`);
     return;
   }
   if (b.summon) {
@@ -3289,12 +3289,33 @@ const KUI_CHANCE = 0.5;
 const KUI_MAX = 2;
 /** A stroke come down on one at your side: this much of their blood (they are in the book). */
 const ALLY_INK = 0.45;
+/**
+ * (2.2) What each night of the brush (world/night.js tonight) is like on the field: what comes down on each place,
+ * and by watch how often and how many; the book over the field; what is said as a watch opens, as each pack comes
+ * down, as the page turns.
+ */
+const FIELD = {
+  blood: {
+    kinds: NIGHT_KINDS,
+    waveEvery: WAVE_EVERY,
+    waveSize: WAVE_SIZE,
+    pack: '紅眼的獸',
+    book: '天上的書',
+    open: (T, phase) => (phase === 1 ? '天上的書攤開了。月亮紅得像血——山裡的東西，紅著眼睛下來了！' : `${T.watchName[phase]}。天上的書又翻開了一頁。`),
+    wave: (k) => (k === 1 ? '山坡上一雙一雙紅色的眼睛亮了起來——狼群衝下來了！' : '又一群紅了眼的東西，從黑暗裡撲了出來！'),
+    turned: (T, phase) => `${T.watchName[phase]}過去了。天上的書，翻過了一頁。`,
+  },
+};
+/** Tonight's, on the field. */
+const fieldNow = (s) => FIELD[tonight(s).id] || FIELD.blood;
 
 /**
  * A watch begins: the book is open over the field (a sky you cannot strike, as the 劫雲 is; its blood is the
  * time left in the watch), and the first of what comes down out of the hills is on its way.
  */
 function beginNight(s, C, io) {
+  const T = tonight(s);
+  const FD = fieldNow(s);
   const n = nightOf(s);
   const F = fieldOf(s);
   const me = hero(s, C);
@@ -3306,11 +3327,11 @@ function beginNight(s, C, io) {
     strokes: [], nextStroke: C.t + STROKE_FIRST, warn: (s.sys?.lv || 0) >= 6,
   };
   Object.assign(me, { poison: null, held: null });
-  const book = spawn(s, { id: `night_${++C.uid}`, kind: 'mingbu', name: `${WATCH_NAME[phase]}・天上的書`, title: WATCH_NAME[phase], x: F.at[0], y: F.at[1] - 60, r: 40, power: Math.max(4, Math.round(me.P)), tier: s.player.realm, phantom: true, cloud: WATCH_SECONDS, fixed: true, night: phase });
+  const book = spawn(s, { id: `night_${++C.uid}`, kind: 'mingbu', name: `${T.watchName[phase]}・${FD.book}`, title: T.watchName[phase], x: F.at[0], y: F.at[1] - 60, r: 40, power: Math.max(4, Math.round(me.P)), tier: s.player.realm, phantom: true, cloud: WATCH_SECONDS, fixed: true, night: phase });
   beastsOf(s, C).push(book);
   arm(s, C, book);
   Object.assign(book, { state: 'chase', st: 0, aggro: true, lostT: 0 });
-  engage(s, C, book, io, phase === 1 ? '天上的書攤開了。月亮紅得像血——山裡的東西，紅著眼睛下來了！' : `${WATCH_NAME[phase]}。天上的書又翻開了一頁。`);
+  engage(s, C, book, io, FD.open(T, phase));
   // those who said they would be there, at your side
   const helpers = helpersAt(s, n.place);
   if (helpers.length) {
@@ -3341,6 +3362,7 @@ function nightFoes(s, C) {
 
 /** A watch goes on: packs out of the hills, and whether you are still on the field. */
 function nightTick(s, C, dt, io) {
+  const FD = fieldNow(s);
   const N = C.night;
   const n = nightOf(s);
   const F = fieldOf(s);
@@ -3377,9 +3399,9 @@ function nightTick(s, C, dt, io) {
   // one wave after another: the next comes down when its time is up, and only once most of the last are down
   const left = nightFoes(s, C);
   if (C.t < N.next || left > WAVE_ROOM) return;
-  N.next = C.t + WAVE_EVERY[N.phase];
-  const kinds = NIGHT_KINDS[n.place] || NIGHT_KINDS.qingshi;
-  const size = Math.min(WAVE_SIZE[N.phase], NIGHT_MAX - left);
+  N.next = C.t + FD.waveEvery[N.phase];
+  const kinds = FD.kinds[n.place] || FD.kinds[tonight(s).home];
+  const size = Math.min(FD.waveSize[N.phase], NIGHT_MAX - left);
   if (size <= 0) return;
   N.waves += 1;
   N.seed = (N.seed * 16807) % 2147483647;
@@ -3394,7 +3416,7 @@ function nightTick(s, C, dt, io) {
   if (!at) return;
   const off = N.waves % kinds.length;
   const def = {
-    id: `nightpack_${++C.uid}`, kinds: Array.from({ length: size }, (_, k) => kinds[(k + off) % kinds.length]), n: size, title: '紅眼的獸', x: at[0], y: at[1], r: 90,
+    id: `nightpack_${++C.uid}`, kinds: Array.from({ length: size }, (_, k) => kinds[(k + off) % kinds.length]), n: size, title: FD.pack, x: at[0], y: at[1], r: 90,
     power: Math.max(8, Math.round(me.P * (0.45 + 0.08 * (N.phase - 1)))), phantom: true, nightPack: true, rt: NIGHT_RT,
   };
   const pack = Array.from({ length: size }, (_, k) => spawn(s, def, k));
@@ -3404,7 +3426,7 @@ function nightTick(s, C, dt, io) {
     // red-eyed (the blood moon makes them bite harder already: world/combat.js arm)
     Object.assign(b, { state: 'chase', st: 0, aggro: true, lostT: 0, redEyes: true });
   }
-  engage(s, C, pack[0], io, N.waves === 1 ? '山坡上一雙一雙紅色的眼睛亮了起來——狼群衝下來了！' : '又一群紅了眼的東西，從黑暗裡撲了出來！');
+  engage(s, C, pack[0], io, FD.wave(N.waves));
 }
 
 /** The watch is over (the page turned, or you left the field): all of it that is the night's goes. */
@@ -3431,18 +3453,19 @@ function endNight(s, C, io) {
   Object.assign(me, { shield: 0, shieldT: 0, poison: null, ward: null });
   const n = nightOf(s);
   if (!n) return;
+  const T = tonight(s);
   if (N.fled) {
     n.fled = true;
-    startEvent(s, 'night_fled');
+    startEvent(s, T.cards.fled);
     return;
   }
   n.held[N.phase] = true;
-  startEvent(s, N.dawn || N.phase >= WATCHES ? 'night_dawn' : 'night_watch');
+  startEvent(s, N.dawn || N.phase >= T.watches ? T.cards.dawn : T.cards.watch);
 }
 
 // ── 朱筆: where it comes down, standing in its way, the ink, the stroke cut in the air ──
 
-/** How long a ring reddens before the stroke falls, and how much sooner the system's 朱筆預警 shows it (how often they come: world/night.js STROKE_EVERY, by the place's DENSITY). */
+/** How long a ring reddens before the stroke falls, and how much sooner the system's 朱筆預警 shows it (how often they come: tonight's strokeEvery, by the place's density — world/night.js). */
 const STROKE_WIND = 2;
 const STROKE_WARN = 0.6;
 const STROKE_R = 44;
@@ -3453,7 +3476,8 @@ const EATEN = 0.5;
 
 /** The brush: a ring reddening on a mark, then the stroke; stood in, it finds no word and is gone (at the cost of ink). */
 function strokeTick(s, C, N, n, book, io) {
-  const marks = MARKS[n.place] || [];
+  const T = tonight(s);
+  const marks = T.marks[n.place] || [];
   if (!marks.length) return;
   if (C.t >= N.nextStroke) {
     N.seed = (N.seed * 16807) % 2147483647;
@@ -3466,7 +3490,7 @@ function strokeTick(s, C, N, n, book, io) {
     const m = pool[Math.min(pool.length - 1, Math.floor(r1 * pool.length))];
     const wind = STROKE_WIND + (N.warn ? STROKE_WARN : 0);
     N.strokes.push({ id: ++C.uid, mark: m.id, name: m.name, x: m.at[0], y: m.at[1], r: STROKE_R, t0: C.t, at: C.t + wind, wind, done: false });
-    N.nextStroke = C.t + (STROKE_EVERY[N.phase] / (DENSITY[n.place] || 1)) * (0.75 + 0.5 * r2);
+    N.nextStroke = C.t + (T.strokeEvery[N.phase] / (T.density[n.place] || 1)) * (0.75 + 0.5 * r2);
   }
   for (const k of N.strokes) {
     if (k.done || C.t < k.at) continue;
@@ -3617,7 +3641,7 @@ function nightFell(s, C, io) {
   if (s.dead) return;
   hero(s, C);
   me.hp = Math.max(1, Math.round(me.cap * 0.5));
-  startEvent(s, 'night_fell');
+  startEvent(s, tonight(s).cards.fell);
 }
 
 /** Is a watch of the blood moon's night being fought now (for the screen)? */
@@ -3625,7 +3649,7 @@ export function nightFight(s) {
   const C = combatOf(s);
   if (!C.night) return null;
   const n = nightOf(s);
-  return { phase: C.night.phase, name: WATCH_NAME[C.night.phase], ink: n?.ink || 0, inkMax: INK_MAX, warn: !!C.night.warn };
+  return { phase: C.night.phase, name: tonight(s).watchName[C.night.phase], ink: n?.ink || 0, inkMax: INK_MAX, warn: !!C.night.warn };
 }
 
 function endTrial(s, C, io, how) {

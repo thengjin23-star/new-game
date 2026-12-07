@@ -13,7 +13,7 @@ import { rand, randInt, chance, pick, pickWeighted } from './rng.js';
 import { fmtDuration, cnNum } from './calendar.js';
 import { checkChance } from './checks.js';
 import { priceShare } from '../world/factions.js';
-import { nightDay, nightDone, nightOf, pastNight, missNight } from '../world/night.js';
+import { nightDay, nightDone, pastNight, missNight, NIGHTS } from '../world/night.js';
 import { pageWake, wakeWords, lineOf, settleYing } from '../world/page.js';
 import { guardOf } from '../world/guard.js';
 
@@ -104,8 +104,8 @@ export function seclusionBlocker(s) {
   if (s.secl) return '已在閉關中。';
   // (0.26) a 劫 waiting on you
   if (s.jie) return '劫在等你。渡過去之前，閉不了關。';
-  // (1.3) the night of the blood moon, under way
-  if (s.vars?.night && !nightDone(s)) return '血月當空，閉不了關。';
+  // (1.3) the night of the blood moon, under way — (2.2) or any night of the brush
+  if (NIGHTS.some((T) => s.vars?.[T.key] && !s.vars[T.key].done)) return '血月當空，閉不了關。';
   // (2.0) in the sea
   if (s.world?.swim) return '你在海裡，坐不下來。';
   return canSecludeAt(s, s.player.loc);
@@ -163,8 +163,8 @@ export function tickSeclusion(s, now) {
       x.interrupt = wake.why;
       x.lines.push(wake.say);
     }
-    // sat through it: the night went by without you
-    if (!nightOf(s) && !nightDone(s) && pastNight(s)) missNight(s, 'secl');
+    // sat through it: the night went by without you (each night of the brush there is)
+    for (const T of NIGHTS) if (!s.vars?.[T.key] && T.day(s) != null && pastNight(s, T)) missNight(s, 'secl', T);
     x.done += chunk;
     x.xw += report.xw;
     x.stageUps.push(...report.stageUps);

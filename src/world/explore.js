@@ -22,7 +22,7 @@ import { pickEvent, startEvent, takeDue, notice } from '../core/events.js';
 import { updateCombat, beastTargets, strikeAt, FIGHT_HOURS, combatOf, inCombat, leaveMap, nightFight } from './combat.js';
 import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, flyBlocked, farEdge, landingNear, flyCost } from './air.js';
 import { weatherNow, frigid } from './weather.js';
-import { nightWants, openNight, missNight } from './night.js';
+import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
 import { TECHS } from '../content/techniques.js';
 import { inquire, visit } from '../core/actions.js';
 import { spendHours, newReport } from '../core/time.js';
@@ -269,14 +269,16 @@ export function step(s, dt, input) {
     return;
   }
   // (1.3) the night of the blood moon (world/night.js): at dusk on its day it opens, wherever you are; slept or
-  // rested through, its dawn is told (and if the clock ran past it some other way, dawn is reckoned)
-  const night = nightWants(s);
+  // rested through, its dawn is told (and if the clock ran past it some other way, dawn is reckoned) — (2.2) and so
+  // tonight's, whichever night of the brush it is
+  const T = tonight(s);
+  const night = nightWants(s, T);
   if (night && (night !== 'dawn' || !nightFight(s))) {
     stopWalking(L);
     L.moving = false;
-    if (night === 'rise') openNight(s);
-    if (night === 'missed') missNight(s, 'slept');
-    startEvent(s, night === 'rise' ? 'night_rise' : 'night_dawn');
+    if (night === 'rise') openNight(s, placeOf(s, T), T);
+    if (night === 'missed') missNight(s, 'slept', T);
+    startEvent(s, night === 'rise' ? T.cards.rise : T.cards.dawn);
     return;
   }
   updatePeople(s, L, dt);

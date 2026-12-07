@@ -13,6 +13,10 @@
 // past the last of them; done once dawn is reckoned). held: the watches you stood through to their end. landed:
 // the strokes that came down on the page, by place and mark ('qingshi.wanger'); ink: what you took on standing in
 // the way of them (0–8); from: where the night stood when this watch began (a watch begun again starts from it).
+//
+// (2.2) A night of the brush is a table (BLOOD, below): where it is kept, its day, its places and marks, its watches,
+// its cards. What goes by "the night" here, in the fight and in the cards, goes by tonight's (tonight): 1.3's is the
+// first of them, and goes exactly as it went.
 
 import { dayAt, DAYS_PER_YEAR, START_YEAR } from '../core/calendar.js';
 import { mapOf } from './map.js';
@@ -35,9 +39,9 @@ export const WATCH_SECONDS = 85;
 export const STROKE_EVERY = [null, 12, 8.5, 6.5];
 export const STROKE_FIRST = 6;
 export const DENSITY = { qingshi: 1, luoxia: 0.5, qingxu: 0.15, fox: 0.2, ferry: 0.2 };
-/** How many strokes come down on a place in a watch, with nobody there to stand in the way. */
-export function strokesIn(place, phase) {
-  return Math.round(1 + ((WATCH_SECONDS - STROKE_FIRST) * (DENSITY[place] || 0.4)) / STROKE_EVERY[phase]);
+/** How many strokes come down on a place in a watch, with nobody there to stand in the way (on a night: 1.3's, unless said). */
+export function strokesIn(place, phase, T = BLOOD) {
+  return Math.round(1 + ((WATCH_SECONDS - STROKE_FIRST) * (T.density[place] || 0.4)) / T.strokeEvery[phase]);
 }
 /** (狐仙廟) 胡三娘's hill: 「三百年沒讓那支筆碰過」 — half the strokes that come down on it are turned aside, while she keeps it. */
 export const hillHolds = (s) => !!s.npcs?.hu_sanniang?.alive && !s.flags?.fox_betrayed;
@@ -98,6 +102,52 @@ export const MARKS = {
     { id: 'liu', name: '江邊的老柳', at: [4480, 4050] },
   ],
 };
+
+/**
+ * (2.2) A night of the brush, as a table: where it is kept (s.vars[key]); its day (null: not for this life, or not
+ * yet); the places it may be fought at (home: where the field is when the place is none of them), and how where you
+ * stand at dusk comes out as one of them (placeOf: else 'away' or the like — a night you can only watch); the marks
+ * the brush comes down on, and how thick with names each place is; its watches (how many, the hour each ends at
+ * from the night's day, what each is called, the seconds between strokes in each); the cards that tell it; dawn
+ * (settle). 1.3's night of the blood moon is this one.
+ */
+export const BLOOD = {
+  id: 'blood',
+  key: 'night',
+  day: (s) => nightDay(s),
+  places: PLACES,
+  home: 'qingshi',
+  placeOf: (s) => {
+    const map = s.world?.map || 'donghuang';
+    if (map === 'tianyan') return 'peak';
+    if (map !== 'donghuang') return 'away';
+    return BY_REGION[s.player.loc] || 'east';
+  },
+  marks: MARKS,
+  density: DENSITY,
+  watches: WATCHES,
+  watchEnd: WATCH_END,
+  watchName: WATCH_NAME,
+  strokeEvery: STROKE_EVERY,
+  cards: { rise: 'night_rise', watch: 'night_watch', dawn: 'night_dawn', fled: 'night_fled', fell: 'night_fell' },
+  settle: (s) => settleBlood(s),
+};
+/** Every night of the brush there is. */
+export const NIGHTS = [BLOOD];
+
+/**
+ * The night that goes now: the one under way (begun and not yet reckoned), else the one whose hours these are or
+ * that went by unopened, else 1.3's. Two never fall on one day.
+ */
+export function tonight(s) {
+  for (const T of NIGHTS) {
+    if (T === BLOOD) continue;
+    if (T.day(s) == null) continue;
+    const n = s.vars?.[T.key];
+    if (n ? !n.done : inNightHours(s, T) || pastNight(s, T)) return T;
+  }
+  return BLOOD;
+}
 
 /** A stroke came down on the page (at a place, on a mark). */
 export function strokeLanded(s, place, mark) {
@@ -182,39 +232,36 @@ function firstNight(s) {
 /** Was the night put off for this save (it came when the night was already past)? */
 export const postponed = (s) => nightDay(s) !== BLOOD_DAY;
 
-/** The night as it stands (null before it begins). */
-export const nightOf = (s) => s.vars?.night || null;
+/** Tonight's night as it stands (null before it begins). */
+export const nightOf = (s) => s.vars?.[tonight(s).key] || null;
 
-/** Is it over (dawn has come and been reckoned)? */
+/** Is 1.3's night over (dawn has come and been reckoned)? */
 export const nightDone = (s) => !!s.vars?.night?.done;
 
 /** Is it the night now (from dusk on its day to dawn after)? */
-export function inNightHours(s) {
-  const d = nightDay(s);
+export function inNightHours(s, T = tonight(s)) {
+  const d = T.day(s);
   return (s.day === d && s.tod >= DUSK - EPS) || (s.day === d + 1 && s.tod < DAWN - EPS);
 }
 
 /** Is the night past, by the clock (dawn of the day after)? */
-export function pastNight(s) {
-  const d = nightDay(s);
+export function pastNight(s, T = tonight(s)) {
+  const d = T.day(s);
   return s.day > d + 1 || (s.day === d + 1 && s.tod >= DAWN - EPS);
 }
 
-/** Where you are, as the night has it: a place of 東荒 to fight at, 東荒 elsewhere ('east'), 天衍城 ('peak'), or anywhere else ('away'). */
-export function placeOf(s) {
-  const map = s.world?.map || 'donghuang';
-  if (map === 'tianyan') return 'peak';
-  if (map !== 'donghuang') return 'away';
-  return BY_REGION[s.player.loc] || 'east';
+/** Where you are, as the night has it (1.3's: a place of 東荒 to fight at, 東荒 elsewhere ('east'), 天衍城 ('peak'), or anywhere else ('away')). */
+export function placeOf(s, T = tonight(s)) {
+  return T.placeOf(s);
 }
 
-/** Which watch the clock is in now (1–3; 4 once the last is over; 0 before dusk). */
-export function watchNow(s) {
-  const d = nightDay(s);
+/** Which watch the clock is in now (1 to the last; one past it once the last is over; 0 before dusk). */
+export function watchNow(s, T = tonight(s)) {
+  const d = T.day(s);
   const h = (s.day - d) * 24 + s.tod + EPS;
   if (h < DUSK) return 0;
-  for (let k = 1; k <= WATCHES; k++) if (h < WATCH_END[k]) return k;
-  return WATCHES + 1;
+  for (let k = 1; k <= T.watches; k++) if (h < T.watchEnd[k]) return k;
+  return T.watches + 1;
 }
 
 /**
@@ -222,41 +269,44 @@ export function watchNow(s) {
  * are); 'missed' when it went by unopened (slept, rested or travelled through); 'dawn' when it is past, or past its
  * last watch, and not yet reckoned (the card was lost, or the clock ran on); else null.
  */
-export function nightWants(s) {
-  if (nightDone(s)) return null;
-  const n = nightOf(s);
-  if (!n) return inNightHours(s) ? 'rise' : pastNight(s) ? 'missed' : null;
-  return pastNight(s) || n.phase > WATCHES ? 'dawn' : null;
+export function nightWants(s, T = tonight(s)) {
+  if (s.vars?.[T.key]?.done) return null;
+  const n = s.vars?.[T.key] || null;
+  if (!n) return inNightHours(s, T) ? 'rise' : pastNight(s, T) ? 'missed' : null;
+  return pastNight(s, T) || n.phase > T.watches ? 'dawn' : null;
 }
 
 /** Begin it: where you stand decides what it is (the card that opens it: content/events/bloodnight.js night_rise). */
-export function openNight(s, place = placeOf(s)) {
-  s.vars.night = {
-    day: nightDay(s), phase: 0, place, ink: 0,
+export function openNight(s, place = placeOf(s), T = tonight(s)) {
+  s.vars[T.key] = {
+    day: T.day(s), phase: 0, place, ink: 0,
     landed: {}, blocked: 0, cut: 0, eaten: 0, stoppedAt: null, fled: false, fell: 0, held: {},
-    late: s.tod >= WATCH_END[1] || s.day > nightDay(s), done: false,
+    late: s.tod >= T.watchEnd[1] || s.day > T.day(s), done: false,
   };
-  return s.vars.night;
+  return s.vars[T.key];
 }
 
 /** Is a watch being fought where you stand now (world/combat.js begins it if it is not under way)? */
 export function watchOn(s) {
+  const T = tonight(s);
   const n = nightOf(s);
-  return !!n && !n.done && !n.fled && n.phase >= 1 && n.phase <= WATCHES && !!PLACES[n.place] && !pastNight(s);
+  return !!n && !n.done && !n.fled && n.phase >= 1 && n.phase <= T.watches && !!T.places[n.place] && !pastNight(s, T);
 }
 
 /** The place the watch is fought at: its middle, and its name. */
 export function fieldOf(s) {
+  const T = tonight(s);
   const n = nightOf(s);
-  const P = PLACES[n?.place] || PLACES.qingshi;
+  const P = T.places[n?.place] || T.places[T.home];
   return P;
 }
 
 /** Into the next watch — the one the clock is in, if you come to it late (past the last: dawn is next). */
 export function nextWatch(s) {
+  const T = tonight(s);
   const n = nightOf(s);
   if (!n) return null;
-  n.phase = Math.min(WATCHES + 1, Math.max(n.phase + 1, watchNow(s)));
+  n.phase = Math.min(T.watches + 1, Math.max(n.phase + 1, watchNow(s, T)));
   return n.phase;
 }
 
@@ -268,26 +318,27 @@ export function leaveField(s) {
 
 /** Hours from now to the end of this watch (for the card between watches). */
 export function hoursToWatchEnd(s, phase) {
+  const T = tonight(s);
   const n = nightOf(s);
-  const end = n.day * 24 + WATCH_END[phase];
+  const end = n.day * 24 + T.watchEnd[phase];
   const now = s.day * 24 + s.tod;
   return Math.max(0, end - now);
 }
 
 /** Hours from now to dawn. */
 export function hoursToDawn(s) {
-  const n = nightOf(s) || { day: nightDay(s) };
+  const n = nightOf(s) || { day: tonight(s).day(s) };
   const end = (n.day + 1) * 24 + DAWN;
   const now = s.day * 24 + s.tod;
   return Math.max(0, end - now);
 }
 
 /** The night went by without you in it (slept or rested through: 'slept'; sat through in seclusion: 'secl'). */
-export function missNight(s, why = 'slept') {
-  const n = nightOf(s) || openNight(s, why);
+export function missNight(s, why = 'slept', T = tonight(s)) {
+  const n = s.vars?.[T.key] || openNight(s, why, T);
   n.place = why;
   n.fled = true;
-  n.phase = WATCHES + 1;
+  n.phase = T.watches + 1;
   return n;
 }
 
@@ -299,9 +350,14 @@ export function stopBrush(s) {
   return n.stoppedAt;
 }
 
-/** Dawn: what came of it — the strokes where nobody stood, then each of 東荒's people (reckon). */
+/** Dawn: what came of it (tonight's own reckoning). */
 export function settle(s) {
-  const n = nightOf(s);
+  return tonight(s).settle(s);
+}
+
+/** (1.3) Dawn: what came of it — the strokes where nobody stood, then each of 東荒's people (reckon). */
+function settleBlood(s) {
+  const n = s.vars?.night || null;
   if (!n || n.done) return n;
   n.phase = WATCHES + 1;
   n.done = true;
