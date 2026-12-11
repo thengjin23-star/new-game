@@ -498,6 +498,8 @@ const HAISHI_EVENTS = [
     text: (s) => {
       const left = hsOffers(s).filter((_, k) => !hsBought(s, k));
       const fakes = left.filter((o) => o.fake);
+      // (the system at 五級 tells true from false; short of it, you have only your eyes — and what you were told)
+      const sees = sysLv(s) >= 5;
       return [
         variant(s, [
           '攤子一個挨一個。擺攤的人把貨擺在一塊濕布上，你看貨，他看你。斗笠底下，看不見他的臉。',
@@ -505,8 +507,8 @@ const HAISHI_EVENTS = [
           '攤主是一個很瘦很瘦的人，手指頭長得像蟹腳。他不說話，只把貨往你面前推了推。',
         ]),
         left.length ? `今夜擺出來的：${left.map((o) => ITEMS[o.id].name).join('、')}。` : '你看過的那幾個攤子，都收了。剩下的攤主，看也不看你。',
-        left.length && sysLv(s) >= 5 && fakes.length ? `叮——偵測到偽物：${fakes.map((o) => ITEMS[o.id].name).join('、')}。` : '',
-        left.length && !flag(s, 'hs_fooled') ? (flag(s, 'shigu_haishi') ? '有真的，也有假的——拾骨人說過。' : '貨看起來，都是真的。') : '',
+        left.length && sees ? (fakes.length ? `叮——偵測到偽物：${fakes.map((o) => ITEMS[o.id].name).join('、')}。` : '叮——未偵測到偽物。') : '',
+        left.length && !sees && !flag(s, 'hs_fooled') ? (flag(s, 'shigu_haishi') ? '有真的，也有假的——拾骨人說過。' : '貨看起來，都是真的。') : '',
       ].filter(Boolean).join('\n\n');
     },
     choices: [...Array.from({ length: HS_OFFERS }, (_, k) => hsChoice(k)), { text: '走開。', out: {} }],
