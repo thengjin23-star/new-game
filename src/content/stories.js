@@ -641,9 +641,20 @@ export const STORIES = [
       ['三百年', f('dengsou_years')],
       ['有人在寫你了', f('dengsou_ink')],
       ['他也被寫過', f('dengsou_story')],
+      // (2.2) the name he threw into the sea with the ring, found at 海市 (content/events/guixu_places.js)
+      ['海市的名字攤上，有一枚從燈塔那邊漂過去的貝殼', (s) => !!(s.flags.hs_name_bought || s.flags.hs_lord_beaten || s.flags.dengsou_name_done)],
+      [(s) => (s.flags.dengsou_name_read ? '他看了一眼：我記得了' : s.flags.dengsou_name_sea ? '名字回到了海裡' : '名字，你替他收著'), f('dengsou_name_done')],
     ],
-    end: (s) => (s.flags.dengsou_story ? '他在秘境門口轉身走了，走到海邊，把戒指扔進了海裡。' : null),
-    next: (s) => (s.flags.dengsou_ink && !s.flags.dengsou_story ? '交情再深一點，他也許會說他自己的事。' : null),
+    end: (s) => {
+      if (s.flags.dengsou_name_read) return '三百年前，有人這麼叫過他。他把貝殼放進了燈座底下。';
+      if (s.flags.dengsou_name_done) return s.flags.dengsou_name_sea ? '他花了三百年，才把它忘掉。這一回，是你替他扔的。' : '他說，哪天想知道了，再問你要。他說不會有那一天的。';
+      return s.flags.dengsou_story ? '他在秘境門口轉身走了，走到海邊，把戒指扔進了海裡。' : null;
+    },
+    next: (s) => {
+      if (s.flags.dengsou_ink && !s.flags.dengsou_story) return '交情再深一點，他也許會說他自己的事。';
+      if ((s.player.items.dengsou_name || 0) > 0 && !s.flags.dengsou_name_done) return '把那枚貝殼拿給他。';
+      return null;
+    },
   },
   {
     id: 'wh_chaoniang', group: '無盡海', title: '望潮城的城主',
@@ -716,6 +727,74 @@ export const STORIES = [
       if (n) return n.done ? null : '天亮以前，那一夜還沒有完。';
       return s.vars.seaNightDay != null ? `${seaNightDate(s).replace('天元', '')}戌時。那時人在望潮城裡，才站得到你要站的那一邊。` : null;
     },
+  },
+  // (2.2) 歸墟一帶 (content/events/guixu_places.js): the 拾骨人, the walking trees, the island that breathes, the city
+  // under the sea, the market on the night of the full moon
+  {
+    id: 'gx_shigu', group: '無盡海', title: '鯨落的拾骨人',
+    start: met('shigu'),
+    steps: [
+      ['這裡沒有名字，只有活', f('shigu_met')],
+      ['骨頭說：海裡的東西，老了、死了，都往東走', f('shigu_whale')],
+      ['鰲背島不是島', f('shigu_aobei')],
+      ['月圓的夜裡，西南邊的海上有一條街', f('shigu_haishi')],
+      ['他下去過那座城一回', f('shigu_chen')],
+    ],
+    end: (s) => (s.flags.shigu_chen ? '他在城裡待了一個時辰，上來的時候，頭髮白了一半。' : null),
+    next: (s) => (s.flags.shigu_met && !(s.flags.shigu_whale && s.flags.shigu_aobei && s.flags.shigu_haishi) ? '再去跟他說說話。' : null),
+  },
+  {
+    id: 'gx_fudao', group: '無盡海', title: '會走路的樹',
+    start: f('fd_seen'),
+    steps: [
+      ['浮島上的樹，跟著太陽走', f('fd_seen')],
+      ['不走的那一棵，一直朝著東邊', f('fd_stump_taken')],
+    ],
+    end: (s) => (s.flags.fd_stump_taken ? '它不是不走。它是要往另一邊走。' : null),
+    next: (s) => (!s.flags.fd_stump_taken ? '林子中間，有一棵樹不走。' : null),
+  },
+  {
+    id: 'gx_aobei', group: '無盡海', title: '鰲背島',
+    start: (s) => !!(s.flags.ab_seen || s.flags.shigu_aobei),
+    steps: [
+      ['地在喘氣', f('ab_seen')],
+      ['泉水是牠呼出來的氣', f('ab_spring_seen')],
+      ['拾骨人說：靈潮那三天，牠會張一次嘴', f('shigu_aobei')],
+      ['牠張開了嘴：又一滴龍涎', f('ab_longxian')],
+    ],
+    end: (s) => (s.flags.ab_longxian && s.flags.lw_longxian ? '龍王廟那尊披著紅布的神像，刻的是牠。' : null),
+    next: (s) => {
+      if (s.flags.ab_longxian || !s.flags.shigu_aobei) return null;
+      return s.player.realm >= 3 ? '三月、九月的初十到十二，靈潮那三天，到鰲頭去。' : '結成金丹以後，靈潮那三天，再到鰲頭去。';
+    },
+  },
+  {
+    id: 'gx_chencheng', group: '無盡海', title: '沉城',
+    start: f('cc_been'),
+    steps: [
+      ['石柱圈底下的台階，一直走到海底', f('cc_been')],
+      ['壁畫：天上的河斷了', f('cc_mural_seen')],
+      ['城主的手記：城在沉。我們在往上走', f('cc_notes_read')],
+      ['城盡頭倒著刻的功法：溯流訣', (s) => !!(s.flags.cc_suliu || (s.player.techs || []).includes('suliu'))],
+    ],
+    end: (s) => (s.flags.cc_notes_read && s.flags.cc_suliu ? '水往下，他們往上。' : null),
+    next: (s) => (!s.flags.cc_mural_seen ? '在城裡走走，看看牆上的畫。' : !s.flags.cc_notes_read ? '城主的屋子裡，刻滿了字。' : !s.flags.cc_suliu ? '城的盡頭，有一堵倒著刻字的石壁。' : null),
+  },
+  {
+    id: 'gx_haishi', group: '無盡海', title: '海市',
+    start: f('hs_seen'),
+    steps: [
+      ['月圓的夜裡，海上浮起一條街', f('hs_seen')],
+      ['買到一捧海水', f('hs_fooled')],
+      ['名字攤：海上丟了的名字，都在這裡', f('hs_names_seen')],
+      ['燈塔那邊漂過來的名字', (s) => !!(s.flags.hs_name_bought || s.flags.hs_lord_beaten)],
+      ['打贏了台子上的海市之主', f('hs_lord_beaten')],
+    ],
+    end: (s) => (s.flags.hs_lord_beaten ? '名字是貨。可它從來就不是他的。' : null),
+    next: (s) =>
+      s.flags.dengsou_met && !s.flags.dengsou_name_done && !s.flags.hs_name_bought && !s.flags.hs_lord_beaten
+        ? s.flags.hs_names_seen ? '問問名字攤的婆婆：燈塔底下那個老人的名字，在不在這裡。' : '月圓的夜裡，海市的街角有一個名字攤。'
+        : null,
   },
   {
     id: 'zz_xiaoqi', group: '中州', title: '鬼市的蕭七',

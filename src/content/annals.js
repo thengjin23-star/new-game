@@ -56,6 +56,12 @@ export const ANNALS = [
     got: (s) => !!s.flags.read_stele_farewell,
     text: '接天城的人散盡了。玄微一個人守著空城三年，把那一夜的星圖刻在地宮的穹頂上，在碑上留下「我去問天」，往東走了。',
   },
+  // (2.2) 無盡海・歸墟一帶 (content/events/guixu_places.js cc_notes)
+  {
+    id: 'chencheng', era: '天河斷絕', title: '沉城', where: '無盡海・歸墟一帶，沉城的城主手記',
+    got: (s) => !!s.flags.cc_notes_read,
+    text: '天河斷的那一夜，擺渡的人在船頭站了一夜，天亮時說：渡不過去了。有一群人不信。他們說地上的江是從天上的河流下來的，就沿著江往東走，江盡了是海，又往東走了三百年，走到海往下流的地方，蓋了一座城，城門上只刻一個「溯」字：水往下，他們往上。後來城沉進了海底。城主手記的最後一行是：「城在沉。我們在往上走。」',
+  },
   {
     id: 'gate', era: '天河斷絕', title: '天門', where: '天機殘頁・雪（北原・不周山）',
     got: (s) => frag(s, 'frag_snow'),

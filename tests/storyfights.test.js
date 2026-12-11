@@ -79,8 +79,8 @@ test('every fight in the stories is fought where you stand: those in it exist an
   // and on its top after: the 獬豸 that keeps it, and 衛長庚; 2.0: the 蜃 on 蜃樓島; 2.1: the rival the 命簿
   // wrote for you, the first time and each time after, the 三年之約, the 大比's three rounds, the stone man in the
   // 秘境 the book opens, and the three on 散修會館's stage; and the 夔 on 龍王廟's cape in a gale or a storm;
-  // 2.2: the pirates waiting off 鯨落 for the bone ship)
-  assert.equal(n, 78);
+  // 2.2: the pirates waiting off 鯨落 for the bone ship, and the 海市之主 on the night of the full moon)
+  assert.equal(n, 79);
   for (const f of Object.values(FOES)) for (const [, item] of f.loot || []) assert.ok(ITEMS[item], `loot ${item}`);
 });
 

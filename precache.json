@@ -45,6 +45,7 @@
  "./src/content/events/forest.js",
  "./src/content/events/generic.js",
  "./src/content/events/guixu.js",
+ "./src/content/events/guixu_places.js",
  "./src/content/events/hill.js",
  "./src/content/events/inquire.js",
  "./src/content/events/lore.js",

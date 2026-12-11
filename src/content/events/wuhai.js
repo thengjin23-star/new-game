@@ -2,7 +2,7 @@
 // ferryman to its mouth (江口), from either bank, for 築基 and up (his rule), whenever you like; and, once the
 // night of the blood moon is past and the river open again, 上官家's 樓船 from 臨江碼頭 to 望潮港 (world/atlas.js
 // CROSSINGS, seaRoute). And what you first see of the sea.
-import { flag, night, variant, favor } from '../helpers.js';
+import { flag, night, variant, favor, has } from '../helpers.js';
 import { power } from '../../core/cultivation.js';
 import { seaRoute } from '../../world/searoute.js';
 import { atSea } from '../../world/page.js';
@@ -301,6 +301,12 @@ export const PEOPLE_EVENTS = [
           effects: [['flag', 'recipe_jieying'], ['favor', 'deng_sou', 3], ['sysexp', 15], ['log', '燈叟給了你結嬰丹的丹方：海芙蓉、鮫珠、夔角']],
         },
       },
+      // (2.2) the name found at 海市 (content/events/guixu_places.js): what he does with it
+      {
+        text: '「我在海市，找到了一個名字。」',
+        show: (s) => flag(s, 'dengsou_met') && has(s, 'dengsou_name') && !flag(s, 'dengsou_name_done'),
+        out: { goto: 'dengsou_name' },
+      },
       {
         text: '陪他看一會兒燈。',
         show: (s) => flag(s, 'dengsou_met'),
@@ -590,7 +596,7 @@ const GUILD_EVENTS = [
             fight: { foes: [['swordsman', 1, { name, tier: 3, rank: '散修' }]], spar: true },
             ok: {
               text: `${what}\n\n沒有人失手。你贏得乾乾淨淨。\n\n管事把彩頭推過來，沒有多說一句話。${k === 2 ? '\n\n那個女人收了劍，看著你：「你也忘了自己叫什麼嗎？」她沒等你回答，就走了。' : ''}`,
-              effects: [['flag', key], ['ls', ls], ['sysexp', 10 + 5 * k], ...(k === 2 ? [['insight', 2], ['log', '在望潮城的散修會館，一連贏了三場不看命簿的擂台']] : [])],
+              effects: [['flag', key], ['ls', ls], ['sysexp', 10 + 5 * k], ['rep', 'sea', k === 2 ? 10 : 5], ...(k === 2 ? [['insight', 2], ['log', '在望潮城的散修會館，一連贏了三場不看命簿的擂台']] : [])],
             },
             fail: { text: `${what}\n\n你輸了。對面的人拱了拱手：「明天再來。」\n\n在這裡，輸了就是輸了。`, effects: [['mind', -1]] },
           })),
