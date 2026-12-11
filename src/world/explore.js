@@ -1272,8 +1272,9 @@ export function poiVisible(s, p) {
   if (p.hidden && !(p.id in w.found)) return false;
   if (p.treasure && p.id in w.taken) return false;
   if (p.show && !p.show(s)) return false;
-  // ((2.2) under the sea but at low water: 石柱圈's stair)
+  // ((2.2) under the sea but at low water: 石柱圈's stair; or only on its night: 海市's stalls)
   if (p.lowTide && tideCovers(s)) return false;
+  if (p.sunk && sunkCovers(s)) return false;
   return true;
 }
 

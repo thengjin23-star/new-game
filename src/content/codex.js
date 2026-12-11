@@ -89,8 +89,10 @@ export const BEAST_NOTES = {
   ghost_captain: { where: '無盡海・沉船灣（夜裡）', note: '沉船灣的鬼船長，一隻手是鐵鉤。鐵鉤掃一大片、冰冷的手、吸精氣的白霧；血少了吹哨子叫水鬼上來，最後發狂。身上有一面羅盤。' },
   kui: { where: '無盡海・龍王廟的岬頭（颶風、雷雨天）', note: '「狀如牛，蒼身，一足，出入水則必風雨，其光如日月，其聲如雷。」颶風天從外海颶風的眼裡上岸來的雷獸。那條腿往地上一跺，一圈震波像擂鼓；一跳就到你面前；天上的雷照著預警圈落下來——牠找得到你，一道落在你腳下，其餘圍著你。血少了雷更密，最後渾身發光。颶風裡比雷雨天兇。屬木（震為雷）：金的招式剋牠。頭上有一隻短角——古書上說夔沒有角。' },
   shen: { where: '無盡海・蜃樓島', note: '蜃樓島白沙底下的大蛤，殼裡一顆蛟頭；海市蜃樓，就是牠吐的氣。咬、噴水箭，吐一口白氣，身邊就多出兩隻一模一樣的牠（一碰就散）；血少了攪起漩渦，最後發狂。' },
+  // (2.2) 海市 (content/events/guixu_places.js hs_names)
+  haishi_zhu: { where: '無盡海・歸墟一帶的海市（月圓的夜裡）', note: '海市街尾那座台子上的人，一身深藍袍子，手裡一把貝殼磨的算盤。「名字是貨。」拿劍、噴水箭，一閃就到你身後；燈籠底下會站出來一模一樣的他——打中假的，它散成一陣煙，連你的靈力也抽走一截（系統五級，看得出哪個是假的）。血少了，假的更多、來得更快。屬水：土的招式剋他。打得贏他，台上的東西隨你拿。' },
   yunmeng_jiao: { where: '中州・雲夢大澤深處', note: '大澤裡活了三百年的蛟，頭上兩隻角。咬、甩尾掃一圈、噴水箭；血少了攪起漩渦，霧濃得看不見手。屬水：土的招式剋牠。' },
 };
 
 /** Who is not a foe of yours (幫手) or never alone (分身): not in the book. */
-export const NOT_IN_BOOK = new Set(['escort', 'fox_phantom', 'xinmo', 'xinmo_shade', 'jieyun', 'mingbu', 'shen_ghost']);
+export const NOT_IN_BOOK = new Set(['escort', 'fox_phantom', 'xinmo', 'xinmo_shade', 'jieyun', 'mingbu', 'shen_ghost', 'haishi_ying']);

@@ -980,6 +980,28 @@ export const FOES = {
       cry: '浪裡站起來一頭蒼色的獸，像牛，只有一條腿。牠一吼，天上跟著打了一個雷。',
     },
   },
+  // (2.2) 海市之主 (content/events/guixu_places.js hs_names): the one who owns the street on the night of the full moon,
+  // in deep blue, with an abacus of shell. A sword and the sea's water; he steps aside out of reach; and he puts a
+  // likeness of himself under the lanterns about you (two; worn down, three, and faster) — strike one and it goes up
+  // in smoke with some of your 靈力 (world/combat.js FAKE_DRAIN; the system, from 五級, names which are false).
+  // As strong as an 元嬰's first steps at the least (the story sets it), or a fifth more than whoever comes.
+  haishi_zhu: {
+    name: '海市之主', el: '水', hp: 2.2, atk: 1.15, boss: true, loot: [[1, 'jiaozhu', 1]],
+    rt: {
+      tier: 4, person: true, look: 'haishi', weapon: 'qinggang_sword', speed: 170, walk: 40, sight: 900, lose: 99999, loseT: 99, leash: 99999,
+      body: 12, tall: 39, notice: 0, moves: ['slash', 'jet', 'yixing', 'hs_mirage'], keep: [120, 260], yield: 0.08,
+      phases: [{ at: 0.45, moves: ['slash', 'jetfan', 'yixing', 'hs_mirage2'], enrage: true, line: '海市之主笑了一聲——整條街的燈籠底下，都站著一個他。' }],
+      cry: '海市之主把算盤往攤子上一擱：「名字是貨。貨，是要拿東西換的。」',
+    },
+  },
+  // his likenesses: they strike as he does, and are gone at a touch — taking some of your 靈力 with them
+  haishi_ying: {
+    name: '海市之主', el: '水', hp: 0.08, atk: 0.7, fake: true,
+    rt: {
+      tier: 4, person: true, look: 'haishi', weapon: 'qinggang_sword', speed: 160, walk: 40, sight: 900, lose: 99999, loseT: 99, leash: 99999,
+      body: 12, tall: 39, notice: 0, moves: ['slash', 'jet'], keep: [90, 220],
+    },
+  },
   // its breath: what it puts about you (they strike as it does, and are gone at a touch)
   shen_ghost: {
     name: '蜃影', el: '水', hp: 0.4, atk: 0.8, spirit: true,

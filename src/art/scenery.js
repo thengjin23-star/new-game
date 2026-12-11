@@ -31,6 +31,8 @@ export const SCENE_LOOKS = {
   wounded: { robe: [92, 108, 102], trim: [140, 40, 34], hair: 'bun', sword: true },
   // (2.1) a 天驕 the 命簿 wrote: white, gold at the hem, a sword on the back
   tianjiao: { robe: [232, 228, 218], trim: [190, 156, 76], hair: 'topknot', sword: true },
+  // (2.2) 海市之主: deep blue, a square cap, the trim of old gold (and the ones like him under every lantern)
+  haishi: { robe: [34, 52, 82], trim: [212, 178, 96], hair: 'cap', beard: true },
 };
 
 export function lookOf(key) {

@@ -179,7 +179,7 @@ export const ITEMS = {
   },
   // (2.0) the sea's
   haizao: {
-    name: '海藻', kind: 'herb', sell: 8,
+    name: '海藻', kind: 'herb', price: 20, sell: 8,
     desc: '退潮以後，礁石上、沙灘上一叢一叢的海藻，又鹹又滑。海邊的人拿它煮湯，散修拿它補靈力。',
     use: { text: '海藻又鹹又腥，嚼著嚼著，一縷靈氣從舌根底下冒了出來。', effects: [['xw', 60], ['mp', 0.35]] },
   },
@@ -252,6 +252,35 @@ export const ITEMS = {
   xingpan: {
     name: '周天星盤', kind: 'gear', slot: 'relic', sell: 0, keep: true, stats: { mp: 40, def: 0.08, crit: 0.06 },
     desc: '欽天監賞給客卿的星盤，巴掌大，上面的星會自己走。夜裡拿出來，看得見命簿上別人的名字——你的那一行，是空的。',
+  },
+  // ── (2.2) 歸墟一帶 (content/events/guixu_places.js) ──
+  // 鯨落: what the 拾骨人 saws out of the whale, and what grew in its bones; what he makes of them, and the smith of
+  // 望潮城 (a fork for one who would kill a whale)
+  jinggu: {
+    name: '鯨骨', kind: 'material', price: 160, sell: 70,
+    desc: '鯨落的骨頭，拾骨人一段一段鋸下來的。比鐵還硬，比木頭還輕，敲一下，嗡嗡地響很久。煉器的拿它做骨架；養本命的，磨成粉餵它。',
+  },
+  haitie: {
+    name: '海鐵', kind: 'material', price: 260, sell: 120,
+    desc: '鯨骨裡長出來的鐵。鯨沉在海底幾千年，骨頭一點一點吃進了海裡的鐵，長成一層黑色的礦。拾骨人的鋸子鋸到它，就崩一個口。',
+  },
+  jinggu_armor: {
+    name: '鯨骨甲', kind: 'gear', slot: 'robe', sell: 520, stats: { hp: 0.18, def: 0.2, speed: -0.03 }, craft: { ls: 420, items: { jinggu: 4, haitie: 1 } },
+    desc: '拾骨人拿鯨骨一片一片拼起來的甲，魚膠黏，海鐵釘。穿上去比看起來輕；刀砍上去，嗡的一聲，像砍在一口鐘上。',
+  },
+  haitie_cha: {
+    name: '海鐵叉', kind: 'weapon', sell: 760, power: 1.0, strike: 'qinggang_sword', craft: { ls: 900, items: { haitie: 4, jinggu: 1 } },
+    desc: '望潮城的鐵匠拿海鐵打的魚叉，叉桿是一根鯨骨。鐵匠說，他打了一輩子魚叉，這一把，是打給殺鯨的人用的。',
+  },
+  // 浮島: the heart of a 走樹 that stopped walking
+  lingmu: {
+    name: '靈木', kind: 'material', sell: 150,
+    desc: '浮島上走樹的樹心，一截一截的，紋路像水波。剛取出來的時候，它還會往一邊歪。養本命的人說，它餵出來的本命，「會自己找路」。',
+  },
+  // 海市: a name, bought or taken off the 海市之主 — 燈叟's, three hundred years on the sea
+  dengsou_name: {
+    name: '一個名字', kind: 'token', sell: 0, keep: true,
+    desc: '海市的名字攤上的一枚貝殼，殼裡用很小的字寫著一個名字。三百年前，它從燈塔那邊漂過去。你沒有打開看。',
   },
   kuishou_sword: {
     name: '魁首劍', kind: 'weapon', sell: 0, keep: true, power: 0.85, strike: 'qinggang_sword',
@@ -875,6 +904,16 @@ export const SHOPS = {
     keeper: '打魚叉的鐵匠',
     stock: ['hantie_sword', 'qingfeng_sword', 'liuyun_robe', 'jiaoren_robe'],
     share: (s) => seaShare(s),
+    // (2.2) a fork of 海鐵, for one who brings the iron (and a whale's bone for its shaft)
+    recipes: ['haitie_cha'],
+  },
+  // (2.2) 鯨落: the 拾骨人's stall under the ribs — bone, sea-iron, 海藻; and the armour he makes of bone
+  jingluo: {
+    name: '拾骨人的攤子',
+    keeper: '拾骨人',
+    stock: ['jinggu', 'haitie', 'haizao', 'bishui_pill', 'heal_pill', 'juqi_pill'],
+    share: (s) => seaShare(s),
+    recipes: ['jinggu_armor'],
   },
   guyu: {
     name: '孤嶼的攤子',
@@ -890,13 +929,16 @@ export const SHOPS = {
 };
 
 /**
- * (2.2) What 望潮城's shops ask of you: by your standing in the 坊市, as before (world/factions.js priceShare), and a
- * tenth more once the city's 散修 have turned their backs on you (world/factions.js seaShuns).
+ * (2.2) What the sea's shops (望潮城's, the 拾骨人's) ask of you: by your standing on the sea (world/factions.js
+ * FACTIONS.sea) or in the 坊市, whichever does you more good (a save from before the sea kept count loses nothing),
+ * and a tenth more once the sea's 散修 have turned their backs on you (world/factions.js seaShuns).
  */
 function seaShare(s) {
-  const v = s.rep?.market || 0;
-  const base = v >= 140 ? 0.85 : v >= 70 ? 0.9 : v >= 25 ? 0.95 : v < -20 ? 1.1 : 1;
-  return base * ((s.rep?.sea || 0) < -20 ? 1.1 : 1);
+  const v = s.rep?.sea || 0;
+  const sea = v >= 140 ? 0.85 : v >= 70 ? 0.9 : v >= 25 ? 0.95 : 1;
+  const m = s.rep?.market || 0;
+  const market = m >= 140 ? 0.85 : m >= 70 ? 0.9 : m >= 25 ? 0.95 : 1;
+  return Math.min(sea, market) * (v < -20 ? 1.1 : 1);
 }
 
 /** (1.2) What the capital's shops ask of you, by your standing there (world/factions.js FACTIONS.tianyan). */

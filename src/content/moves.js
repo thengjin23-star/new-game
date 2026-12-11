@@ -381,6 +381,9 @@ export const BEAST_MOVES = {
   stonecall: { shape: 'call', windup: 1.1, recover: 0.7, cd: 22, first: 6, fx: 'howl', call: { kind: 'stone_puppet', n: 2, max: 2, share: 0.3, line: '石翁仲把戟往地上一頓。兩旁的石傀，眼裡亮起了光。' } },
   // (2.0) 鬼船長: his crew up out of the shallows; 蜃: copies of itself in its breath
   drownedcall: { shape: 'call', windup: 1.1, recover: 0.7, cd: 22, first: 6, fx: 'howl', call: { kind: 'drowned', n: 2, max: 2, share: 0.3, line: '鬼船長吹了一聲哨子。淺水裡，兩個水鬼站了起來。' } },
+  // (2.2) 海市之主: a likeness of himself under the lanterns about you (world/combat.js: struck, it takes your 靈力)
+  hs_mirage: { shape: 'call', windup: 0.9, recover: 0.5, cd: 14, first: 4, fx: 'blink', call: { kind: 'haishi_ying', n: 2, max: 2, share: 0.3, secs: 16, line: '海市之主的身形晃了一晃——燈籠底下，又站出來兩個一模一樣的他！' } },
+  hs_mirage2: { shape: 'call', windup: 0.8, recover: 0.45, cd: 10, first: 1, fx: 'blink', call: { kind: 'haishi_ying', n: 3, max: 3, share: 0.3, secs: 16, line: '一盞一盞燈籠底下，站出來三個海市之主，一個一個都在笑！' } },
   shen_mirage: { shape: 'call', windup: 0.9, recover: 0.5, cd: 16, first: 3, fx: 'blink', call: { kind: 'shen_ghost', phantom: true, n: 2, max: 3, share: 0.3, secs: 14, line: '蜃吐出一口白氣。白氣散開，沙灘上多了兩隻一模一樣的牠！' } },
   // ── 0.23 北原 ──
   // 冰原狼: a bite that leaves the cold in you (slow: for a moment your legs will not answer)

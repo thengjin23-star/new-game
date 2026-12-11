@@ -34,6 +34,11 @@ const CHEN = [4880, 1500];
 const SHI = [1250, 3350];
 /** 石柱圈: the ring of stone pillars south of 鰲背島, the stair in their middle. */
 const RING = [2300, 3120];
+/**
+ * (2.2) 鰲背島's warm spring, the breath of the 鰲 under it (content/events/guixu_places.js ab_spring): sit within
+ * this of it, and the 靈氣 is this much the thicker (world/map.js nodeQi).
+ */
+export const AOBEI_SPRING = { at: [2150, 2390], r: 180, qi: 0.4 };
 
 /** The isles, each as lobes [cx, cy, rx, ry] (its shore wanders a little in and out of them). */
 const FUDAO = [[1050, 1100, 330, 230], [600, 760, 150, 100], [1520, 780, 160, 110], [700, 1520, 170, 120], [1450, 1480, 140, 100]];
@@ -255,6 +260,13 @@ const STRUCTURES = [
   { x: 2480, y: 620, w: 52, h: 36, sprite: 'hut' },
   { x: 2760, y: 610, w: 52, h: 36, sprite: 'hut' },
   { x: 2620, y: 1000, w: 120, h: 34, sprite: 'boat', block: false },
+  // (2.2 Q3) the 拾骨人's stall under the ribs
+  { x: 2740, y: 676, w: 40, h: 20, sprite: 'stall', block: false },
+  // 沉城: houses with their doors open, and what is left of the walls (the stair up comes in at the south)
+  { x: 4740, y: 1580, w: 60, h: 40, sprite: 'house' },
+  { x: 5020, y: 1580, w: 60, h: 40, sprite: 'house' },
+  { x: 4720, y: 1420, w: 60, h: 24, sprite: 'ruinwall' },
+  { x: 5040, y: 1420, w: 60, h: 24, sprite: 'ruinwall' },
 ];
 
 /** Places you can walk up to (places.js POIS, for this map). */
@@ -270,16 +282,72 @@ const POIS = [
   { id: 'gr_edge', region: 'gx_rim', x: RIM_AT[0] + 60, y: RIM_AT[1], name: '礁石邊', verb: '查看', text: '礁石的另一邊，海水不是往前流，是往下流。水面一層一層地矮下去，矮到最後，是黑的。' },
   // 外海: the lone reef
   { id: 'gs_reef', region: 'gx_sea', x: 620, y: 2500, name: '孤礁', verb: '查看', text: '一塊孤零零的礁石，比一張床大不了多少。石頭上有幾道刻痕，像是有人在這裡數過日子。' },
+  // ── (2.2 Q3) the map's places and what they keep (content/events/guixu_places.js) ──
+  // 鯨落: the 拾骨人's stall (bone, sea-iron; the armour he makes)
+  { id: 'jl_stall', region: 'jingluo', x: 2740, y: 706, name: '骨頭攤子', verb: '看貨', action: 'shop', shop: 'jingluo', text: '一塊鯨骨當桌子，上面擺著鋸好的骨頭、一塊一塊黑色的礦、曬乾的海藻。拾骨人說，買骨頭的按斤，買礦的按塊，買海藻的，看他高興。' },
+  // 浮島: the one tree that does not walk
+  { id: 'fd_stump', region: 'fudao', x: 1190, y: 1050, name: '不走的樹', verb: '查看' },
+  // 鰲背島: the warm spring (its breath), and its head
+  { id: 'ab_spring', region: 'aobei', x: AOBEI_SPRING.at[0], y: AOBEI_SPRING.at[1], name: '溫泉', verb: '查看' },
+  { id: 'ab_head', region: 'aobei', x: 3120, y: 2290, name: '鰲頭', verb: '查看' },
+  // 沉城: the gate, the wall of pictures, the city lord's house, the wall at the city's end
+  { id: 'cc_gate', region: 'gx_chencheng', x: 4880, y: 1640, name: '城門', verb: '查看', text: '城門是石頭的，門洞裡長滿了貝殼。門楣上只刻著一個字：溯。' },
+  { id: 'cc_mural', region: 'gx_chencheng', x: 4790, y: 1500, name: '壁畫', verb: '查看' },
+  { id: 'cc_notes', region: 'gx_chencheng', x: 4975, y: 1490, name: '城主的屋子', verb: '查看' },
+  { id: 'cc_deep', region: 'gx_chencheng', x: 4880, y: 1335, name: '城盡頭的石壁', verb: '查看' },
+  // 海市 (only on its night: under the sea the rest of the time)
+  { id: 'hs_stalls', region: 'gx_haishi', x: 1170, y: 3330, name: '攤子', verb: '看貨', sunk: true },
+  { id: 'hs_names', region: 'gx_haishi', x: 1340, y: 3400, name: '名字攤', verb: '查看', sunk: true },
 ];
 
 export const GUIXU_PLACES = { STRUCTURES, POIS, BEASTS: [] };
 
 // ── who lives here ──
 
-/** The people of 歸墟一帶 (world/npcs.js NAMED): 2.2 Q3. */
-export const GUIXU_PEOPLE = {};
+/** The people of 歸墟一帶 (world/npcs.js NAMED). Out here nobody has a name to ask. */
+export const GUIXU_PEOPLE = {
+  shigu: {
+    name: '拾骨人', title: '鯨落的老拾骨人', gender: '男', age: 63, realm: 2, stage: 1, loc: 'jingluo',
+    bio: '上官家的老人。十年前，上官家頭一趟鯨骨船到鯨落，當家的親自坐在船上，他是船上鋸骨頭的；後來船走了，他沒走。他說鯨骨會說話，只是說得很慢。',
+  },
+};
 
 // ── the rest of how it lives (by region; merged into the tables kept elsewhere) ──
+
+/** Which herbs grow where, and how many spots (places.js GATHER). */
+const gather = {
+  fudao: { n: 8, give: [[60, 'longxu_grass', 1, 2], [40, 'ningqi_grass', 1, 2]] },
+  aobei: { n: 8, give: [[50, 'haizao', 1, 2], [35, 'longxu_grass', 1, 2], [15, 'haifurong', 1, 1]] },
+  jingluo: { n: 3, give: [[100, 'haizao', 1, 2]] },
+};
+
+/** How many people walk about (places.js WANDERERS), what they say, and what they call out (world/people.js). */
+const wanderers = { jingluo: 4 };
+const folk = {
+  jingluo: [
+    '這根肋骨，我們鋸了三年，還沒鋸到一半。', '上官家的船，這個月該來了。', '晚上別往東邊看太久。',
+    '鰲背島又往東挪了，老頭子天天去量。', '月圓那一夜，西南邊的海上有燈。', '鋸到黑的，就是海鐵。鋸子崩了也值。',
+  ],
+};
+const calls = {
+  jingluo: ['鋸——', '骨頭來嘍——', '（鋸子吱吱地響）'],
+};
+
+/** Their days (world/people.js ROUTINES): [from hour, [x, y], what they do]. The 拾骨人 under his ribs. */
+const routines = {
+  shigu: {
+    jingluo: [
+      [0, [2480, 650], 'home'],
+      [6, [2560, 690], 'stand'],
+      [19, [2480, 650], 'home'],
+    ],
+  },
+};
+
+/** Where they stand, by the region they are in (places.js NPC_SPOTS). */
+const spots = {
+  shigu: { jingluo: [2560, 690] },
+};
 
 /** How far you walk before something may happen, and how likely it is (world/explore.js ENCOUNTER). */
 const encounter = {
@@ -336,4 +404,4 @@ const moods = {
 const salt = Object.fromEntries(Object.keys(GUIXU_NODES).map((id) => [id, true]));
 const misty = { gx_sea: 0.14, gx_rim: 0.2, fudao: 0.1, gx_haishi: 0.15, gx_shizhu: 0.1 };
 
-export const GUIXU_LAND = { ...GUIXU_LAND_BASE, encounter, ambient, flavor, loot, moods, salt, misty };
+export const GUIXU_LAND = { ...GUIXU_LAND_BASE, gather, wanderers, folk, calls, encounter, ambient, flavor, loot, routines, spots, moods, salt, misty };

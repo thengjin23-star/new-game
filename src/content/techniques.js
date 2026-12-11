@@ -82,6 +82,18 @@ export const TECHS = {
     elemBonus: 0.3,
     desc: '古戰場那卷殘經的後面幾層，是系統一個月一個月替你推演出來的。元嬰以前，只發揮得出八九成。',
   },
+  // (2.2) 沉城 (content/events/guixu_places.js cc_deep): cut backwards into the rock at the city's end — the 靈氣 down
+  // to the bottom, and then back up against itself. Of no element (any 靈根 will do); at its full only from 元嬰後期
+  suliu: {
+    name: '溯流訣',
+    kind: 'cultivate',
+    grade: '地品中',
+    mult: 2.25,
+    under: 1.65,
+    full: [4, 2],
+    mindGuard: 0.2,
+    desc: '沉城盡頭的石壁上倒著刻的功法：靈氣先往下沉，沉到底，再逆著往上走，像一條往回流的河。不挑靈根。元嬰後期以前，只發揮得出七成多。',
+  },
   houtu: {
     name: '厚土訣',
     kind: 'cultivate',

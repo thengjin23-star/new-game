@@ -665,6 +665,9 @@ function dodgeShot(C, b) {
 // ── blows ──
 
 /** You land a blow (or a spell) on a beast. kind: 'phys' | 'fire' | 'spirit' | 'burn'. */
+/** (2.2) What a false likeness (a foe with K.fake) takes of your 靈力 when you strike it: a share of all you hold. */
+export const FAKE_DRAIN = 0.12;
+
 function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blow = 'skill', of = null } = {}) {
   if (!alive(b) || !foe(b) || b.def.cloud) return false;
   // it turns on whoever struck it
@@ -694,6 +697,15 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa));
   b.hp -= dmg;
   b.flashT = C.t;
+  // ((2.2) one of the 海市之主's likenesses under a lantern: struck by your hand, it goes up in smoke — and takes some
+  // of your 靈力 with it)
+  if (b.K.fake && !by && kind !== 'burn') {
+    const lost = Math.min(me.mp, Math.round(me.maxMp * FAKE_DRAIN));
+    me.mp -= lost;
+    b.hp = Math.min(b.hp, 0);
+    C.fx.push({ kind: 'blink', x: b.x, y: b.y, t0: C.t, dur: 0.5 });
+    io.feed('bad', `打中的是假的——它散成一陣煙，你的靈力被抽走了 ${lost}。`);
+  }
   // the way the blow came (from you, or whoever struck it): it reels back along it
   const from = by || s.world;
   const fd = Math.hypot(b.x - from.x, b.y - from.y) || 1;
@@ -2119,6 +2131,8 @@ function summon(s, C, b, M, io) {
     const def = { id: `${b.uid}~${++C.uid}`, kind: K.kind, n: 1, x, y, r: 60, power: b.D, story: b.story, summon: true, phantom: !!K.phantom, rt: { share: K.share ?? 0.3 } };
     const x2 = spawn(s, def, 0);
     Object.assign(x2, { master: b, until: K.secs ? C.t + K.secs : null, npcId: K.phantom ? b.npcId : null });
+    // ((2.2) a likeness that is false: the system, from 五級, sees which)
+    if (x2.K.fake && s.sys?.bound && (s.sys.lv || 0) >= 5) x2.baseName = x2.name = `${x2.K.name}・假`;
     arm(s, C, x2);
     Object.assign(x2, { state: 'chase', st: 0, aggro: true, pause: 0.35 + k * 0.2 });
     list.push(x2);
