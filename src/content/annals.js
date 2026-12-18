@@ -52,6 +52,12 @@ export const ANNALS = [
     got: (s) => frag(s, 'frag_sand'),
     text: '那一夜，末代星官玄微就站在觀星台上。他說他看見了：天外伸進來一隻手，把天河掐斷了。',
   },
+  // (2.2) 錢半仙's last book (content/events/years3.js yr_banxian_book): the half he never told
+  {
+    id: 'banxian_book', era: '天河斷絕', title: '船頭的人', where: '落霞坊市・錢半仙的最後一本書',
+    got: (s) => !!s.flags.banxian_book,
+    text: '那一道劍光底下，天河斷了。斷口那裡，一條船跟著那一截天河一起掉了下來；船頭站著一個人，手裡拿著一根竿子，竿子還插在已經不在了的水裡。他沒有喊，也沒有跳。——五十年前，一個煉氣九層的散修在古戰場最深處看了一眼，一身修為就散了。說了五十年書，這一半，他一次也沒有說過。',
+  },
   {
     id: 'swordlight', era: '天河斷絕', title: '劍光', where: '東荒・古戰場遺跡，斷劍上的殘魂',
     got: (s) => !!s.flags.ghost_memory,

@@ -211,6 +211,10 @@ export function nextGoal(s) {
   if (p.injury > 0) return { key: 'hurt', text: '養傷', why: '受了傷，氣血上限會變低。「坐」下歇息、閉關，或吃療傷的丹藥。' };
   const V = pools(s);
   if (V.hp < V.cap * 0.35) return { key: 'hp', text: '歇一歇，回氣血', why: '氣血不多了。按「坐」歇息，每個時辰回兩成；或吃回春丹、止血草。' };
+  // (2.2) 王二 has fallen ill — once in a life, and only the year: before what comes round again (world/beats3.js: the letter from 青石鎮): home, before the spring
+  if (s.flags.wanger_letter2 && s.flags.wanger_dying && s.npcs?.wang_er?.alive) {
+    return { key: 'wanger', text: '王二病了：回青石鎮', why: '郎中說，熬不過明年開春。他每天都坐在門口。' };
+  }
   // something happening now, or soon
   const tide = tideTonight(s);
   for (const h of happenings(s, 6)) {

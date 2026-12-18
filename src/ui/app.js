@@ -2963,6 +2963,14 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       ),
       // (2.0) what has been written of you; (2.1) line by line, and whether the system wakes you for them (world/page.js)
       pageCardEl(s),
+      // (2.2) letters from old friends (王二's, world/beats3.js) may wake you from seclusion, or not
+      h('section.card',
+        h('h3', '閉關叫醒'),
+        h('p.muted.small', '天象異常、大江水氣異常的前三天，系統一定會叫醒你。故人來信（例如青石鎮的信）也會叫醒你——這一項可以關。'),
+        h('div.btn-row',
+          h('button.btn.small' + (s.flags.wake_letters_off ? '' : '.on'), { type: 'button', onclick: () => { s.flags.wake_letters_off = !s.flags.wake_letters_off; persist(); renderLayer(); } }, s.flags.wake_letters_off ? '故人來信叫醒我：關' : '故人來信叫醒我：開'),
+        ),
+      ),
       sys.lv >= 2
         ? h('section.card',
             h('h3', '推演'),

@@ -69,6 +69,7 @@
  "./src/content/events/world.js",
  "./src/content/events/wuhai.js",
  "./src/content/events/ximo.js",
+ "./src/content/events/years3.js",
  "./src/content/events/zhongzhou.js",
  "./src/content/foes.js",
  "./src/content/fragments.js",

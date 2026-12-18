@@ -118,6 +118,8 @@ export default [
     nodes: M,
     cooldown: 25,
     weight: 10,
+    // (2.2) while he lives: the night of the blood moon may take him, and in 3031 he goes (world/beats3.js)
+    cond: (s) => !!s.npcs.qian_banxian?.alive,
     title: '茶樓',
     text: (s) => STORIES.find((x, i) => x.cond(s) && (i >= 2 ? i === 2 + (Math.floor(s.day / 25) % 3) : true))?.text || STORIES[2].text,
     choices: [

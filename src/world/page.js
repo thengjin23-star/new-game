@@ -54,7 +54,10 @@ export const STROKES = {
   contest: { words: '大比，奪魁。', ink: 1, where: 'contest', gives: '法寶與名聲' },
   secret: { words: '秘境開啟，得一件靈寶。', ink: 1, where: 'here', gives: '一件靈寶' },
   rival: { words: '宿敵。', ink: 1, where: 'here', gives: '一次比一次強的對手' },
-  ying: { words: '結嬰，天降異象。', ink: 3, where: 'ying', gives: '結嬰時機率大增、心魔變弱', undated: true },
+  ying: { words: '結嬰，天降異象。', ink: 3, where: 'ying', gives: '結嬰時機率大增、心魔變弱', undated: true, when: '你結嬰的時候' },
+  // (2.2) 王二's grandson come out to sea to find you (world/beats3.js; content/events/years3.js atu_meet): the book
+  // would have him your disciple — the old 氣運之子 had one
+  disciple: { words: '收徒。', ink: 1, where: 'atu', gives: '一個叫你師父的人', undated: true, when: '阿土來找你的時候' },
 };
 
 /** The dated lines, in the order the hand writes them. */
@@ -281,6 +284,19 @@ export function contestRound(s, won) {
   }
 }
 
+/** (2.2) Write a line with no day of its own (it comes when what it is about comes): null if there is no page. */
+export function writeUndated(s, id) {
+  const P = pageOf(s) || openPage(s);
+  if (!P) return null;
+  if (lineOf(s, id)) return lineOf(s, id);
+  const L = { id, writ: s.day, due: null, how: null, at: null };
+  P.lines.push(L);
+  return L;
+}
+
+/** Is a line with no day on your page, and not yet settled? */
+export const undatedOpen = (s, id) => !!lineOf(s, id) && !lineOf(s, id).how;
+
 /** Is the line about forming your 元嬰 on your page, and not yet settled? */
 export const yingOpen = (s) => !!lineOf(s, 'ying') && !lineOf(s, 'ying').how;
 
@@ -318,6 +334,7 @@ const HOW_WORD = {
   secl: '——你在閉關，那一行過去了。',
   gone: '——那幾天你不在，它過去了。',
   broken: '——寫到這裡，墨乾了。',
+  left: '——他等不到你，自己走了。',
 };
 
 /** What the system can read of your page (null before there is anything on it). */
@@ -347,7 +364,7 @@ export function pageCard(s) {
     const words = L.how === 'broken' ? BROKEN_WORDS : S.words;
     let tail = HOW_WORD[L.how] || '';
     if (!L.how && L.due != null) tail = lv >= 7 ? `——${fmtDate(L.due)}前後。${whereWord(L.id)}照著走：${S.gives}，墨 +${S.ink}。` : '——日子還沒到。';
-    if (!L.how && L.due == null) tail = lv >= 7 ? `——不排日子：你結嬰的時候。照著走：${S.gives}，墨 +${S.ink}。` : '——你結嬰的時候。';
+    if (!L.how && L.due == null) tail = lv >= 7 ? `——不排日子：${S.when}。照著走：${S.gives}，墨 +${S.ink}。` : `——${S.when}。`;
     lines.push(`「${words}」${tail}`);
   }
   if (P && !nextToWrite(s) && !openLine(s)) lines.push(`「${LAST_WORDS}」——這一行底下，是空的。`);

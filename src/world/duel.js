@@ -45,3 +45,42 @@ export function resolveDuel2(s, how) {
   s.flags.duel2_done = true;
   s.vars.duel2 = how;
 }
+
+/**
+ * (2.2) The third of their three fights: 天元三千零四十年九月十五, on the bank at 鶴歸渡, where the book's ink and the
+ * river's water meet (docs/2.2擺渡人做法.md 四). The book fills in what the first two left of 「一勝、一負、一平」 —
+ * as a rule 林塵's win: what was changed in the first two, it makes up here.
+ */
+export function duel3Book(s) {
+  const got = [duelOf(s), s.vars.duel2];
+  return ['lin', 'ye', 'draw'].find((x) => !got.includes(x)) || 'lin';
+}
+
+/**
+ * As the two of them truly stand that day, no ink on either wrist: even. (The second, 林塵 without the ring, went
+ * 葉孤寒's by half a move; fourteen years of his own work on, he has made up the half.)
+ */
+export function duel3True() {
+  return 'draw';
+}
+
+/**
+ * How it goes: as the book has it; or, 林塵 without the black ring (or the ink pushed off 葉孤寒's wrist by your
+ * hand), as they truly stand. how: 'lin' | 'ye' | 'draw'.
+ */
+export function duel3As(s, { hand = false } = {}) {
+  return s.flags.lin_ring_thrown || hand ? duel3True() : duel3Book(s);
+}
+
+/** Is there a third fight to be had (the second fought, both alive)? */
+export function duel3Due(s) {
+  return !!s.flags.duel2_done && !!s.npcs.lin_chen?.alive && !!s.npcs.ye_guhan?.alive && !s.flags.duel3_done;
+}
+
+/** The third fight, settled (hand: you pushed the ink off). */
+export function resolveDuel3(s, how, { hand = false } = {}) {
+  if (s.flags.duel3_done) return;
+  s.flags.duel3_done = true;
+  s.vars.duel3 = how;
+  if (hand) s.flags.duel3_hand = true;
+}

@@ -7,7 +7,7 @@
 import { WINDOWS } from '../world/arcs.js';
 import { lineOf, openLine } from '../world/page.js';
 import { rivalOf, RIVAL_WINS } from '../world/rival.js';
-import { duel2Due } from '../world/duel.js';
+import { duel2Due, duel3Due } from '../world/duel.js';
 import { seaNightDate } from '../world/night.js';
 import { CLUE_NAME, cluesOf, hasClue, sawSwallow, ferryTold } from '../world/ferryman.js';
 
@@ -21,6 +21,11 @@ const visited = (s, id) => !!s.nodes[id]?.visited;
 const STELES = ['stele_city', 'stele_ferry', 'stele_star', 'stele_break', 'stele_farewell'];
 const steles = (s) => STELES.filter((id) => s.flags[`read_${id}`]).length;
 const TALES = ['banxian_tale_nl', 'banxian_tale_xm', 'banxian_tale_by'];
+/** (2.1) How the second of 林塵 and 葉孤寒's fights went, in a line (2.2: the third still to come, or not to be). */
+const DUEL2_WORD = (s) =>
+  s.vars.duel2 === 'draw' ? '第二戰，又是平手。'
+    : s.vars.duel2 === 'ye' ? (s.flags.lin_ring_thrown ? '第二戰，他輸了半招。收劍的時候，他在笑。' : '第二戰，葉孤寒贏了。他收劍的時候，看了一眼天。')
+      : '';
 /** (1.3) where you were that night, as the story has it */
 const NIGHT_WHERE = {
   qingshi: '守在青石鎮', qingxu: '守在清虛觀', fox: '守在狐仙廟', luoxia: '守在落霞坊市', ferry: '守在白鶴渡',
@@ -132,11 +137,14 @@ export const STORIES = [
       ['那枚黑戒指', (s) => !!(s.flags.lin_ring_asked || s.flags.lin_ring_thrown)],
       ['戒指扔進了大江', f('lin_ring_thrown')],
       ['劍池邊的第二戰', f('duel2_done')],
+      // (2.2) the third, by the river at 鶴歸渡
+      ['鶴歸渡江邊的第三戰', f('duel3_done')],
     ],
     end: (s) =>
       s.flags.lin_dead ? '他死在天劍宗山門外的台上。'
-        : s.vars.duel2 === 'draw' ? '第二戰，又是平手。三戰，還剩一戰。'
-          : s.vars.duel2 === 'ye' ? (s.flags.lin_ring_thrown ? '第二戰，他輸了半招。收劍的時候，他在笑。' : '第二戰，葉孤寒贏了。他收劍的時候，看了一眼天。')
+        : s.vars.duel3 ? (s.flags.lin_ring_thrown || s.flags.duel3_hand ? '第三戰，平手。他說，那一場是他們自己打的。' : s.vars.duel3 === 'lin' ? '第三戰，他贏了。他沒有笑，看著葉孤寒的手腕看了很久。' : '三戰，打完了。')
+          : duel3Due(s) ? null
+        : s.vars.duel2 ? DUEL2_WORD(s).trim()
             : duel2Due(s) ? null
               : s.vars.duel === 'draw' ? '第一戰，平。他說，下一回在劍池邊上打。'
                 : s.vars.duel === 'ye' ? '第一戰，他輸了。葉孤寒沒有殺他。'
@@ -146,6 +154,8 @@ export const STORIES = [
         : !s.flags.zhongzhou_crossed ? '他在中州，上官家請他當了客卿。'
           : !s.flags.lin_zz_met ? '上官商棧後頭的空地上，常有人在練劍。'
             : !s.flags.duel_done ? (s.flags.duel_notice && !s.flags.lin_warned ? '九月十五，謝家牽頭的那一場。他不知道那杯茶裡有什麼。' : null)
+              : s.flags.duel3_done ? null
+              : s.flags.duel2_done ? (duel3Due(s) ? `${DUEL2_WORD(s)}三戰，還剩一戰：天元三千零四十年九月十五，鶴歸渡的江邊。` : null)
               : s.flags.duel2_notice ? '九月十五，天劍宗的劍池邊，他和葉孤寒還有一戰。'
                 : s.vars.duel === 'draw' ? '第一戰，平。他說，下一回在劍池邊上打。'
                   : '第一戰，他輸了。葉孤寒沒有殺他。他們還會再打。',
@@ -253,9 +263,20 @@ export const STORIES = [
       // (1.0) a letter across the river
       ['過江的信：豆花管夠', f('wanger_letter1')],
       ['老了', (s) => !!s.flags.wanger_dying || dead(s, 'wang_er')],
+      // (2.2) the letter that found you; his grandson, and your word
+      ['阿土的信', f('wanger_letter2')],
+      ['「我答應你。」', f('promise_atu')],
+      ['阿土出海來找你', f('atu_met')],
     ],
-    end: (s) => (dead(s, 'wang_er') ? '他過完了他的一生。' : null),
-    next: () => null,
+    end: (s) =>
+      s.flags.atu_disciple ? '他過完了他的一生。他的孫子叫你師父。'
+        : s.flags.atu_met ? '他過完了他的一生。他的孫子問你：修仙，是為了什麼？'
+          : s.vars.atu?.landed != null && !s.vars.atu.left ? null
+            : dead(s, 'wang_er') ? '他過完了他的一生。' : null,
+    next: (s) =>
+      s.flags.wanger_dying && !dead(s, 'wang_er') ? '他病了。回青石鎮去看看他。'
+        : s.vars.atu?.landed != null && !s.vars.atu.met && !s.vars.atu.left ? '阿土在望潮城的碼頭上等你。到海上去。'
+          : null,
   },
   {
     id: 'sun', group: '人物', title: '孫掌櫃',
@@ -286,10 +307,16 @@ export const STORIES = [
       ['〈沉沙古城〉', f('banxian_tale_xm')],
       ['〈寒鐵礦〉', f('banxian_tale_by')],
       ['他看見的那道劍光', f('banxian_past')],
+      // (2.2) he goes at eighty; the book he kept for you
+      ['最後一本書', f('banxian_book')],
     ],
-    end: (s) => (s.flags.banxian_past ? '他說了五十年，第一次有人信。' : null),
+    end: (s) =>
+      s.flags.banxian_book ? '八十歲，走了。那一眼的另一半：一條船跟著天河掉了下來，船頭站著一個撐竿的。'
+        : s.flags.banxian_gone ? null
+          : s.flags.banxian_past ? '他說了五十年，第一次有人信。' : null,
     next: (s) =>
-      TALES.filter((k) => s.flags[k]).length >= 2 ? '問問他：那段「劍仙斷天河」，是聽誰說的。'
+      s.flags.banxian_gone ? (s.flags.banxian_book ? null : '茶樓的夥計替他收著一本書，說是給一個人的。')
+        : TALES.filter((k) => s.flags[k]).length >= 2 ? '問問他：那段「劍仙斷天河」，是聽誰說的。'
         : '散場後，給他講講你在南嶺、西漠、北原的見聞。',
   },
   // (2.1) the 天驕 the 命簿 wrote for you

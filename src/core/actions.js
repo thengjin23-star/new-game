@@ -17,6 +17,7 @@ import { nightDay, nightDone, pastNight, missNight, NIGHTS } from '../world/nigh
 import { pageWake, wakeWords, lineOf, settleYing } from '../world/page.js';
 import { guardOf } from '../world/guard.js';
 import { JIAZI_DAY } from '../world/ferryman.js';
+import { WANGER_ILL } from '../world/beats3.js';
 
 export const MS_PER_DAY = 3000;
 
@@ -147,6 +148,10 @@ function wakers(s) {
   // (2.2) three days before 甲子七夕 (world/ferryman.js): the river runs backwards that night
   if (!s.vars?.jiazi?.seen && !s.flags.jz_warned && s.day <= JIAZI_DAY) {
     out.push({ at: JIAZI_DAY - 3, until: JIAZI_DAY, why: 'jiazi', say: '叮——偵測到大江水氣異常。本系統建議宿主：出關。', mark: () => { s.flags.jz_warned = true; } });
+  }
+  // (2.2) the day 王二 falls ill, a letter from 青石鎮 (world/beats3.js) — this one may be turned off (the 系統 page)
+  if (s.npcs?.wang_er?.alive && !s.flags.wg_woken && !s.flags.wake_letters_off && s.day <= WANGER_ILL) {
+    out.push({ at: WANGER_ILL, until: WANGER_ILL, why: 'letter', say: '叮——青石鎮來信。', mark: () => { s.flags.wg_woken = true; } });
   }
   const pw = pageWake(s);
   if (pw) {

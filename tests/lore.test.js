@@ -229,7 +229,10 @@ test('(2.1) 故事 and 成就: the lines of your page as you lived them, your ri
   assert.ok(lin.steps.some((x) => x.label === '戒指扔進了大江'));
   resolveDuel2(s, 'ye');
   lin = thread(s, 'lin');
-  assert.match(lin.end, /輸了半招/);
+  // (2.2) and the third still to come, by the river at 鶴歸渡 (tests/years3.test.js)
+  assert.equal(lin.end, null);
+  assert.match(lin.next, /輸了半招/);
+  assert.match(lin.next, /鶴歸渡/);
   // 蘇清瑤: no page to come, and out to sea with you
   Object.assign(s.npcs.su_qingyao, { met: true, alive: true });
   Object.assign(s.flags, { su_nopage_seen: true, su_at_sea: true });

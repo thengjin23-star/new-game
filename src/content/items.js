@@ -452,6 +452,11 @@ export const ITEMS = {
     desc: '接天城最後一位星官留在地宮裡的手記：他看了十九年的天河，星在哪裡，河往哪裡流，還有天河斷掉的那一夜。持有時，衝擊金丹成功率 +8%。',
     use: { text: '你翻開手記。字跡清秀，越往後越潦草。最後一頁只有一行：「門在天河的那一頭。河斷了，門還在。」', effects: [['flag', 'notes_read']] },
   },
+  // (2.2) 錢半仙's last book (content/events/years3.js yr_banxian_book)
+  banxian_book: {
+    name: '《古戰場》', kind: 'treasure', sell: 0, keep: true,
+    desc: '錢半仙的最後一本書，手抄的，字寫得很漂亮。前半本是他在茶樓上說了五十年的那一段；後半本，他一次也沒有說過：劍光底下天河斷了，一條船跟著掉下來，船頭站著一個撐竿的。',
+  },
   book_songhe: {
     name: '《松鶴手札》', kind: 'book', sell: 0, keep: true,
     desc: '松鶴道人一生的修行心得，記著他當年築基失敗的每一個細節。持有時，突破築基成功率 +10%。翻閱可習得松鶴吐納術。',

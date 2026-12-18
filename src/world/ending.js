@@ -174,8 +174,8 @@ const WET = {
   sun_zg: (s) => f(s, 'sun_to_baicao') || f(s, 'sun_master_done') || throughNight(s, 'sun_zg'),
   su_qingyao: (s) => f(s, 'su_farewell') || f(s, 'su_zz_ally') || f(s, 'su_archive'),
   hu_sanniang: (s) => f(s, 'fox_betrayed'),
-  ye_guhan: (s) => s.vars?.duel === 'draw' || s.vars?.duel === 'lin_dead',
-  zhao_hu: (s) => f(s, 'zhao_changed') || throughNight(s, 'zhao_hu'),
+  ye_guhan: (s) => s.vars?.duel === 'draw' || s.vars?.duel === 'lin_dead' || f(s, 'duel3_hand'),
+  zhao_hu: (s) => f(s, 'zhao_changed') || throughNight(s, 'zhao_hu') || ['saved', 'buried'].includes(s.vars?.zhao_end),
 };
 
 /** Is this person's line one you have changed (命簿全頁, 系統六級)? */
@@ -188,15 +188,36 @@ export function wetCount(s) {
   return Object.keys(WET).filter((id) => s.npcs[id]?.met && WET[id](s)).length;
 }
 
+/** (2.2) How a page ended (world/beats3.js; content/events/years3.js), for those whose end was more than 「寫完了」. */
+const AFTER = {
+  qian_banxian: (s) => (f(s, 'banxian_gone') ? '命簿：八十歲，壽終於落霞坊市。——他說的書，有一半是真的；另一半，在他的最後一本書裡。' : null),
+  zhao_hu: (s) =>
+    ({
+      old: '命簿：橫死街頭，無人收屍。——兩句都沒有兌現。他走在自己的床上，豆花攤的人替他送了終。',
+      buried: '命簿：橫死街頭，無人收屍。——前四個字寫上了。後四個字沒有兌現：收屍的是你。',
+      street: '命簿：橫死街頭，無人收屍。——這一行，寫完了。',
+    })[s.vars?.zhao_end] || null,
+};
+
+/** (2.2) The third fight's word, as each of them has it. */
+const DUEL3_LIN = { lin: '勝', ye: '負', draw: '平' };
+
 /** 命簿殘影 (系統五級): the next stroke the 命簿 has written for each of the named — as it stands now. */
 export function fateLine(s, id) {
   if (s.sys.lv < 5) return null;
   const n = s.npcs[id];
   if (!n?.named) return null;
   // (1.3) taken on the night of the blood moon: torn out, not finished
+  if (!n.alive && !n.nightTorn && AFTER[id]?.(s)) return AFTER[id](s);
   if (!n.alive) return n.nightTorn ? '命簿：這一頁，被撕掉了。' : '命簿：這一頁，已經寫完了。';
   switch (id) {
     case 'lin_chen':
+      // (2.2) the third fight, fought: by the book, or not (the ring in the river, or your hand on the ink)
+      if (s.vars.duel3) {
+        return s.flags.lin_ring_thrown || s.flags.duel3_hand
+          ? '命簿：與葉孤寒三戰。——三場打完了。第三場的字被水洇開了，認不出寫的是什麼；他說，那一場是他們自己打的。'
+          : `命簿：與葉孤寒，第三戰，${DUEL3_LIN[s.vars.duel3] || '勝'}。——三戰，寫完了。下一行，空著。`;
+      }
       // (2.1) the black ring in the river: the rest of his page will not hold its ink
       if (s.flags.lin_ring_thrown) return '命簿：與葉孤寒，第三戰，三〇四〇年。——這一行的墨，被水洇開了，認不出寫的是什麼。';
       // (2.1) after the second fight
@@ -233,6 +254,8 @@ export function fateLine(s, id) {
     case 'ye_guhan':
       // (1.1) the first of the three (whichever it was, the 命簿 is content — unless it did not stop at the 命簿)
       if (s.vars.duel === 'lin_dead') return '命簿：與林塵三戰——後兩戰的字，被血洇開了，認不出來。';
+      // (2.2) the third, fought
+      if (s.vars.duel3) return s.flags.lin_ring_thrown || s.flags.duel3_hand ? '命簿：與林塵三戰，一勝、一負、一平。——第三個字的地方，墨洇開了。' : '命簿：與林塵三戰，一勝、一負、一平。——三個字，都寫上了。';
       // (2.1) the second of the three, fought
       if (s.vars.duel2) return `命簿：與林塵三戰，一勝、一負、一平。——已經寫上了兩個字。${s.flags.lin_ring_thrown ? '第三個字的地方，墨洇開了。' : ''}`;
       if (s.vars.duel === 'ye') return '命簿：與林塵三戰，一勝、一負、一平。——「勝」字已經寫上了。';
@@ -252,6 +275,8 @@ export function fateLine(s, id) {
       return s.day > dayAt(10, 7, 15) ? '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——「執筆」二字底下，有一行很小的字：「未竟」。' : '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。';
     case 'zhao_hu':
       // (1.0) the one who pushes the millstone now: the end of the line is going pale
+      // (2.2) that night at the street corner, you stopped the knife: its day has gone by
+      if (s.vars?.zhao_end === 'saved') return '命簿：橫死街頭，無人收屍。——那一夜你在街角。日子過去了，這一行的墨，還沒有乾。';
       return f(s, 'zhao_changed') ? '命簿：橫死街頭，無人收屍。——「無人收屍」四個字的墨淡了，像是快要寫不住了。' : '命簿：橫死街頭，無人收屍。';
     default:
       return null;
