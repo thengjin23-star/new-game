@@ -654,6 +654,14 @@ const routines = {
       [19.5, [3740, 3420], 'stand'],
     ],
   },
+  // (2.2) 衛長庚, the finger sealed back (world/finger.js): a 散修 now, at the 酒肆 from morning till late
+  wei_changgeng: {
+    wangchao: [
+      [0, [2520, 1822], 'home'],
+      [9, [2575, 1905], 'drink'],
+      [23, [2520, 1822], 'home'],
+    ],
+  },
 };
 
 /** Where they stand, by the region they are in (places.js NPC_SPOTS). */
@@ -663,6 +671,7 @@ const spots = {
   deng_sou: { dengta: [4640, 2470] },
   chao_niang: { wangchao: [2700, 1490] },
   a_lian: { jiaoren: [3740, 3420] },
+  wei_changgeng: { wangchao: [2575, 1905] },
 };
 
 export const WUHAI_LAND = { ...WUHAI_LAND_BASE, gather, wanderers, folk, calls, extras, wildlife, encounter, ambient, flavor, loot, routines, spots, moods, salt, misty };

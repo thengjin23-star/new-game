@@ -347,6 +347,8 @@ const routines = {
 /** Where they stand, by the region they are in (places.js NPC_SPOTS). */
 const spots = {
   shigu: { jingluo: [2560, 690] },
+  // (2.2) 衛長庚, the finger destroyed (world/finger.js): on a rib of the whale, watching the black drift east
+  wei_changgeng: { jingluo: [2700, 640] },
 };
 
 /** How far you walk before something may happen, and how likely it is (world/explore.js ENCOUNTER). */

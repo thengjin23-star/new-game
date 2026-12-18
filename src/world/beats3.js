@@ -12,6 +12,7 @@ import { randInt } from '../core/rng.js';
 import { schedule, unschedule } from '../core/schedule.js';
 import { duel3As, duel3Due, resolveDuel3 } from './duel.js';
 import { writeUndated, undatedOpen, settle } from './page.js';
+import { fingerDays } from './finger.js';
 
 /** 錢半仙 goes, eighty (3031 spring); his last book waits at the 茶樓 (content/events/years3.js yr_banxian_book). */
 export const BANXIAN_DAY = dayAt(19, 3, 2);
@@ -184,4 +185,5 @@ export function runBeats3(s) {
     b.run(s);
   }
   atuDays(s);
+  fingerDays(s);
 }

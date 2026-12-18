@@ -5,6 +5,7 @@
 // next(s) → what you might do now, or null }.
 
 import { WINDOWS } from '../world/arcs.js';
+import { fmtDate } from '../core/calendar.js';
 import { lineOf, openLine } from '../world/page.js';
 import { rivalOf, RIVAL_WINS } from '../world/rival.js';
 import { duel2Due, duel3Due } from '../world/duel.js';
@@ -237,9 +238,25 @@ export const STORIES = [
       ['欽天監監正', met('wei_changgeng')],
       ['「撕掉一頁，救一本書」', f('wei_met')],
       ['「找到了，告訴我」', f('wei_hand')],
+      // (2.2) after the finger (world/finger.js; content/events/finger.js)
+      ['鯨落：「墨最後，都流到這裡。」', f('wei_jl_met')],
+      ['望潮城的酒肆：一介散修', f('wei_wc_met')],
+      ['「把它扔下去。」', f('wei_taken_talk')],
     ],
-    end: () => null,
-    next: () => '那一夜，他在玉指峰頂下筆。',
+    end: (s) =>
+      s.flags.wei_jl_met ? '他在鯨落，看著墨往東漂。只有歸墟洗得掉。'
+        : s.flags.wei_wc_met ? '兩百年來，他第一回不知道明天會怎麼樣。'
+          : s.flags.wei_taken_talk ? '他說：別想太久。它在你身上，你那一頁就寫得快。'
+            : s.flags.finger_court ? '官復原職。' : null,
+    next: (s) => {
+      if (!s.flags.blood_night_done) return '那一夜，他在玉指峰頂下筆。';
+      if (!s.flags.finger_done) return '玉指峰頂，他在等你。';
+      const w = s.vars.finger?.wei;
+      if (s.flags.finger_destroyed) return w === 'jingluo' ? '有人在東邊的海上見過他：站在一條鯨魚的骨頭上，看著海。' : '他留在玉指峰頂，看著風把那捧灰吹乾淨。';
+      if (s.flags.finger_sealed) return w === 'wangchao' ? '聽說他去了海邊的望潮城，在酒肆裡喝酒。' : '他把監正的印放在池邊，一個人下了山。';
+      if (s.flags.finger_taken) return '他不再上峰了。聽說，他在找你。';
+      return null;
+    },
   },
   {
     id: 'hu', group: '人物', title: '胡三娘',
@@ -639,6 +656,23 @@ export const STORIES = [
     next: (s) => (Object.keys(s.vars.roster || {}).length ? '名冊上寫的，那一夜見分曉。' : '見聞裡的名冊：一個一個寫上去。'),
   },
   // (1.3) the night itself
+  // (2.2) the finger sealed back: 葉孤寒's letter, and the night of the 初一 on the peak (world/finger.js)
+  {
+    id: 'zz_yzhand', group: '中州', title: '玉指峰那一夜',
+    start: (s) => s.vars.finger?.letter === 'read',
+    steps: [
+      ['葉孤寒來信：縫裡伸下來一隻手的影子', (s) => s.vars.finger?.letter === 'read'],
+      ['三筆落在峰頂', (s) => ['together', 'thrown'].includes(s.vars.finger?.held)],
+      ['守到天亮', (s) => s.vars.finger?.held === 'together'],
+    ],
+    end: (s) =>
+      ({
+        together: '天亮了。葉孤寒說：「它還會再來。下一回，我還在。」',
+        thrown: '你被掀下了峰頂。葉孤寒一個人守到天亮，劍斷了半截。',
+        alone: '那一夜你不在。葉孤寒一個人守到天亮，劍斷了半截，左手抬不起來。',
+      })[s.vars.finger?.held] || null,
+    next: (s) => (s.vars.finger?.night != null ? `${fmtDate(s.vars.finger.night).replace('天元', '')}，天黑以後，玉指峰頂。` : null),
+  },
   {
     id: 'zz_bloodnight', group: '中州', title: '血月那一夜',
     start: (s) => !!s.vars.night,

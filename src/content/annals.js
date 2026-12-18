@@ -211,6 +211,12 @@ export const ANNALS = [
     got: (s) => !!s.flags.chaoniang_met,
     text: '海邊的望潮城沒有皇朝的官，城主是散修推出來的。城裡的規矩只有兩條：海上的事，上了岸就不算數；上了岸的事，上了岸再說。被命簿逼得活不下去的人，三千年來都往海上去。',
   },
+  // (2.2) 衛長庚 at 鯨落, the finger destroyed (content/events/finger.js fg_wei_jingluo): where the ink goes
+  {
+    id: 'ink_east', era: '三千年來', title: '墨往東流', where: '無盡海・鯨落，衛長庚',
+    got: (s) => !!s.flags.wei_jl_met,
+    text: '三千年，欽天監拿那根指頭裡的墨寫字、撕頁、補書。撕下來的字沒有消失：墨順著天下的水，一縷一縷往東漂，細得像頭髮，從鯨落的骨頭底下穿過去，最後都沉進了歸墟。別的地方都洗不掉，只有那裡洗得掉。',
+  },
   {
     id: 'wh_lamp', era: '近世', title: '在秘境門口轉身的人', where: '無盡海・燈塔，燈叟',
     got: (s) => !!s.flags.dengsou_story,

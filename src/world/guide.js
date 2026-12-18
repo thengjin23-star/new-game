@@ -13,6 +13,8 @@ import * as SECT from './sect.js';
 import { WINDOWS } from './arcs.js';
 import { seaRoute } from './searoute.js';
 import { JIAZI_DAY } from './ferryman.js';
+import { fmtDate } from '../core/calendar.js';
+import { yzNightDay, yzNightDone } from './finger.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -240,6 +242,11 @@ export function nextGoal(s) {
   const sd = s.vars.seaNightDay;
   if (sd != null && !seaNightDone(s) && sd >= s.day && sd - s.day <= 3) {
     return { key: 'seanight', text: `海上的血月：${seaNightDate(s).replace('天元', '')}`, why: '戌時月亮升起，欽天監要在望潮城外畫圈。那時人在望潮城裡，就站得到你要站的那一邊；在別處，只看得見。' };
+  }
+  // (2.2) 玉指峰那一夜, three days off (world/finger.js): 葉孤寒 on the peak, the night of the 初一
+  const yz = yzNightDay(s);
+  if (yz != null && !yzNightDone(s) && yz >= s.day && yz - s.day <= 3) {
+    return { key: 'yuzhi', text: `玉指峰那一夜：${fmtDate(yz).replace('天元', '')}`, why: '沒有月亮的夜。天黑以後到玉指峰頂（欽天監後面的天梯），葉孤寒在池邊守著。' };
   }
   // (2.2) 甲子七夕, three days off (world/ferryman.js): the river runs backwards that night
   if (!s.vars.jiazi?.seen && JIAZI_DAY >= s.day && JIAZI_DAY - s.day <= 3) {

@@ -134,6 +134,7 @@ export const FEATS = [
   { id: 'jiazi', name: '甲子七夕', desc: '天元三千零六十年七月初七，在江邊看著大江倒著流。', test: (s) => !!s.vars.jiazi?.seen },
   { id: 'atu', name: '替我看著他', desc: '阿土出海來找你：王二的孫子，問你修仙是為了什麼。', test: (s) => !!s.flags.atu_met },
   { id: 'zhao_end', name: '無人收屍', desc: '那一夜在青石鎮的街角，命簿上趙虎那一行，沒有照寫。', test: (s) => ['saved', 'buried'].includes(s.vars?.zhao_end) },
+  { id: 'yz_held', name: '初一', desc: '玉指峰那一夜，天上伸下來一隻手的影子。你和葉孤寒守到了天亮。', test: (s) => s.vars?.finger?.held === 'together' },
   { id: 'reborn', name: '再世', desc: '輪迴轉世，又活了一次。', test: (s) => (s.meta?.life || 1) >= 2 },
 ];
 

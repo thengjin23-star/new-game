@@ -174,7 +174,7 @@ const WET = {
   sun_zg: (s) => f(s, 'sun_to_baicao') || f(s, 'sun_master_done') || throughNight(s, 'sun_zg'),
   su_qingyao: (s) => f(s, 'su_farewell') || f(s, 'su_zz_ally') || f(s, 'su_archive'),
   hu_sanniang: (s) => f(s, 'fox_betrayed'),
-  ye_guhan: (s) => s.vars?.duel === 'draw' || s.vars?.duel === 'lin_dead' || f(s, 'duel3_hand'),
+  ye_guhan: (s) => s.vars?.duel === 'draw' || s.vars?.duel === 'lin_dead' || f(s, 'duel3_hand') || s.vars?.finger?.held === 'together',
   zhao_hu: (s) => f(s, 'zhao_changed') || throughNight(s, 'zhao_hu') || ['saved', 'buried'].includes(s.vars?.zhao_end),
 };
 
@@ -251,28 +251,15 @@ export function fateLine(s, id) {
       return '命簿：這一頁有兩段字跡疊在一起，看不清哪一段才是真的。';
     case 'hu_sanniang':
       return f(s, 'fox_betrayed') ? '命簿：記仇三百年。' : '命簿：再修行一百年，渡雷劫。';
-    case 'ye_guhan':
-      // (1.1) the first of the three (whichever it was, the 命簿 is content — unless it did not stop at the 命簿)
-      if (s.vars.duel === 'lin_dead') return '命簿：與林塵三戰——後兩戰的字，被血洇開了，認不出來。';
-      // (2.2) the third, fought
-      if (s.vars.duel3) return s.flags.lin_ring_thrown || s.flags.duel3_hand ? '命簿：與林塵三戰，一勝、一負、一平。——第三個字的地方，墨洇開了。' : '命簿：與林塵三戰，一勝、一負、一平。——三個字，都寫上了。';
-      // (2.1) the second of the three, fought
-      if (s.vars.duel2) return `命簿：與林塵三戰，一勝、一負、一平。——已經寫上了兩個字。${s.flags.lin_ring_thrown ? '第三個字的地方，墨洇開了。' : ''}`;
-      if (s.vars.duel === 'ye') return '命簿：與林塵三戰，一勝、一負、一平。——「勝」字已經寫上了。';
-      if (s.vars.duel === 'draw') return '命簿：與林塵三戰，一勝、一負、一平。——「平」字已經寫上了。';
-      return '命簿：與林塵三戰，一勝、一負、一平。';
+    case 'ye_guhan': {
+      const held = s.vars.finger?.held;
+      return yeLine(s) + (held ? YZ_YE[held === 'together' ? 'together' : 'hurt'] : '');
+    }
     case 'qian_banxian':
       return '命簿：他說的書，有一半是真的。';
     // (1.2) 欽天監's 監正: what the book has him do
     case 'wei_changgeng':
-      // (1.3) the finger seen to: what is written for him after
-      if (s.flags.finger_destroyed) return '命簿：玉指峰頂，看著風把那捧灰吹乾淨。——這一行，是他自己寫上去的。';
-      if (s.flags.finger_sealed) return '命簿：欽天監監正，致仕。下一行，空著。';
-      if (s.flags.finger_taken) return '命簿：欽天監監正，從此不再上峰。';
-      if (s.flags.finger_court) return '命簿：欽天監監正，官復原職。';
-      // (1.3) the night come and gone: the stroke fell, or he put the brush down halfway
-      if (s.flags.blood_night_done) return s.vars.night?.stoppedAt ? '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——「執筆」二字底下：「中途擱筆」。下一筆，還沒有寫。' : '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——這一筆，落下去了。下一筆，還沒有寫。';
-      return s.day > dayAt(10, 7, 15) ? '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——「執筆」二字底下，有一行很小的字：「未竟」。' : '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。';
+      return weiLine(s);
     case 'zhao_hu':
       // (1.0) the one who pushes the millstone now: the end of the line is going pale
       // (2.2) that night at the street corner, you stopped the knife: its day has gone by
@@ -281,4 +268,36 @@ export function fateLine(s, id) {
     default:
       return null;
   }
+}
+
+/** (2.2) 玉指峰那一夜 (world/finger.js), under 葉孤寒's line: held with you, the line the book had for him struck out; held alone, written. */
+const YZ_YE = {
+  together: '底下一行「玉指峰，初一夜，斷劍」，被人劃掉了。',
+  hurt: '底下添了一行：「玉指峰，初一夜，斷劍。」',
+};
+
+/** 葉孤寒's line in the 命簿: his three fights with 林塵, as far as they have gone. */
+function yeLine(s) {
+  // (1.1) the first of the three (whichever it was, the 命簿 is content — unless it did not stop at the 命簿)
+  if (s.vars.duel === 'lin_dead') return '命簿：與林塵三戰——後兩戰的字，被血洇開了，認不出來。';
+  // (2.2) the third, fought
+  if (s.vars.duel3) return s.flags.lin_ring_thrown || s.flags.duel3_hand ? '命簿：與林塵三戰，一勝、一負、一平。——第三個字的地方，墨洇開了。' : '命簿：與林塵三戰，一勝、一負、一平。——三個字，都寫上了。';
+  // (2.1) the second of the three, fought
+  if (s.vars.duel2) return `命簿：與林塵三戰，一勝、一負、一平。——已經寫上了兩個字。${s.flags.lin_ring_thrown ? '第三個字的地方，墨洇開了。' : ''}`;
+  if (s.vars.duel === 'ye') return '命簿：與林塵三戰，一勝、一負、一平。——「勝」字已經寫上了。';
+  if (s.vars.duel === 'draw') return '命簿：與林塵三戰，一勝、一負、一平。——「平」字已經寫上了。';
+  return '命簿：與林塵三戰，一勝、一負、一平。';
+}
+
+/** 衛長庚's line in the 命簿: the stroke on the night; the finger; (2.2) where he went after. */
+function weiLine(s) {
+  const went = s.vars.finger?.wei;
+  // (1.3) the finger seen to: what is written for him after
+  if (s.flags.finger_destroyed) return went === 'jingluo' ? '命簿：玉指峰頂，看著風把那捧灰吹乾淨。——再往下，一個字也沒有：他在海上，墨寫不住。' : '命簿：玉指峰頂，看著風把那捧灰吹乾淨。——這一行，是他自己寫上去的。';
+  if (s.flags.finger_sealed) return went === 'wangchao' ? '命簿：欽天監監正，致仕。——再往下，一個字也沒有：望潮城，墨寫不住。' : '命簿：欽天監監正，致仕。下一行，空著。';
+  if (s.flags.finger_taken) return s.flags.wei_taken_talk ? '命簿：欽天監監正，從此不再上峰。——底下一行：「尋人。」墨已經乾了。' : '命簿：欽天監監正，從此不再上峰。';
+  if (s.flags.finger_court) return '命簿：欽天監監正，官復原職。';
+  // (1.3) the night come and gone: the stroke fell, or he put the brush down halfway
+  if (s.flags.blood_night_done) return s.vars.night?.stoppedAt ? '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——「執筆」二字底下：「中途擱筆」。下一筆，還沒有寫。' : '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——這一筆，落下去了。下一筆，還沒有寫。';
+  return s.day > dayAt(10, 7, 15) ? '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——「執筆」二字底下，有一行很小的字：「未竟」。' : '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。';
 }

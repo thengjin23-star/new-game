@@ -7,6 +7,7 @@
 import { weatherNow, moonTonight, arid } from '../world/weather.js';
 import { flashOf, liveOf } from '../world/explore.js';
 import { landTable } from '../world/maps/index.js';
+import { atSea } from '../world/page.js';
 
 /** Under the ground (a region whose air lets in little of the sun: 西漠's 地宮, 北原's mine): no sky over you, nothing falls. */
 const UNDER = new Set(Object.entries(landTable('moods')).filter(([, m]) => (m.sun ?? 1) < 0.5).map(([id]) => id));
@@ -97,14 +98,18 @@ export function drawSkyVeil(ctx, s, W, H, t) {
     ctx.fillRect(0, 0, W, H);
   }
   // (1.3) the crack the night of the blood moon left over 東荒, never closed: a red seam across the top of the dark
+  const hand = handInCrack(s);
   if (s.vars?.night_crack === 'open' && (s.world?.map || 'donghuang') === 'donghuang' && (s.tod >= 19 || s.tod < 5)) {
-    const a = 0.22 + 0.06 * Math.sin(t * 0.0009);
+    // (2.2) on a night the hand is at it, the seam burns a little brighter
+    const a = 0.22 + 0.06 * Math.sin(t * 0.0009) + 0.1 * hand;
     const u = Math.max(1, W / 900);
     const pts = [];
     for (let i = 0; i <= 14; i++) {
       const q = i / 14;
       pts.push([W * (0.1 + 0.8 * q), H * (0.02 + 0.13 * q) + Math.sin(i * 2.3 + 0.7) * H * 0.012 * (1 - Math.abs(q - 0.5))]);
     }
+    // (2.2) the shadow of a hand's fingertips, come down through it (drawn first: the seam's light runs across their roots)
+    if (hand > 0) drawCrackHand(ctx, s, pts, W, H, hand, t);
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -117,6 +122,9 @@ export function drawSkyVeil(ctx, s, W, H, t) {
     }
     ctx.restore();
   }
+  // (2.2) a night your page has writing on it: now and then, the shadow of four fingers over the sky (not through fog or blown sand or snow)
+  const four = hand > 0 || w.fog || w.sand || w.blizzard ? 0 : fourFingers(s);
+  if (four > 0) drawFourFingers(ctx, s, W, H, four, t);
   // lightning: now and then in a storm, and when it strikes near you
   let flash = 0;
   if (w.thunder) {
@@ -129,6 +137,123 @@ export function drawSkyVeil(ctx, s, W, H, t) {
     ctx.fillStyle = `rgba(250,250,255,${flash})`;
     ctx.fillRect(0, 0, W, H);
   }
+}
+
+// ── (2.2) shadows in the sky (docs/2.2擺渡人做法.md 七「天上的縫」): only how the sky looks ──
+
+/** A night's own number: a night runs from dusk to dawn, so past midnight it is still the evening's night. */
+const nightNo = (s) => ((s.tod ?? 8) < 12 ? Math.floor(s.day || 0) - 1 : Math.floor(s.day || 0));
+
+/** A hash of tonight (and of the save), 0..1: which nights a shadow shows, and where. */
+function nightHash(s, salt) {
+  let h = (Math.imul(nightNo(s) + 7919, 374761393) ^ Math.imul((s.seed | 0) + salt * 977, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** How much of a shadow shows at this hour: none before 21:00, all of it from 22:00 to 2:00, gone by 3:00. */
+export function deepNight(tod) {
+  const h = tod >= 12 ? tod - 24 : tod;
+  return Math.max(0, Math.min(1, h + 3, 3 - h));
+}
+
+/** Tonight, through the crack over 東荒, the shadow of a hand (about one night in four, deep in the night): how much, 0..1. */
+export function handInCrack(s) {
+  if (s.vars?.night_crack !== 'open' || (s.world?.map || 'donghuang') !== 'donghuang') return 0;
+  const f = deepNight(s.tod ?? 8);
+  return f > 0 && nightHash(s, 1) < 0.25 ? f : 0;
+}
+
+/** Tonight, a night your page has writing on it and you are off the sea: the shadow of four fingers over the sky (about one night in five), 0..1. */
+export function fourFingers(s) {
+  if (!s.flags?.page_first || atSea(s)) return 0;
+  const f = deepNight(s.tod ?? 8);
+  return f > 0 && nightHash(s, 2) < 0.2 ? f : 0;
+}
+
+/** One finger's shadow: a round-ended stroke from its root to its tip, a little thinner past the knuckle, in layers (widest and faintest first). */
+function fingerStroke(ctx, x0, y0, x1, y1, w, layers) {
+  const mx = x0 + (x1 - x0) * 0.55;
+  const my = y0 + (y1 - y0) * 0.55;
+  for (const [k, col] of layers) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w * k;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(mx, my);
+    ctx.stroke();
+    ctx.lineWidth = w * k * 0.86;
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+}
+
+/**
+ * The fingers through the crack: four, dark, the crack's red at their edges, reaching down as the night deepens —
+ * long enough that on a phone, where the panels at the top cover the seam, their tips hang down below them.
+ */
+function drawCrackHand(ctx, s, pts, W, H, f, t) {
+  const q = 0.45 + 0.35 * nightHash(s, 3);
+  const i = Math.min(pts.length - 2, Math.floor(q * (pts.length - 1)));
+  const fr = q * (pts.length - 1) - i;
+  const [ax, ay] = pts[i];
+  const [bx, by] = pts[i + 1];
+  const x0 = ax + (bx - ax) * fr;
+  const y0 = ay + (by - ay) * fr;
+  const L = Math.hypot(bx - ax, by - ay) || 1;
+  const tx = (bx - ax) / L;
+  const ty = (by - ay) / L;
+  const fw = Math.max(7, Math.min(W, H) * 0.024);
+  const reach = H * 0.2 * (0.35 + 0.65 * f);
+  const LEN = [0.8, 1, 0.94, 0.72];
+  const layers = [
+    [2.4, `rgba(170,24,18,${(0.14 * f).toFixed(3)})`],
+    [1.3, `rgba(206,48,36,${(0.5 * f).toFixed(3)})`],
+    [1, `rgba(14,5,9,${(0.86 * f).toFixed(3)})`],
+  ];
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let k = 0; k < 4; k++) {
+    const off = (k - 1.5) * fw * 1.22;
+    const lean = (k - 1.5) * 0.07 + Math.sin(t * 0.35 + k * 1.3) * 0.025;
+    const rx = x0 + tx * off;
+    const ry = y0 + ty * off;
+    const len = reach * LEN[k];
+    // across the seam (downward), leaning a little apart
+    const dx = -ty + tx * lean;
+    const dy = tx + ty * lean;
+    fingerStroke(ctx, rx, ry, rx + dx * len, ry + dy * len, fw, layers);
+  }
+  ctx.restore();
+}
+
+/** Four fingers' shadow over the whole sky: huge and faint, down from the top of the picture, a little apart. */
+function drawFourFingers(ctx, s, W, H, f, t) {
+  const cx = W * (0.28 + 0.44 * nightHash(s, 4));
+  const tilt = (nightHash(s, 5) - 0.5) * 0.5;
+  const fw = Math.max(W, H) * 0.055;
+  const reach = H * 0.4;
+  const LEN = [0.8, 1, 0.92, 0.68];
+  const a = 0.15 * f;
+  const layers = [
+    [1.8, `rgba(8,4,14,${(a * 0.22).toFixed(3)})`],
+    [1.4, `rgba(8,4,14,${(a * 0.4).toFixed(3)})`],
+    [1, `rgba(8,4,14,${a.toFixed(3)})`],
+  ];
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 4; k++) {
+    const ang = tilt + (k - 1.5) * 0.06 + Math.sin(t * 0.12 + k) * 0.012;
+    const rx = cx + (k - 1.5) * fw * 1.2;
+    const ry = -fw * 1.2;
+    const len = reach * LEN[k] + fw * 1.2;
+    fingerStroke(ctx, rx, ry, rx + Math.sin(ang) * len, ry + Math.cos(ang) * len, fw, layers);
+  }
+  ctx.restore();
 }
 
 // ── (0.24) under the ground ──
