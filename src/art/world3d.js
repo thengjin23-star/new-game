@@ -14,6 +14,7 @@ import { NODES, mapOf } from '../world/map.js';
 import { heightAt, waterAt, LEVEL } from '../world/height.js';
 import { SEA_REGION, EDGE_RIVER } from '../world/geo.js';
 import { riverBackwards } from '../world/ferryman.js';
+import { riverDrift } from './riverdrift.js';
 import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
 
 /** (2.0) How far the sea rises from low water to high (world units). */
@@ -533,6 +534,13 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const a = 1 - c.fade;
       if (c.kind === 'spirit_deer') L.add(c.x, heightAt(c.x, c.y) + 16, c.y, 34 + Math.sin(t * 2 + c.seed) * 3, 0.75, 1, 0.9, (0.3 + 0.35 * dark) * a);
       if (c.kind === 'fox') L.add(c.x + c.face * 13, heightAt(c.x, c.y) + 4, c.y, 24 + Math.sin(t * 5 + c.seed) * 3, 0.45, 0.7, 1, (0.4 + 0.4 * dark) * a);
+    }
+    // (2.2) 甲子七夕: river lanterns going up the great river, against its way (art/riverdrift.js)
+    if (EDGE_RIVER && riverBackwards(s)) {
+      for (const b of riverDrift(t)) {
+        if (!b.lamp || !near(b.x, b.y, 1600)) continue;
+        L.add(b.x, LEVEL.river + 5, b.y, 22 + Math.sin(t * 3 + b.x) * 2, 1, 0.66, 0.36, 0.35 + 0.55 * dark);
+      }
     }
     // (1.0) the lamps of those flying over 中州 by night (a faint shine on a sword by day)
     for (const f of swordLights(s.world.map, t)) {
