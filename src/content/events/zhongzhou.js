@@ -17,6 +17,7 @@ import { papers, paperName, passHint } from './tianyan.js';
 import { seaRoute } from '../../world/searoute.js';
 import { inkOf, contestOn, contestRound, CONTEST_WINNER } from '../../world/page.js';
 import { rivalOf } from '../../world/rival.js';
+import { rideFx, rideText, ASK } from './ferryman.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -171,14 +172,14 @@ export default [
       {
         text: '上船，回東荒。',
         out: {
-          text: (s) =>
+          text: rideText((s) =>
             night(s)
               ? '船離了岸。夜裡的江面黑得像墨，臨江城的燈火一點一點地沉進霧裡。\n\n江心那一段，船底下有什麼東西翻了個身，又沒了動靜。'
               : variant(s, [
                   '船離了岸。中州的城牆和劍光一點一點沉進霧裡；霧散開的時候，對岸是白鶴渡的老柳樹。',
                   '船離了岸。老船夫一路不說話，只是搖櫓。快到白鶴渡的時候，他說：「東荒的豆花，比中州的好吃。」',
-                ]),
-          effects: [['cross', 'heguidu']],
+                ])),
+          effects: rideFx([['cross', 'heguidu']]),
         },
       },
       // (2.0) down the river instead, to its mouth (築基 and up: world/atlas.js CROSSINGS.heguidu_sea)
@@ -186,10 +187,12 @@ export default [
         text: '不回東荒，順江而下，去江口。',
         show: (s) => s.player.realm >= 2,
         out: {
-          text: '老船夫把旱煙在船舷上磕了磕：「往下游？江到頭，就是海。」\n\n船順著江水往下走，鶴歸渡的碑一點一點遠了。',
-          effects: [['cross', 'heguidu_sea']],
+          text: rideText('老船夫把旱煙在船舷上磕了磕：「往下游？江到頭，就是海。」\n\n船順著江水往下走，鶴歸渡的碑一點一點遠了。'),
+          effects: rideFx([['cross', 'heguidu_sea']]),
         },
       },
+      // (2.2) who he is (content/events/ferryman.js)
+      ASK,
       { text: '再待一陣。', out: {} },
     ],
   },

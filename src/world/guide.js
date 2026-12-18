@@ -12,6 +12,7 @@ import * as Q from './quests.js';
 import * as SECT from './sect.js';
 import { WINDOWS } from './arcs.js';
 import { seaRoute } from './searoute.js';
+import { JIAZI_DAY } from './ferryman.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -235,6 +236,10 @@ export function nextGoal(s) {
   const sd = s.vars.seaNightDay;
   if (sd != null && !seaNightDone(s) && sd >= s.day && sd - s.day <= 3) {
     return { key: 'seanight', text: `海上的血月：${seaNightDate(s).replace('天元', '')}`, why: '戌時月亮升起，欽天監要在望潮城外畫圈。那時人在望潮城裡，就站得到你要站的那一邊；在別處，只看得見。' };
+  }
+  // (2.2) 甲子七夕, three days off (world/ferryman.js): the river runs backwards that night
+  if (!s.vars.jiazi?.seen && JIAZI_DAY >= s.day && JIAZI_DAY - s.day <= 3) {
+    return { key: 'jiazi', text: '甲子七夕：七月初七，到江邊去', why: '六十年一回，那一夜大江倒著流。白鶴渡、鶴歸渡、江心洲、江口，天黑以後站在岸上，都看得見。' };
   }
   // (2.0) 第三章: with the second done (or the book begun on you), the sea, down the river
   if (nightDone(s) && (s.flags.finger_done || s.flags.page_first) && !s.flags.wuhai_crossed && p.realm >= 2) {

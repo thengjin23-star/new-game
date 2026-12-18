@@ -129,6 +129,9 @@ export const FEATS = [
   { id: 'shentong', name: '神通', desc: '會兩般神通（瞬移、法相、踏浪）。', test: (s) => shenKnown(s).length >= 2 },
   { id: 'longxian', name: '龍涎', desc: '在龍王廟，接下神像嘴角的一滴龍涎。', test: (s) => !!s.flags.lw_longxian },
   { id: 'kui', name: '一足', desc: '颶風、雷雨天，在龍王廟的岬頭上，打倒從浪裡站起來的夔。', test: (s) => !!s.flags.kui_beaten },
+  // (2.2) 擺渡人
+  { id: 'ferryman', name: '擺渡人', desc: '老船夫說出他是誰：「我是擺渡的。原本，擺的是天河。」', test: (s) => !!s.flags.ferry_told },
+  { id: 'jiazi', name: '甲子七夕', desc: '天元三千零六十年七月初七，在江邊看著大江倒著流。', test: (s) => !!s.vars.jiazi?.seen },
   { id: 'reborn', name: '再世', desc: '輪迴轉世，又活了一次。', test: (s) => (s.meta?.life || 1) >= 2 },
 ];
 

@@ -20,6 +20,12 @@ export const ANNALS = [
     got: (s) => !!s.flags.read_stele_ferry,
     text: '天河每六十年垂到西海上一次。那一夜，有道者乘舟，從海上溯河而上，登天而去。建城以來，渡過去的有三千七百二十一人。',
   },
+  // (2.2) what the ferryman told you (content/events/ferryman.js ferry_tells)
+  {
+    id: 'ferryman', era: '上古', title: '擺渡的', where: '大江，老船夫',
+    got: (s) => !!s.flags.ferry_told,
+    text: '天河的渡口有一個擺渡的。天河一甲子垂下來一回，有道的人坐他的船，從海上溯河而上，登天而去；渡碑上的三千七百二十一人，一個一個，都是他渡過去的。他只渡有道的人——築基以下，不載。他原本的樣子，是一頭鰲。',
+  },
   {
     id: 'stargazers', era: '上古', title: '星官', where: '西漠・沉沙古城，觀星台的星官碑',
     got: (s) => !!s.flags.read_stele_star,
@@ -30,6 +36,16 @@ export const ANNALS = [
     id: 'break', era: '天河斷絕', title: '斷河', where: '西漠・沉沙古城，觀星台的斷河碑',
     got: (s) => !!s.flags.read_stele_break,
     text: '某年七月初七，夜半，天河從中間斷了，星星像雨一樣落下來。西海一夜乾涸，舟擱在沙上，再沒有人渡過去。碑上還有一句：「或曰：非天自斷，有物斷之。」',
+  },
+  {
+    id: 'riverpiece', era: '天河斷絕', title: '斷下來的那一截', where: '大江，老船夫',
+    got: (s) => !!s.flags.ferry_told,
+    text: '天河斷的那一夜也是七月初七。擺渡的在船頭站了一夜，天亮時說：渡不過去了。斷下來的那一截掉進人間，成了大江；他跟著掉下來，在江上擺渡了三千年。所以大江飛不過去——天河是用渡的；江水也吞得掉朱筆——天河的水，洗得掉墨。',
+  },
+  {
+    id: 'guixu', era: '天河斷絕', title: '歸墟', where: '大江，老船夫',
+    got: (s) => !!s.flags.ferry_told,
+    text: '大江往東流，流進無盡海。海的盡頭叫歸墟，水在那裡往下流，流進一片黑裡。天河的水，在那裡一點一點流盡。玄微最後一程，坐擺渡的船，一直坐到了那裡。',
   },
   {
     id: 'hand', era: '天河斷絕', title: '天外之手', where: '天機殘頁・沙',
@@ -193,6 +209,12 @@ export const ANNALS = [
     id: 'wh_lamp', era: '近世', title: '在秘境門口轉身的人', where: '無盡海・燈塔，燈叟',
     got: (s) => !!s.flags.dengsou_story,
     text: '三百年前，一個氣運之子照著命簿走到「秘境奪寶」那一筆，在秘境門口轉身走了，走到海邊，把手上的戒指扔進了海裡。後來他在海邊點了一盞燈，一點就是三百年，連自己叫什麼都忘了。',
+  },
+  // (2.2) 甲子七夕 (content/events/ferryman.js jz_river; or the word of it after)
+  {
+    id: 'jiazi', era: '近世', title: '甲子', where: '大江',
+    got: (s) => !!s.vars.jiazi?.seen || heard(s, '大江倒著流了一夜'),
+    text: '天元三千零六十年七月初七，大江倒著流了一夜：天黑下來的時候江水停了，然後往上游、往西流，天快亮才又往東。天河以前每六十年垂到西海一次；斷下來的那一截，每到這一夜，都想回去。',
   },
   {
     id: 'wh_paper', era: '近世', title: '江上的紙', where: '無盡海・江口',

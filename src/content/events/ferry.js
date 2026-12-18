@@ -7,6 +7,8 @@
 // — but the river has other boats, for those who will chance it.
 import { flag, night, variant } from '../helpers.js';
 import { seeOff } from './chapter.js';
+// (2.2) on his boat: the pole, and who he is (content/events/ferryman.js)
+import { rideFx, rideText, ASK } from './ferryman.js';
 
 const C = ['crane_ferry'];
 
@@ -82,25 +84,26 @@ export default [
       {
         text: '上船，過江。',
         out: {
-          text: (s) =>
+          text: rideText((s) =>
             night(s)
               ? '船離了岸。夜裡的江面黑得像墨，只有船頭一盞風燈，照著三尺遠的霧。\n\n江心那一段，船底下有什麼東西翻了個身。老船夫的櫓停了一停，又搖了起來。'
               : variant(s, [
                   '船離了岸。白鶴從霧裡飛出來，跟著船飛了一程，又飛回霧裡去了。',
                   '船離了岸。老船夫一路不說話，只是搖櫓。江心那一段，他把旱煙也掐了。',
                   '船離了岸。霧氣一層一層地合上來，東荒不見了；又一層一層地散開，對岸的城牆露了出來。',
-                ]),
-          effects: over,
+                ])),
+          effects: rideFx(over),
         },
       },
       // (2.0) down the river instead, to where it runs out into the sea (world/atlas.js CROSSINGS.crane_sea)
       {
         text: '不過江，順江而下，去江口。',
         out: {
-          text: '老船夫看了你一眼：「往下游？江到頭，就是海。」\n\n他把船頭一調，船順著江水往下走。白鶴渡的老柳樹一點一點遠了。',
-          effects: [['cross', 'crane_sea']],
+          text: rideText('老船夫看了你一眼：「往下游？江到頭，就是海。」\n\n他把船頭一調，船順著江水往下走。白鶴渡的老柳樹一點一點遠了。'),
+          effects: rideFx([['cross', 'crane_sea']]),
         },
       },
+      ASK,
       { text: '改天吧。', out: {} },
     ],
   },

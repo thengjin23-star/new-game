@@ -12,7 +12,8 @@ import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
 import { NODES, mapOf } from '../world/map.js';
 import { heightAt, waterAt, LEVEL } from '../world/height.js';
-import { SEA_REGION } from '../world/geo.js';
+import { SEA_REGION, EDGE_RIVER } from '../world/geo.js';
+import { riverBackwards } from '../world/ferryman.js';
 import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
 
 /** (2.0) How far the sea rises from low water to high (world units). */
@@ -872,7 +873,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     updateFog();
     terrain.update(focus.x, focus.y, season, dt, snap ? 12 : 1);
     decor.update(season);
-    water.update(season);
+    // ((2.2) on the night of 甲子七夕, a map the great river runs through: running backwards)
+    water.update(season, !!EDGE_RIVER && riverBackwards(s));
     // (2.0) on the sea, the tide: up over the flats at high water (as high as they stand when they go under), down at low
     if (SEA_REGION) water.tide(TIDE_SWING * (tideAt(s.tod) - COVERS) + 1);
     // (2.2) and 海市's stones down under the sea, but on the night of the full moon

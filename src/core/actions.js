@@ -16,6 +16,7 @@ import { priceShare } from '../world/factions.js';
 import { nightDay, nightDone, pastNight, missNight, NIGHTS } from '../world/night.js';
 import { pageWake, wakeWords, lineOf, settleYing } from '../world/page.js';
 import { guardOf } from '../world/guard.js';
+import { JIAZI_DAY } from '../world/ferryman.js';
 
 export const MS_PER_DAY = 3000;
 
@@ -142,6 +143,10 @@ function wakers(s) {
   const sd = s.vars?.seaNightDay;
   if (sd != null && !s.vars?.seaNight && !s.flags.sn_warned) {
     out.push({ at: sd - 3, until: sd, why: 'seanight', say: '叮——天象異常。本系統建議宿主：出關。', mark: () => { s.flags.sn_warned = true; } });
+  }
+  // (2.2) three days before 甲子七夕 (world/ferryman.js): the river runs backwards that night
+  if (!s.vars?.jiazi?.seen && !s.flags.jz_warned && s.day <= JIAZI_DAY) {
+    out.push({ at: JIAZI_DAY - 3, until: JIAZI_DAY, why: 'jiazi', say: '叮——偵測到大江水氣異常。本系統建議宿主：出關。', mark: () => { s.flags.jz_warned = true; } });
   }
   const pw = pageWake(s);
   if (pw) {

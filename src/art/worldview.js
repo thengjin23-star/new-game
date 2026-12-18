@@ -2,7 +2,8 @@
 // chunks, everything standing on it sorted by depth, clouds over what you
 // have not seen, and the light of the hour.
 
-import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION } from '../world/geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER } from '../world/geo.js';
+import { riverBackwards } from '../world/ferryman.js';
 import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
 import { world, idxOf, cellX, cellY, hash2, REGION_IDS, colOf, rowOf } from '../world/terrain.js';
 import { STRUCTURES, POIS } from '../world/places.js';
@@ -979,6 +980,8 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         ctx.drawImage(p.c, p.x0, p.y0, p.w, p.h);
       }
     }
+    // (2.2) 甲子七夕 (world/ferryman.js): the great river running backwards — what floats on it, drifting upstream
+    if (EDGE_RIVER && riverBackwards(s)) drawRiverBack(x0, y0, x1, y1);
     // paint one or two waiting chunks per frame
     const budget = snap ? 9 : 2;
     for (let n = 0; n < budget && chunkQueue.length; n++) buildChunk(chunkQueue.shift());
@@ -987,6 +990,74 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     drawLight();
     drawFog(x0, y0, x1, y1, above);
     drawScreenFx(dt);
+  }
+
+  /**
+   * (2.2) 甲子七夕: the great river running backwards for a night. Its course (upstream first) measured once a map;
+   * short ink strokes and here and there a river lantern ride it — upstream, against the way it has always gone.
+   */
+  let riverRun = null;
+  function riverCourse() {
+    const g = world();
+    if (riverRun && riverRun.g === g) return riverRun;
+    const r = g.rivers.find((x) => x.id === EDGE_RIVER);
+    if (!r) return (riverRun = { g, len: 0 });
+    const pts = r.path;
+    const at = [0];
+    for (let k = 1; k < pts.length; k++) at.push(at[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+    riverRun = { g, pts, at, len: at[at.length - 1], width: r.width };
+    return riverRun;
+  }
+  /** A point along the course, d from its upstream end: where, and which way the water would go. */
+  function alongRiver(R, d) {
+    let lo = 0;
+    let hi = R.at.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (R.at[mid] <= d) lo = mid;
+      else hi = mid;
+    }
+    const a = R.pts[lo];
+    const b = R.pts[hi];
+    const seg = R.at[hi] - R.at[lo] || 1;
+    const f = (d - R.at[lo]) / seg;
+    return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, ux: (b[0] - a[0]) / seg, uy: (b[1] - a[1]) / seg };
+  }
+  const RIVER_BITS = 140;
+  function drawRiverBack(x0, y0, x1, y1) {
+    const R = riverCourse();
+    if (!R.len) return;
+    const gap = R.len / RIVER_BITS;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let k = 0; k < RIVER_BITS; k++) {
+      const h = hash2(k * 7 + 3, 11);
+      // upstream: the distance from the top of the river grows smaller as time goes on
+      const d = (((k * gap + h * gap - t * (26 + 18 * h)) % R.len) + R.len) % R.len;
+      const p = alongRiver(R, d);
+      const side = (hash2(k, 29) - 0.5) * R.width * 0.8;
+      const x = p.x - p.uy * side;
+      const y = p.y + p.ux * side;
+      if (x < x0 - 40 || x > x1 + 40 || y < y0 - 40 || y > y1 + 40) continue;
+      if (k % 9 === 0) {
+        // a river lantern, its little flame
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(stamp([255, 196, 120]), x - 9, y - 9, 18, 18);
+        ctx.fillStyle = rgba([196, 64, 48], 0.9);
+        ctx.fillRect(x - 3, y - 2, 6, 4);
+        continue;
+      }
+      // a stroke on the water, pointed the way it goes: up
+      const len = 10 + 16 * hash2(k, 5);
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = rgba(INK, 0.5);
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - p.ux * len * 0.5 + p.uy * 2, y - p.uy * len * 0.5 - p.ux * 2, x - p.ux * len, y - p.uy * len);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** (2.0) The map's tidal flats in the water's colour, a pixel a cell (made again for another map or season). */

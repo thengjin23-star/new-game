@@ -9,6 +9,7 @@ import { lineOf, openLine } from '../world/page.js';
 import { rivalOf, RIVAL_WINS } from '../world/rival.js';
 import { duel2Due } from '../world/duel.js';
 import { seaNightDate } from '../world/night.js';
+import { CLUE_NAME, cluesOf, hasClue, sawSwallow, ferryTold } from '../world/ferryman.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -727,6 +728,21 @@ export const STORIES = [
       if (n) return n.done ? null : '天亮以前，那一夜還沒有完。';
       return s.vars.seaNightDay != null ? `${seaNightDate(s).replace('天元', '')}戌時。那時人在望潮城裡，才站得到你要站的那一邊。` : null;
     },
+  },
+  // (2.2) 擺渡人 (content/events/ferryman.js): the four things that tell who the old ferryman is, and what he told you
+  {
+    id: 'gx_ferryman', group: '無盡海', title: '擺渡人',
+    start: (s) => cluesOf(s).length > 0 || ferryTold(s),
+    steps: [
+      [CLUE_NAME.pole, (s) => hasClue(s, 'pole')],
+      [CLUE_NAME.statue, (s) => hasClue(s, 'statue')],
+      [CLUE_NAME.jiazi, (s) => hasClue(s, 'jiazi')],
+      [(s) => (sawSwallow(s) ? CLUE_NAME.swallow : '錢半仙的最後一本書：船頭站著一個撐竿的'), (s) => hasClue(s, 'swallow')],
+      ['「我是擺渡的。原本，擺的是天河。」', (s) => ferryTold(s)],
+    ],
+    end: (s) => (ferryTold(s) ? '等你準備好了，他帶你下歸墟。' : null),
+    next: (s) =>
+      cluesOf(s).length >= 3 ? '下一回坐他的船，他會自己開口。' : '坐他的船的時候，可以直接問他：「老人家，你到底是誰？」',
   },
   // (2.2) 歸墟一帶 (content/events/guixu_places.js): the 拾骨人, the walking trees, the island that breathes, the city
   // under the sea, the market on the night of the full moon

@@ -161,7 +161,11 @@ export default [
     cooldown: 30,
     cond: (s) => flag(s, 'isle_fisher_met'),
     title: '釣魚的老翁',
-    text: '老翁還在釣魚，像是從上次到現在，一直沒動過。',
+    // ((2.2) once the ferryman has told you who he is: content/events/ferryman.js)
+    text: (s) =>
+      flag(s, 'ferry_told')
+        ? '老翁還在釣魚。你現在知道他是誰了；他也知道你知道。\n\n「渡口那條船，今天沒人看著。」他說，「不要緊。江上的人，都認得那條船。」'
+        : '老翁還在釣魚，像是從上次到現在，一直沒動過。',
     choices: [
       {
         text: '陪他釣一會兒。',

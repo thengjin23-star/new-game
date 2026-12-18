@@ -8,6 +8,8 @@ import { seaRoute } from '../../world/searoute.js';
 import { atSea } from '../../world/page.js';
 import { weatherAt } from '../../world/weather.js';
 import { seaShuns } from '../../world/factions.js';
+import { rideFx, rideText, ASK, CLOTH, clothFx } from './ferryman.js';
+import { hasClue } from '../../world/ferryman.js';
 
 const LD = ['linjiang_docks'];
 const JK = ['jiangkou'];
@@ -101,17 +103,19 @@ const WAYS = [
       {
         text: '上船，回東荒（白鶴渡）。',
         out: {
-          text: (s) => (night(s) ? '船離了岸。夜裡的江面黑得像墨，海上的燈火一點一點地沉到了身後。' : '船離了岸，逆著江水往上走。江面一點一點變窄，霧一點一點合上來；霧散開的時候，是白鶴渡的老柳樹。'),
-          effects: [['cross', 'jiangkou']],
+          text: rideText((s) => (night(s) ? '船離了岸。夜裡的江面黑得像墨，海上的燈火一點一點地沉到了身後。' : '船離了岸，逆著江水往上走。江面一點一點變窄，霧一點一點合上來；霧散開的時候，是白鶴渡的老柳樹。')),
+          effects: rideFx([['cross', 'jiangkou']]),
         },
       },
       {
         text: '上船，到中州（鶴歸渡）。',
         out: {
-          text: '船離了岸，逆著江水往上走。走了一天多，霧散開的時候，是鶴歸渡的那塊碑。',
-          effects: [['cross', 'jiangkou_zz']],
+          text: rideText('船離了岸，逆著江水往上走。走了一天多，霧散開的時候，是鶴歸渡的那塊碑。'),
+          effects: rideFx([['cross', 'jiangkou_zz']]),
         },
       },
+      // (2.2) who he is (content/events/ferryman.js)
+      ASK,
       { text: '再待一陣。', out: {} },
     ],
   },
@@ -609,6 +613,14 @@ const GUILD_EVENTS = [
 
 // ── (2.1) 龍王廟: the god on its altar no one can make out (2.2 will say what it is) — for one at 金丹 or past it, once,
 // a drop at the corner of its mouth: 龍涎, a 靈根 a grade purer (twice in a life at most: core/effects.js root_up) ──
+const LONGXIAN_TAKE = {
+  text: '用瓶子接下來。',
+  out: {
+    text: '那一滴落進瓶子裡，叮的一聲。廟祝對著神像磕了三個頭：「龍王爺看上你了。」\n\n你把瓶子對著光看。裡面那一滴，在慢慢地轉。',
+    effects: [['flag', 'lw_longxian'], ['item', 'longxian', 1], ['sysexp', 20], ['log', '龍王廟的神像流涎，你接下了一滴龍涎']],
+  },
+};
+const LONGXIAN_LEAVE = { text: '不碰。', out: { text: '你對著神像拜了一拜，退了出去。身後，那一滴東西，慢慢縮了回去。', effects: [['flag', 'lw_longxian_left']] } };
 const LONGWANG_EVENTS = [
   {
     id: 'lw_longxian',
@@ -618,17 +630,21 @@ const LONGWANG_EVENTS = [
     priority: 5,
     cond: (s) => s.player.realm >= 3 && !flag(s, 'lw_longxian'),
     title: '龍王廟',
-    text: '廟很小，香火卻很旺。神像擺在正中，身上披著紅布，看不清是什麼。\n\n你上了一炷香。抬頭的時候，看見神像的嘴角，掛著一滴東西——琥珀色的，亮晶晶的，像是剛剛才流下來。\n\n廟祝是個駝背的老漁民，看見了，手裡的香掉在地上：「龍王爺……龍王爺流涎了。三十年沒有過了。」',
-    choices: [
-      {
-        text: '用瓶子接下來。',
-        out: {
-          text: '那一滴落進瓶子裡，叮的一聲。廟祝對著神像磕了三個頭：「龍王爺看上你了。」\n\n你把瓶子對著光看。裡面那一滴，在慢慢地轉。',
-          effects: [['flag', 'lw_longxian'], ['item', 'longxian', 1], ['sysexp', 20], ['log', '龍王廟的神像流涎，你接下了一滴龍涎']],
-        },
+    steps: {
+      start: {
+        text: '廟很小，香火卻很旺。神像擺在正中，身上披著紅布，看不清是什麼。\n\n你上了一炷香。抬頭的時候，看見神像的嘴角，掛著一滴東西——琥珀色的，亮晶晶的，像是剛剛才流下來。\n\n廟祝是個駝背的老漁民，看見了，手裡的香掉在地上：「龍王爺……龍王爺流涎了。三十年沒有過了。」',
+        choices: [
+          LONGXIAN_TAKE,
+          // (2.2) what is under the cloth (content/events/ferryman.js: one of the four things that tell who the ferryman is)
+          { text: '先掀開紅布，看看是什麼在流涎。', show: (s) => !hasClue(s, 'statue'), out: { effects: clothFx, next: 'cloth' } },
+          LONGXIAN_LEAVE,
+        ],
       },
-      { text: '不碰。', out: { text: '你對著神像拜了一拜，退了出去。身後，那一滴東西，慢慢縮了回去。', effects: [['flag', 'lw_longxian_left']] } },
-    ],
+      cloth: {
+        text: (s) => `${CLOTH(s)}\n\n那一滴，還掛在它的嘴角上。`,
+        choices: [LONGXIAN_TAKE, LONGXIAN_LEAVE],
+      },
+    },
   },
 ];
 

@@ -187,7 +187,9 @@ export function createWater(env) {
       wide.position.y = dy;
       wide.updateMatrix();
     },
-    update(season) {
+    /** back: (2.2) 甲子七夕 (world/ferryman.js) — the great river runs backwards tonight: its ripples drift upstream. */
+    update(season, back = false) {
+      flowing.uniforms.uDrift.value.set(0, back ? -9 : 7);
       still.uniforms.uIce.value = season === 'winter' ? 1 : 0;
       const tint = { spring: [0.56, 0.68, 0.7], summer: [0.5, 0.66, 0.68], autumn: [0.56, 0.64, 0.66], winter: [0.66, 0.74, 0.8] }[season];
       for (const m of mats) m.uniforms.uShallow.value.setRGB(...tint);

@@ -23,6 +23,7 @@ import { updateCombat, beastTargets, strikeAt, FIGHT_HOURS, combatOf, inCombat, 
 import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, flyBlocked, farEdge, landingNear, flyCost } from './air.js';
 import { weatherNow, frigid } from './weather.js';
 import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
+import { jiaziWants } from './ferryman.js';
 import { TECHS } from '../content/techniques.js';
 import { inquire, visit } from '../core/actions.js';
 import { spendHours, newReport } from '../core/time.js';
@@ -279,6 +280,13 @@ export function step(s, dt, input) {
     if (night === 'rise') openNight(s, placeOf(s, T), T);
     if (night === 'missed') missNight(s, 'slept', T);
     startEvent(s, night === 'rise' ? T.cards.rise : T.cards.dawn);
+    return;
+  }
+  // (2.2) 甲子七夕 (world/ferryman.js): on a shore of the river that night, it is running backwards
+  if (jiaziWants(s) && !inCombat(s)) {
+    stopWalking(L);
+    L.moving = false;
+    startEvent(s, 'jz_river');
     return;
   }
   updatePeople(s, L, dt);
