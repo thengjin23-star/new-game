@@ -11,6 +11,7 @@ import { rivalOf, RIVAL_WINS } from '../world/rival.js';
 import { duel2Due, duel3Due } from '../world/duel.js';
 import { seaNightDate } from '../world/night.js';
 import { CLUE_NAME, cluesOf, hasClue, sawSwallow, ferryTold } from '../world/ferryman.js';
+import { xuDown, xuKnows } from '../world/xu.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -800,8 +801,13 @@ export const STORIES = [
       [CLUE_NAME.jiazi, (s) => hasClue(s, 'jiazi')],
       [(s) => (sawSwallow(s) ? CLUE_NAME.swallow : '錢半仙的最後一本書：船頭站著一個撐竿的'), (s) => hasClue(s, 'swallow')],
       ['「我是擺渡的。原本，擺的是天河。」', (s) => ferryTold(s)],
+      // (2.3) content/events/xu.js
+      ['「最後一趟。」他撐著船，帶你下了歸墟', (s) => xuDown(s)],
     ],
-    end: (s) => (ferryTold(s) ? '等你準備好了，他帶你下歸墟。' : null),
+    end: (s) =>
+      xuKnows(s) ? '那是他最後一次下去。歸墟認得你了。'
+        : xuDown(s) ? '他帶你下了歸墟。那一趟，你還沒有走完。'
+          : ferryTold(s) ? '等你準備好了，他帶你下歸墟。' : null,
     next: (s) =>
       cluesOf(s).length >= 3 ? '下一回坐他的船，他會自己開口。' : '坐他的船的時候，可以直接問他：「老人家，你到底是誰？」',
   },

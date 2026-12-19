@@ -2,7 +2,7 @@
 // chunks, everything standing on it sorted by depth, clouds over what you
 // have not seen, and the light of the hour.
 
-import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER, DEEP } from '../world/geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER, DEEP, THREAD } from '../world/geo.js';
 import { riverBackwards } from '../world/ferryman.js';
 import { riverDrift } from './riverdrift.js';
 import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
@@ -262,6 +262,52 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
   waterLayer(ctx, g, x0, y0, x1, y1, season, terrOf);
   // 6. roads, trails, bridges
   roadLayer(ctx, g, x0, y0, x1, y1, season);
+  // 7. (2.3) 墟底 (geo.js THREAD's region): ground the ink ran down onto, black — and down it the silver thread of the
+  // 天河's last water (the flat picture lays its own shimmer over this: drawThread; the 3D ground keeps this one)
+  if (THREAD) inkFloor(ctx, g, i0, i1, j0, j1, x0, y0, x1, y1);
+}
+
+/** (2.3) 墟底's floor: an ink wash cell by cell, blots of it pooled here and there, and the thread of silver water. */
+function inkFloor(ctx, g, i0, i1, j0, j1, x0, y0, x1, y1) {
+  const R = REGION_IDS.indexOf(THREAD.region);
+  if (R < 0) return;
+  let any = false;
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      if (g.reg[idxOf(i, j)] !== R) continue;
+      any = true;
+      const r = CELL * 1.2;
+      const x = cellX(i) + (hash2(i, j, 21) - 0.5) * 10;
+      const y = cellY(j) + (hash2(i, j, 22) - 0.5) * 10;
+      ctx.globalAlpha = 0.86;
+      ctx.drawImage(stamp([34, 36, 42]), x - r, y - r, r * 2, r * 2);
+      // a pool of ink, wetter and blacker, now and then
+      if (hash2(i, j, 23) > 0.8) {
+        ctx.globalAlpha = 0.7;
+        const p = CELL * (0.35 + 0.3 * hash2(i, j, 24));
+        ctx.drawImage(stamp([14, 14, 18]), x - p, y - p * 0.7, p * 2, p * 1.4);
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (!any) return;
+  const P = THREAD.pts;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let k = 0; k < P.length - 1; k++) {
+    const thin = 1 - 0.75 * ((k + 0.5) / (P.length - 1));
+    ctx.beginPath();
+    ctx.moveTo(...P[k]);
+    ctx.lineTo(...P[k + 1]);
+    ctx.strokeStyle = 'rgba(150,170,186,0.5)';
+    ctx.lineWidth = THREAD.width * thin * 2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,232,240,0.95)';
+    ctx.lineWidth = THREAD.width * thin;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function groundMarks(ctx, rnd, t, x, y, season, region) {
@@ -983,6 +1029,8 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     }
     // (2.2) 歸墟 (geo.js DEEP): the sea going down into the dark
     if (DEEP) drawDeep(x0, y0, x1, y1);
+    // (2.3) the last of the 天河's water, down 墟底's slope (geo.js THREAD): the one bright thing in the dark
+    if (THREAD) drawThread(x0, y0, x1, y1);
     // (2.2) 甲子七夕 (world/ferryman.js): the great river running backwards — what floats on it, drifting upstream
     if (EDGE_RIVER && riverBackwards(s)) drawRiverBack(x0, y0, x1, y1);
     // paint one or two waiting chunks per frame
@@ -1050,6 +1098,53 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       ctx.quadraticCurveTo(sx + ux * 0.5 + uy * 0.15, sy + uy * 0.5 - ux * 0.15, sx + ux, sy + uy);
       ctx.stroke();
     }
+  }
+
+  /**
+   * (2.3) A thread of silver water a hand deep (geo.js THREAD: 墟底's, the last of the 天河's), over the dark drawDeep
+   * lays: a faint glow about it, the water, and its sheen running down — thinning to nothing where it runs out.
+   */
+  function drawThread(x0, y0, x1, y1) {
+    const P = THREAD.pts;
+    let bx0 = Infinity;
+    let by0 = Infinity;
+    let bx1 = -Infinity;
+    let by1 = -Infinity;
+    for (const [x, y] of P) {
+      bx0 = Math.min(bx0, x);
+      by0 = Math.min(by0, y);
+      bx1 = Math.max(bx1, x);
+      by1 = Math.max(by1, y);
+    }
+    const pad = THREAD.width * 3;
+    if (bx1 < x0 - pad || bx0 > x1 + pad || by1 < y0 - pad || by0 > y1 + pad) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const n = P.length - 1;
+    for (let k = 0; k < n; k++) {
+      const [ax, ay] = P[k];
+      const [bx, by] = P[k + 1];
+      // thinner toward the end, where it runs out into the dark
+      const thin = 1 - 0.75 * ((k + 0.5) / n);
+      const w = THREAD.width * thin;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.strokeStyle = 'rgba(196,214,228,0.16)';
+      ctx.lineWidth = w * 2.8;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(212,226,236,${0.5 + 0.3 * thin})`;
+      ctx.lineWidth = w;
+      ctx.stroke();
+      ctx.setLineDash([8, 22]);
+      ctx.lineDashOffset = -t * 16 - k * 13;
+      ctx.strokeStyle = 'rgba(250,252,255,0.8)';
+      ctx.lineWidth = Math.max(0.8, w * 0.32);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
   }
 
   /**

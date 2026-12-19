@@ -62,6 +62,15 @@ export const CROSSINGS = {
   wh_far: { from: 'wh_sea', to: 'guixu', at: [880, 1120], hours: 48, by: 'fly' },
   wh_far_sea: { from: 'wh_sea', to: 'guixu', at: [240, 1900], hours: 40, by: 'fly', swim: true, show: () => false },
   gx_far: { from: 'gx_sea', to: 'wuhai', at: [4700, 2440], hours: 48, by: 'fly' },
+  // (2.3) down into 歸墟 on the ferryman's boat, from any of his piers (content/events/xu.js): down the river, out to
+  // sea, and in one night over the rim and down — the 天河's water takes the boat, not the oar — to 墟底; and back up
+  // the same way, to the pier you boarded at. Never on the map page (show): only he goes that way.
+  xu_down_crane: { from: 'crane_ferry', to: 'guixu', at: [4610, 3176], hours: 12, by: 'boat', show: () => false },
+  xu_down_hg: { from: 'heguidu', to: 'guixu', at: [4610, 3176], hours: 12, by: 'boat', show: () => false },
+  xu_down_jk: { from: 'jiangkou', to: 'guixu', at: [4610, 3176], hours: 12, by: 'boat', show: () => false },
+  xu_up_crane: { from: 'gx_xudi', to: 'donghuang', at: [4440, 3800], hours: 12, by: 'boat', show: () => false },
+  xu_up_hg: { from: 'gx_xudi', to: 'zhongzhou', at: [800, 3900], hours: 12, by: 'boat', show: () => false },
+  xu_up_jk: { from: 'gx_xudi', to: 'wuhai', at: [1100, 2100], hours: 12, by: 'boat', show: () => false },
 };
 
 /** (2.0) The region a way sets off from (its own key, unless it names one). */

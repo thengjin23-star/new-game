@@ -8,9 +8,10 @@
 // where the sea goes down into the dark. A rim of reefs round it can be walked; past them nothing flies or swims
 // (world/air.js, explore.js: DEEP), and the reef further in, where someone sits, is 2.3's.
 //
-// Laid down once, here, with what 2.3 will need (歸墟's rim, the reef in the dark, the dark itself; 2.3's 墟底 will
-// be a place down under the sea like 沉城, at [4880, 3200], in the dark where no eye from the rim reaches). Region
-// ids are this map's own.
+// Laid down once, here, with what 2.3 would need (歸墟's rim, the reef in the dark, the dark itself); (2.3「歸墟」,
+// docs/2.3歸墟做法.md 一) and 墟底, at the bottom of it: a place down under the sea like 沉城, in the dark where no eye
+// from the rim reaches — only the ferryman's boat goes down to it, and after that, you yourself from the rim's edge.
+// Region ids are this map's own.
 
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
@@ -30,6 +31,21 @@ const RIM_AT = [3690, 2300];
 const INNER = [4250, 2300];
 /** 沉城, down under the sea (in the dark, out of sight of the rim): its middle, and its stair up. */
 const CHEN = [4880, 1500];
+/**
+ * (2.3) 墟底, at the bottom of 歸墟 (in the dark, out of sight of the rim): a long slope of black going down to the
+ * east, where the last of the 天河's water runs out. Where the ferryman's boat comes down (and waits), and the deepest
+ * place, where the water runs out (墨色的你: content/events/xu.js).
+ */
+const XUDI = [4800, 3205];
+export const XU_BOAT = [4540, 3170];
+export const XU_END = [5060, 3235];
+/** Its ground, as lobes [cx, cy, rx, ry]: where the boat comes down, the slope, the deepest place. */
+const XU_LOBES = [[4560, 3172, 118, 90], [4820, 3205, 300, 118], [XU_END[0], XU_END[1], 110, 100]];
+/**
+ * The last of the 天河's water: a shallow thread of silver down the slope, from where the boat comes down to where it
+ * runs out (geo.js THREAD; art/worldview.js draws it; you walk in it — it is a hand deep).
+ */
+export const XU_WATER = [[4500, 3168], [4566, 3176], [4640, 3208], [4720, 3220], [4810, 3206], [4900, 3228], [4990, 3236], [5040, 3238]];
 /** 海市: the open sea that on its night is not. */
 const SHI = [1250, 3350];
 /** 石柱圈: the ring of stone pillars south of 鰲背島, the stair in their middle. */
@@ -49,6 +65,19 @@ const AOBEI = [SHELL, [2900, 2295, 160, 95], [3060, 2290, 190, 120], [1820, 2000
 
 const ellE = (cx, cy, rx, ry, x, y) => Math.hypot((x - cx) / rx, (y - cy) / ry);
 
+/** How far (x, y) is from a line of points. */
+function lineDist(pts, x, y) {
+  let d = Infinity;
+  for (let k = 1; k < pts.length; k++) {
+    const [ax, ay] = pts[k - 1];
+    const [bx, by] = pts[k];
+    const L2 = (bx - ax) ** 2 + (by - ay) ** 2;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
+    d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+  }
+  return d;
+}
+
 /** Is (x, y) on one of the lobes of an isle (its shore wobbling by wob)? */
 function onIsle(lobes, x, y, seed, wob = 0.18) {
   let e = Infinity;
@@ -63,6 +92,7 @@ function onIsle(lobes, x, y, seed, wob = 0.18) {
  */
 const REGION_SHAPES = [
   { id: 'gx_chencheng', circle: [CHEN[0], CHEN[1], 300] },
+  { id: 'gx_xudi', ellipse: [XUDI[0], XUDI[1], 480, 260] },
   { id: 'gx_shizhu', circle: [RING[0], RING[1], 230] },
   { id: 'gx_haishi', circle: [SHI[0], SHI[1], 330] },
   { id: 'jingluo', ellipse: [2550, 640, 760, 380] },
@@ -104,6 +134,8 @@ const UPLAND = [
   [1050, 1100, 26, 280], [600, 760, 12, 150], [1520, 780, 14, 160], [700, 1520, 12, 160], [1450, 1480, 10, 140],
   [RIM_AT[0], RIM_AT[1], -6, 500], [4300, 600, -6, 600], [4300, 4000, -6, 600], [INNER[0], INNER[1], -4, 200],
   [600, 2500, -4, 300], [SHI[0], SHI[1], -6, 400], [RING[0], RING[1], -6, 260],
+  // (2.3) 墟底: down to the east, where the water runs out
+  [XU_LOBES[0][0], XU_LOBES[0][1], -0.5, 130], [XU_LOBES[1][0] - 120, XU_LOBES[1][1], -2.5, 110], [XU_LOBES[1][0] + 120, XU_LOBES[1][1], -4.5, 110], [XU_END[0], XU_END[1], -6.5, 130],
 ];
 
 export const GUIXU_GEO = {
@@ -113,8 +145,14 @@ export const GUIXU_GEO = {
   SEA_REGION: 'gx_sea',
   ISLES: true,
   DEEP,
-  // 沉城: in by the stair at 石柱圈, out by it (content/events/guixu.js); the whole of the sea over your head
-  POCKETS: { gx_chencheng: { at: CHEN, say: '頭頂上是整片海。你飛不出去。' } },
+  // 沉城: in by the stair at 石柱圈, out by it (content/events/guixu.js); the whole of the sea over your head —
+  // (2.3) and 墟底: down on the ferryman's boat, or (歸墟 knowing you) yourself from the rim's edge (content/events/xu.js)
+  POCKETS: {
+    gx_chencheng: { at: CHEN, say: '頭頂上是整片海。你飛不出去。' },
+    gx_xudi: { at: [XU_BOAT[0] + 70, XU_BOAT[1] + 6], say: '頭頂上，海水一層一層往下流。你飛不起來：它把什麼都往下帶。' },
+  },
+  // (2.3) the last of the 天河's water, down 墟底's slope
+  THREAD: { region: 'gx_xudi', pts: XU_WATER, width: 12 },
   // 海市: its stones bare only on the night of the full moon (world/tide.js sunkCovers)
   SUNK: { region: 'gx_haishi', when: 'fullmoon' },
   // off the west edge, back over the open sea to 望潮一帶 (content/events/guixu.js gx_far)
@@ -138,6 +176,12 @@ export const GUIXU_GEO = {
 const ground = {
   // 沉城: its streets, and the rock the sea pressed in round it
   gx_chencheng: (x, y) => (Math.hypot(x - CHEN[0], y - CHEN[1]) < 235 ? (fbm(x / 60, y / 60, 1316) > 0.66 ? T.WASTE : T.PAVED) : T.CLIFF),
+  // (2.3) 墟底: bare black ground sloping east, rock round it; the bed of the 天河's last water, sand
+  gx_xudi: (x, y) => {
+    if (!onIsle(XU_LOBES, x, y, 1323, 0.16)) return T.CLIFF;
+    if (lineDist(XU_WATER, x, y) < 22) return T.SAND;
+    return fbm(x / 64, y / 64, 1324) > 0.64 ? T.SAND : T.WASTE;
+  },
   // 石柱圈: a ring of reef round a pool (the pool a flat at low water: ROADS)
   gx_shizhu: (x, y) => {
     const d = Math.hypot(x - RING[0], y - RING[1]);
@@ -174,6 +218,7 @@ const ground = {
 /** Which trees (terrain.js TREE_MIX). */
 const trees = {
   gx_chencheng: [['dead', 100]],
+  gx_xudi: [['dead', 100]],
   gx_shizhu: [['dead', 100]],
   gx_haishi: [['dead', 100]],
   jingluo: [['dead', 100]],
@@ -191,11 +236,12 @@ const trees = {
 const settled = { gx_haishi: [-8, 0], gx_shizhu: [-7, 0], gx_chencheng: [-4, 1] };
 
 /** How much wild ground rolls (height.js ROLL). */
-const roll = { fudao: 8, aobei: 10, jingluo: 4, gx_rim: 2, gx_sea: 2 };
+const roll = { fudao: 8, aobei: 10, jingluo: 4, gx_rim: 2, gx_sea: 2, gx_xudi: 1.5 };
 
 /** Under a mountain, the ground is the land's (art/worldview.js). */
 const under = {
   gx_chencheng: T.PAVED, gx_shizhu: T.SAND, gx_haishi: T.PAVED, jingluo: T.WASTE, fudao: T.GRASS, aobei: T.GRASS, gx_rim: T.SAND, gx_sea: T.SAND,
+  gx_xudi: T.WASTE,
 };
 
 /** Woods in the open (terrain.js GROVE): a tree now and then. */
@@ -207,6 +253,7 @@ const grove = { fudao: 0.03, aobei: 0.025 };
  */
 const sound = {
   gx_chencheng: 'cave', gx_shizhu: 'ruins', gx_haishi: 'seamarket', jingluo: 'whalefall', fudao: 'forest', aobei: 'forest', gx_rim: 'rim', gx_sea: 'guixu',
+  gx_xudi: 'rim',
 };
 
 export const GUIXU_LAND_BASE = { ground, trees, settled, roll, under, grove, sound };
@@ -246,6 +293,11 @@ export const GUIXU_NODES = {
     name: '沉城', kind: 'cave', qi: 2.0, danger: 4, secludeRisk: 0.4, at: [CHEN[0], CHEN[1] + 160],
     desc: '石柱圈底下的台階，一直走到海底。這裡是一座城：街道、房子、城門，都在；頭頂上是整片海，海水不往下掉。',
   },
+  // (2.3) at the bottom of 歸墟 (content/events/xu.js): the 靈氣 goes down with the water, and nothing stays
+  gx_xudi: {
+    name: '墟底', kind: 'cave', qi: 0.8, danger: 5, secludeRisk: 0.6, at: [XU_BOAT[0] + 70, XU_BOAT[1] + 6],
+    desc: '歸墟的底。一大片往下斜的黑，頭頂上的海水往下流，流到一半就看不見了。天河最後的一點水，順著坡往東流，在最深的地方流盡。',
+  },
   gx_rim: {
     name: '歸墟邊上', kind: 'lake', qi: 2.2, danger: 3, at: [RIM_AT[0], RIM_AT[1]], label: [RIM_AT[0] - 120, RIM_AT[1] - 240],
     desc: '東邊的海，到這裡往下流，流進一片黑裡。邊上一圈礁石，站得住。再往裡，誰也過不去。更裡面有一塊礁石，礁石上，好像坐著一個人。',
@@ -283,6 +335,13 @@ const POIS = [
   { id: 'cc_stair', region: 'gx_chencheng', x: CHEN[0], y: CHEN[1] + 200, name: '台階', verb: '走上去' },
   // 歸墟邊上
   { id: 'gr_edge', region: 'gx_rim', x: RIM_AT[0] + 60, y: RIM_AT[1], name: '礁石邊', verb: '查看', text: '礁石的另一邊，海水不是往前流，是往下流。水面一層一層地矮下去，矮到最後，是黑的。' },
+  // ── (2.3) 墟底 (content/events/xu.js): the ferryman's boat where it came down (while it waits: s.vars.xu.boat — the
+  // checks are world/xu.js's, written out here as this file is read before it), the way back up the water (歸墟
+  // knowing you: s.vars.xu.up), the last of the 天河's water, the place where it runs out ──
+  { id: 'xd_boat', region: 'gx_xudi', x: XU_BOAT[0], y: XU_BOAT[1], name: '擺渡人的船', verb: '上船', sprite: 'skiff', show: (s) => !!s.vars?.xu?.boat },
+  { id: 'xd_up', region: 'gx_xudi', x: XU_BOAT[0] - 20, y: XU_BOAT[1] - 62, name: '往上的水', verb: '往上走', show: (s) => s.vars?.xu?.up != null },
+  { id: 'xd_water', region: 'gx_xudi', x: 4990, y: 3236, name: '天河最後的水', verb: '查看' },
+  { id: 'xd_end', region: 'gx_xudi', x: XU_END[0] + 44, y: XU_END[1] + 4, name: '水流盡的地方', verb: '查看' },
   // 外海: the lone reef
   { id: 'gs_reef', region: 'gx_sea', x: 620, y: 2500, name: '孤礁', verb: '查看', text: '一塊孤零零的礁石，比一張床大不了多少。石頭上有幾道刻痕，像是有人在這裡數過日子。' },
   // ── (2.2 Q3) the map's places and what they keep (content/events/guixu_places.js) ──
@@ -374,7 +433,7 @@ const spots = {
 
 /** How far you walk before something may happen, and how likely it is (world/explore.js ENCOUNTER). */
 const encounter = {
-  gx_chencheng: [900, 0.4], gx_shizhu: [1200, 0.3], gx_haishi: [1500, 0.2], jingluo: [1400, 0.25], fudao: [1100, 0.4], aobei: [1200, 0.35], gx_rim: [1000, 0.35], gx_sea: [1200, 0],
+  gx_chencheng: [900, 0.4], gx_xudi: [1000, 0], gx_shizhu: [1200, 0.3], gx_haishi: [1500, 0.2], jingluo: [1400, 0.25], fudao: [1100, 0.4], aobei: [1200, 0.35], gx_rim: [1000, 0.35], gx_sea: [1200, 0],
 };
 
 /** What you notice as you walk (world/explore.js; by region, before the lines kept by kind of place). */
@@ -385,6 +444,7 @@ const ambient = {
   gx_haishi: ['腳底下的石板濕漉漉的，縫裡夾著海草。', '燈籠的光照在海面上，海面底下，好像也有一座燈火通明的市集。'],
   gx_shizhu: ['海水從石柱中間進進出出。', '石柱上的字，被浪打得發亮。'],
   gx_chencheng: ['頭頂上隔著一層水，水外面是天。', '街上沒有聲音，連你的腳步聲都被吞掉了。', '一條魚從你頭頂上游過去，影子落在石板上。'],
+  gx_xudi: ['腳底下的地往東斜，一直斜進黑裡。', '頭頂上，海水一層一層往下流，流到一半就看不見了。', '地上有一灘墨，動了一下。你再看，它不動了。', '這裡很靜，靜得聽得見水一點一點流走的聲音。'],
   gx_rim: ['腳下的礁石在抖，很輕。', '往東看，海一層一層地矮下去。', '水聲很低，低得像是從地底下傳上來的。'],
   gx_sea: ['海是暗的，比望潮那邊的暗。', '浪一個接著一個，看不到頭。'],
 };
@@ -397,6 +457,7 @@ const flavor = {
   gx_haishi: ['你在石板上站了一會兒。石板上刻著格子，一格一格，像是攤位。'],
   gx_shizhu: ['你繞著石柱走了一圈。八根柱子，每一根上都刻著字；只有一根上刻的是畫：一條船，船上站著一個撐竿的人。'],
   gx_chencheng: ['你在城裡走了一段。家家戶戶的門都開著，桌上的碗筷還擺著，像是人剛走。'],
+  gx_xudi: ['你在坡上走了一段。地上的墨一灘一灘，有的乾了，有的還濕著。濕的那幾灘裡，映著你的臉——你一眨眼，它慢了一下才眨。'],
   gx_rim: ['你在礁石上坐了很久。海水從你腳邊流過去，往下，流進黑裡。你一直盯著看，到後來，好像是那片黑在看你。'],
   gx_sea: ['你在孤礁上站了一會兒。往西，是你來的地方；往東，海的顏色一路暗下去。'],
 };
@@ -407,6 +468,7 @@ const loot = {
   gx_haishi: [['insight', 1]],
   gx_shizhu: [['insight', 1]],
   gx_chencheng: [['maybe', 0.3, [['ls', 12]]]],
+  gx_xudi: [['insight', 2]],
   gx_rim: [['insight', 2]],
   gx_sea: [['mind', 1]],
 };
@@ -414,6 +476,7 @@ const loot = {
 /** The air of each region in the 3D world (art/world3d.js MOODS). */
 const moods = {
   gx_chencheng: { tint: [0.72, 0.82, 0.9], amount: 0.5, dim: 0.8, motes: 'mote' },
+  gx_xudi: { tint: [0.56, 0.6, 0.68], amount: 0.6, dim: 0.62, motes: 'mote' },
   gx_shizhu: { tint: [0.86, 0.9, 0.92], amount: 0.24, dim: 0.98, motes: null },
   gx_haishi: { tint: [0.9, 0.9, 0.98], amount: 0.3, dim: 1, motes: 'mote' },
   jingluo: { tint: [0.96, 0.96, 0.94], amount: 0.16, dim: 1.04, motes: null },

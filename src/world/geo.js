@@ -257,6 +257,8 @@ export let RESCUE = [];
  * - SUNK: ground the sea gives up only on some nights ({ region, when }: 海市, on the night of the full moon);
  * - FAR: the edge you fly off over the open sea to another map ({ side, event });
  * - RESCUE_SAY: who pulls you out of the sea there, if not the fishermen.
+ * (2.3) THREAD: a thread of water a hand deep over ground you walk on ({ region, pts, width }: 墟底's, the last of the
+ * 天河's water — drawn by art/worldview.js; its bed is sand in the grid).
  */
 export let ISLES = false;
 export let DEEP = null;
@@ -264,6 +266,7 @@ export let POCKETS = null;
 export let SUNK = null;
 export let FAR = null;
 export let RESCUE_SAY = null;
+export let THREAD = null;
 
 /** The region a cell belongs to when no shape claims it. */
 export let HOME_REGION = 'wilds';
@@ -327,6 +330,7 @@ export function setGeo(g) {
   SUNK = g.SUNK || null;
   FAR = g.FAR || null;
   RESCUE_SAY = g.RESCUE_SAY || null;
+  THREAD = g.THREAD || null;
   HOME_REGION = g.HOME_REGION;
   REACH_FROM = g.REACH_FROM;
   UPLAND = g.UPLAND || [];

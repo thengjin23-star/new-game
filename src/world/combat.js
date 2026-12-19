@@ -3262,7 +3262,7 @@ function pageWords(s) {
 }
 
 /** How much stronger than you your 心魔 is (as 戰力: by simulation, one who only stands and strikes loses to it, one who fights well wins). */
-const XINMO_EDGE = 2.5;
+export const XINMO_EDGE = 2.5;
 /** (2.1) With the 命簿's help at the gate of 元嬰 (「結嬰，天降異象。」), the 心魔 is a fifth weaker. */
 export const YING_FATE = 0.8;
 /** (2.3) Your page washed out at 歸墟's bottom before the gate (or your own line on it): the 心魔 a little weaker too. */

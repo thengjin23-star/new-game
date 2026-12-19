@@ -2340,6 +2340,48 @@ const PROPS = {
     line(ctx, [[24, 26], [37, 12], [49, 4]], 0.9, rgba([96, 76, 52], 1));
     line(ctx, [[49, 4], [49, 30]], 0.35, rgba(INK, 0.55));
   } },
+  // (2.3) the ferryman's boat at 墟底, waiting where it came down (world/maps/guixu.js xd_boat): a narrow hull on the
+  // silver water, the old man at the stern in his straw hat and cape, his pole down into the dark, his pipe a red point
+  skiff: { w: 70, h: 48, fx: 35, fy: 42, draw(ctx) {
+    shadow(ctx, 35, 42, 28, 4, 0.18);
+    // the hull: low, long, its ends turned up
+    ctx.fillStyle = rgba([84, 64, 46], 0.97);
+    ctx.beginPath();
+    ctx.moveTo(6, 33);
+    ctx.quadraticCurveTo(10, 41, 35, 42);
+    ctx.quadraticCurveTo(60, 41, 66, 32);
+    ctx.lineTo(60, 35);
+    ctx.quadraticCurveTo(35, 37, 11, 35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rgba(INK, 0.85);
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    line(ctx, [[12, 36.5], [35, 38.6], [58, 36.4]], 0.5, rgba([150, 120, 84], 0.7));
+    // the old man at the stern: cape, hat
+    ctx.fillStyle = rgba([150, 128, 84], 0.97);
+    ctx.beginPath();
+    ctx.moveTo(44, 36);
+    ctx.quadraticCurveTo(45, 22, 50, 19);
+    ctx.quadraticCurveTo(55, 22, 56, 36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    for (let y = 24; y < 36; y += 3) line(ctx, [[46, y], [55, y + 1]], 0.4, rgba(INK, 0.35));
+    dab(ctx, 50, 17, 2.6, [226, 206, 176], 1, 1);
+    ctx.fillStyle = rgba([180, 156, 100], 1);
+    ctx.beginPath();
+    ctx.moveTo(41, 16);
+    ctx.lineTo(50, 8.5);
+    ctx.lineTo(59, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // the pole, down past the bow into the water
+    line(ctx, [[47, 22], [30, 30], [12, 44]], 1, rgba([96, 120, 74], 1));
+    // his pipe: the one red thing down here
+    dab(ctx, 45.5, 19.5, 1.1, [236, 96, 60], 1, 1);
+  } },
   sword_scar: { w: 70, h: 30, fx: 35, fy: 24, draw(ctx, rnd) {
     rockLump(ctx, rnd, 35, 26, 66, 12, 'summer', false);
     // the cut: a long dark cleft, a cold light along its lip

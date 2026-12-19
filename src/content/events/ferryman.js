@@ -63,6 +63,20 @@ export const ASK = {
   },
 };
 
+/**
+ * (2.3) 「老人家，帶我下歸墟。」— at any of his piers, once he has told you who he is: his last trip down
+ * (content/events/xu.js xu_last). Once you have been down and come back up, 歸墟 knows you, and you go down yourself
+ * from the rim's edge: he does not go down again.
+ */
+export const DOWN = {
+  text: '「老人家，帶我下歸墟。」',
+  show: (s) => ferryTold(s) && s.vars?.xu?.up == null,
+  out: {
+    text: '你說出口的時候，他沒有回頭。他把旱煙在船舷上磕了磕，磕了很久。',
+    goto: 'xu_last',
+  },
+};
+
 /** What he says of the ones you have seen. */
 function seenLines(s) {
   const out = [];
