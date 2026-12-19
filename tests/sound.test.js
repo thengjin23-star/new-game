@@ -5,6 +5,9 @@ import { CUES, cueFor } from '../src/audio/music.js';
 import { soundScene, PLACE } from '../src/audio/director.js';
 import { NODES } from '../src/world/map.js';
 import * as CB from '../src/world/combat.js';
+import { useMap } from '../src/world/atlas.js';
+import { skySigns } from '../src/world/weather.js';
+import { JIAZI_DAY } from '../src/world/ferryman.js';
 import { fresh } from './helpers.js';
 
 /** A seeded stream, so a phrase can be checked twice the same. */
@@ -105,4 +108,46 @@ test('the sound follows where you are, the hour, the weather and a fight', () =>
   s.secl = null;
   s.dead = true;
   assert.equal(soundScene(s, { screen: 'world' }).cue, 'death');
+});
+
+test('(2.2) 歸墟一帶 sounds its own: a darker sea, 鯨落\'s whales, 歸墟 going down, 海市 only on its night; 甲子七夕 on the shore', () => {
+  const s = fresh();
+  s.tod = 10;
+  s.player.loc = 'gx_sea';
+  let sc = soundScene(s, { screen: 'world' });
+  assert.equal(sc.cue, 'guixu:day');
+  assert.ok(!sc.beds.insects);
+  s.player.loc = 'jingluo';
+  sc = soundScene(s, { screen: 'world' });
+  assert.equal(sc.cue, 'whalefall:day');
+  assert.ok(sc.ev.whale > 0, 'whales, far down');
+  s.player.loc = 'gx_rim';
+  sc = soundScene(s, { screen: 'world' });
+  assert.ok(sc.beds.abyss >= 0.9, 'the sea going down');
+  assert.ok(!sc.ev.gulls, 'no gulls out there');
+  useMap('guixu');
+  try {
+    s.player.loc = 'gx_haishi';
+    let full = s.day + 1;
+    while (!skySigns(s, full).includes('fullmoon')) full++;
+    s.day = full;
+    s.tod = 22;
+    sc = soundScene(s, { screen: 'world' });
+    assert.equal(sc.cue, 'seamarket:night', 'its night: the market');
+    assert.ok(sc.beds.crowd >= 0.3 && sc.ev.shellbell > 0, 'voices, and bells of shell');
+    s.day = full + 10;
+    sc = soundScene(s, { screen: 'world' });
+    assert.equal(sc.cue, 'guixu:night', 'any other night: under the sea');
+    assert.ok(!sc.ev.shellbell);
+  } finally {
+    useMap('donghuang');
+  }
+  // the night the river runs backwards, on its shore
+  s.player.loc = 'crane_ferry';
+  s.day = JIAZI_DAY;
+  s.tod = 21;
+  assert.equal(soundScene(s, { screen: 'world' }).cue, 'jiazi');
+  s.day = JIAZI_DAY + 2;
+  assert.equal(soundScene(s, { screen: 'world' }).cue, 'river:night');
+  assert.ok(cueFor('jiazi'));
 });

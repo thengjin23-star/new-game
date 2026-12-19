@@ -225,7 +225,7 @@ test('the chapter\'s end: the finger seen to, 第二章「中州」 is done — 
     // the main line's close; the 史冊
     assert.equal(storiesOf(s).find((t) => t.id === 'main2')?.end, '第二章「中州」，完。');
     const got = annalsOf(s).have.map((a) => a.id);
-    assert.ok(got.includes('hand') && got.includes('bloodnight'), got.join(' '));
+    assert.ok(got.includes('cut_hand') && got.includes('bloodnight'), got.join(' '));
   } finally {
     useMap('donghuang');
   }

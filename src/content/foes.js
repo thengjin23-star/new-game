@@ -1002,6 +1002,40 @@ export const FOES = {
       body: 12, tall: 39, notice: 0, moves: ['slash', 'jet'], keep: [90, 220],
     },
   },
+  // (2.2) 歸墟一帶's own (docs/2.2擺渡人做法.md 六):
+  // - 浮島's trees that walk after the sun, round the isle in a month (world/maps/guixu.js): slow and hard, their roots
+  //   up out of the sand to hold you where you stand; of wood, and fire takes them (burns: fire bites this much more)
+  walk_tree: {
+    name: '走樹', el: '木', hp: 1.7, atk: 1.05, burns: 1.6, loot: [[0.5, 'lingmu', 1]],
+    rt: {
+      share: 1.3, tier: 4, speed: 64, walk: 14, sight: 210, lose: 360, loseT: 1.4, leash: 420, body: 18, bulk: 1.2, tall: 54,
+      notice: 0.9, moves: ['rootgrab', 'vinewhip', 'stomp'], poise: 2.6, pack: true, tokens: 2, ring: 100,
+      warn: '島上的一棵樹，比剛才離你近了一點。', cry: '那棵樹的根從沙裡拔了出來——它朝你走過來了！',
+      scared: ['那棵樹轉過身，跟著太陽慢慢走開了。', '那幾棵樹轉過身，跟著太陽慢慢走開了。'], broke: '剩下的走樹轉過身，跟著太陽慢慢走開了。',
+    },
+  },
+  // - 鯨落's fish that are only bones: in the water only, as a shark is (one who swims among them); and one flying low
+  //   over their water, now and then one leaps up out of it at (world/explore.js boneFishWatch)
+  bone_fish: {
+    name: '骨魚', el: '水', hp: 0.95, atk: 1.2, loot: [[0.45, 'guyuci', 1]],
+    rt: {
+      sea: true, share: 1.15, tier: 3, speed: 210, walk: 60, sight: 260, lose: 460, loseT: 1.5, leash: 700, body: 12, bulk: 0, tall: 16,
+      notice: 0.4, moves: ['sharkbite', 'sharkrush'], night: 1.25, pack: true, tokens: 2, ring: 110, dodge: 0.2,
+      warn: '水底下一閃一閃的，是白的——一條魚，只剩一副骨頭，還在游。', cry: '水裡一片白影子撲了上來——骨魚！',
+      scared: ['那條骨魚一扭，沉進了深處。', '骨魚們一扭，沉進了深處。'], broke: '剩下的骨魚散開，沉進了深處。',
+    },
+  },
+  // - 沉城's empty armor, the sea inside it: knocked apart, it lies in a heap where it fell, and comes together again
+  //   (reform: seconds; world/combat.js) — what it leaves, it leaves once in its respawn's days; nothing in it to be
+  //   afraid with, it never runs from one far stronger (fearless)
+  sunk_armor: {
+    name: '沉甲', el: '水', hp: 1.5, atk: 1.15, loot: [[0.5, 'chenjia_pian', 1], [0.15, 'haitie', 1]],
+    rt: {
+      share: 1.3, tier: 4, speed: 96, walk: 0, sight: 200, lose: 420, loseT: 1.5, leash: 460, body: 14, bulk: 0.9, tall: 44,
+      notice: 0.8, moves: ['stonefist', 'jet', 'stomp'], poise: 2.4, pack: true, tokens: 2, ring: 96, reform: 22, fearless: true,
+      warn: '牆根下立著一副甲，甲縫裡往外滲水。', cry: '那副空甲站了起來——頭盔裡沒有臉，只有水在晃！',
+    },
+  },
   // its breath: what it puts about you (they strike as it does, and are gone at a touch)
   shen_ghost: {
     name: '蜃影', el: '水', hp: 0.4, atk: 0.8, spirit: true,

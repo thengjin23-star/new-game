@@ -744,6 +744,7 @@ function flyStep(s, L, dt, input) {
   if (w.fly) cityWatch(s, L, dt);
   if (w.fly) thunderWatch(s, L, dt);
   if (w.fly) birdWatch(s, L, dt);
+  if (w.fly) boneFishWatch(s, L, dt);
   if (w.fly) sandWatch(s, L);
   if (w.fly && F.state === 'down' && F.z - ground < 2.5) touchDown(s, L);
 }
@@ -818,6 +819,42 @@ function birdWatch(s, L, dt) {
     F.birds = null;
     L.feed.push({ kind: 'ambient', text: '海鳥啄夠了，叫著飛回浪頭上去了。' });
   }
+}
+
+/**
+ * (2.2) 骨魚 (content/foes.js bone_fish; docs/2.2擺渡人做法.md 六): over the water round 鯨落 (歸墟一帶), flying —
+ * on a sword, on a 符, on the waves, all of it low over the sea — now and then one leaps up out of it at you: a bite,
+ * and back down it goes. No fight (it is gone before you could turn). at, r: their water; every: seconds over it
+ * between leaps (the least and the most); bite: the share of your blood a bite takes; low: how high over the water
+ * one can be and still be reached.
+ */
+export const BONE_FISH = { at: [2600, 760], r: 760, every: [6, 14], bite: 0.06, low: 90 };
+
+function boneFishWatch(s, L, dt) {
+  const w = s.world;
+  const F = w.fly;
+  const over = (w.map || 'donghuang') === 'guixu' && F.state !== 'down' && !F.forced && isSea(w.x, w.y) &&
+    Math.hypot(w.x - BONE_FISH.at[0], w.y - BONE_FISH.at[1]) < BONE_FISH.r && F.z - Math.max(heightAt(w.x, w.y), LEVEL.river) < BONE_FISH.low;
+  if (!over) {
+    F.fishIn = undefined;
+    return;
+  }
+  F.fishIn = (F.fishIn ?? fishWait(s)) - dt;
+  if (F.fishIn > 0) return;
+  F.fishIn = fishWait(s) + 2;
+  const V = pools(s);
+  s.player.hp = Math.max(1, s.player.hp - Math.max(1, Math.round(V.cap * BONE_FISH.bite)));
+  s.vars.boneBit = (s.vars.boneBit || 0) + 1;
+  L.feed.push({
+    kind: 'bad',
+    text: s.vars.boneBit === 1 ? '腳底下的海裡白光一閃——一條只剩骨頭的魚躍出水面，一口咬在你腿上，又落回了海裡。在牠們的水面上飛，搆得著你。' : '一條骨魚躍出水面，咬了你一口，又落回了海裡。',
+  });
+}
+
+/** How long over their water before the next leaps (as with the birds: the same for the same stretch of time). */
+function fishWait(s) {
+  const [a, b] = BONE_FISH.every;
+  return a + (b - a) * hash2(s.day, Math.floor((s.tod || 0) * 10), 409);
 }
 
 /** How long over the sea before the next flock comes (the same for the same stretch of sky: no dice spent on it). */

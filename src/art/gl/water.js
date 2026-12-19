@@ -4,7 +4,7 @@
 // where the stream runs steep.
 
 import * as THREE from './three.js';
-import { WORLD_W, WORLD_H, EDGE_RIVER, SEA_REGION } from '../../world/geo.js';
+import { WORLD_W, WORLD_H, EDGE_RIVER, SEA_REGION, DEEP } from '../../world/geo.js';
 import { heights, LEVEL } from '../../world/height.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
 
@@ -27,6 +27,7 @@ uniform vec3 uDeep;
 uniform float uIce;
 uniform float uRunning;
 uniform vec2 uDrift;
+uniform vec4 uAbyss;
 varying vec3 vPos;
 varying vec3 vFlow;
 
@@ -58,6 +59,14 @@ void main() {
   col *= 0.93 + 0.13 * vnoise(vPos.xz * 0.0065 + vec2(uTime * 0.012, 0.0));
   float sheen = smoothstep(0.52, 0.86, fbm2(vec2(vPos.x * 0.0035, vPos.z * 0.012) + vec2(uTime * 0.005, 0.0)));
   col = mix(col, uHaze * 1.03, sheen * 0.32 * (1.0 - uIce) * smoothstep(1.0, 6.0, depth));
+  // (2.2) 歸墟 (geo.js DEEP): the sea going down into the dark — ink let into water, not a whirlpool
+  // (docs/美術風格.md): black toward its middle, and at its edge the ink bleeding out, ragged, slowly moving
+  if (uAbyss.z > 0.0) {
+    float e = length((vPos.xz - uAbyss.xy) / uAbyss.zw);
+    float n = fbm2(vPos.xz * 0.0045 + vec2(uTime * 0.012, -uTime * 0.007));
+    float ink = smoothstep(1.03, 0.84, e + (n - 0.5) * 0.16);
+    col = mix(col, vec3(0.06, 0.07, 0.08), ink * 0.93);
+  }
   // along a stream the ripples run with the water; on still water they idle
   vec2 p = uRunning > 0.5 ? vec2(vFlow.x - uTime * 26.0, vFlow.y) : vPos.xz - uDrift * uTime;
   float rip = ripples(p, uTime);
@@ -90,6 +99,7 @@ function material(env, running, drift = [0, 0]) {
       uIce: { value: 0 },
       uRunning: { value: running ? 1 : 0 },
       uDrift: { value: new THREE.Vector2(...drift) },
+      uAbyss: { value: new THREE.Vector4(...(DEEP ? [DEEP.at[0], DEEP.at[1], DEEP.r[0], DEEP.r[1]] : [0, 0, 0, 0])) },
     },
     transparent: true,
     depthWrite: false,

@@ -32,7 +32,7 @@ import { createClouds } from './gl/clouds.js';
 import { createBuildings } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
-import { propSprite, SPRITE } from './sprites.js';
+import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
 import { makeParticles, drawParticles } from './ink.js';
 import { seasonOf } from '../core/calendar.js';
 import { asset } from './assets.js';
@@ -52,7 +52,7 @@ const DEG = Math.PI / 180;
 const CARD_FIT = {
   wolf_king: 0.9, skeleton: 0.8, fire_tiger: 0.7, xuan_turtle: 0.65, gu_mother: 0.6, sand_jiao: 0.65, stone_general: 0.55,
   bailang_king: 0.8, ice_qilin: 0.9, star_beast: 0.8, yunmeng_jiao: 0.55, bixi: 0.45, baize: 0.85, xiezhi: 0.7,
-  ghost_captain: 0.6, shen: 0.55, shen_ghost: 0.55, shark: 0.8, kui: 0.65, zhumo_big: 0.6,
+  ghost_captain: 0.6, shen: 0.55, shen_ghost: 0.55, shark: 0.8, kui: 0.65, zhumo_big: 0.6, walk_tree: 0.6,
 };
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
 const ZMIN = 0.45;
@@ -323,7 +323,24 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       if (!near(p.x, p.y) || !E.poiVisible(s, p)) continue;
       const kind = p.spriteIf ? (p.spriteIf(s) ? p.sprite : null) : p.sprite;
       const sp = kind && propSprite(kind);
-      if (sp) {
+      // ((2.2) wider or taller than a card — 海市's stalls: cut into strips side by side, each drawn smaller into its
+      // card and shown that much larger; the camera never turns, so the strips meet edge to edge)
+      const fit = sp ? Math.max(1, (sp.fy + 2) / (cards.unit - 8)) : 1;
+      const strip = (cards.unit - 4) * fit;
+      const strips = sp ? Math.max(1, Math.ceil((sp.w - 2) / strip)) : 1;
+      if (sp && (fit > 1 || strips > 1)) {
+        for (let k = 0; k < strips; k++) {
+          const off = (k - (strips - 1) / 2) * strip;
+          cards.add(`prop:${kind}:${k}`, p.x + off, heightAt(p.x, p.y), p.y, (c) => {
+            c.scale(1 / fit, 1 / fit);
+            c.beginPath();
+            c.rect(-strip / 2, -sp.h - 10, strip, sp.h + 20);
+            c.clip();
+            c.drawImage(sp.c, -sp.fx - off, -sp.fy, sp.w, sp.h);
+          }, { scale: fit });
+        }
+        foot(p.x, p.y, sp.w * 0.45, 0.24);
+      } else if (sp) {
         // a few things in the world move: a glint on a sword, lightning in a split tree, a girl's tears
         const moving = kind === 'sword_glint' || kind === 'lightning_tree' || kind === 'girl';
         cards.add(`prop:${kind}`, p.x, heightAt(p.x, p.y), p.y, (c) => {
@@ -506,6 +523,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         const c = p.region === 'fox_shrine' ? [0.45, 0.65, 1] : p.region === 'ancient_ruins' ? [0.62, 0.5, 1] : [0.95, 0.92, 0.75];
         L.add(p.x, g + 16 + Math.sin(t * 2 + p.x) * 2, p.y, 42, ...c, 0.2 + 0.45 * dark);
       }
+      // ((2.2) the lanterns a prop carries — 海市's: sprites.js PROP_LAMPS)
+      const lamps = dark > 0.04 && PROP_LAMPS[p.spriteIf ? (p.spriteIf(s) ? p.sprite : null) : p.sprite];
+      if (lamps) for (const [dx, dy, k] of lamps) L.add(p.x + dx, g - dy, p.y + 1, 14 + 22 * k, 1, 0.84, 0.56, (0.35 + 0.5 * k) * dark);
       if (p.camp?.(s) && dark > 0.04) L.add(p.x, g + 6, p.y + 50, 46, 1, 0.55, 0.25, 0.7 * dark);
       if (p.zone) {
         for (let k = 0; k < 5; k++) {

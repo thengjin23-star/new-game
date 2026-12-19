@@ -3,7 +3,8 @@
 // at a level audio/director.js sets from where you are and what the sky is
 // doing; and things that happen now and then over them (a bird, thunder, a
 // wind chime, a far bell, the night watchman's clapper, a drop of water in
-// a cave, a wolf far off, a caravan's bells, a gull, a conch over the water, a ship's timbers creaking). A bed that has been silent a while is put to
+// a cave, a wolf far off, a caravan's bells, a gull, a conch over the water, a ship's timbers creaking; (2.2) a whale's
+// song, 海市's bells of shell; and the low sound of 歸墟, the sea going down). A bed that has been silent a while is put to
 // sleep, and woken when it is wanted again.
 
 import { ctx, bus, noise } from './engine.js';
@@ -26,6 +27,8 @@ const BEDS = {
   sand: { filters: [['highpass', 2600, 0.5], ['lowpass', 7000, 0.6]], wob: [[0.09, 0.5], [0.33, 0.3]], gain: 0.1 },
   drone: { tones: [55, 82.4, 110.2], gain: 0.05 },
   shimmer: { tones: [2093, 2637, 3136], wobTone: 0.17, gain: 0.006 },
+  // (2.2) 歸墟邊上: the sea going down — very low, felt more than heard, swelling slower than any wave
+  abyss: { filters: [['lowpass', 160, 0.7], ['peaking', 58, 1.2, 8]], wob: [[0.045, 0.55], [0.011, 0.35]], gain: 0.6 },
 };
 
 const A = { beds: {}, levels: {}, events: {}, last: 0 };
@@ -136,7 +139,7 @@ export function setBeds(levels) {
 /**
  * Now and then: odds per second of each thing happening (set with the
  * beds), rolled each call. ev: { birds, thunder, chimes, bell, clapper,
- * drip, howl, owl, frogs, moonbell, camelbell, gulls, conch, creak }.
+ * drip, howl, owl, frogs, moonbell, camelbell, gulls, conch, creak, whale, shellbell }.
  */
 export function happen(ev, dt) {
   const c = ctx();
@@ -196,6 +199,18 @@ export function happen(ev, dt) {
       // (2.0) a ship's timbers, a mooring rope: a low, slow groan of wood
       const f0 = 140 + Math.random() * 70;
       sweep(t, { ...o, type: 'sawtooth', from: f0, to: f0 * 0.75, dur: 0.55 + Math.random() * 0.3, vel: 0.025, attack: 0.16, lp: 650 });
+    } else if (name === 'whale') {
+      // (2.2) a whale's song from far down (鯨落, 歸墟一帶): a long low moan that rises, holds, and falls away, and
+      // after it, fainter, another answering
+      const f0 = 120 + Math.random() * 50;
+      sweep(t, { ...o, type: 'sine', from: f0, to: f0 * 1.7, dur: 1.6, vel: 0.06, attack: 0.5, lp: 900 });
+      sweep(t + 1.6, { ...o, type: 'sine', from: f0 * 1.7, to: f0 * 0.8, dur: 2.2, vel: 0.05, attack: 0.08, lp: 900 });
+      if (Math.random() < 0.6) sweep(t + 4.4, { ...o, pan: -pan, type: 'sine', from: f0 * 1.2, to: f0 * 1.5, dur: 1.4, vel: 0.03, attack: 0.5, lp: 700 });
+    } else if (name === 'shellbell') {
+      // (2.2) 海市's bells, strung from its stalls: small and high, shell more than bronze, a few at once in the wind
+      const top = 89 + Math.floor(Math.random() * 4);
+      const n = 3 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < n; k++) bell('chime', top + [0, 2, 4, 7, 9][Math.floor(Math.random() * 5)], t + k * (0.07 + Math.random() * 0.12), { ...o, vel: 0.22 });
     }
   }
 }

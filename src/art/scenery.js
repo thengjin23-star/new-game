@@ -1738,6 +1738,18 @@ const SEA_HIDE = recolor((r, g, b) => (r > 200 || r > g * 2 ? null : [r * 0.5 + 
 const CRAB_HIDE = recolor((r, g, b) => (r > 236 && g > 236 ? null : [r * 0.7 + 70, g * 0.45 + 18, b * 0.35 + 10]));
 const DROWNED_HIDE = recolor((r, g, b) => (r < 60 && g < 60 && b < 60 ? null : [(r + g + b) / 3 * 0.5 + 40, (r + g + b) / 3 * 0.62 + 66, (r + g + b) / 3 * 0.6 + 70]));
 const CAPTAIN_HIDE = recolor((r, g, b) => (g > r + 40 && g > 120 ? [90, 230, 150] : [(r + g + b) / 3 * 0.55 + 56, (r + g + b) / 3 * 0.5 + 44, (r + g + b) / 3 * 0.38 + 30]));
+// (2.2) 歸墟一帶's: 浮島's walking trees, their bark bleached silver by the salt and their leaves the green of the sea;
+// 鯨落's fish gone to bone (the foam about them left white, their edges a little darker)
+const DRIFT_HIDE = recolor((r, g, b) => {
+  const L = (r + g + b) / 3;
+  if (L < 30) return null;
+  return g > r + 15 ? [r * 0.55 + 12, g * 0.9 + 22, b * 1.05 + 38] : [L * 1.25 + 68, L * 1.25 + 72, L * 1.2 + 70];
+});
+const BONE_HIDE = recolor((r, g, b) => {
+  const L = (r + g + b) / 3;
+  if (r > 240) return null;
+  return L < 40 ? [L * 0.6 + 70, L * 0.6 + 68, L * 0.5 + 60] : [L * 0.35 + 190, L * 0.35 + 184, L * 0.3 + 166];
+});
 const PEARL_HIDE = recolor((r, g, b) => (r > 230 && b < 100 ? null : [(r + g + b) / 3 * 0.4 + 150, (r + g + b) / 3 * 0.4 + 156, (r + g + b) / 3 * 0.4 + 168]));
 // (1.3) 獬豸: a hide the black-blue of ink gone dry, its horn and its eyes the white of the peak's jade
 const XIEZHI_HIDE = recolor((r, g, b) => {
@@ -1854,6 +1866,141 @@ function shark(ctx, t, moving, rush = false) {
   ctx.beginPath();
   ctx.ellipse(0, 1.5 + bob, 10, 2.2, 0, 0, Math.PI);
   ctx.stroke();
+}
+
+/**
+ * (2.2) 沉甲: an empty suit of bronze lamellar gone green, the helmet's face a dark hole with the sea moving in it,
+ * water running out at its joints. heap: knocked apart — the plates down in a puddle where it stood, the helmet on
+ * its side, the water in them stirring (it is gathering itself).
+ */
+export function sunkArmor(ctx, t, moving, heap = false) {
+  const body = 'rgba(96,132,114,1)';
+  const shade = 'rgba(62,92,80,1)';
+  const rim = rgba(INK, 0.85);
+  const water = (a) => `rgba(120,186,200,${a.toFixed(3)})`;
+  const plate = (x, y, w, h, fill = body, a = 0) => {
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    if (a) ctx.rotate(a);
+    ctx.fillStyle = fill;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.restore();
+  };
+  if (heap) {
+    ctx.fillStyle = 'rgba(70,112,122,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 19, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    plate(-14, -5, 9, 4, body, 0.3);
+    plate(2, -4, 11, 4, shade, -0.2);
+    plate(-4, -7, 8, 3.5, body, 0.9);
+    plate(9, -7, 6, 3, shade, 0.5);
+    ctx.save();
+    ctx.translate(-3, -6);
+    ctx.rotate(-1.2);
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.8, Math.PI, 0);
+    ctx.lineTo(5, 2.6);
+    ctx.lineTo(-5, 2.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(14,20,24,1)';
+    ctx.fillRect(-2.3, -1.6, 4.6, 3.6);
+    ctx.restore();
+    ctx.fillStyle = water(0.45 + 0.3 * Math.sin(t * 4));
+    ctx.beginPath();
+    ctx.ellipse(1, -2, 6.5 + Math.sin(t * 3) * 1.6, 1.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  const step = moving ? Math.sin(t * 5) : 0;
+  // greaves (nothing between them); the far arm, a gauntlet hanging
+  plate(-6.5, -12 - Math.max(0, step) * 1.5, 4.5, 12, shade);
+  plate(2, -12 - Math.max(0, -step) * 1.5, 4.5, 12, shade);
+  plate(-11.5, -30, 4, 14, shade);
+  // the skirt of plates, and the cuirass over it in rows of lamellae
+  ctx.fillStyle = body;
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-8, -18);
+  ctx.lineTo(8, -18);
+  ctx.lineTo(9.5, -10);
+  ctx.lineTo(-9.5, -10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-8.5, -32);
+  ctx.lineTo(8.5, -32);
+  ctx.lineTo(7, -17);
+  ctx.lineTo(-7, -17);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(40,64,56,0.8)';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  for (const y of [-28.5, -25, -21.5]) {
+    for (let x = -6.5; x < 6; x += 2.6) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 2.2, y);
+      ctx.moveTo(x + 1.1, y);
+      ctx.lineTo(x + 1.1, y + 3);
+    }
+  }
+  for (const x of [-6, -3, 0, 3, 6]) {
+    ctx.moveTo(x, -17);
+    ctx.lineTo(x * 1.15, -11);
+  }
+  ctx.stroke();
+  // verdigris gone to rust here and there
+  ctx.fillStyle = 'rgba(150,104,64,0.55)';
+  ctx.fillRect(-4, -27, 2, 1.5);
+  ctx.fillRect(3, -22, 2.5, 1.2);
+  ctx.fillRect(-7, -14, 2, 1.4);
+  // the shoulders; the near arm
+  ctx.fillStyle = shade;
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 0.8;
+  for (const sx of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(sx * 8.5, -31, 4.6, 3.2, sx * 0.3, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+  }
+  plate(7.5, -30, 4, 14, body);
+  // the helmet: a dome and a neck guard, no face — a dark hole, the sea moving in it
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(0, -37, 5.6, Math.PI, 0);
+  ctx.lineTo(6.2, -32.5);
+  ctx.lineTo(-6.2, -32.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(12,18,22,1)';
+  ctx.fillRect(-3, -37.6, 6, 5.1);
+  const lv = -35 + Math.sin(t * 1.7) * 0.9;
+  ctx.fillStyle = water(0.55 + 0.25 * Math.sin(t * 2.4));
+  ctx.fillRect(-3, lv, 6, -32.5 - lv);
+  ctx.fillStyle = shade;
+  ctx.fillRect(-0.8, -45, 1.6, 2.6);
+  // water running out at its joints
+  ctx.fillStyle = water(0.8);
+  for (const [x, y0, k] of [[-11, -16, 0], [9.5, -16, 1.7], [-4, -10, 3.1], [4.5, -10, 4.4]]) {
+    const ph = (t * 0.9 + k * 0.23) % 1;
+    ctx.beginPath();
+    ctx.arc(x, y0 + ph * 10, 0.9 * (1 - ph * 0.4), 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 /**
@@ -2020,11 +2167,11 @@ function kuiBeast(ctx, t, moving, rush = false) {
 }
 
 /** (2.1) Those of the sea's own, drawn at the water (no shadow on the ground under them). */
-export const SEA_BEASTS = new Set(['shark']);
+export const SEA_BEASTS = new Set(['shark', 'bone_fish']);
 
 export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush = false } = {}) {
   ctx.save();
-  if (!SEA_BEASTS.has(kind)) groundShadow(ctx, 0, 0, { demon_wolf: 15, wolf_king: 22, python: 24, bear: 22, skeleton: 12, fire_tiger: 25, shanxiao: 12, mumei: 12, xuan_turtle: 27, spider: 14, toad: 16, toad_king: 25, swarm: 12, gu_mother: 30, scorpion: 15, sand_wolf: 16, mummy: 8, kuchan: 13, sand_jiao: 30, stone_puppet: 11, stone_general: 19, ice_wolf: 16, bailang_king: 25, snow_leopard: 16, ice_silkworm: 13, silk_queen: 26, snow_ape: 15, ape_king: 21, snow_wraith: 8, ice_qilin: 24, reed_python: 20, wood_spirit: 16, cangwu_ape: 14, star_beast: 25, yunmeng_jiao: 35, vein_crawler: 16, jianling: 12, xiezhi: 30, sea_snake: 18, reef_crab: 18, drowned: 8, ghost_captain: 18, shen: 36, shen_ghost: 34, kui: 28 }[kind] || 14, 3);
+  if (!SEA_BEASTS.has(kind)) groundShadow(ctx, 0, 0, { demon_wolf: 15, wolf_king: 22, python: 24, bear: 22, skeleton: 12, fire_tiger: 25, shanxiao: 12, mumei: 12, xuan_turtle: 27, spider: 14, toad: 16, toad_king: 25, swarm: 12, gu_mother: 30, scorpion: 15, sand_wolf: 16, mummy: 8, kuchan: 13, sand_jiao: 30, stone_puppet: 11, stone_general: 19, ice_wolf: 16, bailang_king: 25, snow_leopard: 16, ice_silkworm: 13, silk_queen: 26, snow_ape: 15, ape_king: 21, snow_wraith: 8, ice_qilin: 24, reed_python: 20, wood_spirit: 16, cangwu_ape: 14, star_beast: 25, yunmeng_jiao: 35, vein_crawler: 16, jianling: 12, xiezhi: 30, sea_snake: 18, reef_crab: 18, drowned: 8, ghost_captain: 18, shen: 36, shen_ghost: 34, kui: 28, walk_tree: 22, sunk_armor: 12 }[kind] || 14, 3);
   ctx.scale(face, 1);
   switch (kind) {
     case 'demon_wolf':
@@ -2179,6 +2326,19 @@ export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush 
     case 'shark':
       shark(ctx, t, moving, rush);
       break;
+    // (2.2) 歸墟一帶: 浮島's walking trees (the 木魅's shape, grown tall, salt-bleached); 鯨落's bone fish (the shark's,
+    // small, gone to bone); 沉城's empty armor (drawn new)
+    case 'walk_tree':
+      ctx.scale(1.55, 1.55);
+      tinted(ctx, DRIFT_HIDE, () => mumei(ctx, t * 0.6, moving));
+      break;
+    case 'bone_fish':
+      ctx.scale(0.72, 0.72);
+      tinted(ctx, BONE_HIDE, () => shark(ctx, t * 1.3, moving, rush));
+      break;
+    case 'sunk_armor':
+      sunkArmor(ctx, t, moving);
+      break;
     // 1.1: the sword pool's 劍靈
     case 'jianling':
       swordSpirit(ctx, t);
@@ -2232,7 +2392,7 @@ export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush 
   ctx.restore();
 }
 
-export const BIG_BEASTS = new Set(['demon_wolf', 'wolf_king', 'python', 'bear', 'skeleton', 'fire_tiger', 'shanxiao', 'mumei', 'xuan_turtle', 'spider', 'toad', 'toad_king', 'swarm', 'gu_mother', 'scorpion', 'sand_wolf', 'mummy', 'kuchan', 'sand_jiao', 'stone_puppet', 'stone_general', 'ice_wolf', 'bailang_king', 'snow_leopard', 'ice_silkworm', 'silk_queen', 'snow_ape', 'ape_king', 'snow_wraith', 'ice_qilin', 'reed_python', 'wood_spirit', 'cangwu_ape', 'star_beast', 'yunmeng_jiao', 'vein_crawler', 'jianling', 'bixi', 'shiyong', 'jy_leopard', 'baize', 'xiezhi', 'sea_snake', 'reef_crab', 'drowned', 'ghost_captain', 'shen', 'shen_ghost', 'shark', 'kui']);
+export const BIG_BEASTS = new Set(['demon_wolf', 'wolf_king', 'python', 'bear', 'skeleton', 'fire_tiger', 'shanxiao', 'mumei', 'xuan_turtle', 'spider', 'toad', 'toad_king', 'swarm', 'gu_mother', 'scorpion', 'sand_wolf', 'mummy', 'kuchan', 'sand_jiao', 'stone_puppet', 'stone_general', 'ice_wolf', 'bailang_king', 'snow_leopard', 'ice_silkworm', 'silk_queen', 'snow_ape', 'ape_king', 'snow_wraith', 'ice_qilin', 'reed_python', 'wood_spirit', 'cangwu_ape', 'star_beast', 'yunmeng_jiao', 'vein_crawler', 'jianling', 'bixi', 'shiyong', 'jy_leopard', 'baize', 'xiezhi', 'sea_snake', 'reef_crab', 'drowned', 'ghost_captain', 'shen', 'shen_ghost', 'shark', 'kui', 'walk_tree', 'bone_fish', 'sunk_armor']);
 
 /** Props that flicker or sway (repainted as they go); the rest are still. */
 export const LIVE_PROPS = new Set(['campfire', 'ginseng', 'wisp']);

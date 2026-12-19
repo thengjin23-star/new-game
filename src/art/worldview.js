@@ -2,7 +2,7 @@
 // chunks, everything standing on it sorted by depth, clouds over what you
 // have not seen, and the light of the hour.
 
-import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER } from '../world/geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER, DEEP } from '../world/geo.js';
 import { riverBackwards } from '../world/ferryman.js';
 import { riverDrift } from './riverdrift.js';
 import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
@@ -11,7 +11,7 @@ import { STRUCTURES, POIS } from '../world/places.js';
 import { NODES, mapOf } from '../world/map.js';
 import { fogOf } from '../world/fog.js';
 import * as E from '../world/explore.js';
-import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite } from './sprites.js';
+import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite, PROP_LAMPS } from './sprites.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, groundShadow } from './figures.js';
 import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
@@ -981,6 +981,8 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         ctx.drawImage(p.c, p.x0, p.y0, p.w, p.h);
       }
     }
+    // (2.2) 歸墟 (geo.js DEEP): the sea going down into the dark
+    if (DEEP) drawDeep(x0, y0, x1, y1);
     // (2.2) 甲子七夕 (world/ferryman.js): the great river running backwards — what floats on it, drifting upstream
     if (EDGE_RIVER && riverBackwards(s)) drawRiverBack(x0, y0, x1, y1);
     // paint one or two waiting chunks per frame
@@ -991,6 +993,63 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     drawLight();
     drawFog(x0, y0, x1, y1, above);
     drawScreenFx(dt);
+  }
+
+  /**
+   * (2.2) 歸墟: ink let into water, not a whirlpool (docs/美術風格.md) — a wash deepening to black toward the middle
+   * of where the sea goes down, and about its edge blots of ink that bloom out and fade, each in its own slow time;
+   * strokes of the water's sheen drawn in toward the dark (what goes past the edge goes down).
+   */
+  function drawDeep(x0, y0, x1, y1) {
+    const [cx, cy] = DEEP.at;
+    const [rx, ry] = DEEP.r;
+    if (x1 < cx - rx * 1.1 || x0 > cx + rx * 1.1 || y1 < cy - ry * 1.1 || y0 > cy + ry * 1.1) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    // dark almost from the edge in, so that from the rim's reefs you see it begin (stops are in the ellipse's own size)
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    g.addColorStop(0, rgba(INK, 0.95));
+    g.addColorStop(0.86, rgba(INK, 0.93));
+    g.addColorStop(0.9, rgba(INK, 0.85));
+    g.addColorStop(0.94, rgba(INK, 0.6));
+    g.addColorStop(0.975, rgba(INK, 0.3));
+    g.addColorStop(1, rgba(INK, 0));
+    ctx.fillStyle = g;
+    const k = rx / ry;
+    ctx.fillRect(Math.max(x0, cx - rx * 1.1) - cx, (Math.max(y0, cy - ry * 1.1) - cy) * k, Math.min(x1, cx + rx * 1.1) - Math.max(x0, cx - rx * 1.1), (Math.min(y1, cy + ry * 1.1) - Math.max(y0, cy - ry * 1.1)) * k);
+    ctx.restore();
+    // the edge: blots of ink blooming out into the water and fading, and the sheen going in
+    const n = 160;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + hash2(i, 3, 771) * 0.03;
+      const e = 0.96 + hash2(i, 5, 771) * 0.1;
+      const x = cx + Math.cos(a) * rx * e;
+      const y = cy + Math.sin(a) * ry * e;
+      if (x < x0 - 160 || x > x1 + 160 || y < y0 - 160 || y > y1 + 160) continue;
+      const f = (t * 0.07 + hash2(i, 7, 771)) % 1;
+      const r = 40 + 110 * f * (0.6 + hash2(i, 9, 771) * 0.6);
+      const b = ctx.createRadialGradient(x, y, 0, x, y, r);
+      b.addColorStop(0, rgba(INK, 0.34 * (1 - f)));
+      b.addColorStop(0.6, rgba(INK, 0.16 * (1 - f)));
+      b.addColorStop(1, rgba(INK, 0));
+      ctx.fillStyle = b;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      // a stroke of the water's sheen, drawn in toward the dark
+      const p = (t * 0.05 + hash2(i, 11, 771)) % 1;
+      const ein = 1.08 - p * 0.3;
+      const sx = cx + Math.cos(a + 0.02) * rx * ein;
+      const sy = cy + Math.sin(a + 0.02) * ry * ein;
+      const len = 26 + 20 * hash2(i, 13, 771);
+      const ux = -Math.cos(a) * len;
+      const uy = -Math.sin(a) * (ry / rx) * len;
+      ctx.strokeStyle = `rgba(214,226,230,${0.32 * Math.sin(p * Math.PI)})`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + ux * 0.5 + uy * 0.15, sy + uy * 0.5 - ux * 0.15, sx + ux, sy + uy);
+      ctx.stroke();
+    }
   }
 
   /**
@@ -1543,6 +1602,9 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       for (const p of POIS) {
         if (!E.poiVisible(s, p)) continue;
         if (p.glow?.(s)) lamp(p.x, p.y - 14, p.region === 'fox_shrine' ? [110, 160, 255] : p.region === 'ancient_ruins' ? [150, 120, 255] : [240, 230, 190], 60, 0.55);
+        // ((2.2) the lanterns a prop carries — 海市's: sprites.js PROP_LAMPS)
+        const lamps = PROP_LAMPS[p.spriteIf ? (p.spriteIf(s) ? p.sprite : null) : p.sprite];
+        if (lamps) for (const [dx, dy, k] of lamps) lamp(p.x + dx, p.y + dy, [255, 214, 150], 12 + 16 * k, 0.28 + 0.3 * k);
         if (p.camp?.(s)) lamp(p.x, p.y + 50, [255, 150, 70], 70, 0.55);
       }
       const w = s.world;

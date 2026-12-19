@@ -11,6 +11,8 @@ import { T } from '../world/geo.js';
 import { weatherNow, skySigns } from '../world/weather.js';
 import { seasonOf } from '../core/calendar.js';
 import { landTable } from '../world/maps/index.js';
+import { sunkCovers } from '../world/tide.js';
+import { jiaziNight, JIAZI_SHORES } from '../world/ferryman.js';
 import { seasonLook } from '../world/atlas.js';
 import { ctx, unlockOn, onReady, duck, muffle, setLight } from './engine.js';
 import { setCue, setFight, wake } from './music.js';
@@ -107,10 +109,17 @@ const SOUNDS = {
   wreck: { beds: { wind: 0.75, surf: 0.6, drone: 0.3 }, day: { gulls: 0.01, creak: 0.02 }, night: { creak: 0.03, howl: 0.004 } },
   cape: { beds: { wind: 0.95, surf: 0.55 }, day: { gulls: 0.04 }, night: { bell: 0.004 } },
   mirage: { beds: { surf: 0.6, wind: 0.25, shimmer: 0.45 }, day: { chimes: 0.01 }, night: { moonbell: 0.01 } },
+  // (2.2) 歸墟一帶: the open sea darker and lower than the west's, few gulls, and now and then a whale's song from far
+  // down; 鯨落, the island of bones, its timbers and its whales; 歸墟邊上, the low sound of the sea going down and
+  // little else; 海市 on its night, a murmur of voices and bells of shell (any other night or day, it is the sea)
+  guixu: { beds: { wind: 0.55, surf: 0.85, drone: 0.12 }, day: { gulls: 0.015, whale: 0.006 }, night: { whale: 0.012 } },
+  whalefall: { beds: { wind: 0.6, surf: 0.6, drone: 0.2 }, day: { gulls: 0.02, creak: 0.012, whale: 0.02 }, night: { creak: 0.02, whale: 0.028 } },
+  rim: { beds: { abyss: 1, wind: 0.3, surf: 0.25 }, day: {}, night: {} },
+  seamarket: { beds: { surf: 0.5, crowd: 0.4, shimmer: 0.3 }, day: {}, night: { shellbell: 0.06, moonbell: 0.01 } },
 };
 
 /** Out on the water, no cricket sings. */
-const NO_INSECTS = new Set(['peak', 'cave', 'ruins', 'sea', 'mirage', 'wreck']);
+const NO_INSECTS = new Set(['peak', 'cave', 'ruins', 'sea', 'mirage', 'wreck', 'guixu', 'whalefall', 'rim', 'seamarket']);
 
 /**
  * The sound of the moment. view: { screen: 'title' | 'create' | 'world' |
@@ -123,7 +132,9 @@ export function soundScene(s, view = {}) {
   if (!s || !s.world) return quiet;
   if (view.screen === 'death' || (s.dead && !s.pending)) return { ...quiet, cue: 'death', beds: { wind: 0.3 } };
   const region = s.player.loc;
-  const place = PLACE[region] || 'hill';
+  let place = PLACE[region] || 'hill';
+  // ((2.2) 海市: a market only on the night of the full moon — any other time it is under the sea, and sounds as the sea)
+  if (place === 'seamarket' && sunkCovers(s)) place = 'guixu';
   const night = (s.tod ?? 8) < 5 || (s.tod ?? 8) >= 19;
   const season = seasonOf(s.day);
   const wx = weatherNow(s);
@@ -133,6 +144,8 @@ export function soundScene(s, view = {}) {
   // the music
   let cue = `${place}:${night ? 'night' : 'day'}`;
   if (place === 'shrine' && !night) cue = null; // (the shrine by day is quiet)
+  // ((2.2) 甲子七夕: on a shore of the river the night it runs backwards, its own tune)
+  if (jiaziNight(s) && JIAZI_SHORES[region]) cue = 'jiazi';
   if (up) cue = 'sky';
   if (s.vars?.realmRun) cue = 'realm';
   if (s.secl) cue = 'secl';
@@ -140,7 +153,8 @@ export function soundScene(s, view = {}) {
   const beds = { ...S.beds };
   const ev = { ...(night ? S.night : S.day) };
   if (night) {
-    if (beds.crowd) beds.crowd *= 0.2;
+    // (海市 is a market of the night: its murmur does not die down)
+    if (beds.crowd && place !== 'seamarket') beds.crowd *= 0.2;
     if (seasonLook(season) !== 'winter' && !NO_INSECTS.has(place)) beds.insects = season === 'spring' ? 0.4 : 0.8;
     delete ev.birds;
   }

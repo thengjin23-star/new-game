@@ -201,9 +201,12 @@ const under = {
 /** Woods in the open (terrain.js GROVE): a tree now and then. */
 const grove = { fudao: 0.03, aobei: 0.025 };
 
-/** What each region sounds like (audio/director.js PLACE). */
+/**
+ * What each region sounds like (audio/director.js PLACE): (2.2 Q7) the sea of 歸墟一帶 its own, darker and lower;
+ * 鯨落 with its whales; 歸墟邊上 the low sound of the sea going down; 海市 a market only on its night.
+ */
 const sound = {
-  gx_chencheng: 'cave', gx_shizhu: 'ruins', gx_haishi: 'mirage', jingluo: 'wreck', fudao: 'forest', aobei: 'forest', gx_rim: 'sea', gx_sea: 'sea',
+  gx_chencheng: 'cave', gx_shizhu: 'ruins', gx_haishi: 'seamarket', jingluo: 'whalefall', fudao: 'forest', aobei: 'forest', gx_rim: 'rim', gx_sea: 'guixu',
 };
 
 export const GUIXU_LAND_BASE = { ground, trees, settled, roll, under, grove, sound };
@@ -296,11 +299,29 @@ const POIS = [
   { id: 'cc_notes', region: 'gx_chencheng', x: 4975, y: 1490, name: '城主的屋子', verb: '查看' },
   { id: 'cc_deep', region: 'gx_chencheng', x: 4880, y: 1335, name: '城盡頭的石壁', verb: '查看' },
   // 海市 (only on its night: under the sea the rest of the time)
-  { id: 'hs_stalls', region: 'gx_haishi', x: 1170, y: 3330, name: '攤子', verb: '看貨', sunk: true },
-  { id: 'hs_names', region: 'gx_haishi', x: 1340, y: 3400, name: '名字攤', verb: '查看', sunk: true },
+  { id: 'hs_stalls', region: 'gx_haishi', x: 1170, y: 3330, name: '攤子', verb: '看貨', sunk: true, sprite: 'sea_stalls' },
+  { id: 'hs_names', region: 'gx_haishi', x: 1340, y: 3400, name: '名字攤', verb: '查看', sunk: true, sprite: 'name_stall' },
 ];
 
-export const GUIXU_PLACES = { STRUCTURES, POIS, BEASTS: [] };
+/**
+ * (2.2 Q7) What roams (places.js BEASTS, for this map; docs/2.2擺渡人做法.md 六): 浮島's 走樹, on whichever side of the
+ * isle the month has brought them round to (they walk after the sun: the east in its first ten days, the south in
+ * the next ten, the west in the last); 骨魚 in 鯨落's water; sharks off the west, out past where one who falls out of
+ * the sky comes to; 沉城's empty armor, on the way in to the wall at its end, and by the houses (back the next day).
+ * Their strength (power) as the plan sets the places: 鯨落 金丹後期 to 元嬰初期, 浮島 元嬰初期, 沉城 元嬰中期.
+ */
+const monthPart = (s) => Math.floor((((s.day % 30) + 30) % 30) / 10);
+export const WALK_TREES = [[1240, 1150], [1000, 1280], [820, 1050]];
+const BEASTS = [
+  ...WALK_TREES.map(([x, y], k) => ({ id: `walk_trees_${k}`, kind: 'walk_tree', n: 2, title: '走樹', x, y, r: 110, respawn: 10, power: 1150, cond: (s) => monthPart(s) === k })),
+  { id: 'bone_fish_a', kind: 'bone_fish', n: 3, title: '骨魚', x: 2380, y: 960, r: 220, respawn: 10, power: 900 },
+  { id: 'bone_fish_b', kind: 'bone_fish', n: 3, title: '骨魚', x: 2000, y: 960, r: 200, respawn: 10, power: 860 },
+  { id: 'gx_sharks_a', kind: 'shark', n: 2, title: '鯊群', x: 520, y: 2250, r: 260, respawn: 20, power: 820 },
+  { id: 'sunk_armor_a', kind: 'sunk_armor', n: 2, title: '沉甲', x: 4880, y: 1400, r: 50, respawn: 1, power: 2100 },
+  { id: 'sunk_armor_b', kind: 'sunk_armor', n: 1, title: '沉甲', x: 4930, y: 1560, r: 30, respawn: 1, power: 1300 },
+];
+
+export const GUIXU_PLACES = { STRUCTURES, POIS, BEASTS };
 
 // ── who lives here ──
 

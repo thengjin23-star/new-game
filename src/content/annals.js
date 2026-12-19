@@ -171,7 +171,7 @@ export const ANNALS = [
   },
   // (1.3) what 衛長庚 said on the top of the peak, and what 玄微 remembered of the first stroke
   {
-    id: 'hand', era: '天河斷絕', title: '斬手', where: '中州・玉指峰頂，衛長庚',
+    id: 'cut_hand', era: '天河斷絕', title: '斬手', where: '中州・玉指峰頂，衛長庚',
     got: (s) => !!s.flags.fz_told,
     text: '衛長庚說：三千年前，天外伸進來一隻手，要把天河掐斷。東邊孤峰上的劍仙拔了劍；天河還是斷了，那隻手縮回去的時候，卻少了一根指頭。指頭掉在中州，砸出了玉指峰，山裡滲的，是寫命簿的墨。說書的說他一劍斷了天河——他斬的是手。',
   },

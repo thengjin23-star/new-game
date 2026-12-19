@@ -14,7 +14,7 @@
 // in the drawing's own units.
 
 import { drawPerson, drawWolf, drawSnake, drawGhost, drawInkHulk, LOOKS } from './figures.js';
-import { drawBigBeast, drawPose, lookOf } from './scenery.js';
+import { drawBigBeast, drawPose, lookOf, sunkArmor } from './scenery.js';
 import { INK, rgba } from './ink.js';
 import { BEAST_MOVES } from '../content/moves.js';
 import { SHENTONG } from '../content/shentong.js';
@@ -165,7 +165,7 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
     if (spirit) {
       ctx.translate(0, -b.st * 16);
       ctx.scale(1 + b.st * 0.35, 1 - Math.min(0.5, b.st * 0.25));
-    } else if (!person) ctx.rotate(-b.face * 0.9 * k);
+    } else if (!person && b.kind !== 'sunk_armor') ctx.rotate(-b.face * 0.9 * k);
   } else if (st === 'windup') {
     // gathering itself: low and tense, a tremor running through it (a snake rears; a man sets his feet)
     if (b.kind === 'snake') ctx.scale(1 - 0.12 * p, 1 + 0.3 * p);
@@ -256,6 +256,14 @@ function figure(ctx, b, t, now, p) {
     ctx.restore();
     return;
   }
+  // (2.2) 沉甲: knocked apart, a heap of plates in a puddle — until the water stands it up again
+  if (b.kind === 'sunk_armor') {
+    ctx.save();
+    ctx.scale(face, 1);
+    sunkArmor(ctx, tt, moving, st === 'dead');
+    ctx.restore();
+    return;
+  }
   if (b.kind === 'ghost') {
     drawGhost(ctx, 0, 0, { t: tt, face });
     // cold gathering in its hands
@@ -289,10 +297,14 @@ function personOf(ctx, b, t, now, p) {
   // (0.24) a blow landing throws him back from the feet up, his sleeves flung out
   const struck = b.hitT !== undefined ? Math.max(0, 1 - (now - b.hitT) / 0.24) : 0;
   const reel = st === 'flinch' ? Math.max(0, 1 - b.st / 0.3) : 0;
+  // ((2.2) 海市之主, and each likeness of him: he stands on the sea's wet stone, and it rings out from his feet)
+  const haishi = b.R.look === 'haishi';
+  if (haishi) seaRings(ctx, now + b.home[0] * 0.01);
   drawPerson(ctx, 0, 0, P.look, { t, moving: b.moving || st === 'leap', face, hurt: Math.max(struck, reel) });
   const k = P.look.big ? 1.15 : 1;
   ctx.save();
   ctx.scale(k, k);
+  if (haishi) shellAbacus(ctx, face);
   if (P.mask) {
     ctx.fillStyle = 'rgba(30,28,26,1)';
     ctx.fillRect(-3.5 + face * 0.5, -29, 7, 3);
@@ -316,6 +328,45 @@ function personOf(ctx, b, t, now, p) {
   else if (st === 'leap') swing(ctx, P.weapon, face, 0.6, 0, P.blade);
   else if (st === 'recover' && last && last.shape !== 'shot') swing(ctx, P.weapon, face, 1, Math.min(1, b.st / 0.3), P.blade);
   else if (b.aggro || st === 'talk' || st === 'approach') swing(ctx, P.weapon, face, 0.35, 0, P.blade);
+  ctx.restore();
+}
+
+/** (2.2) Rings going out over the wet stone from where 海市之主 stands (now: the fight's clock). */
+function seaRings(ctx, now) {
+  ctx.save();
+  ctx.lineWidth = 0.6;
+  for (let k = 0; k < 2; k++) {
+    const f = (now * 0.6 + k * 0.5) % 1;
+    ctx.strokeStyle = `rgba(150,200,210,${0.55 * (1 - f)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6 + f * 12, (6 + f * 12) * 0.32, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** (2.2) His abacus of shell, hung at the hip away from the sword hand: a dark frame, three rods of pale beads. */
+function shellAbacus(ctx, face) {
+  ctx.save();
+  ctx.translate(-face * 6.5, -13);
+  ctx.rotate(-face * 0.18);
+  ctx.strokeStyle = 'rgba(58,48,40,0.95)';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(face * 1.5, -4.2);
+  ctx.lineTo(face * 0.5, -6.5);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(58,48,40,0.95)';
+  ctx.fillRect(-3.8, -4.2, 7.6, 5.6);
+  ctx.fillStyle = 'rgba(212,178,96,0.9)';
+  ctx.fillRect(-3.8, -2.2, 7.6, 0.5);
+  ctx.fillStyle = 'rgba(238,228,212,1)';
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+    if ((r + c) % 3 === 0) continue;
+    ctx.beginPath();
+    ctx.ellipse(-2.6 + c * 1.75, -3.3 + r * 1.65 + (r > 0 ? 0.6 : 0), 0.62, 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 

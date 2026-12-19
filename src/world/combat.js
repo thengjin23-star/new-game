@@ -694,7 +694,9 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   const wx = ke ? KE_MULT[ke] : 1;
   // (2.1) 法相 behind you: what you do, it does too
   const fa = !by && me.faxiang ? 1 + SHENTONG.faxiang.dmg : 1;
-  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa));
+  // ((2.2) one that fire takes — 浮島's 走樹: a blow of fire, and what burns on it, bite the deeper)
+  const tinder = b.K.burns && (kind === 'fire' || kind === 'burn' || el === '火') ? b.K.burns : 1;
+  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa * tinder));
   b.hp -= dmg;
   b.flashT = C.t;
   // ((2.2) one of the 海市之主's likenesses under a lantern: struck by your hand, it goes up in smoke — and takes some
@@ -722,6 +724,10 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   if (spirit < 1 && !C.told.spirit) {
     C.told.spirit = true;
     io.feed('sys', `兵刃從${b.name}身上穿了過去，傷不了它多少——法術才管用。`);
+  }
+  if (tinder > 1 && !C.told.tinder) {
+    C.told.tinder = true;
+    io.feed('good', `火一沾上${b.name}，樹皮就劈劈啪啪地燒了起來——牠怕火。`);
   }
   if (ke && kind !== 'burn' && !C.told[`ke:${el}${b.K.el}`]) {
     C.told[`ke:${el}${b.K.el}`] = true;
@@ -919,7 +925,18 @@ function fell(s, C, b, io) {
     io.feed('good', `${b.name}倒下了。`);
     return;
   }
-  if (!b.story) away(s, b.uid, b.def.respawn ?? 10);
+  // ((2.2) 沉甲: knocked apart, it lies where it fell and comes together again — it never goes away; what it leaves,
+  // it leaves once in its respawn's days (the rest of the times it is only plates and water))
+  if (b.R.reform) {
+    b.reformAt = C.t + b.R.reform;
+    const spent = `${b.uid}:spoils`;
+    if (s.day < (s.world.mobs[spent] ?? -1)) {
+      io.feed('good', `${b.name}又散成了一地甲片，甲縫裡的水淌了出來。`);
+      morale(s, C, b, io);
+      return;
+    }
+    away(s, spent, b.def.respawn ?? 10);
+  } else if (!b.story) away(s, b.uid, b.def.respawn ?? 10);
   // (2.1) one who lived by robbing others, dead here: a body, for a while, that a 元嬰 could take (奪舍)
   if (DUOSHE_KINDS.has(b.kind || b.def.kind)) C.down = { name: b.name, kind: b.kind || b.def.kind, t: C.t };
   const report = newReport();
@@ -932,6 +949,17 @@ function fell(s, C, b, io) {
   for (const c of report.chips) io.feed(c.tone === 'bad' ? 'bad' : 'good', c.text);
   for (const t of report.toasts) io.feed('sys', t);
   morale(s, C, b, io);
+}
+
+/**
+ * (2.2) 沉甲 (FOES.sunk_armor rt.reform): the water in the heap gathers, and stands the plates up again where they
+ * lay — not whole (six tenths of its blood), and slow to look about it.
+ */
+function reform(s, C, b, io) {
+  Object.assign(b, { hp: Math.round(b.maxHp * 0.6), state: 'idle', st: 0, fade: 0, calm: 0.8, reformAt: null, aggro: false, moving: false, move: null });
+  C.beaten = Math.max(0, C.beaten - 1);
+  C.fx.push({ kind: 'blink', x: b.x, y: b.y, t0: C.t, dur: 0.6 });
+  io.feed('bad', `地上那一堆甲片裡的水聚了起來，一片一片把甲撐了起來——${b.name}又站起來了。`);
 }
 
 /** It throws down its blade and begs: beaten, though it lives (line: what it says, if not the usual). */
@@ -1746,6 +1774,11 @@ function think(s, C, b, dt, io) {
     }
     case 'dead': {
       b.moving = false;
+      // ((2.2) 沉甲: a heap of plates in a puddle, until the water gathers them up again)
+      if (b.reformAt != null) {
+        if (C.t >= b.reformAt) reform(s, C, b, io);
+        break;
+      }
       if (b.st > 0.9) b.fade = Math.min(1, b.fade + dt * 1.2);
       if (b.fade >= 1) {
         b.stay = false;
@@ -1767,7 +1800,8 @@ function think(s, C, b, dt, io) {
 /** It has seen you (and its group with it) — or, far too strong for it, it runs; or, lying in wait, it strikes. */
 function spotted(s, C, b, io, d, ux, uy) {
   const group = groupOf(s, C, b).filter((x) => alive(x) && present(s, x));
-  if (!b.phantom && power(s) >= (b.def.power ?? 20) * FAR_STRONGER) {
+  // ((2.2) what has nothing in it to be afraid with — 沉城's empty armor — does not run: rt.fearless)
+  if (!b.phantom && !b.R.fearless && power(s) >= (b.def.power ?? 20) * FAR_STRONGER) {
     for (const x of group) Object.assign(x, { state: 'flee', st: 0, moving: false, aggro: false });
     const sc = b.R.scared;
     io.feed('good', Array.isArray(sc) ? sc[group.length > 1 ? 1 : 0] : sc || `${b.name}看了你一眼，夾著尾巴跑了。`);

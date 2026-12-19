@@ -109,11 +109,27 @@ export const CUES = {
   'cape:day': { lead: 'xiao', bells: 'qing', mode: 'shang', root: 50, bpm: 50, reg: [62, 84], bassReg: [38, 50], rhythm: { 1: 2, 1.5: 2, 2: 3 }, slide: 0.35, rest: [3, 6] },
   'cape:night': { lead: 'guqin', bells: 'zhong', pad: true, mode: 'yu', root: 47, bpm: 42, reg: [59, 83], rhythm: { 1.5: 2, 2: 3, 3: 2 }, harm: 0.5, rest: [4, 8], play: [60, 90], pause: [60, 110] },
   'mirage:day': { lead: 'xiao', bells: 'chime', pad: true, mode: 'jue', root: 52, bpm: 38, reg: [64, 88], rhythm: { 2: 3, 3: 2 }, harm: 0.7, slide: 0.5, sway: 0.6, rest: [5, 9], play: [50, 80], pause: [60, 100] },
+  // (2.2) 歸墟一帶: the sea in 羽 again but lower and slower than the west's — the 塤 by day over the 古琴, the 古琴
+  // alone at night with the 磬 now and then; 鯨落 in 商, the 古琴 and the 塤, low as the bones; 歸墟邊上 the 塤
+  // alone, the lowest of all, long silences; 海市 on its night in 角, the 簫 and the 琵琶 over chimes, a market that
+  // is not quite there; 甲子七夕, on the shore the night the river runs backwards: the 古琴 and the 簫 in 商, the 磬,
+  // a tune that seems to come back on itself
+  'guixu:day': { lead: 'xun', second: 'guqin', pad: true, mode: 'yu', root: 43, bpm: 40, reg: [55, 77], bassReg: [31, 43], rhythm: { 2: 3, 3: 3 }, slide: 0.4, sway: 0.4, rest: [5, 9], play: [50, 80], pause: [70, 120] },
+  'guixu:night': { lead: 'guqin', bells: 'qing', pad: true, mode: 'yu', root: 40, bpm: 34, reg: [52, 74], rhythm: { 2: 3, 3: 3 }, harm: 0.5, rest: [6, 11], play: [40, 70], pause: [80, 140] },
+  'whalefall:day': { lead: 'guqin', second: 'xun', pad: true, mode: 'shang', root: 43, bpm: 42, reg: [55, 79], bassReg: [31, 43], rhythm: { 1.5: 2, 2: 3, 3: 2 }, slide: 0.35, rest: [4, 8], play: [60, 90], pause: [60, 110] },
+  'whalefall:night': { lead: 'xun', pad: true, mode: 'shang', root: 41, bpm: 36, reg: [53, 72], rhythm: { 2: 3, 3: 2 }, rest: [6, 10], play: [40, 70], pause: [80, 130] },
+  'rim:day': { lead: 'xun', pad: true, mode: 'yu', root: 38, bpm: 30, reg: [50, 70], rhythm: { 3: 3, 4: 2 }, slide: 0.25, rest: [8, 14], play: [30, 50], pause: [100, 160] },
+  'seamarket:night': { lead: 'xiao', second: 'pipa', bells: 'chime', pad: true, mode: 'jue', root: 50, bpm: 58, reg: [62, 86], bassReg: [38, 50], rhythm: { 1: 3, 1.5: 2, 2: 3 }, harm: 0.5, slide: 0.4, sway: 0.5, rest: [3, 6], play: [60, 90], pause: [40, 80] },
+  jiazi: { lead: 'guqin', second: 'xiao', bells: 'qing', pad: true, mode: 'shang', root: 45, bpm: 36, reg: [57, 81], bassReg: [33, 45], rhythm: { 2: 3, 3: 2 }, harm: 0.6, slide: 0.5, echo: 0.5, rest: [4, 8], play: [60, 100], pause: [40, 80] },
   sky: { lead: 'dizi', second: 'xiao', pad: true, mode: 'gong', root: 55, bpm: 70, reg: [67, 88], rhythm: { 0.5: 2, 1: 4, 2: 2 }, rest: [1, 3], play: [90, 140], pause: [20, 40] },
   secl: { lead: 'guqin', pad: true, mode: 'gong', root: 48, bpm: 36, reg: [64, 88], rhythm: { 2: 3, 3: 3 }, harm: 0.8, rest: [6, 12], play: [150, 240], pause: [30, 60] },
   realm: { lead: 'xun', pad: true, mode: 'jue', root: 44, bpm: 42, reg: [56, 76], rhythm: { 2: 3, 3: 2 }, rest: [4, 8], play: [90, 150], pause: [30, 60] },
   death: { lead: 'erhu', bass: 'guqin', mode: 'shang', root: 50, bpm: 48, reg: [62, 81], bassReg: [38, 50], rhythm: { 1: 2, 1.5: 2, 2: 3 }, len: [5, 8], echo: 0.4, rest: [2, 3], play: [60, 80], pause: [999, 999] },
 };
+
+// ((2.2) 海市 is never up by day — under the sea it sounds as the sea does, audio/director.js — but for the same
+// table as every place: its day, the sea's)
+CUES['seamarket:day'] = CUES['guixu:day'];
 
 // (a cue that has no night of its own plays its day one; no day: no music, only the place's sounds)
 export function cueFor(name) {

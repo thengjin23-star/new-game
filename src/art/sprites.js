@@ -2380,6 +2380,132 @@ const PROPS = {
     }
     dab(ctx, 10, 8, 1.8, [240, 236, 200], 1, 1);
   } },
+  // (2.2) 海市, on the night of the full moon (world/maps/guixu.js hs_stalls): two stalls up out of the sea on wet stone,
+  // their awnings the deep blue and old gold of the one who owns the street (and a red gone dull); shells, coral, a
+  // celadon jar, pearls; keepers too thin and too tall, in hats, sitting very still; paper lanterns on poles at either
+  // end and strung between, that light the sea (worldview lamps: SEA_STALL_LAMPS)
+  sea_stalls: { w: 156, h: 92, fx: 78, fy: 84, draw(ctx, rnd) {
+    shadow(ctx, 78, 84, 70, 6, 0.18);
+    // the stones, wet: a sheen of the sea still on them
+    for (let i = 0; i < 9; i++) line(ctx, [[10 + i * 16 + rnd() * 6, 86], [22 + i * 16 + rnd() * 6, 86]], 0.7, rgba([150, 200, 210], 0.55));
+    for (const [cx, awn] of [[48, [34, 52, 82]], [110, [128, 58, 50]]]) {
+      const x0 = cx - 26;
+      const x1 = cx + 26;
+      // the keeper behind it: thin, too tall, a broad hat, still as a post
+      ctx.fillStyle = rgba([70, 86, 100], 0.95);
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, 72);
+      ctx.lineTo(cx - 2.6, 51);
+      ctx.lineTo(cx + 2.6, 51);
+      ctx.lineTo(cx + 4, 72);
+      ctx.closePath();
+      ctx.fill();
+      dab(ctx, cx, 49, 2.4, [214, 206, 190], 1, 1.1);
+      ctx.fillStyle = rgba([120, 110, 84], 0.98);
+      ctx.beginPath();
+      ctx.moveTo(cx - 8.5, 47.5);
+      ctx.lineTo(cx, 42.5);
+      ctx.lineTo(cx + 8.5, 47.5);
+      ctx.closePath();
+      ctx.fill();
+      line(ctx, [[cx - 8.5, 47.5], [cx + 8.5, 47.5]], 0.5, rgba(INK, 0.6));
+      // long thin fingers on the board
+      for (let k = -1; k <= 1; k += 2) line(ctx, [[cx + k * 3, 64], [cx + k * 9, 70], [cx + k * 12, 70]], 0.6, rgba([214, 206, 190], 0.9));
+      // the board on its trestles, black with the sea
+      ctx.fillStyle = rgba([58, 48, 40], 1);
+      ctx.fillRect(x0, 70, x1 - x0, 4);
+      line(ctx, [[x0 + 3, 74], [x0 + 3, 84]], 1.2, rgba([58, 48, 40], 1));
+      line(ctx, [[x1 - 3, 74], [x1 - 3, 84]], 1.2, rgba([58, 48, 40], 1));
+      // what is on it: shells, a branch of coral, a celadon jar, pearls
+      for (let i = 0; i < 4; i++) dab(ctx, x0 + 6 + rnd() * (x1 - x0 - 12), 68.5, 2, [236, 206, 196], 0.95, 0.7);
+      line(ctx, [[x0 + 10, 70], [x0 + 11, 63], [x0 + 9, 60]], 1, rgba([196, 70, 60], 0.95));
+      line(ctx, [[x0 + 11, 65], [x0 + 14, 61]], 0.8, rgba([196, 70, 60], 0.95));
+      dab(ctx, x1 - 10, 66, 3, [128, 168, 150], 1, 1.2);
+      for (let i = 0; i < 5; i++) dab(ctx, cx - 4 + i * 2.2, 69, 0.9, [246, 244, 236], 1, 1);
+      // the awning on its poles, high enough to sit under
+      line(ctx, [[x0, 70], [x0, 40]], 1, rgba([58, 48, 40], 1));
+      line(ctx, [[x1, 70], [x1, 40]], 1, rgba([58, 48, 40], 1));
+      ctx.fillStyle = rgba(awn, 0.94);
+      ctx.beginPath();
+      ctx.moveTo(x0 - 4, 40);
+      ctx.lineTo(x1 + 4, 40);
+      ctx.lineTo(x1 + 1, 32);
+      ctx.lineTo(x0 - 1, 32);
+      ctx.closePath();
+      ctx.fill();
+      line(ctx, [[x0 - 4, 40], [x1 + 4, 40]], 1, rgba(GOLD, 0.9));
+      for (let x = x0; x <= x1; x += 6) line(ctx, [[x, 40], [x, 42.5]], 0.7, rgba(awn, 0.9));
+    }
+    // poles at either end, a lantern on each; small ones strung between
+    for (const x of [8, 148]) {
+      line(ctx, [[x, 86], [x, 14]], 1.3, rgba([58, 48, 40], 1));
+      line(ctx, [[x, 16], [x + (x < 78 ? 8 : -8), 16]], 1, rgba([58, 48, 40], 1));
+    }
+    ctx.strokeStyle = rgba(INK, 0.45);
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(8, 20);
+    ctx.quadraticCurveTo(78, 34, 148, 20);
+    ctx.stroke();
+    for (const x of [16, 140]) seaLantern(ctx, x, 26, 5);
+    for (let k = 1; k <= 5; k++) {
+      const x = 8 + (140 * k) / 6;
+      const sag = 20 + 7 * (1 - ((x - 78) / 70) ** 2);
+      seaLantern(ctx, x, sag + 4, 2.6);
+    }
+  } },
+  // (2.2) 海市's stall of names (hs_names): a frame hung thick with strips of paper, each a name written small; an
+  // inkstone and a brush on the board; one lantern
+  name_stall: { w: 84, h: 82, fx: 42, fy: 76, draw(ctx, rnd) {
+    shadow(ctx, 42, 76, 34, 5, 0.18);
+    for (let i = 0; i < 5; i++) line(ctx, [[6 + i * 16 + rnd() * 5, 78], [16 + i * 16 + rnd() * 5, 78]], 0.7, rgba([150, 200, 210], 0.55));
+    // the frame
+    line(ctx, [[14, 76], [14, 22]], 1.4, rgba([58, 48, 40], 1));
+    line(ctx, [[70, 76], [70, 22]], 1.4, rgba([58, 48, 40], 1));
+    line(ctx, [[10, 24], [74, 24]], 1.6, rgba([58, 48, 40], 1));
+    // the names, hanging
+    for (let i = 0; i < 13; i++) {
+      const x = 17 + i * 4.2 + rnd() * 1.2;
+      const len = 12 + rnd() * 16;
+      const tone = rnd() < 0.3 ? [236, 222, 176] : [244, 240, 228];
+      ctx.fillStyle = rgba(tone, 0.96);
+      ctx.fillRect(x - 1.5, 25, 3, len);
+      for (let y = 28; y < 23 + len; y += 3.2) line(ctx, [[x - 0.7, y], [x + 0.7, y]], 0.5, rgba(INK, 0.6));
+    }
+    // the board: an inkstone, a brush, a few strips not yet hung
+    ctx.fillStyle = rgba([58, 48, 40], 1);
+    ctx.fillRect(18, 62, 48, 4);
+    line(ctx, [[21, 66], [21, 76]], 1.1, rgba([58, 48, 40], 1));
+    line(ctx, [[63, 66], [63, 76]], 1.1, rgba([58, 48, 40], 1));
+    dab(ctx, 28, 60.5, 3.4, [40, 40, 44], 1, 0.6);
+    line(ctx, [[36, 61], [46, 58]], 0.9, rgba([140, 110, 70], 1));
+    dab(ctx, 46.5, 57.8, 0.9, INK, 1, 1);
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = rgba([244, 240, 228], 0.95);
+      ctx.fillRect(50 + i * 4, 59, 2.6, 3);
+    }
+    seaLantern(ctx, 74, 30, 4.2);
+  } },
+};
+
+/** (2.2) A paper lantern of 海市: pale paper, a band of red, a gold tassel — and a halo of its own light baked about it. */
+function seaLantern(ctx, x, y, r) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3.4);
+  g.addColorStop(0, 'rgba(255,226,160,0.5)');
+  g.addColorStop(1, 'rgba(255,226,160,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r * 3.4, y - r * 3.4, r * 6.8, r * 6.8);
+  line(ctx, [[x, y - r * 1.9], [x, y - r]], 0.6, rgba(INK, 0.8));
+  dab(ctx, x, y, r, [252, 236, 200], 1, 1.25);
+  line(ctx, [[x - r * 0.9, y], [x + r * 0.9, y]], r * 0.35, rgba([190, 60, 48], 0.85));
+  line(ctx, [[x - r * 0.5, y - r * 1.15], [x + r * 0.5, y - r * 1.15]], 0.8, rgba([58, 48, 40], 0.9));
+  line(ctx, [[x, y + r * 1.2], [x, y + r * 2]], 0.8, rgba(GOLD, 0.95));
+}
+
+/** (2.2) Where the lanterns of 海市's props hang, from the prop's foot: lit at night (worldview.js, world3d.js lights). */
+export const PROP_LAMPS = {
+  sea_stalls: [[-62, -58, 1], [62, -58, 1], [-47, -54, 0.45], [-23, -53, 0.45], [0, -53, 0.45], [23, -53, 0.45], [47, -54, 0.45]],
+  name_stall: [[32, -46, 0.8]],
 };
 
 export function propSprite(kind) {

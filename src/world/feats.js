@@ -8,6 +8,10 @@ import { rankOf } from './sect.js';
 import { rosterSummary } from './roster.js';
 import { RIVAL_WINS } from './rival.js';
 import { shenKnown } from './shentong.js';
+import { GUIXU_NODES } from './maps/guixu.js';
+
+/** 歸墟一帶's places (any of them been to: you came that far). */
+const GUIXU_IDS = Object.keys(GUIXU_NODES);
 
 const BOSSES = Object.entries(FOES).filter(([, f]) => f.boss).map(([k]) => k);
 const kills = (s) => Object.values(s.vars.kills || {}).reduce((a, b) => a + b, 0);
@@ -130,6 +134,10 @@ export const FEATS = [
   { id: 'longxian', name: '龍涎', desc: '在龍王廟，接下神像嘴角的一滴龍涎。', test: (s) => !!s.flags.lw_longxian },
   { id: 'kui', name: '一足', desc: '颶風、雷雨天，在龍王廟的岬頭上，打倒從浪裡站起來的夔。', test: (s) => !!s.flags.kui_beaten },
   // (2.2) 擺渡人
+  { id: 'guixu', name: '海往下流', desc: '到了無盡海的東邊，歸墟一帶。', test: (s) => GUIXU_IDS.some((id) => s.nodes?.[id]?.visited) },
+  { id: 'chencheng', name: '沉城', desc: '走到沉在海底的那座城的最深處。', test: (s) => !!s.flags.cc_deep_seen || !!s.flags.cc_suliu },
+  { id: 'name', name: '名字', desc: '把燈叟的名字還給他，或在海市打倒了海市之主。', test: (s) => !!s.flags.dengsou_name_done || !!s.flags.hs_lord_beaten },
+  { id: 'sea_night', name: '海上血月', desc: '交給皇朝的那根手指，換來海上的一場血月。那一夜你在望潮城，熬了過來。', test: (s) => !!s.vars.seaNight?.done && s.vars.seaNight.place === 'wangchao' },
   { id: 'ferryman', name: '擺渡人', desc: '老船夫說出他是誰：「我是擺渡的。原本，擺的是天河。」', test: (s) => !!s.flags.ferry_told },
   { id: 'jiazi', name: '甲子七夕', desc: '天元三千零六十年七月初七，在江邊看著大江倒著流。', test: (s) => !!s.vars.jiazi?.seen },
   { id: 'atu', name: '替我看著他', desc: '阿土出海來找你：王二的孫子，問你修仙是為了什麼。', test: (s) => !!s.flags.atu_met },

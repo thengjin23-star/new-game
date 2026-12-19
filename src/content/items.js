@@ -277,6 +277,15 @@ export const ITEMS = {
     name: '靈木', kind: 'material', sell: 150,
     desc: '浮島上走樹的樹心，一截一截的，紋路像水波。剛取出來的時候，它還會往一邊歪。養本命的人說，它餵出來的本命，「會自己找路」。',
   },
+  // 鯨落's water: a spine off a 骨魚; 沉城: a plate of the armor that stood up
+  guyuci: {
+    name: '骨魚刺', kind: 'material', sell: 90,
+    desc: '骨魚背上的一根刺，白得發亮，比針還細，比鐵還硬。望潮城的符師收它畫符，說拿它畫出來的線，不會斷。',
+  },
+  chenjia_pian: {
+    name: '沉甲片', kind: 'material', sell: 130,
+    desc: '沉城守城人甲上的一片，青銅鏽成了綠的，背面刻著一個字，認不出來。甲片的凹處汪著一點水，怎麼倒也倒不乾。',
+  },
   // 海市: a name, bought or taken off the 海市之主 — 燈叟's, three hundred years on the sea
   dengsou_name: {
     name: '一個名字', kind: 'token', sell: 0, keep: true,
