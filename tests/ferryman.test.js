@@ -10,7 +10,7 @@ import * as E from '../src/world/explore.js';
 import * as A from '../src/core/actions.js';
 import { useMap } from '../src/world/atlas.js';
 import { choose, continueEvent } from '../src/core/events.js';
-import { ANNALS } from '../src/content/annals.js';
+import { ANNALS, annalsOf } from '../src/content/annals.js';
 import { storiesOf } from '../src/content/stories.js';
 import { checkFeats } from '../src/world/feats.js';
 import { nextGoal } from '../src/world/guide.js';
@@ -300,6 +300,8 @@ test('甲子七夕: told already, he says it to you — every sixty years it wan
     pickText(s, '看了一會兒');
     finish(s);
     assert.ok(hasClue(s, 'jiazi'));
+    // the book, to one he has told: why it runs back
+    assert.match(annalsOf(s).have.find((a) => a.id === 'jiazi').text, /斷下來的那一截/);
   } finally {
     useMap('donghuang');
   }
@@ -310,6 +312,9 @@ test('甲子七夕: told already, he says it to you — every sixty years it wan
   assert.ok(t.rumors.some((r) => r.text.includes('大江倒著流了一夜')));
   assert.ok(!hasClue(t, 'jiazi'), 'heard of, not seen');
   assert.ok(ANNALS.find((a) => a.id === 'jiazi').got(t), 'the book has it from the word of it');
+  // (and, the ferryman not yet heard, what the old fishermen say: not why — that is his to tell)
+  const said = annalsOf(t).have.find((a) => a.id === 'jiazi').text;
+  assert.ok(!/天河|斷下來/.test(said) && /老漁民/.test(said), said);
   // a save that comes in long past it: the word of it, once; not the word ahead of it
   const u = afterNight(4408);
   u.day = JIAZI_DAY + 400;

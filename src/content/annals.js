@@ -1,7 +1,10 @@
 // 史冊 (0.25): what the steles, the ruins and the people who were there say happened, gathered as you
 // read them — set down in the order the world remembers it, the oldest first. Where the accounts do not
 // agree (who broke the 天河?), both stand: the book does not decide.
-// Each entry: the era, a title, where it was read, what it says (in short), and whether you have it.
+// Each entry: the era, a title, where it was read, what it says (in short: or, as you know more, what it says to
+// you), and whether you have it.
+
+import { ferryTold } from '../world/ferryman.js';
 
 const frag = (s, id) => !!s.sys?.frags?.includes(id);
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -226,7 +229,10 @@ export const ANNALS = [
   {
     id: 'jiazi', era: '近世', title: '甲子', where: '大江',
     got: (s) => !!s.vars.jiazi?.seen || heard(s, '大江倒著流了一夜'),
-    text: '天元三千零六十年七月初七，大江倒著流了一夜：天黑下來的時候江水停了，然後往上游、往西流，天快亮才又往東。天河以前每六十年垂到西海一次；斷下來的那一截，每到這一夜，都想回去。',
+    // (why it runs back is the ferryman's to tell: till he has, what the old fishermen say)
+    text: (s) => `天元三千零六十年七月初七，大江倒著流了一夜：天黑下來的時候江水停了，然後往上游、往西流，天快亮才又往東。${
+      ferryTold(s) ? '天河以前每六十年垂到西海一次；斷下來的那一截，每到這一夜，都想回去。' : '白鶴渡的老漁民說，六十年一回；他爺爺那一輩的人見過。'
+    }`,
   },
   {
     id: 'wh_paper', era: '近世', title: '江上的紙', where: '無盡海・江口',
@@ -243,5 +249,5 @@ export const ANNALS = [
 
 /** The entries you have, in the book's order, and how many there are in all. */
 export function annalsOf(s) {
-  return { have: ANNALS.filter((a) => a.got(s)), total: ANNALS.length };
+  return { have: ANNALS.filter((a) => a.got(s)).map((a) => (typeof a.text === 'function' ? { ...a, text: a.text(s) } : a)), total: ANNALS.length };
 }
