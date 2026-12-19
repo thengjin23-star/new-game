@@ -4,12 +4,12 @@
 // white peak the city is built round; and the 禁軍, whose sky it is.
 import { flag, has, needLs, night, alive, variant, favor, met } from '../helpers.js';
 import { power } from '../../core/cultivation.js';
-import { dayAt } from '../../core/calendar.js';
+import { dayAt, cnNum } from '../../core/calendar.js';
 import { repOf } from '../../world/factions.js';
 import { moonTonight } from '../../world/weather.js';
 import { RENT, TERMS, rentCost, extendRent, rentUntil } from '../../world/caves.js';
 import { nightDone, nightDate } from '../../world/night.js';
-import { inkOf } from '../../world/page.js';
+import { inkOf, boardRank, pageEnd, pageClosed } from '../../world/page.js';
 
 const TR = ['ty_road'];
 const WC = ['waicheng'];
@@ -86,6 +86,10 @@ export function passHint(s) {
  * your name in it once the ink on your page comes to 3 — written by no one if 欽天監 is gone (the finger sealed).
  */
 export function boardBottom(s) {
+  // ((2.3) kept at 歸墟's bottom: it has climbed off the bottom; your own line on it: the blank says so)
+  const rank = boardRank(s);
+  if (rank && rank < 101) return `第一百名的下面那一格，又空了。你的名字在上頭，往上挪了好幾格：第${cnNum(rank)}名。墨跡已經乾了。`;
+  if (!rank && pageEnd(s)?.how === 'write' && pageClosed(s)) return '第一百名的下面那一格，還是空的。格子底下，有人用很小的字寫了四個字：一介散修。欽天監的星官擦了三遍，擦不掉。';
   if (inkOf(s) >= 3) {
     return flag(s, 'finger_sealed')
       ? `第一百名的下面那一格，自己浮出來一行字：${s.player.name}。欽天監散了，這張榜已經沒有人抄了。`

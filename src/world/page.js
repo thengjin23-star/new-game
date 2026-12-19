@@ -13,8 +13,13 @@
 // through, it passes. The ink adds up: at 3 the 天驕榜 has your name; at 6 the 劫 finds you (2.1 R6); at 9 the
 // ink-black you walks at night (2.3).
 //
-// Kept in s.vars.page: { ink, lines: [{ id, writ, due, how, at, woke }], wake, marks }. Its lines are their own
-// table here, never world/arcs.js BEATS (a save keeps an index into those).
+// (2.3 歸墟, docs/2.3歸墟做法.md 三) At 歸墟's bottom it ends, once: washed out in the last of the 天河's water
+// ('wash': no ink holds on you, nothing more is written); kept ('keep': as it was — the board, the 劫, and a little
+// luck; but the book copies nothing past 化神); or, with the finger taken, a line written with it ('write': on your
+// own page 「一介散修。」, and it is closed as a washed one is; or a next page for 蘇清瑤, and yours is kept).
+//
+// Kept in s.vars.page: { ink, lines: [{ id, writ, due, how, at, woke }], wake, marks, end }. Its lines are their own
+// table here, never world/arcs.js BEATS (a save keeps an index into those). end (2.3): { how, day, ink, who }.
 import { nightDay, ringHolds } from './night.js';
 import { schedule } from '../core/schedule.js';
 import { randInt } from '../core/rng.js';
@@ -110,10 +115,10 @@ export const openLines = (s) => (pageOf(s)?.lines || []).filter((l) => l.due != 
 /** The soonest dated line written and not yet settled, or null. */
 export const openLine = (s) => openLines(s)[0] || null;
 
-/** The next dated line the hand will write (null: none left in this version). */
+/** The next dated line the hand will write (null: none left in this version; or the page closed to it). */
 export function nextToWrite(s) {
   const P = pageOf(s);
-  if (!P) return null;
+  if (!P || pageClosed(s)) return null;
   return ORDER.find((id) => !P.lines.some((l) => l.id === id)) || null;
 }
 
@@ -142,6 +147,8 @@ export function writeNext(s) {
 export function writeLine(s, id, inDays = null) {
   const P = pageOf(s) || openPage(s);
   if (!P || lineOf(s, id)) return lineOf(s, id);
+  // ((2.3) a page closed to the hand takes no more lines)
+  if (pageClosed(s)) return null;
   if (id === BROKEN && s.flags.finger_destroyed) {
     const L = { id, writ: s.day, due: null, how: 'broken', at: s.day };
     P.lines.push(L);
@@ -209,10 +216,10 @@ function writeLater(s) {
   if (nextToWrite(s) && !s.sched.some((x) => x.ev === 'pg_write')) schedule(s, 'pg_write', ...WRITE_AFTER);
 }
 
-/** Ink on you (and what comes of it as it passes 3, 6, 9). */
+/** Ink on you (and what comes of it as it passes 3, 6, 9); (2.3) none holds on a page closed to the hand. */
 export function addInk(s, n) {
   const P = pageOf(s) || openPage(s);
-  if (!P || !(n > 0)) return;
+  if (!P || !(n > 0) || pageClosed(s)) return;
   P.ink += n;
   markInk(s);
 }
@@ -236,6 +243,8 @@ function markInk(s) {
 export function pageDays(s) {
   if (!s.flags?.page_first) return;
   const P = s.vars.page || openPage(s);
+  // ((2.3) closed to the hand: nothing more is written, nothing waits)
+  if (pageClosed(s)) return;
   if (s.player.realm === 3 && !lineOf(s, 'ying')) P.lines.push({ id: 'ying', writ: s.day, due: null, how: null, at: null });
   for (const L of openLines(s)) if (s.day > L.due + WINDOW) settle(s, L.id, atSea(s) ? 'sea' : s.secl ? 'secl' : 'gone');
   // (2.1) 蘇清瑤, alive after the night: she has looked at her own page — and comes to tell you
@@ -289,6 +298,7 @@ export function writeUndated(s, id) {
   const P = pageOf(s) || openPage(s);
   if (!P) return null;
   if (lineOf(s, id)) return lineOf(s, id);
+  if (pageClosed(s)) return null;
   const L = { id, writ: s.day, due: null, how: null, at: null };
   P.lines.push(L);
   return L;
@@ -335,6 +345,8 @@ const HOW_WORD = {
   gone: '——那幾天你不在，它過去了。',
   broken: '——寫到這裡，墨乾了。',
   left: '——他等不到你，自己走了。',
+  // (2.3) washed out at 歸墟's bottom before it came
+  washed: '——還沒等到日子，就洗掉了。',
 };
 
 /** What the system can read of your page (null before there is anything on it). */
@@ -355,8 +367,14 @@ export function pageCard(s) {
   const lv = s.sys?.lv || 0;
   const lines = [pageLine(s)];
   const written = P?.lines || [];
+  // ((2.3) how it ended, at 歸墟's bottom — yours to know, whatever the system can read; closed to the hand, the lines
+  // are gone, and there is nothing to wake you for)
+  const E = pageEnd(s);
+  const endWords = E ? END_WORDS[E.how === 'write' ? (E.who === 'su' ? 'write_su' : 'write_self') : E.how] : null;
+  if (pageClosed(s)) return { lines: [endWords], ink: lv < 5 ? null : 0, wake: null };
   if (lv < 5) {
     if (written.length) lines.push(`看得出來的是：它又寫了 ${written.length} 行。寫了什麼，看不清。`);
+    if (endWords) lines.push(endWords);
     return { lines, ink: null, wake: P ? P.wake !== false : true };
   }
   for (const L of written) {
@@ -368,8 +386,17 @@ export function pageCard(s) {
     lines.push(`「${words}」${tail}`);
   }
   if (P && !nextToWrite(s) && !openLine(s)) lines.push(`「${LAST_WORDS}」——這一行底下，是空的。`);
+  if (endWords) lines.push(endWords);
   return { lines, ink: P ? P.ink : 0, wake: P ? P.wake !== false : true };
 }
+
+/** (2.3) How your page ended, as the card has it. */
+const END_WORDS = {
+  wash: '你那一頁，在歸墟底，洗掉了。墨一點也不剩，命簿上又是一片空白。',
+  keep: '你把它留了下來。墨跡乾了，一行也沒有少。',
+  write_self: '你那一頁只有一行：「一介散修。」——是你自己寫的。那隻手的筆，再也落不下來。',
+  write_su: '你把它留了下來。另外，蘇清瑤那一頁，多了一頁：是你寫的。',
+};
 
 function whereWord(id) {
   const w = STROKES[id].where;
@@ -381,4 +408,67 @@ function whereWord(id) {
 export function setPageWake(s, on) {
   const P = pageOf(s) || openPage(s);
   if (P) P.wake = !!on;
+}
+
+// ── (2.3) the end of your page, at 歸墟's bottom (docs/2.3歸墟做法.md 三) ──
+
+/** The three ways your page can end (and the one it did: s.vars.page.end). */
+export const END_HOWS = ['wash', 'keep', 'write'];
+
+/**
+ * How your page ended (null: it has not): { how: 'wash' | 'keep' | 'write', day, ink (as it was then), who (for 'write':
+ * 'self', 「一介散修。」 on your own page; 'su', a next page for 蘇清瑤, and your own kept as it was) }.
+ */
+export const pageEnd = (s) => pageOf(s)?.end || null;
+
+/** Closed to the hand (washed out, or the one line on it your own): no ink holds on you, nothing more is written. */
+export function pageClosed(s) {
+  const E = pageEnd(s);
+  return !!E && (E.how === 'wash' || (E.how === 'write' && E.who !== 'su'));
+}
+
+/** Kept as it was (or kept, with a line written on 蘇清瑤's): the ink stays, and so does what comes of it. */
+export function pageKept(s) {
+  const E = pageEnd(s);
+  return !!E && (E.how === 'keep' || (E.how === 'write' && E.who === 'su'));
+}
+
+/** What comes of your page that ends with it: the hand's next line, the old voice, the rival coming again. */
+const PAGE_EVENTS = ['pg_write', 'pg_voice', 'pg_rival_again'];
+
+/**
+ * End your page (once; false if there is none, or it has ended already). Closed (washed, or your own line written):
+ * the lines not yet come are washed out with the rest, the ink goes, and what was still to come of it does not
+ * come — the next line, the old voice, the rival (his line is gone with yours). Kept: as it was.
+ */
+export function endPage(s, how, { who = null } = {}) {
+  const P = pageOf(s) || openPage(s);
+  if (!P || P.end || !END_HOWS.includes(how)) return false;
+  P.end = { how, day: s.day, ink: P.ink, ...(how === 'write' ? { who: who === 'su' ? 'su' : 'self' } : {}) };
+  s.flags[`page_end_${how}`] = true;
+  if (!pageClosed(s)) return true;
+  for (const L of P.lines) if (!L.how) Object.assign(L, { how: 'washed', at: s.day });
+  P.ink = 0;
+  s.sched = s.sched.filter((x) => !PAGE_EVENTS.includes(x.ev) && x.data?.line == null);
+  // (the rival the book wrote for you goes with it: off the board, and he does not come again)
+  const R = s.vars.rival;
+  if (R) {
+    if (R.met) rumor(s, `臨江城的天驕榜上，第九十名那一格空了。${R.name}這個名字，像是被水泡過，一個字也認不出來了。`, 'arc');
+    Object.assign(R, { done: true, washed: true });
+  }
+  return true;
+}
+
+/** (2.3) A page kept: a little luck (what a beaten foe may leave, a little more often). */
+export const KEPT_LUCK = 1.15;
+export const luckOf = (s) => (pageKept(s) ? KEPT_LUCK : 1);
+
+/**
+ * Where your name stands on the 天驕榜 (null: not on it — the ink under 3, or the page closed): 101, the blank under
+ * the hundredth; kept, it climbs with the ink (never into the forties, where the book's own sit), and the ink dries.
+ */
+export function boardRank(s) {
+  if (inkOf(s) < 3) return null;
+  if (!pageKept(s)) return 101;
+  return Math.max(51, 100 - 3 * (inkOf(s) - 2));
 }

@@ -37,7 +37,7 @@ import { watchOn, nightOf, fieldOf, pastNight, watchBegins, strokeLanded, helper
 import { onBeaten, banditsHostile } from './factions.js';
 import { SHENTONG } from '../content/shentong.js';
 import { shenOf, knowsShen } from './shentong.js';
-import { inkOf } from './page.js';
+import { inkOf, luckOf, pageClosed } from './page.js';
 
 /** Blood a wound holds back: 輕傷 leaves you three quarters of it, and so on. */
 /** A beast of your own strength falls to about this many plain blows… */
@@ -942,7 +942,9 @@ function fell(s, C, b, io) {
   const report = newReport();
   tally(s, b, report);
   const gains = [['xw', Math.max(1, Math.round(b.D * (b.K.boss ? 0.4 : 0.25)))]];
-  for (const [p, item, n] of b.K.loot || []) if (rand(s) < p) gains.push(['item', item, n]);
+  // ((2.3) a page kept at 歸墟's bottom: a little luck — what it leaves, a little more often)
+  const luck = luckOf(s);
+  for (const [p, item, n] of b.K.loot || []) if (rand(s) < p * luck) gains.push(['item', item, n]);
   gains.push(['sysexp', b.K.boss ? 3 : 1]);
   applyEffects(s, gains, {}, report);
   io.feed('good', b.K.spirit ? `${b.name}化為飛灰。` : `${b.name}倒下了。`);
@@ -3236,18 +3238,25 @@ export function demonWords(s) {
   return { cry: '心魔：「你本來就該死在崖底。」', at: lines[0], last: lines[1] };
 }
 
-/** (2.1) The 心魔's lines from your page (docs/2.1命中注定做法.md 四): the strokes you followed, the voice, a body taken. */
+/**
+ * (2.1) The 心魔's lines from your page (docs/2.1命中注定做法.md 四): the strokes you followed, the voice, a body taken.
+ * (2.3) Your page washed out at 歸墟's bottom (or your own line on it): what the book wrote you, it has no more to say.
+ */
 function pageWords(s) {
   const f = s.flags;
   const v = s.vars || {};
   const out = [];
   if (f.duoshe_done) out.push(`心魔：「你現在這張臉，是${v.duoshe?.name || '誰'}的。你照過鏡子嗎？」`);
+  const dead = Object.entries(v.night?.fates || {}).filter(([, F]) => F?.fate === 'dead').map(([id, F]) => (id.startsWith('helper:') ? s.npcs?.[id.slice(7)]?.name || F.who : s.npcs?.[id]?.name)).filter(Boolean);
+  if (pageClosed(s)) {
+    if (dead.length) out.push(`心魔：「血月那一夜，${dead[0]}沒有熬過去。那時候你在哪裡？」`);
+    return out;
+  }
   if (f.match_won) out.push('心魔：「三年之約，是你自己打贏的嗎？」');
   if (f.contest_won) out.push('心魔：「大比的時候，他們一個一個剛好失手。你真的不知道為什麼？」');
   if (v.page?.lines?.some((L) => L.id === 'manual' && L.how === 'follow')) out.push('心魔：「那個老修士剛好死在你面前，剛好把功法給了你。你連他叫什麼都沒問。」');
   if (v.page?.lines?.some((L) => L.id === 'secret' && L.how === 'follow')) out.push('心魔：「那塊玉是你找到的，還是有人擺在那裡等你？」');
   if (v.voice?.took?.length) out.push(`心魔：「那個聲音給的，你收下了${v.voice.took.length > 1 ? `${'一二三'[v.voice.took.length - 1]}樣` : ''}。你跟林塵，又有什麼不一樣？」`);
-  const dead = Object.entries(v.night?.fates || {}).filter(([, F]) => F?.fate === 'dead').map(([id, F]) => (id.startsWith('helper:') ? s.npcs?.[id.slice(7)]?.name || F.who : s.npcs?.[id]?.name)).filter(Boolean);
   if (dead.length) out.push(`心魔：「血月那一夜，${dead[0]}沒有熬過去。那時候你在哪裡？」`);
   return out;
 }
@@ -3256,6 +3265,8 @@ function pageWords(s) {
 const XINMO_EDGE = 2.5;
 /** (2.1) With the 命簿's help at the gate of 元嬰 (「結嬰，天降異象。」), the 心魔 is a fifth weaker. */
 export const YING_FATE = 0.8;
+/** (2.3) Your page washed out at 歸墟's bottom before the gate (or your own line on it): the 心魔 a little weaker too. */
+export const WASHED_XINMO = 0.85;
 
 /** The 劫 begins where you stand: the 心魔 a little way off (as strong as you are, and then some), or the 劫雲 over you. */
 function beginJie(s, C, io) {
@@ -3276,7 +3287,7 @@ function beginJie(s, C, io) {
       { at: 0.25, enrage: true, line: say.last },
     ];
     // (it knows every move you know before you make it: as strong as you, and then some)
-    b = spawn(s, { id: `jie_${++C.uid}`, kind: 'xinmo', name: '心魔', title: '心魔劫', x: spot[0], y: spot[1], r: 100, power: Math.round(power * XINMO_EDGE * (s.flags.ying_fate ? YING_FATE : 1)), tier: s.player.realm, phantom: true, rt: { cry: say.cry, phases } });
+    b = spawn(s, { id: `jie_${++C.uid}`, kind: 'xinmo', name: '心魔', title: '心魔劫', x: spot[0], y: spot[1], r: 100, power: Math.round(power * XINMO_EDGE * (s.flags.ying_fate ? YING_FATE : 1) * (pageClosed(s) ? WASHED_XINMO : 1)), tier: s.player.realm, phantom: true, rt: { cry: say.cry, phases } });
     b.weaponSet = weaponLook(s);
   } else {
     const a = Math.atan2(me.dir[1], me.dir[0]);

@@ -10,7 +10,7 @@ import { NODES } from '../../world/map.js';
 import { schedule } from '../../core/schedule.js';
 import { rumor } from '../../world/rumors.js';
 import { stageReq, INJURY } from '../../core/cultivation.js';
-import { atSea, writeNext, lineOf, STROKES, BROKEN_WORDS, lineDue, settle, bringForward, enterContest, CONTEST_DAYS, CONTEST_WINNER, addInk, VOICE_GAP, VOICE_OFFERS } from '../../world/page.js';
+import { atSea, pageClosed, writeNext, lineOf, STROKES, BROKEN_WORDS, lineDue, settle, bringForward, enterContest, CONTEST_DAYS, CONTEST_WINNER, addInk, VOICE_GAP, VOICE_OFFERS } from '../../world/page.js';
 import { makeRival, rivalOf, rivalPower, meetRival } from '../../world/rival.js';
 
 /** What the system can read of a line just written: nothing below 五級; its words from 五級; from 七級 its day and what it costs. */
@@ -29,8 +29,8 @@ export default [
   {
     id: 'pg_write',
     trigger: 'scheduled',
-    // (at night, ashore: on the sea the ink will not hold, and it waits)
-    cond: (s) => !atSea(s) && night(s),
+    // (at night, ashore: on the sea the ink will not hold, and it waits; (2.3) never once your page is closed to the hand)
+    cond: (s) => !atSea(s) && night(s) && !pageClosed(s),
     title: '你那一頁',
     steps: {
       start: {
@@ -317,7 +317,8 @@ export default [
   {
     id: 'pg_voice',
     trigger: 'scheduled',
-    cond: (s) => !atSea(s) && night(s),
+    // ((2.3) your page washed out, or your own line on it: it has nothing more to say to you)
+    cond: (s) => !atSea(s) && night(s) && !pageClosed(s),
     title: '蒼老的聲音',
     text: (s) => {
       const k = voiceAt(s);
@@ -570,7 +571,8 @@ function rivalEvent(id, first) {
   return {
     id,
     trigger: 'scheduled',
-    cond: (s) => !atSea(s),
+    // ((2.3) his line goes with yours, washed out)
+    cond: (s) => !atSea(s) && !pageClosed(s),
     title: '宿敵',
     steps: {
       start: {

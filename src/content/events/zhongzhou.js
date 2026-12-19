@@ -7,7 +7,7 @@
 // of 玄微's that was left there; a letter from 王二. (The night of 七月十五 of 3022
 // is content/events/bloodnight.js, 1.3.)
 import { flag, night, variant, alive, met, favor, has, needLs } from '../helpers.js';
-import { dayAt } from '../../core/calendar.js';
+import { dayAt, cnNum } from '../../core/calendar.js';
 import { power } from '../../core/cultivation.js';
 import { FRAGMENTS } from '../fragments.js';
 import { RENT, TERMS, rentCost, extendRent, rentUntil } from '../../world/caves.js';
@@ -15,7 +15,7 @@ import { resolveDuel, duelOf, duel2As, duel2Due, resolveDuel2 } from '../../worl
 import { repOf } from '../../world/factions.js';
 import { papers, paperName, passHint } from './tianyan.js';
 import { seaRoute } from '../../world/searoute.js';
-import { inkOf, contestOn, contestRound, CONTEST_WINNER } from '../../world/page.js';
+import { inkOf, contestOn, contestRound, CONTEST_WINNER, boardRank, pageEnd, pageClosed } from '../../world/page.js';
 import { rivalOf } from '../../world/rival.js';
 import { rideFx, rideText, ASK } from './ferryman.js';
 
@@ -76,20 +76,27 @@ const ancestorsChoices = [
 /** The 天驕榜 as it hangs today. */
 export function boardText(s) {
   const lin = linRank(s);
-  const rows = ['第一名：葉孤寒（天劍宗劍子）'];
-  if (lin === 3) rows.push('第三名：林塵（上官家客卿）——名字後頭，有人用小字補了一句：東荒來的。');
-  if (lin === 37) rows.push('第三十七名：林塵（上官家客卿）');
-  rows.push('第五十名：南宮燕（南宮家）');
-  rows.push('第六十七名：謝玄朗（天劍宗外門・謝家）');
+  // ([rank, row], in the board's order once sorted: (2.3) your name may climb in among them)
+  const rows = [[1, '第一名：葉孤寒（天劍宗劍子）']];
+  if (lin === 3) rows.push([3, '第三名：林塵（上官家客卿）——名字後頭，有人用小字補了一句：東荒來的。']);
+  if (lin === 37) rows.push([37, '第三十七名：林塵（上官家客卿）']);
+  rows.push([50, '第五十名：南宮燕（南宮家）']);
+  rows.push([67, '第六十七名：謝玄朗（天劍宗外門・謝家）']);
   // (2.1) the rival the 命簿 wrote for you, once he has come to you: on the board, the ink under his name still wet
   const R = rivalOf(s);
-  if (R?.met) rows.push(`第九十名：${R.name}（不知師承）——名字底下的墨，還是濕的。`);
-  if (lin === 91) rows.push('第九十一名：林塵（上官家客卿）');
-  rows.push('第一百名：石敢當（散修）');
-  // (2.1) the ink on your page come to 3: the blank under the hundredth has a name in it now
-  if (inkOf(s) >= 3) rows.push(`第一百零一名：${s.player.name}（散修）——墨跡還是濕的。旁邊沒有蓋印，也沒有人記得是誰寫上去的。`);
-  else if (flag(s, 'bang_blank')) rows.push('第一百零一名：　　　　（空白。旁邊蓋著欽天監的大印）');
-  return rows.join('\n');
+  if (R?.met && !R.washed) rows.push([90, `第九十名：${R.name}（不知師承）——名字底下的墨，還是濕的。`]);
+  if (lin === 91) rows.push([91, '第九十一名：林塵（上官家客卿）']);
+  rows.push([100, '第一百名：石敢當（散修）']);
+  // (2.1) the ink on your page come to 3: the blank under the hundredth has a name in it now; (2.3) your page kept at
+  // 歸墟's bottom, it climbs as the ink does, and the ink has dried; your own line on it, the blank says so
+  let rank = boardRank(s);
+  if (rank === 101) rows.push([101, `第一百零一名：${s.player.name}（散修）——墨跡還是濕的。旁邊沒有蓋印，也沒有人記得是誰寫上去的。`]);
+  else if (rank) {
+    while (rows.some(([r]) => r === rank)) rank -= 1;
+    rows.push([rank, `第${cnNum(rank)}名：${s.player.name}（散修）——墨跡乾了。名字是一格一格往上挪的，誰也沒看見它什麼時候動過。`]);
+  } else if (pageEnd(s)?.how === 'write' && pageClosed(s)) rows.push([101, '第一百零一名：　　　　（空白。格子底下，有人用很小的字寫了四個字：一介散修。不是欽天監的筆跡）']);
+  else if (flag(s, 'bang_blank')) rows.push([101, '第一百零一名：　　　　（空白。旁邊蓋著欽天監的大印）']);
+  return rows.sort((a, b) => a[0] - b[0]).map(([, row]) => row).join('\n');
 }
 
 /** Beaten someone on the board: the 星官 looks you up in the book, and you are not in it — (2.1) till your page has ink enough. */

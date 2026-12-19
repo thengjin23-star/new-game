@@ -2935,10 +2935,13 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       h('h3', '你那一頁'),
       c.ink !== null ? h('p.muted.small', `墨：${c.ink}`) : null,
       ...c.lines.map((t) => h('p', t)),
-      h('div.btn-row',
-        h('button.btn.small' + (c.wake ? '.on' : ''), { type: 'button', onclick: () => { setPageWake(s, !c.wake); persist(); renderLayer(); } }, c.wake ? '日子快到時叫醒我：開' : '日子快到時叫醒我：關'),
-      ),
-      h('p.muted.small', '閉關中，那一行的日子前三天，系統會叫醒你。關掉的話，坐過那幾天，那一行就過去了。'),
+      // ((2.3) a page closed to the hand has nothing to wake you for: no waking to turn on or off)
+      ...(c.wake === null ? [] : [
+        h('div.btn-row',
+          h('button.btn.small' + (c.wake ? '.on' : ''), { type: 'button', onclick: () => { setPageWake(s, !c.wake); persist(); renderLayer(); } }, c.wake ? '日子快到時叫醒我：開' : '日子快到時叫醒我：關'),
+        ),
+        h('p.muted.small', '閉關中，那一行的日子前三天，系統會叫醒你。關掉的話，坐過那幾天，那一行就過去了。'),
+      ]),
     );
   }
 

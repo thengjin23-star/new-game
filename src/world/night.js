@@ -183,9 +183,16 @@ export const SEA = {
   strokeEvery: [null, 9],
   cards: { rise: 'sn_rise', watch: 'sn_dawn', dawn: 'sn_dawn', fled: 'sn_fled', fell: 'sn_fell' },
   settle: (s) => settleSea(s),
-  // (墨到 6, docs/2.2擺渡人做法.md 三) this night's brush can find you: every other stroke comes down where you stand
-  findsYou: (s) => !!s.flags?.page_ink6,
+  // (墨到 6, docs/2.2擺渡人做法.md 三) this night's brush can find you: every other stroke comes down where you stand —
+  // (2.3) not once your page is closed to the hand (washed out at 歸墟's bottom, or your own line on it)
+  findsYou: (s) => !!s.flags?.page_ink6 && !pageShut(s),
 };
+/** (2.3) Your page closed to the hand (world/page.js pageClosed, asked here without it: page.js imports this file). */
+function pageShut(s) {
+  const E = s.vars?.page?.end;
+  return !!E && (E.how === 'wash' || (E.how === 'write' && E.who !== 'su'));
+}
+
 /** Every night of the brush there is. */
 export const NIGHTS = [BLOOD, SEA];
 
