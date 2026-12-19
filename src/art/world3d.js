@@ -328,6 +328,28 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const fit = sp ? Math.max(1, (sp.fy + 2) / (cards.unit - 8)) : 1;
       const strip = (cards.unit - 4) * fit;
       const strips = sp ? Math.max(1, Math.ceil((sp.w - 2) / strip)) : 1;
+      // a few things in the world move: a glint on a sword, lightning in a split tree, a girl's tears
+      const moving = kind === 'sword_glint' || kind === 'lightning_tree' || kind === 'girl';
+      const astir = (c) => {
+        if (kind === 'sword_glint') sparkle(c, 1, -22, 1);
+        if (kind === 'lightning_tree' && Math.sin(t * 3 + p.x) > 0.7) {
+          c.strokeStyle = 'rgba(150,190,255,0.9)';
+          c.lineWidth = 0.9;
+          c.beginPath();
+          c.moveTo(-2, -40);
+          c.lineTo(3, -30);
+          c.lineTo(-1, -22);
+          c.stroke();
+        }
+        if (kind === 'girl') {
+          c.strokeStyle = 'rgba(80,110,160,0.6)';
+          c.lineWidth = 0.8;
+          c.beginPath();
+          c.moveTo(5, -20 + Math.sin(t * 6) * 1.5);
+          c.lineTo(9, -23);
+          c.stroke();
+        }
+      };
       if (sp && (fit > 1 || strips > 1)) {
         for (let k = 0; k < strips; k++) {
           const off = (k - (strips - 1) / 2) * strip;
@@ -337,32 +359,17 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
             c.rect(-strip / 2, -sp.h - 10, strip, sp.h + 20);
             c.clip();
             c.drawImage(sp.c, -sp.fx - off, -sp.fy, sp.w, sp.h);
-          }, { scale: fit });
+            if (moving) {
+              c.translate(-off, 0);
+              astir(c);
+            }
+          }, { scale: fit, animated: moving, fps: 12 });
         }
         foot(p.x, p.y, sp.w * 0.45, 0.24);
       } else if (sp) {
-        // a few things in the world move: a glint on a sword, lightning in a split tree, a girl's tears
-        const moving = kind === 'sword_glint' || kind === 'lightning_tree' || kind === 'girl';
         cards.add(`prop:${kind}`, p.x, heightAt(p.x, p.y), p.y, (c) => {
           c.drawImage(sp.c, -sp.fx, -sp.fy, sp.w, sp.h);
-          if (kind === 'sword_glint') sparkle(c, 1, -22, 1);
-          if (kind === 'lightning_tree' && Math.sin(t * 3 + p.x) > 0.7) {
-            c.strokeStyle = 'rgba(150,190,255,0.9)';
-            c.lineWidth = 0.9;
-            c.beginPath();
-            c.moveTo(-2, -40);
-            c.lineTo(3, -30);
-            c.lineTo(-1, -22);
-            c.stroke();
-          }
-          if (kind === 'girl') {
-            c.strokeStyle = 'rgba(80,110,160,0.6)';
-            c.lineWidth = 0.8;
-            c.beginPath();
-            c.moveTo(5, -20 + Math.sin(t * 6) * 1.5);
-            c.lineTo(9, -23);
-            c.stroke();
-          }
+          astir(c);
         }, { animated: moving, fps: 12 });
         foot(p.x, p.y, sp.w * 0.45, 0.24);
       }
