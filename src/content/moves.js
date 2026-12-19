@@ -219,6 +219,8 @@ export const PILL_CD = 8;
  *   share of a blow each half-second] (step aside to break free).
  * pool kind 'water': a whirlpool — it drags at your feet (you go slower while you stand in it).
  * fire: it is fire (what you wear against fire keeps some of it off).
+ * stain: (2.3) ink where it touches you — for this many seconds your 靈力 does not come back.
+ * pool kind 'mo': (2.3) the black ink of 歸墟's bottom — it drags at your feet, as a whirlpool does.
  */
 export const BEAST_MOVES = {
   // 妖狼 — 撕咬: a short lunge with the jaws
@@ -430,6 +432,12 @@ export const BEAST_MOVES = {
   // ── 0.26 劫 ──
   // 心魔: two shadows of you, that go to nothing at a touch
   xinmo_shades: { shape: 'call', windup: 0.9, recover: 0.5, cd: 18, first: 2, fx: 'blink', call: { kind: 'xinmo_shade', phantom: true, n: 2, max: 2, share: 0.3, secs: 14, line: '心魔的身影一晃，分出了兩個你。' } },
+  // (2.3) 墨色的你: the ink about it stands up — two more of you
+  moxin_shades: { shape: 'call', windup: 0.9, recover: 0.5, cd: 18, first: 2, fx: 'blink', call: { kind: 'moxin_shade', phantom: true, n: 2, max: 2, share: 0.3, secs: 14, line: '地上的墨一灘一灘立了起來——又是兩個你。' } },
+  // (2.3) 洇墨: a tongue of itself put out at you; the whole lump of it thrown at you (stain: seconds your 靈力 does not
+  // come back, where it touches you)
+  yinmo_touch: { shape: 'fan', reach: 46, arc: 1.5, windup: 0.5, recover: 0.55, cd: 1.6, mult: 1, lunge: 14, fx: 'grasp', stain: 4 },
+  yinmo_leap: { shape: 'leap', min: 70, max: 190, windup: 0.62, speed: 520, width: 30, overshoot: 24, recover: 0.8, cd: 5.5, mult: 1.25, stain: 4 },
   // 劫雲: thunder all over the ground about you (scatter: anywhere within that far of where you are —
   // it cannot find you, so it strikes all round); thicker in the second 重; now and then one great pillar
   // of it right where you stand

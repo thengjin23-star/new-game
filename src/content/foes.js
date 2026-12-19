@@ -29,7 +29,8 @@
  *   ambush: it lies hidden until you come close, and strikes first
  *   talk: it comes up to have a word first (its event), from this far off
  *   warn: what you hear before it comes; cry: what you see as it does; scared: what it does instead
- *     when you are far too much for it ([alone, a group]); broke: when a group gives up
+ *     when you are far too much for it ([alone, a group]); broke: when a group gives up; down: what you see
+ *     when it is brought down, if not the usual (gone: a phantom's)
  *   phases (a boss): worn down to a share of its blood (at), it roars and fights another way —
  *     moves: what it does from then on; enrage: in a rage (quicker, harder); line: what you see
  *   (0.20, how it takes a blow — world/combat.js:)
@@ -559,6 +560,28 @@ export const FOES = {
       notice: 0, moves: ['qi', 'slash'], keep: [110, 220], dodge: 0.4,
     },
   },
+  // (2.3) 墨色的你 (歸墟's bottom: world/xu.js; content/events/xu.js xd_end): the ink on your page run together where the
+  // 天河's water runs out — the 心魔 of 0.26 was the 命簿's sketch of you; this is the page. As the 心魔: you, in ink,
+  // holding what you hold; half gone, the water about the deepest place turns (whirl: world/combat.js); a quarter, its
+  // last word, and a rage. Its shadows, the same.
+  moxin: {
+    name: '墨色的你', hp: 1.3, atk: 1.05, boss: true,
+    rt: {
+      tier: 1, person: true, look: 'foe', speed: 188, walk: 40, sight: 2000, lose: 99999, loseT: 99, leash: 99999, body: 10, tall: 37,
+      notice: 0, moves: ['slash', 'qi', 'blink'], keep: [100, 220], dodge: 0.35,
+      phases: [
+        { at: 0.5, moves: ['blink', 'moxin_shades', 'slash', 'bloodfan'], whirl: true },
+        { at: 0.25, enrage: true },
+      ],
+    },
+  },
+  moxin_shade: {
+    name: '墨色的你', hp: 0.45, atk: 0.8,
+    rt: {
+      tier: 1, person: true, look: 'foe', speed: 176, walk: 40, sight: 2000, lose: 99999, loseT: 99, leash: 99999, body: 10, tall: 37,
+      notice: 0, moves: ['qi', 'slash'], keep: [110, 220], dodge: 0.4,
+    },
+  },
   // 雷劫 (化神): the cloud. It is the sky — not seen, not touched, not aimed at; it pours itself out in
   // thunder over wherever you are (it cannot find you, not being able to find your name), and is gone when
   // it has (its def's cloud: in how many seconds). Three 重 of thunder, each thicker.
@@ -1034,6 +1057,18 @@ export const FOES = {
       share: 1.3, tier: 4, speed: 96, walk: 0, sight: 200, lose: 420, loseT: 1.5, leash: 460, body: 14, bulk: 0.9, tall: 44,
       notice: 0.8, moves: ['stonefist', 'jet', 'stomp'], poise: 2.4, pack: true, tokens: 2, ring: 96, reform: 22, fearless: true,
       warn: '牆根下立著一副甲，甲縫裡往外滲水。', cry: '那副空甲站了起來——頭盔裡沒有臉，只有水在晃！',
+    },
+  },
+  // (2.3) 墟底's 洇墨: the ink that ran out over the sea, washed down with the 天河's water to where it runs out, and run
+  // together into a lump that moves. Struck, it comes apart in two (split: how many times over — each half the smaller,
+  // its blow the lighter); where it touches you it leaves ink (its moves' stain: your 靈力 does not come back a while);
+  // the 天河's water washes ink out — a blow of 水 bites the deeper (wash)
+  yinmo: {
+    name: '洇墨', hp: 1.2, atk: 1, wash: 1.6, loot: [[0.4, 'xumo', 1]],
+    rt: {
+      share: 1.1, tier: 4, speed: 128, walk: 24, sight: 190, lose: 460, loseT: 2, leash: 520, body: 15, bulk: 1.1, tall: 26,
+      notice: 0.7, moves: ['yinmo_touch', 'yinmo_leap'], split: 2, fearless: true, tokens: 2, ring: 90,
+      warn: '地上那一灘墨，在動。', cry: '那一灘墨鼓了起來，朝你湧過來——洇墨！', down: '那一團洇墨塌了下去，攤成一灘，滲進了石縫裡。',
     },
   },
   // its breath: what it puts about you (they strike as it does, and are gone at a touch)

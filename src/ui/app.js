@@ -1284,8 +1284,10 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const pressed = list.some((b) => b.gap > 0);
     // (1.3) a watch of the blood moon's night
     const watch = CB.nightFight(s);
-    set($('.cbt-state'), 'textContent', C.trial ? '試煉' : watch ? `血月・${watch.name}・墨 ${watch.ink}/${watch.inkMax}` : me.poison ? '中毒' : pressed ? '境界壓制' : on ? '戰鬥中' : '');
-    $('.cbt-state').classList.toggle('bad', pressed || !!me.poison || !!watch);
+    // ((2.3) ink on you, 洇墨's: your 靈力 does not come back till it dries)
+    const stained = me.stain > 0;
+    set($('.cbt-state'), 'textContent', C.trial ? '試煉' : watch ? `血月・${watch.name}・墨 ${watch.ink}/${watch.inkMax}` : me.poison ? '中毒' : stained ? '墨漬・靈力不回' : pressed ? '境界壓制' : on ? '戰鬥中' : '');
+    $('.cbt-state').classList.toggle('bad', pressed || !!me.poison || stained || !!watch);
     hpBar.classList.toggle('poison', !!me.poison);
     const boss = on ? CB.bossOf(s) : null;
     const bossEl = $('.cbt-boss');

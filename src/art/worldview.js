@@ -18,7 +18,7 @@ import { fallOf, drawSkyVeil } from './sky.js';
 import { moodOf } from './moods.js';
 import { drawActor, drawPose, poseOf, lookOf, drawSpeech } from './scenery.js';
 import * as CB from '../world/combat.js';
-import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay } from './combatfx.js';
+import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay, mirrorOf } from './combatfx.js';
 import { seasonOf } from '../core/calendar.js';
 import { stream } from '../core/rng.js';
 import { onMapChange, MAPS, mapId, seasonLook } from '../world/atlas.js';
@@ -1541,7 +1541,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         ctx.translate(b.x, b.y);
         if (b.phantom) {
           // a phantom: a cold blue haze about it (the 心魔: a haze of ink)
-          const ink = b.kind === 'xinmo' || b.kind === 'xinmo_shade';
+          const ink = mirrorOf(b);
           ctx.fillStyle = ink ? `rgba(20,14,24,${0.3 * (1 - (b.fade || 0))})` : `rgba(120,170,235,${0.18 * (1 - (b.fade || 0))})`;
           ctx.beginPath();
           ctx.ellipse(0, -12, 26, 16, 0, 0, Math.PI * 2);
@@ -1550,7 +1550,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         hurtHalo(Math.max(0, 1 - (C.t - b.flashT) / 0.2), b.R.tall);
         // (the 心魔 is you, in ink: painted on a card of its own and washed there, as the 3D view does — washing it
         // on the world itself would darken the ground behind it too)
-        if (b.kind === 'xinmo' || b.kind === 'xinmo_shade') inkCard(ctx, b, t, C.t);
+        if (mirrorOf(b)) inkCard(ctx, b, t, C.t);
         else paintBeast(ctx, b, t, C.t, { tint: false });
         ctx.restore();
         break;

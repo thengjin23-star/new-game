@@ -7,9 +7,12 @@
 //
 // s.vars.xu: { down: the day you first went down (null: never), up: the day you first came back up (歸墟 knows you),
 // trips: how many times down, from: the pier you boarded his boat at this time (null: you came down yourself), boat:
-// his boat waiting at 墟底 }. (Q3–Q5 add what happens at the bottom.)
+// his boat waiting at 墟底, beat: the day you first brought 墨色的你 down (null: not yet), beats: how many times }.
+// (Q4–Q5 add the rest of what happens at the bottom.)
 
-import { pageEnd } from './page.js';
+import { pageEnd, pageOf, inkOf } from './page.js';
+import { fightPower } from '../core/cultivation.js';
+import { XU_BOAT, XU_END } from './maps/guixu.js';
 
 /** His piers (content/events/ferry.js, zhongzhou.js, wuhai.js), as he names them. */
 export const XU_PIERS = { crane_ferry: '白鶴渡', heguidu: '鶴歸渡', jiangkou: '江口' };
@@ -73,4 +76,81 @@ export function goUp(s, { walk = false } = {}) {
   X.boat = false;
   X.from = null;
   return way;
+}
+
+/** Brought down, your page not yet settled: it lies at the deepest place, ink, till you say what becomes of the page. */
+export const inkSelfDown = (s) => xuOf(s)?.beat != null && !pageEnd(s);
+/** Standing at the deepest place, waiting for you. */
+export const inkSelfUp = (s) => inkSelfThere(s) && !inkSelfDown(s);
+
+/** Its 戰力: yours, as a fight measures you (before what wounds take off), by the ink on your page. */
+export function inkSelfPower(s) {
+  return Math.round(Math.max(4, fightPower(s)) * inkSelfEdge(inkOf(s)));
+}
+
+/** How far about the deepest place the water turns, once it has begun to (world/combat.js whirl). */
+export const WHIRL_R = 300;
+/** Back at the boat — or the water going up, beside it: out of its reach (the fight is over: you got away). */
+export const SAFE_R = 90;
+/** It does not leave the deepest place: no further out from it than this (so a fight never runs on to the boat by itself). */
+export const TETHER_R = 330;
+
+/**
+ * What it says (docs/2.3歸墟做法.md 二): the words on your page — the lines you went along with, the old voice's gifts
+ * you took, a face taken, the finger at your wrist, the ink of that night — and last, what it is. cry: as it comes;
+ * at: half gone (the water about it turning); last: a quarter, and a rage.
+ */
+export function inkWords(s) {
+  const f = s.flags || {};
+  const v = s.vars || {};
+  const did = (id) => !!pageOf(s)?.lines?.some((L) => L.id === id && L.how === 'follow');
+  const lines = [];
+  if (did('manual')) lines.push('「那部功法，是寫給我的。你翻開第一頁的時候，我就在了。」');
+  if (did('match') || f.match_won) lines.push('「三年之約那一天，所有人都在看。他們看的，是我。」');
+  if (did('contest') || f.contest_won) lines.push('「大比的台子上，站著的是我。你只是穿著我的衣裳。」');
+  if (did('secret')) lines.push('「秘境裡那件東西，擺在那裡等的，是我。」');
+  if (did('rival')) lines.push('「宿敵那一行，寫的是一輩子。你打的每一場，都是替我打的。」');
+  if (did('ying') || f.ying_fate) lines.push('「結嬰那一天，天降異象。那異象，是為我降的。」');
+  if (did('disciple')) lines.push('「那孩子叫你師父。他叫的，是我。」');
+  if (v.voice?.took?.length) lines.push('「那個聲音給的，你都收下了。收下的，都是我。」');
+  if (f.duoshe_done) lines.push(`「你這張臉，是${v.duoshe?.name || '別人'}的。你看——我也戴得上。」`);
+  if (f.finger_taken && !f.finger_thrown) lines.push('「你帶走了那根手指。你手腕上那一點紅，就是我。」');
+  if (f.night_ink_full) lines.push('「血月那一夜，那一筆落在你身上。從那一夜起，我就在了。」');
+  // (nothing you went along with: still, the page has your name on it)
+  if (!lines.length) lines.push('「你一行也沒有照著走。」它的聲音很淡，像隔著一層水。', '「可你那一頁上，還是有字。有字，就有我。」');
+  if (lines.length < 2) lines.push('「你以為不照著走，那些字就不是你的了？」');
+  return { cry: `墨色的你：${lines[0]}`, at: `墨色的你：${lines[1]}`, last: '墨色的你：「我才是你該成為的樣子。」' };
+}
+
+/**
+ * The fight at the deepest place (content/events/xu.js xd_end; world/combat.js beginStory): you, in ink, holding what
+ * you hold, of your own realm (no realm's weight either way: 「底下的東西，不看你是什麼境界。」), saying your page;
+ * half gone, the water about the deepest place turns; back at the boat, you are out of its reach.
+ */
+export function inkSelfFight(s) {
+  const say = inkWords(s);
+  return {
+    foes: [['moxin', 1, { tier: s.player.realm }]],
+    title: '墨色的你',
+    phantom: true,
+    mirror: true,
+    rt: {
+      cry: say.cry,
+      tether: [XU_END[0], XU_END[1], TETHER_R],
+      gone: '墨色的你跪了下去——它的膝蓋化開了，化成了墨。',
+      phases: [
+        { at: 0.5, moves: ['blink', 'moxin_shades', 'slash', 'bloodfan'], whirl: true, line: say.at },
+        { at: 0.25, enrage: true, line: say.last },
+      ],
+    },
+    whirl: { at: [...XU_END], r: WHIRL_R },
+    safe: [[XU_BOAT[0], XU_BOAT[1], SAFE_R]],
+  };
+}
+
+/** Brought down: it lies there, ink — and is still lying there the next time down, till your page is settled. */
+export function inkSelfBeaten(s) {
+  const X = xuState(s);
+  X.beat ??= s.day;
+  X.beats = (X.beats || 0) + 1;
 }

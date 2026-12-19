@@ -137,7 +137,7 @@ export function inCombat(s) {
 /** You crossed into another map: its beasts are another lot, and nothing from the last one is in the air. */
 export function leaveMap(s) {
   const C = combatOf(s);
-  Object.assign(C, { on: false, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, foes: new Set(), trial: null, jie: null, outcome: null });
+  Object.assign(C, { on: false, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, foes: new Set(), trial: null, jie: null, outcome: null, whirl: null });
   if (C.me) Object.assign(C.me, { act: null, dash: null, kb: null, target: null, auto: false, hold: false, press: 0, steer: null, trail: [] });
 }
 
@@ -389,7 +389,7 @@ function reset(b) {
     x: b.home[0], y: b.home[1], tx: b.home[0], ty: b.home[1], state: homeState(b), st: 0, wait: 1, aggro: false,
     hp: b.maxHp, armed: false, burn: null, enraged: false, howled: false, fade: 0, lostT: 0, calm: 0, move: null, moving: false,
     token: false, rest: 0, pause: 0, stay: false, Dset: null, tierSet: b.baseTier, rank: b.baseRank, name: b.baseName, tgt: null,
-    phase: 0, moves: null, combo: 0, zones: null, holding: false, lowDone: false, wary: false, poise: 0, dodgeT: 0,
+    phase: 0, moves: null, combo: 0, zones: null, holding: false, lowDone: false, wary: false, poise: 0, dodgeT: 0, gen: 0,
   });
   // a leap or a shot takes a moment to come: it does not open with one (nor with a call to others)
   b.cds = Object.fromEntries((b.R.moves || []).map((id) => [id, BEAST_MOVES[id].first ?? (BEAST_MOVES[id].shape === 'fan' ? 0 : 1.2)]));
@@ -535,9 +535,25 @@ function paceOf(b) {
 function beastStep(s, b, ux, uy, len) {
   // it will not come into a town after you (people from a story go where they please)
   if (!b.phantom && !b.story && refuge(s, b.x + ux * Math.min(len + 14, 30), b.y + uy * Math.min(len + 14, 30))) return 0;
+  const x0 = b.x;
+  const y0 = b.y;
   const moved = slide(s, b, ux, uy, len, b.R.body * 0.65, hitOf(b));
   if (Math.abs(ux) > 0.15) b.face = ux < 0 ? -1 : 1;
-  return moved;
+  return tethered(b, x0, y0) ? 0 : moved;
+}
+
+/**
+ * (2.3) One bound to a place — 墨色的你, to the deepest place of 墟底 (R.tether: [x, y, r]): it goes no further out from
+ * it than r (a step that would take it further is not taken). Returns whether it was held back.
+ */
+function tethered(b, x0, y0) {
+  const T = b.R.tether;
+  if (!T) return false;
+  const d = Math.hypot(b.x - T[0], b.y - T[1]);
+  if (d <= T[2] || d <= Math.hypot(x0 - T[0], y0 - T[1])) return false;
+  b.x = x0;
+  b.y = y0;
+  return true;
 }
 
 function look(b, ux, uy) {
@@ -696,7 +712,9 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   const fa = !by && me.faxiang ? 1 + SHENTONG.faxiang.dmg : 1;
   // ((2.2) one that fire takes — 浮島's 走樹: a blow of fire, and what burns on it, bite the deeper)
   const tinder = b.K.burns && (kind === 'fire' || kind === 'burn' || el === '火') ? b.K.burns : 1;
-  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa * tinder));
+  // ((2.3) ink, that water washes out — 墟底's 洇墨: a blow of 水 bites the deeper)
+  const wash = b.K.wash && el === '水' ? b.K.wash : 1;
+  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa * tinder * wash));
   b.hp -= dmg;
   b.flashT = C.t;
   // ((2.2) one of the 海市之主's likenesses under a lantern: struck by your hand, it goes up in smoke — and takes some
@@ -729,6 +747,10 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
     C.told.tinder = true;
     io.feed('good', `火一沾上${b.name}，樹皮就劈劈啪啪地燒了起來——牠怕火。`);
   }
+  if (wash > 1 && !C.told.wash) {
+    C.told.wash = true;
+    io.feed('good', `水一沖上${b.name}，墨就化開了一大片——水洗得掉墨。`);
+  }
   if (ke && kind !== 'burn' && !C.told[`ke:${el}${b.K.el}`]) {
     C.told[`ke:${el}${b.K.el}`] = true;
     io.feed(ke === 'over' ? 'good' : 'sys', ke === 'over' ? `${keWord(el, b.K.el)}：這一招打在${b.name}身上，格外見效。` : `${keWord(el, b.K.el)}：${b.name}屬${b.K.el}，剋住了這一招，傷不了牠多少。`);
@@ -752,6 +774,8 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
     killed(s, C, b, true);
     return true;
   }
+  // ((2.3) 洇墨: it comes apart in two)
+  if (R.split && (b.gen || 0) < R.split && kind !== 'burn' && b.hp >= b.maxHp * SPLIT_LEFT) splitInk(s, C, b, io);
   if (sneak) {
     // it reels a moment, then it is on you
     b.state = 'recover';
@@ -799,6 +823,8 @@ function phaseUp(s, C, b, io) {
     }
     if (ph.enrage) b.enraged = true;
     if (ph.line) io.feed('bad', ph.line);
+    // ((2.3) 墨色的你, half gone: the water about the deepest place begins to turn)
+    if (ph.whirl && C.rt?.spec?.whirl && !C.whirl) whirlOn(s, C, b, C.rt.spec.whirl, io);
     up = true;
   }
   if (!up) return;
@@ -855,6 +881,15 @@ function hurtMe(s, C, b, mult, io, push = null, M = null) {
       const back = Math.max(1, Math.round(dmg * M.drain));
       b.hp = Math.min(b.maxHp, b.hp + back);
       pop(C, b.x, b.y, String(back), 'heal', b.R.tall);
+    }
+    // ((2.3) 洇墨: ink where it touched you — your 靈力 does not come back a while)
+    if (M?.stain) {
+      if (!(me.stain > 0)) pop(C, w.x - 12, w.y, '墨漬', 'status', 52);
+      me.stain = Math.max(me.stain || 0, M.stain);
+      if (!C.told.stain) {
+        C.told.stain = true;
+        io.feed('bad', '墨沾在你身上，擦不掉——靈力不往回走了。過一陣子，墨乾了，才會好。');
+      }
     }
     // sand in your eyes: you stumble a moment
     if (M?.slow) {
@@ -918,11 +953,11 @@ function fell(s, C, b, io) {
     return;
   }
   if (b.phantom) {
-    io.feed('good', b.def.night ? fieldNow(s).turned(tonight(s), b.def.night, s) : b.def.cloud ? '最後一道雷落下，劫雲散了。' : `${b.name}散成了一縷青煙。`);
+    io.feed('good', b.def.night ? fieldNow(s).turned(tonight(s), b.def.night, s) : b.def.cloud ? '最後一道雷落下，劫雲散了。' : b.R.gone || `${b.name}散成了一縷青煙。`);
     return;
   }
   if (b.summon) {
-    io.feed('good', `${b.name}倒下了。`);
+    io.feed('good', b.R.down || `${b.name}倒下了。`);
     return;
   }
   // ((2.2) 沉甲: knocked apart, it lies where it fell and comes together again — it never goes away; what it leaves,
@@ -947,7 +982,8 @@ function fell(s, C, b, io) {
   for (const [p, item, n] of b.K.loot || []) if (rand(s) < p * luck) gains.push(['item', item, n]);
   gains.push(['sysexp', b.K.boss ? 3 : 1]);
   applyEffects(s, gains, {}, report);
-  io.feed('good', b.K.spirit ? `${b.name}化為飛灰。` : `${b.name}倒下了。`);
+  // (R.down: what one looks like brought down, if not the usual — 墟底's 洇墨)
+  io.feed('good', b.R.down || (b.K.spirit ? `${b.name}化為飛灰。` : `${b.name}倒下了。`));
   for (const c of report.chips) io.feed(c.tone === 'bad' ? 'bad' : 'good', c.text);
   for (const t of report.toasts) io.feed('sys', t);
   morale(s, C, b, io);
@@ -962,6 +998,127 @@ function reform(s, C, b, io) {
   C.beaten = Math.max(0, C.beaten - 1);
   C.fx.push({ kind: 'blink', x: b.x, y: b.y, t0: C.t, dur: 0.6 });
   io.feed('bad', `地上那一堆甲片裡的水聚了起來，一片一片把甲撐了起來——${b.name}又站起來了。`);
+}
+
+// ── (2.3) 歸墟's bottom: 洇墨 that comes apart; the whirl about the deepest place; getting back to the boat ──
+
+/** 洇墨 comes apart only while it has this much of its blood left (less, and a blow just finishes it sooner). */
+const SPLIT_LEFT = 0.2;
+/** Each time it comes apart, what each half's blow comes to (of what the whole one's was), and how much quicker it goes. */
+const SPLIT_DMG = 0.62;
+const SPLIT_PACE = 1.1;
+/** How far the half that comes away is flung (and the other thrown back half as far, the other way). */
+const SPLIT_FLING = 70;
+
+/**
+ * (2.3) 洇墨 (R.split: how many times over): struck and not brought down, it comes apart in two — it and another
+ * beside it, each with half of what it had left, smaller, quicker, its blow lighter. The other half is one called into
+ * the fight (master: itself), gone with it when the fight is: what it leaves, the whole one leaves.
+ */
+function splitInk(s, C, b, io) {
+  const gen = (b.gen || 0) + 1;
+  const half = Math.max(1, Math.floor(b.hp / 2));
+  // (the halves are flung apart, across the way the blow came — not left in a heap for one sweep to take them all)
+  const from = b.tgt || s.world;
+  const a0 = Math.atan2(b.y - from.y, b.x - from.x);
+  const side = b.rng() < 0.5 ? 1 : -1;
+  const a = a0 + side * (Math.PI / 2 + (b.rng() - 0.5) * 0.6);
+  const [x, y] = nearestOpen(s, b.x + Math.cos(a) * SPLIT_FLING, b.y + Math.sin(a) * SPLIT_FLING, 4) || [b.x, b.y];
+  b.kb = { ux: -Math.cos(a), uy: -Math.sin(a), left: SPLIT_FLING * 0.5 };
+  const def = { id: `${b.uid}~${++C.uid}`, kind: b.kind, n: 1, x, y, r: 40, power: b.D, story: b.story, summon: true };
+  const o = spawn(s, def, 0);
+  arm(s, C, o);
+  const maxHp = Math.max(2, Math.round(b.maxHp / 2));
+  Object.assign(o, { gen, maxHp, hp: half, dmg: b.dmg * SPLIT_DMG, speed: b.speed * SPLIT_PACE, taken: b.taken, tier: b.tier, gap: b.gap, master: null });
+  o.master = o;
+  Object.assign(b, { gen, maxHp, hp: Math.max(1, b.hp - half), dmg: b.dmg * SPLIT_DMG, speed: b.speed * SPLIT_PACE });
+  Object.assign(o, { state: 'chase', st: 0, aggro: true, lostT: 0, pause: 0.35, tgt: b.tgt, tgtT: C.t });
+  beastsOf(s, C).push(o);
+  C.foes.add(o.uid);
+  C.fx.push({ kind: 'blink', x, y, t0: C.t, dur: 0.5 });
+  if (!C.told.split) {
+    C.told.split = true;
+    io.feed('bad', `${b.name}被打得一晃，從中間裂開——變成了兩團！`);
+  }
+}
+
+/**
+ * The whirl about 墟底's deepest place (a story's fight's spec.whirl: { at, r }): every so often the water turns —
+ * a ring on the ground first (warn), then for a few breaths it drags whoever is inside it toward the middle (pull,
+ * no faster than speed: you can walk out against it, slowly; stepping aside, you are not dragged), and in the middle
+ * the ink lies deep (a pool of it, core wide: it hurts, and holds you back).
+ */
+export const WHIRL = { warn: 1.4, pull: 3.2, every: [7.5, 10.5], first: 1.2, speed: 115, core: 56, dps: 0.4 };
+
+function whirlOn(s, C, b, spec, io) {
+  C.whirl = { at: [...spec.at], r: spec.r, by: b, state: 'calm', next: C.t + WHIRL.first, until: 0, warn: WHIRL.warn, pull: WHIRL.pull, n: 0 };
+  io.feed('bad', '腳底下的墨水開始往東淌，越淌越快——最深的那個地方，水轉起來了。');
+}
+
+/** The whirl turning (or about to): where it is, how far it reaches, and what it is doing (for the screen). */
+export function whirlOf(s) {
+  return combatOf(s).whirl || null;
+}
+
+/** The whirl, a step on: from still to the ring on the ground, to the pull, and still again. Returns how far it dragged you. */
+function whirlTick(s, C, dt, io) {
+  const W = C.whirl;
+  if (!W) return 0;
+  if (!C.on || !alive(W.by)) {
+    C.whirl = null;
+    return 0;
+  }
+  const [cx, cy] = W.at;
+  if (W.state === 'calm') {
+    if (C.t < W.next) return 0;
+    W.state = 'warn';
+    W.until = C.t + W.warn;
+    W.n += 1;
+    if (W.n === 1) io.feed('bad', '地上起了一個圈——圈裡的水要往中間轉了！走出圈外，或者閃開！');
+    return 0;
+  }
+  if (W.state === 'warn') {
+    if (C.t < W.until) return 0;
+    W.state = 'pull';
+    W.until = C.t + W.pull;
+    pool(C, W.by, cx, cy, { kind: 'mo', secs: W.pull + 1.2, dps: WHIRL.dps, r: WHIRL.core });
+    C.fx.push({ kind: 'whirl', x: cx, y: cy, r: W.r * 0.6, t0: C.t, dur: 1.2 });
+    return 0;
+  }
+  if (C.t >= W.until) {
+    W.state = 'calm';
+    W.next = C.t + WHIRL.every[0] + (WHIRL.every[1] - WHIRL.every[0]) * W.by.rng();
+    return 0;
+  }
+  // the pull: not on one who is stepping aside, or up in the air
+  const w = s.world;
+  const me = C.me;
+  if (me.dash || me.inv > 0 || w.fly) return 0;
+  const dx = cx - w.x;
+  const dy = cy - w.y;
+  const d = Math.hypot(dx, dy);
+  if (d > W.r || d < 4) return 0;
+  return slide(s, w, dx / d, dy / d, Math.min(d - 2, WHIRL.speed * dt), PLAYER_R, collides);
+}
+
+/**
+ * (a story's fight's spec.safe: [[x, y, r], …]) Back where it cannot follow — 墟底: the boat, the water going up —
+ * the fight is over: you got away. What came for you goes back into the dark.
+ */
+function safeTick(s, C, io) {
+  const w = s.world;
+  if (!C.rt?.spec?.safe?.some(([x, y, r]) => Math.hypot(w.x - x, w.y - y) <= r)) return;
+  for (const b of beastsOf(s, C)) {
+    if (!C.foes.has(b.uid) || !alive(b)) continue;
+    if (b.phantom || b.summon) Object.assign(b, { state: 'vanish', st: 0, aggro: false, moving: false, move: null, token: false });
+    else calmDown(b);
+  }
+  Object.assign(C, { on: false, pools: [], whirl: null, outcome: 'escaped' });
+  C.shots = C.shots.filter((sh) => !sh.foe);
+  Object.assign(C.me, { held: null, auto: false, hold: false, press: 0, target: null, steer: null });
+  io.signal({ combat: 'escaped' });
+  C.rt.how = 'escaped';
+  C.taleAt = C.t + 0.8;
 }
 
 /** It throws down its blade and begs: beaten, though it lives (line: what it says, if not the usual). */
@@ -1141,6 +1298,8 @@ function engage(s, C, b, io, line = null) {
 /** It gives up on you and goes home (and its wounds close as it goes). */
 function calmDown(b, heal = false) {
   Object.assign(b, { state: 'return', st: 0, aggro: false, calm: 4, move: null, burn: null, enraged: false, howled: false, lostT: 0, token: false, pause: 0, phase: 0, moves: null, combo: 0, zones: null, holding: false, lowDone: false, wary: false });
+  // ((2.3) 洇墨 that came apart: what is left of it runs back together, whole again in size (sized afresh next time))
+  if (b.gen) Object.assign(b, { gen: 0, armed: false });
   if (heal && b.maxHp) b.hp = b.maxHp;
 }
 
@@ -1247,8 +1406,12 @@ function beginStory(s, C, io) {
     id: `tale${++C.uid}${side}`, story: true, side, kind: list[0].kind, kinds: list.map((x) => x.kind), who: list.map((x) => x.who), n: list.length,
     at: at[side === 'ally' ? 'allies' : 'foes'], x: 0, y: 0, r: 140, power, ...extra,
   });
-  const fdef = group('foe', foes, D, { leader, spar: !!spec.spar, rt: spec.spar ? { yield: 0.25, flee: 0 } : null });
+  // ((2.3) a story's own: what they say and how they come on (rt), a likeness that is not flesh (phantom), its name
+  // over the bar (title))
+  const fdef = group('foe', foes, D, { leader, spar: !!spec.spar, rt: spec.spar ? { yield: 0.25, flee: 0 } : spec.rt || null, phantom: !!spec.phantom, title: spec.title || null });
   const made = foes.map((_, k) => spawn(s, fdef, k));
+  // ((2.3) 墨色的你: you, in ink — holding what you hold)
+  if (spec.mirror) for (const b of made) b.weaponSet = weaponLook(s);
   if (allies.length) {
     const adef = group('ally', allies, f.diff || 20, {});
     made.push(...allies.map((_, k) => spawn(s, adef, k)));
@@ -1261,6 +1424,7 @@ function beginStory(s, C, io) {
   f.on = true;
   C.rt = f;
   C.tale = made;
+  C.whirl = null;
   const lead = made[0];
   const line = spec.spar ? `${lead.name}拱了拱手：「請。」` : lead.R.cry || `${lead.name}動手了！`;
   engage(s, C, lead, io, line);
@@ -1323,6 +1487,7 @@ function placeTale(s, C, io, f, nFoes, nAllies) {
 function endTale(s, C, how) {
   const f = C.rt;
   C.rt = null;
+  C.whirl = null;
   const tale = C.tale || [];
   C.tale = null;
   for (const b of beastsOf(s, C)) {
@@ -1417,8 +1582,11 @@ export function updateCombat(s, dt, io) {
   }
   // phantoms that are done, gone
   if (list.some((b) => b.state === 'vanished')) C.beasts = list.filter((b) => b.state !== 'vanished');
-  const moved = heroTick(s, C, dt, io);
+  let moved = heroTick(s, C, dt, io);
   if (s.pending || s.dead) return STILL;
+  // ((2.3) 墟底: the water about the deepest place turning; the boat, out of its reach)
+  if (C.whirl) moved += whirlTick(s, C, dt, io);
+  if (C.on && C.rt?.spec?.safe) safeTick(s, C, io);
   flyShots(s, C, dt, io);
   if (s.pending || s.dead) return STILL;
   poolsTick(s, C, dt, io);
@@ -1493,9 +1661,10 @@ function think(s, C, b, dt, io) {
   // thrown back by a blow
   if (b.kb) {
     const want = Math.min(b.kb.left, 360 * dt);
+    const [x0, y0] = [b.x, b.y];
     const went = slide(s, b, b.kb.ux, b.kb.uy, want, b.R.body * 0.65, hitOf(b));
     b.kb.left -= want;
-    if (b.kb.left <= 0.5 || went < want * 0.3) b.kb = null;
+    if (b.kb.left <= 0.5 || went < want * 0.3 || tethered(b, x0, y0)) b.kb = null;
   }
   // whom it is after: you, as a rule (with others at your side in it, whoever of you is nearest; for one of them, the nearest against you)
   const tg = b.side === 'ally' || C.allies ? targetFor(s, C, b) : w;
@@ -2149,7 +2318,7 @@ function poolsTick(s, C, dt, io) {
     }
     if (!C.on || me.dash || me.inv > 0 || Math.hypot(w.x - p.x, w.y - p.y) > p.r + PLAYER_R * 0.5) continue;
     // (a whirlpool, quicksand: dragged at)
-    if (p.kind === 'water' || p.kind === 'sand' || p.kind === 'ice' || p.kind === 'ink') me.slow = Math.max(me.slow || 0, 0.7);
+    if (p.kind === 'water' || p.kind === 'sand' || p.kind === 'ice' || p.kind === 'ink' || p.kind === 'mo') me.slow = Math.max(me.slow || 0, 0.7);
     hurtMe(s, C, p.by, p.mult, io, null, p.kind === 'fire' ? { fire: true } : p.kind === 'venom' ? { venom: true, poison: p.poison } : p.poison ? { poison: p.poison } : null);
     if (s.pending || s.dead) return;
   }
@@ -2197,6 +2366,8 @@ function blinkAway(s, C, b, at, M = null) {
     const y = at.y + Math.sin(a) * far;
     if (collides(s, x, y, 12)) continue;
     if (island ? !isAiry(x, y) || regionAt(s, x, y) !== island : !isReachable(x, y)) continue;
+    // ((2.3) one bound to a place: not out past its edge)
+    if (b.R.tether && Math.hypot(x - b.R.tether[0], y - b.R.tether[1]) > b.R.tether[2]) continue;
     mark(b.x, b.y);
     Object.assign(b, { x, y, kb: null, path: null });
     mark(x, y);
@@ -2307,7 +2478,7 @@ function heroTick(s, C, dt, io) {
     }
   }
   // what a 符 or a 術 gave you, wearing off: faster on foot, hidden, the dead kept away
-  for (const k of ['swift', 'hidden', 'exorcise', 'slow']) if (me[k] > 0) me[k] = Math.max(0, me[k] - dt);
+  for (const k of ['swift', 'hidden', 'exorcise', 'slow', 'stain']) if (me[k] > 0) me[k] = Math.max(0, me[k] - dt);
   if (me.shieldT > 0) {
     me.shieldT -= dt;
     if (me.shieldT <= 0) {
@@ -2382,7 +2553,8 @@ function heroTick(s, C, dt, io) {
     C.qiT = C.t;
   }
   // (not while it is holding you up in the air; (2.0) in the sea, slowly — and no blood comes back while the water is taking it)
-  if (!w.fly) me.mp = Math.min(me.maxMp, me.mp + me.maxMp * (C.on ? 0.03 : 0.012 * qi * (1 + G.mpRegen)) * (w.swim ? 0.5 : 1) * dt);
+  // ((2.3) ink on you (洇墨): none at all, until it dries)
+  if (!w.fly && !(me.stain > 0)) me.mp = Math.min(me.maxMp, me.mp + me.maxMp * (C.on ? 0.03 : 0.012 * qi * (1 + G.mpRegen)) * (w.swim ? 0.5 : 1) * dt);
   if (!C.on && !w.swim && C.t - me.hurtT > 3 && me.hp < me.cap) me.hp = Math.min(me.cap, me.hp + me.cap * 0.006 * (1 + G.regen) * dt);
   // (長春護體: blood back even while you fight)
   const regenFight = C.on ? SK.passiveStats(s).regenFight : 0;

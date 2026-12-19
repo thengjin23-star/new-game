@@ -368,6 +368,8 @@ const POIS = [
  * the next ten, the west in the last); 骨魚 in 鯨落's water; sharks off the west, out past where one who falls out of
  * the sky comes to; 沉城's empty armor, on the way in to the wall at its end, and by the houses (back the next day).
  * Their strength (power) as the plan sets the places: 鯨落 金丹後期 to 元嬰初期, 浮島 元嬰初期, 沉城 元嬰中期.
+ * (2.3) 墟底's 洇墨 (docs/2.3歸墟做法.md 五), off either side of the 天河's last water, a way in from where the boat
+ * comes down — 元嬰中期, as 沉城; ink keeps running down, and they are back in a couple of days.
  */
 const monthPart = (s) => Math.floor((((s.day % 30) + 30) % 30) / 10);
 export const WALK_TREES = [[1240, 1150], [1000, 1280], [820, 1050]];
@@ -378,6 +380,8 @@ const BEASTS = [
   { id: 'gx_sharks_a', kind: 'shark', n: 2, title: '鯊群', x: 520, y: 2250, r: 260, respawn: 20, power: 820 },
   { id: 'sunk_armor_a', kind: 'sunk_armor', n: 2, title: '沉甲', x: 4880, y: 1400, r: 50, respawn: 1, power: 2100 },
   { id: 'sunk_armor_b', kind: 'sunk_armor', n: 1, title: '沉甲', x: 4930, y: 1560, r: 30, respawn: 1, power: 1300 },
+  { id: 'yinmo_a', kind: 'yinmo', n: 2, title: '洇墨', x: 4800, y: 3250, r: 50, respawn: 2, power: 2200 },
+  { id: 'yinmo_b', kind: 'yinmo', n: 1, title: '洇墨', x: 4880, y: 3140, r: 30, respawn: 2, power: 1500 },
 ];
 
 export const GUIXU_PLACES = { STRUCTURES, POIS, BEASTS };

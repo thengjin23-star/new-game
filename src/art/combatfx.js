@@ -101,6 +101,9 @@ const ICE_DEEP = [70, 130, 190];
 const BOLT = [214, 228, 255];
 /** (1.3) 朱: the red of the brush on the night of the blood moon. */
 const VERMILION = [196, 36, 30];
+/** (2.3) 墟底's ink, black with the blue of deep water in it; and the silver of the 天河's last water. */
+const MO = [20, 16, 28];
+const SILVER = [200, 214, 238];
 const BOLT_DEEP = [86, 118, 210];
 /** The light a move gathers into as you cast it. */
 const GLOW = { fire: FIRE, shield: [120, 170, 230], foeqi: FOE_QI, foxfire: FOX, mend: LEAF, iron: GOLD, sweep: GOLD, charge: GOLD, bloodqi: BLOOD, bloodring: BLOOD, blink: FOX, mirror: [246, 232, 170], bell: GOLD, feijian: QI, jianzhen: QI, vine: LEAF, frost: ICE, thunder: BOLT_DEEP, spikes: DUST, sandring: [196, 164, 110], sun: [250, 200, 90], icespike: ICE };
@@ -132,7 +135,8 @@ const PEOPLE = {
 };
 
 /** (0.26) The 心魔 and its shadows: you, as you are drawn, holding what you hold — washed in ink. */
-const mirrorOf = (b) => b.kind === 'xinmo' || b.kind === 'xinmo_shade';
+// ((2.3) and 墨色的你 at 歸墟's bottom, and its shadows: you, in ink, the same)
+export const mirrorOf = (b) => b.kind === 'xinmo' || b.kind === 'xinmo_shade' || b.kind === 'moxin' || b.kind === 'moxin_shade';
 
 function personLook(b) {
   if (mirrorOf(b)) return { look: LOOKS.player, weapon: b.weaponSet || b.master?.weaponSet || 'qinggang_sword' };
@@ -165,7 +169,7 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
     if (spirit) {
       ctx.translate(0, -b.st * 16);
       ctx.scale(1 + b.st * 0.35, 1 - Math.min(0.5, b.st * 0.25));
-    } else if (!person && b.kind !== 'sunk_armor') ctx.rotate(-b.face * 0.9 * k);
+    } else if (!person && b.kind !== 'sunk_armor' && b.kind !== 'yinmo') ctx.rotate(-b.face * 0.9 * k);
   } else if (st === 'windup') {
     // gathering itself: low and tense, a tremor running through it (a snake rears; a man sets his feet)
     if (b.kind === 'snake') ctx.scale(1 - 0.12 * p, 1 + 0.3 * p);
@@ -256,6 +260,9 @@ function figure(ctx, b, t, now, p) {
     ctx.restore();
     return;
   }
+  // (2.3) 洇墨: a lump of ink with no shape of its own — it heaves as it goes, and puts out a tongue of itself at you
+  // before it comes; each half it comes apart into, the smaller
+  if (b.kind === 'yinmo') return inkBlob(ctx, tt, face, b.gen || 0, st === 'windup' ? p : 0, moving, st === 'dead' ? Math.min(1, b.st / 0.6) : 0);
   // (2.2) 沉甲: knocked apart, a heap of plates in a puddle — until the water stands it up again
   if (b.kind === 'sunk_armor') {
     ctx.save();
@@ -271,6 +278,57 @@ function figure(ctx, b, t, now, p) {
     return;
   }
   drawBigBeast(ctx, b.kind, { t: tt, face, moving, rush: st === 'leap' || (st === 'windup' && M?.shape === 'leap') });
+}
+
+/**
+ * (2.3) 洇墨, foot at (0, 0): a heaving lump of black ink, a sheen of the silver water along its back (gen: how many
+ * times it has come apart — each time, smaller); reach: a tongue of it put out toward where it faces; flat: run out
+ * over the ground (brought down).
+ */
+function inkBlob(ctx, t, face, gen, reach, moving, flat) {
+  const k = [1, 0.78, 0.6][gen] ?? 0.6;
+  ctx.save();
+  ctx.scale(k, k);
+  const wob = 0.06 * Math.sin(t * 5.2) + (moving ? 0.05 * Math.sin(t * 11) : 0);
+  const W = 22 * (1 + wob + 0.1 * reach) * (1 + 0.5 * flat);
+  const H = 14 * (1 - wob * 0.8 - 0.12 * reach) * (1 - 0.8 * flat);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, W * 1.12, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgb(20,16,28)';
+  ctx.beginPath();
+  const n = 16;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI + (i / n) * Math.PI;
+    const bump = 1 + 0.08 * Math.sin(a * 3 + t * 4) + 0.05 * Math.sin(a * 5 - t * 3);
+    const x = Math.cos(a) * W * bump;
+    const y = Math.sin(a) * H * 2 * bump - 1;
+    if (i) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+  }
+  // along the ground: drips of it running out from under
+  for (let i = 0; i <= 4; i++) {
+    const x = W - (i / 4) * W * 2;
+    ctx.lineTo(x, 1 + 2 * Math.abs(Math.sin(i * 1.7 + t * 2)));
+  }
+  ctx.closePath();
+  ctx.fill();
+  // a tongue of it, put out at you
+  if (reach > 0) {
+    ctx.beginPath();
+    ctx.ellipse(face * (W * 0.85 + 7 * reach), -4, 5 + 9 * reach, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // the silver water's sheen along its back
+  if (flat < 1) {
+    ctx.strokeStyle = `rgba(200,214,238,${0.55 * (1 - flat)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(-face * 4, -H * 1.45, W * 0.45, Math.max(1, H * 0.45), 0, Math.PI * 1.1, Math.PI * 1.85);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** A person: the blade raised as he gathers himself, across as it lands, easing back after; on his knees, or fallen. */
@@ -576,6 +634,55 @@ export function drawGroundMarks(g, s, C, kit, u = 1) {
     ring(g, k.x, k.y, k.r);
     g.stroke();
   }
+  // (2.3) 墟底's whirl (world/combat.js whirlOf): a ring gathering on the ground about the deepest place (inside it, you
+  // will be dragged toward the middle), then, while it drags, arms of silver water turning in
+  const W = C.whirl;
+  if (W && W.state !== 'calm') {
+    const [cx, cy] = W.at;
+    if (W.state === 'warn') {
+      const p = Math.min(1, Math.max(0, 1 - (W.until - now) / W.warn));
+      g.fillStyle = rgba(MO, 0.06 + 0.14 * p);
+      ring(g, cx, cy, W.r);
+      g.fill();
+      g.strokeStyle = rgba(SILVER, 0.35 + 0.55 * p);
+      g.lineWidth = lw(1.6 + 1.6 * p);
+      g.setLineDash([lw(12), lw(7)]);
+      g.lineDashOffset = -now * lw(30);
+      ring(g, cx, cy, W.r);
+      g.stroke();
+      g.setLineDash([]);
+      g.lineDashOffset = 0;
+      g.strokeStyle = rgba(SILVER, 0.55 * p);
+      g.lineWidth = lw(1.4);
+      ring(g, cx, cy, W.r * (1 - 0.82 * p));
+      g.stroke();
+    } else {
+      const a = Math.max(0, Math.min(1, (W.until - now) / 0.5)) * Math.min(1, (now - (W.until - W.pull)) / 0.3);
+      g.fillStyle = rgba(MO, 0.12 * a);
+      ring(g, cx, cy, W.r);
+      g.fill();
+      g.strokeStyle = rgba(SILVER, 0.3 * a);
+      g.lineWidth = lw(1.2);
+      ring(g, cx, cy, W.r);
+      g.stroke();
+      g.strokeStyle = rgba(SILVER, 0.5 * a);
+      g.lineWidth = lw(2);
+      for (let n = 0; n < 5; n++) {
+        const a0 = now * 2.2 + (n * Math.PI * 2) / 5;
+        g.beginPath();
+        for (let q = 0; q <= 18; q++) {
+          const f = q / 18;
+          const an = a0 + f * 3.2;
+          const r = W.r * (0.98 - f * 0.8);
+          const x = cx + Math.cos(an) * r;
+          const y = cy + Math.sin(an) * r;
+          if (q) g.lineTo(x, y);
+          else g.moveTo(x, y);
+        }
+        g.stroke();
+      }
+    }
+  }
   // a coming blow: the whole of it faint, filling from the one striking out as it gathers itself
   for (const b of C.beasts || []) {
     if ((b.state !== 'windup' && b.state !== 'leap') || b.side === 'ally') continue;
@@ -656,12 +763,13 @@ export function drawGroundMarks(g, s, C, kit, u = 1) {
   // ground that hurts: venom spat, fire, blood (fading in, and out as it ends)
   for (const pl of C.pools || []) {
     const a = Math.min(1, (now - pl.t0) / 0.25) * Math.max(0, Math.min(1, (pl.until - now) / 0.6));
-    const col = pl.kind === 'venom' ? VENOM : pl.kind === 'blood' ? BLOOD : pl.kind === 'water' ? WATER : pl.kind === 'sand' ? SAND : pl.kind === 'ice' ? ICE : pl.kind === 'ink' ? VERMILION : FIRE;
+    const col = pl.kind === 'venom' ? VENOM : pl.kind === 'blood' ? BLOOD : pl.kind === 'water' ? WATER : pl.kind === 'sand' ? SAND : pl.kind === 'ice' ? ICE : pl.kind === 'ink' ? VERMILION : pl.kind === 'mo' ? MO : FIRE;
     const fl = pl.kind === 'fire' ? 0.06 * Math.sin(now * 13 + pl.x * 0.3) : 0.03 * Math.sin(now * 4 + pl.y);
-    g.fillStyle = rgba(col, (pl.kind === 'fire' ? 0.3 : 0.34) * a);
+    g.fillStyle = rgba(col, (pl.kind === 'fire' ? 0.3 : pl.kind === 'mo' ? 0.62 : 0.34) * a);
     ring(g, pl.x, pl.y, pl.r * (1 + fl));
     g.fill();
-    g.strokeStyle = rgba(col, 0.7 * a);
+    // ((2.3) 墟底's ink: a rim of the silver water about it)
+    g.strokeStyle = rgba(pl.kind === 'mo' ? SILVER : col, 0.7 * a);
     g.lineWidth = lw(1.4);
     ring(g, pl.x, pl.y, pl.r * (0.94 + fl));
     g.stroke();
@@ -687,10 +795,11 @@ export function drawGroundMarks(g, s, C, kit, u = 1) {
         g.fill();
       }
     }
-    // a whirlpool: arms of it turning in toward the heart (quicksand: slower, the sand dark where it sinks)
-    if (pl.kind === 'water' || pl.kind === 'sand') {
+    // a whirlpool: arms of it turning in toward the heart (quicksand: slower, the sand dark where it sinks; (2.3) 墟底's
+    // ink going down into the deepest place: silver)
+    if (pl.kind === 'water' || pl.kind === 'sand' || pl.kind === 'mo') {
       const sand = pl.kind === 'sand';
-      g.strokeStyle = sand ? rgba([120, 92, 58], 0.6 * a) : rgba([210, 232, 248], 0.7 * a);
+      g.strokeStyle = sand ? rgba([120, 92, 58], 0.6 * a) : pl.kind === 'mo' ? rgba(SILVER, 0.55 * a) : rgba([210, 232, 248], 0.7 * a);
       g.lineWidth = lw(1.6);
       for (let n = 0; n < 3; n++) {
         const a0 = now * (sand ? 1.4 : 3.2) + (n * Math.PI * 2) / 3;

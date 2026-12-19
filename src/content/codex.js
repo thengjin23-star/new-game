@@ -95,8 +95,9 @@ export const BEAST_NOTES = {
   walk_tree: { where: '無盡海・歸墟一帶，浮島', note: '浮島上的樹會走路：跟著太陽走，一個月繞島一圈（今天在島的哪一邊，看日子）。慢、硬，根從沙裡鑽出來纏住你的腳；枝條掃一片，一跺腳，地都在震。屬木：金的招式剋牠；牠更怕火。樹心是靈木。' },
   bone_fish: { where: '無盡海・歸墟一帶，鯨落一帶的水裡', note: '只剩一副骨頭的魚，成群，比鯊魚還快。你在水裡，牠們圍上來咬；你貼著水面低飛過鯨落一帶的海，牠們會躍出水面撲上來咬一口。上了岸就拿你沒辦法。屬水：土的招式剋牠。背上的刺有人收。' },
   sunk_armor: { where: '無盡海・歸墟一帶，沉城', note: '沉城守城人留下的空甲，頭盔裡沒有臉，只有水在晃。拳頭重、從頭盔裡噴水箭、一跺腳震一圈。打散了，甲片落了一地——過一會兒，水又把甲撐起來（第二回打散，就沒有東西可拿了）。打完了別待太久。屬水：土的招式剋它。' },
+  yinmo: { where: '無盡海・歸墟，墟底', note: '海上洇開的墨，順著天河的水流到墟底，凝成的一團。慢，可是一撲就是一大步。打一下，分成兩團（最多分兩次，越分越小，一團一團都還會咬人）；碰到你，身上留下墨漬，幾息之內靈力不回。天河的水洗得掉墨：水的招式傷得深。打散了，偶爾剩下一小塊墟墨。' },
   yunmeng_jiao: { where: '中州・雲夢大澤深處', note: '大澤裡活了三百年的蛟，頭上兩隻角。咬、甩尾掃一圈、噴水箭；血少了攪起漩渦，霧濃得看不見手。屬水：土的招式剋牠。' },
 };
 
 /** Who is not a foe of yours (幫手) or never alone (分身): not in the book. */
-export const NOT_IN_BOOK = new Set(['escort', 'fox_phantom', 'xinmo', 'xinmo_shade', 'jieyun', 'mingbu', 'shen_ghost', 'haishi_ying']);
+export const NOT_IN_BOOK = new Set(['escort', 'fox_phantom', 'xinmo', 'xinmo_shade', 'moxin', 'moxin_shade', 'jieyun', 'mingbu', 'shen_ghost', 'haishi_ying']);

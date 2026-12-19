@@ -10,7 +10,7 @@
 import { flag, variant } from '../helpers.js';
 import { ferryTold } from '../../world/ferryman.js';
 import { inkOf, pageEnd } from '../../world/page.js';
-import { XU_PIERS, xuOf, xuDown, xuKnows, boatWaits, goDown, goUp, inkSelfThere, inkSelfEdge } from '../../world/xu.js';
+import { XU_PIERS, xuOf, xuDown, xuKnows, boatWaits, goDown, goUp, inkSelfThere, inkSelfEdge, inkSelfUp, inkSelfDown, inkSelfPower, inkSelfFight, inkSelfBeaten, inkWords } from '../../world/xu.js';
 import { cnNum } from '../../core/calendar.js';
 
 const XD = ['gx_xudi'];
@@ -179,21 +179,71 @@ const BOTTOM = [
       ]),
     choices: [{ text: '把手收回來。', out: { effects: [['mind', 2]] } }],
   },
-  // where it runs out
+  // where it runs out: the ink of your page, stood up in your shape (docs/2.3歸墟做法.md 二) — or, brought down, lying
+  // there till your page is settled
   {
     id: 'xd_end',
     trigger: 'explore',
     poi: 'xd_end',
     nodes: XD,
-    title: '水流盡的地方',
+    title: (s) => (inkSelfUp(s) ? '墨色的你' : '水流盡的地方'),
     text: (s) =>
       join([
         '坡到這裡就到了底。那條銀色的水流到這裡，滲進黑裡，就不見了。',
-        inkSelfThere(s)
-          ? '黑裡有一個人影。它站著，跟你一樣高，一樣站著。你往前走一步，它也往前走一步。'
-          : '黑裡什麼也沒有。地上的墨一灘挨著一灘，還沒有一灘，凝成什麼的樣子。',
+        inkSelfDown(s)
+          ? '地上那一灘墨還在。很大的一灘，還在慢慢地動。你一走近，它就往你腳邊淌；淌到一半，又停住了，像在等你說一句什麼。'
+          : inkSelfThere(s)
+            ? join([
+                '黑裡有一個人影。它站著，跟你一樣高，一樣站著。你往前走一步，它也往前走一步。',
+                '它的臉是你的臉，它手裡拿著的，是你手裡拿著的東西。只是它整個人是墨的：墨從它身上往下淌，淌到地上，又從腳底下淌回它身上。',
+                inkWords(s).cry,
+                sysSays(s),
+              ])
+            : '黑裡什麼也沒有。地上的墨一灘挨著一灘，還沒有一灘，凝成什麼的樣子。',
       ]),
-    choices: [{ text: '往回走。', out: {} }],
+    choices: [
+      {
+        text: '動手。',
+        show: inkSelfUp,
+        check: { kind: 'power', diff: (s) => inkSelfPower(s) },
+        fight: (ctx, s) => inkSelfFight(s),
+        ok: {
+          text: (s) =>
+            join([
+              '它跪了下去。不是跪你：它的膝蓋化開了，化成了墨，往地上淌。',
+              '「你會回來的。」它說。它的臉也開始化了，化到最後，只剩下那一雙眼睛，跟你的一模一樣。「你那一頁上的字，還在。」',
+              '然後，它就只是一灘墨了。很大的一灘，在地上，還在慢慢地動。',
+              s.sys?.bound ? '系統說：「……墨色的你，已擊倒。宿主那一頁上的墨……沒有少。」' : '',
+            ]),
+          effects: [inkSelfBeaten, ['insight', 3], ['sysexp', 60], ['log', '在墟底，打倒了墨色的你']],
+        },
+        fail: {
+          text: (s, ctx) =>
+            join([
+              '你倒在墨裡。墨是涼的，一點一點往你身子裡滲。它站在你面前，低頭看著你，沒有再動手。',
+              '「你還不是我。」它說，「還不是。」',
+              ctx.boat
+                ? '一根竹竿伸了過來，勾住了你的衣領。老船夫把你從墨裡挑了起來，扔進了船艙。\n\n「改天再來。」他說。'
+                : '一根竹竿從黑裡伸了過來，勾住了你的衣領——是老船夫的船，不知道什麼時候到的。他把你從墨裡挑了起來，扔進船艙，撐著船，順著那條水往上走。\n\n他把你放在歸墟邊上的礁石上。「改天再來。」',
+            ]),
+          effects: (s, ctx) => {
+            ctx.boat = boatWaits(s);
+            // (it does not kill you: hurt, never past what a body can take)
+            const hurt = (s.player.injury || 0) < 3 ? [['hurt', 1]] : [];
+            if (ctx.boat) ctx.goto = 'xu_reef';
+            return [...hurt, ['log', '在墟底，敗給了墨色的你。老船夫把你從墨裡撈了上來'], ...(ctx.boat ? [] : [(x) => goUp(x, { walk: true }), ['move', 'gx_rim']])];
+          },
+        },
+        flee: {
+          text: (s) =>
+            boatWaits(s)
+              ? '你退到船邊，一步跨了上去。老船夫一竿子把船撐開了幾丈。\n\n它追到水邊就站住了，看著你，直到黑把它整個吞了回去。'
+              : '你退到坡頂上，退到那片往上流的水邊。它追到這裡就站住了，看著你，直到黑把它整個吞了回去。',
+          effects: [['log', '在墟底，從墨色的你面前退了回來']],
+        },
+      },
+      { text: '往回走。', out: {} },
+    ],
   },
 ];
 

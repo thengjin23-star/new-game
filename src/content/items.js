@@ -286,6 +286,11 @@ export const ITEMS = {
     name: '沉甲片', kind: 'material', sell: 130,
     desc: '沉城守城人甲上的一片，青銅鏽成了綠的，背面刻著一個字，認不出來。甲片的凹處汪著一點水，怎麼倒也倒不乾。',
   },
+  // (2.3) 墟底's 洇墨: what is left of one, brought down
+  xumo: {
+    name: '墟墨', kind: 'material', sell: 150,
+    desc: '洇墨打散以後，剩下的一小塊，黑得照不出光。拿在手裡是涼的，像一塊沒有化的冰。望潮城的符師收它，說拿它畫的符，什麼都畫不住——除了你自己。',
+  },
   // 海市: a name, bought or taken off the 海市之主 — 燈叟's, three hundred years on the sea
   dengsou_name: {
     name: '一個名字', kind: 'token', sell: 0, keep: true,

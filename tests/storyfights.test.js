@@ -49,6 +49,7 @@ function fight(s, id) {
 
 test('every fight in the stories is fought where you stand: those in it exist and can fight, and it ends either way', () => {
   let n = 0;
+  const S = fresh(1);
   for (const ev of EVENT_LIST) {
     const steps = ev.steps || { start: { choices: ev.choices } };
     for (const [sid, st] of Object.entries(steps)) {
@@ -58,8 +59,9 @@ test('every fight in the stories is fought where you stand: those in it exist an
         const where = `${ev.id}.${sid} 「${c.text}」`;
         assert.equal(c.check?.kind, 'power', `${where} keeps its 戰力 difficulty`);
         assert.ok(c.ok && c.fail, `${where} has both endings`);
-        // (a fight may be made as it starts, from what the story knows: 2.1's rival, by his name)
-        const spec = typeof c.fight === 'function' ? c.fight({ data: {} }) : c.fight;
+        // (a fight may be made as it starts, from what the story knows: 2.1's rival, by his name; (2.3) 墨色的你, from
+        // your page as it stands)
+        const spec = typeof c.fight === 'function' ? c.fight({ data: {} }, S) : c.fight;
         for (const [kind] of [...spec.foes, ...(spec.allies || [])]) {
           assert.ok(FOES[kind]?.rt, `${where}: ${kind} fights in real time`);
           for (const m of FOES[kind].rt.moves) assert.ok(BEAST_MOVES[m], `${kind}: ${m}`);
@@ -80,8 +82,8 @@ test('every fight in the stories is fought where you stand: those in it exist an
   // wrote for you, the first time and each time after, the 三年之約, the 大比's three rounds, the stone man in the
   // 秘境 the book opens, and the three on 散修會館's stage; and the 夔 on 龍王廟's cape in a gale or a storm;
   // 2.2: the pirates waiting off 鯨落 for the bone ship, and the 海市之主 on the night of the full moon; and
-  // 玉指峰那一夜 — the 朱墨傀 out of the three strokes, 葉孤寒 at your side)
-  assert.equal(n, 80);
+  // 玉指峰那一夜 — the 朱墨傀 out of the three strokes, 葉孤寒 at your side; 2.3: 墨色的你, at 歸墟's bottom)
+  assert.equal(n, 81);
   for (const f of Object.values(FOES)) for (const [, item] of f.loot || []) assert.ok(ITEMS[item], `loot ${item}`);
 });
 

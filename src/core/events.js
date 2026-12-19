@@ -167,7 +167,7 @@ export function choose(s, i) {
   }
   // any other fight is fought, not rolled — where you stand, with those the story names (world/combat.js)
   if (c.fight) {
-    s.rtFight = { story: true, spec: fightSpec(c, ctx), choice: i, run: false, diff: diffOf(s, c, ctx), npcId: ctx.npcId || null, scene: ctx.data?.scene || null, pend };
+    s.rtFight = { story: true, spec: fightSpec(s, c, ctx), choice: i, run: false, diff: diffOf(s, c, ctx), npcId: ctx.npcId || null, scene: ctx.data?.scene || null, pend };
     s.pending = null;
     return;
   }
@@ -193,9 +193,9 @@ function diffOf(s, c, ctx) {
   return typeof c.check.diff === 'function' ? c.check.diff(s, ctx) : c.check.diff;
 }
 
-/** What a fight choice puts against you. */
-function fightSpec(c, ctx) {
-  return typeof c.fight === 'function' ? c.fight(ctx) : c.fight;
+/** What a fight choice puts against you ((2.3) worked out from the save as it stands, if it needs to be). */
+function fightSpec(s, c, ctx) {
+  return typeof c.fight === 'function' ? c.fight(ctx, s) : c.fight;
 }
 
 /**

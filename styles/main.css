@@ -4256,3 +4256,34 @@ span.el {
 .roster-helpers li {
   padding: 3px 0;
 }
+
+/* held upright (a phone in the hand): between your card, the menu and the minimap there is no room for word — it goes
+   under the minimap, beside the place and the goal. In a fight (the menu, the place and the goal put away) a boss's
+   bar goes right across under them all, the word under that, and the pointer at a fight's buttons above the ring of
+   them, like the other pointers (there is no room between the stick and the buttons for it) */
+@container app (orientation: portrait) {
+  .toasts {
+    right: calc(var(--sr) + 10px);
+    top: calc(var(--st) + 8px + var(--mm) + 10px);
+  }
+  .cbt-boss,
+  .game.combat .toasts {
+    left: calc(var(--sl) + 12px);
+    right: calc(var(--sr) + 12px);
+  }
+  .cbt-boss {
+    top: calc(var(--st) + 8px + var(--mm) + 10px);
+  }
+  .game.combat .toasts {
+    top: calc(var(--st) + 8px + var(--mm) + 62px);
+  }
+  .coach[data-at='strike'] {
+    right: calc(var(--pr) - 30px);
+    bottom: calc(var(--pb) + var(--ring) * 1.82 + 23px + 12px);
+    max-width: var(--coach-max);
+  }
+  .coach[data-at='strike']::after {
+    right: 44px;
+    bottom: -5px;
+  }
+}
