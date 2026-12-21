@@ -10,10 +10,14 @@ import { ORIGINS } from '../core/state.js';
 import { realmLabel, age } from '../core/cultivation.js';
 import { DAYS_PER_YEAR, dayAt } from '../core/calendar.js';
 import { FEATS } from './feats.js';
+import { pageEnd } from './page.js';
 
 const f = (s, k) => !!s.flags[k];
 const npc = (s, id) => s.npcs[id] || {};
 const has = (s, id) => (s.player.items[id] || 0) > 0;
+
+/** Is a chapter's ending up (the world waits behind it: ui/app.js — idle, paused, the layer shown)? */
+export const endingOpen = (s) => !!(s?.flags?.chapter1_ending || s?.flags?.chapter2_ending || s?.flags?.chapter3_ending);
 
 /** You, in a line or two. */
 export function chapterSelf(s) {
@@ -158,6 +162,195 @@ export function chapterSystem(s) {
       ? '它想起了自己的名字：玄微。你墜崖那天本該死去，是它讓你活了下來——從那天起，命簿上你那一頁，是空白的。'
       : '它還沒想起自己是誰。',
   };
+}
+
+// ── (2.3) 第三章「無盡海」, done: your page settled at 歸墟's bottom, and you up out of it (content/events/xu.js;
+// docs/2.3歸墟做法.md 六) ──
+
+/** How your page ended, as the chapter tells it (墨色的你 brought down first, or not). */
+function pageSaid(s) {
+  const E = pageEnd(s);
+  if (!E) return '';
+  if (E.how === 'wash') return '你在墟底打倒了墨色的你，走進了天河最後的水。你那一頁的墨，洗掉了。';
+  if (E.how === 'write') {
+    return E.who === 'su'
+      ? '你在墟底打倒了墨色的你，用那根手指蘸著墨，給蘇清瑤寫了下一頁。你自己那一頁，留著。'
+      : '你在墟底打倒了墨色的你，用那根手指蘸著墨，在自己那一頁寫了一行：「一介散修。」';
+  }
+  return s.vars.xu?.beat != null ? '你在墟底打倒了墨色的你，又伸手把它收了回來。你那一頁，留著。' : '墟底那個墨色的你，你沒有跟它動手。你伸出手，把那一頁留了下來。';
+}
+
+/** You, as the third chapter leaves you. */
+export function chapter3Self(s) {
+  const p = s.player;
+  const since = Math.max(0, s.day - (s.vars.wh_first ?? s.day));
+  const years = Math.max(1, Math.round(since / DAYS_PER_YEAR));
+  const feats = Object.keys(s.vars.feats || {}).length;
+  return {
+    line: `${p.name}，${Math.floor(age(s))} 歲，${realmLabel(p)}。`,
+    more: `在海上 ${years} 年。得了 ${feats} / ${FEATS.length} 個成就。`,
+    page: pageSaid(s),
+  };
+}
+
+/** 林塵 and 葉孤寒's three fights, as far as they have gone (the third: 三〇四〇年九月十五). */
+function duelsSaid(s, who) {
+  const d3 = s.vars.duel3;
+  if (d3) {
+    if (s.flags.lin_ring_thrown || s.flags.duel3_hand) return who === 'lin' ? '與葉孤寒三戰，打完了。他說，第三場是他們自己打的。' : '與林塵三戰，打完了。第三個字的地方，墨洇開了。';
+    if (who === 'ye') return '與林塵三戰，一勝、一負、一平，三個字都寫上了。';
+    return { lin: '與葉孤寒三戰，打完了。第三戰他贏了，卻沒有笑。', ye: '與葉孤寒三戰，打完了。第三戰，葉孤寒的劍停在了他的喉嚨前面。', draw: '與葉孤寒三戰，打完了：兩柄劍，同時停在了對方的喉嚨前面。' }[d3] || '與葉孤寒三戰，打完了。';
+  }
+  if (s.vars.duel === 'lin_dead') return '';
+  if (f(s, 'duel2_done')) return `${who === 'lin' ? '他和葉孤寒' : '他和林塵'}還有一戰：三〇四〇年九月十五，鶴歸渡的江邊。`;
+  if (f(s, 'duel_done')) return `${who === 'lin' ? '他和葉孤寒' : '他和林塵'}還有兩戰。`;
+  return '';
+}
+
+/** 玉指峰那一夜 (world/finger.js), as 葉孤寒 came out of it. */
+const YZ_HELD = {
+  together: '玉指峰那一夜，你們一起守到了天亮。',
+  thrown: '玉指峰那一夜，你被掀下了峰頂；他一個人守到天亮，劍斷了半截。',
+  alone: '玉指峰那一夜，他一個人守到天亮，劍斷了半截，左手抬不起來。',
+};
+
+/** 阿土, 王二's grandson: what you gave him when he came out to sea to find you (content/events/years3.js yr_atu). */
+const ATU_GOT = {
+  disciple: '他的孫子阿土，叫你師父。',
+  manual: '他的孫子阿土，揣著你抄給他的功法，自己走了。',
+  stones: '他的孫子阿土，拿著你給的一袋靈石，笑起來跟他一模一樣。',
+  word: '他的孫子阿土，記著你說的一句話。',
+  walk: '他的孫子阿土，跟你沿著海岸走了十天，然後自己走了。',
+};
+
+/** What became of each of them, as the third chapter leaves them (those you came to know): [who, how it stands]. */
+export function chapter3Fates(s) {
+  const out = [];
+  // (taken on the night of the blood moon, or otherwise gone)
+  const gone = (N, torn = '沒有熬過血月那一夜。') => (N.nightTorn ? torn : '不在了。');
+  // 蘇清瑤: her page ran out in 3022
+  const S = npc(s, 'su_qingyao');
+  if (S.met) {
+    out.push(['蘇清瑤', !S.alive ? gone(S, '她那一行舊的字，留了下來。')
+      : f(s, 'su_next_page') ? '她那一頁寫到三〇二二年，就沒有了。後面多了一頁，字跡不是那隻手的。她沒有問你寫了什麼。'
+        : f(s, 'su_at_sea') ? '她跟你出了海。望潮城的碼頭上，多了一個看海的女子。'
+          : f(s, 'su_free') ? '她沒有下一頁了。她說，她從來沒有這麼想睡覺過。'
+            : '重活一世的人。這一世，她活過了血月。']);
+  }
+  // 林塵
+  const L = npc(s, 'lin_chen');
+  if (L.met) {
+    const ring = f(s, 'lin_ring_thrown') && !s.vars.duel3 ? '那枚黑戒指，扔進了大江。' : '';
+    out.push(['林塵', !L.alive ? (L.nightTorn ? '血月那一夜，守在青石鎮口，沒有退。' : '死在了天劍宗山門外。') : `${ring}${duelsSaid(s, 'lin') || '在中州。'}`]);
+  }
+  // 葉孤寒: 玉指峰那一夜, and the third fight
+  const Y = npc(s, 'ye_guhan');
+  if (Y.met) {
+    const held = YZ_HELD[s.vars.finger?.held] || (f(s, 'finger_sealed') ? '玉指峰頂那一池合上的墨，他帶著師弟們守著。' : f(s, 'finger_destroyed') ? '門規碑上那一條「指在一日，劍不入鞘」——劍，可以入鞘了。' : '');
+    out.push(['葉孤寒', !Y.alive ? '不在了。' : `${held}${duelsSaid(s, 'ye')}` || '天劍宗的劍子。']);
+  }
+  // 衛長庚: the finger, and after
+  if (npc(s, 'wei_changgeng').met || f(s, 'wei_beaten')) {
+    const W = npc(s, 'wei_changgeng');
+    const went = s.vars.finger?.wei;
+    out.push(['衛長庚', W.alive === false ? '不在了。'
+      : f(s, 'finger_thrown') ? (f(s, 'wei_taken_talk') ? '他求你的那件事，你做完了：那根手指，扔進了歸墟。聽說他常常一個人笑。' : '那根手指，你扔進了歸墟。聽說他常常一個人笑：有人替他把一件事做完了。')
+        : f(s, 'finger_taken') ? (f(s, 'wei_taken_talk') ? '他說過：把它扔下去。那根手指，還在你身上。' : '還是欽天監的監正，只是不再上峰。')
+          : f(s, 'finger_destroyed') ? (went === 'jingluo' ? (f(s, 'wei_jl_met') ? '他在鯨落，看著墨往東漂。他說，只有歸墟洗得掉。' : '有人在東邊的海上見過他：站在一條鯨魚的骨頭上，看著海。') : '留在玉指峰頂，看著風把那捧灰吹乾淨。')
+            : f(s, 'finger_sealed') ? (went === 'wangchao' ? (f(s, 'wei_wc_met') ? '在望潮城的酒肆裡喝酒。兩百年來，他第一回不知道明天會怎麼樣。' : '聽說他去了海邊的望潮城，在酒肆裡喝酒。') : '把監正的印放在池邊，一個人下了山。')
+              : f(s, 'finger_court') ? '官復原職。' : '欽天監的監正。']);
+  }
+  // 王二, and his grandson 阿土
+  const W2 = npc(s, 'wang_er');
+  if (W2.met) {
+    const A = s.vars.atu;
+    const atu = A?.met != null ? ATU_GOT[A.gift] || '' : A?.left != null ? '他的孫子阿土出海來找過你，在望潮城的碼頭上等了四個月，沒有等到。' : '';
+    out.push(['王二一家', `${W2.alive ? (f(s, 'wanger_married') ? '王二還在青石鎮。豆花管夠。' : '王二還在青石鎮的豆花攤上。') : W2.nightTorn ? '王二沒有熬過血月那一夜。' : '王二過完了他的一生。'}${atu}`]);
+  }
+  // 錢半仙
+  const Q = npc(s, 'qian_banxian');
+  if (Q.met) {
+    out.push(['錢半仙', f(s, 'banxian_book') ? '八十歲，走了。他的最後一本書在你這裡：一條船跟著天河掉了下來，船頭站著一個撐竿的。'
+      : f(s, 'banxian_gone') ? '八十歲，走了。茶樓的夥計替他收著一本書，說是給一個人的。'
+        : !Q.alive ? gone(Q) : f(s, 'banxian_past') ? '還在落霞坊市的茶樓上說書。他說了五十年，第一次有人信。' : '還在落霞坊市的茶樓上說書。']);
+  }
+  // 趙虎: 橫死街頭，無人收屍 — as it came to be
+  const Z = npc(s, 'zhao_hu');
+  if (Z.met) {
+    out.push(['趙虎', {
+      old: '他走在自己的床上，豆花攤的人替他送了終。',
+      buried: '死在他從前收保護費的那條街角。收屍的是你。',
+      street: '死在他從前收保護費的那條街角。屍首在街上躺了一天，沒有人去收。',
+      saved: '那一夜你在街角，攔下了那一刀。他還活著。',
+    }[s.vars.zhao_end] || (!Z.alive ? gone(Z) : f(s, 'zhao_changed') ? '還在青石鎮推磨。' : '還在青石鎮。')]);
+  }
+  // 燈叟: the name he threw into the sea
+  if (npc(s, 'deng_sou').met) {
+    out.push(['燈叟', f(s, 'dengsou_name_read') ? '三百年前，有人這麼叫過他。他把那枚貝殼，放進了燈座底下。'
+      : f(s, 'dengsou_name_done') ? (f(s, 'dengsou_name_sea') ? '他的名字，你替他扔回了海裡。他花了三百年，才把它忘掉。' : '他的名字，你替他收著。他說，不會有問你要的那一天。')
+        : f(s, 'dengsou_story') ? '還在燈塔底下。他也被寫過：他在秘境門口轉身走了，把戒指扔進了海裡。' : '還在燈塔底下。他忘了自己叫什麼。']);
+  }
+  // 潮娘, and her city's night of the red moon (world/night.js seaNight)
+  if (npc(s, 'chao_niang').met) out.push(['潮娘', f(s, 'chaoniang_name') ? '望潮城的城主。她原本叫什麼，她記得，可是她不說。' : '望潮城的城主。不問名字，不問來歷。']);
+  const N = s.vars.seaNight;
+  if (N?.done) {
+    out.push(['望潮城', N.ring === 'broken' ? '海上的血月那一夜，欽天監畫在城外的圈，斷了。望潮城照舊寫不住墨。'
+      : `海上的血月那一夜，圈合上了。${N.dead ? `城裡有 ${N.dead} 個散修，沒有熬過那一夜。` : '城裡的散修，一個也沒有少。'}${f(s, 'sn_ring_gone') ? '一年以後，海水把圈洗掉了。' : ''}`]);
+  }
+  // 阿漣: born in the sea, on no page
+  if (f(s, 'alian_met')) out.push(['阿漣', f(s, 'talang_learned') ? '月圓的夜裡，鮫人礁上還有歌聲。是她教你踏浪的。' : f(s, 'alian_pearl') ? '月圓的夜裡，鮫人礁上還有歌聲。她給過你一顆鮫珠。' : '月圓的夜裡，鮫人礁上還有歌聲。生在海裡的，命簿上都沒有。']);
+  // 上官瑾, and 上官家's boats
+  if (npc(s, 'shangguan_jin').met) {
+    out.push(['上官瑾', {
+      shangguan: '上官家的當家。龍脊嶺的靈脈歸了上官家；上官家的樓船，欠你一回。',
+      xie: '上官家的當家。龍脊嶺那一回，你站在謝家那一邊。她記著。',
+    }[s.flags.lg_side] || '上官家的當家。上官家的樓船，照舊在大江和海上來來去去。']);
+  }
+  // 蕭七
+  if (npc(s, 'xiao_qi').met) out.push(['蕭七', f(s, 'xiaoqi_arm') ? '鬼市的蕭七。他換回一顆金丹；那個人換回一條狗。' : '鬼市的蕭七，還在中州當散修。']);
+  // the old ferryman: 「最後一趟」, and after
+  if (s.vars.xu?.down != null) out.push(['擺渡人', '「最後一趟」以後，他照舊在大江上擺渡。']);
+  // the rival the book wrote for you: gone with your page, if it was washed out
+  const R = s.vars.rival;
+  if (R?.met && R.washed) out.push([R.name, '天驕榜上，他那一格空了。這個名字像是被水泡過，一個字也認不出來了。']);
+  return out;
+}
+
+/** 玄微, as the chapter leaves him: the pages, all of it remembered, and how you answered 「你恨我嗎？」. */
+const HATE_SAID = {
+  yes: '他問你：「你恨我嗎？」你說：「恨。」他說：「那就恨著吧。恨著，路上就不是一個人了。」',
+  no: '他問你：「你恨我嗎？」你說：「不恨。」他笑了一聲，很輕，很短。',
+  unsure: '他問你：「你恨我嗎？」你說：「不知道。」他說：「那我們就一起，慢慢想吧。」',
+  silent: '他問你：「你恨我嗎？」你沒有說話。他輕輕地「嗯」了一聲。',
+};
+
+export function chapter3System(s) {
+  const pages = new Set(s.sys.frags || []).size;
+  const all = pages >= FRAGMENT_TOTAL;
+  let truth;
+  if (s.sys.whole != null) truth = `玄微想起了全部。${HATE_SAID[s.sys.hate] || ''}`;
+  else if (!f(s, 'sys_awakened')) truth = '它還沒想起自己是誰。';
+  else if (all && s.vars.xu?.climb == null) truth = '九頁都在你這裡。礁石上那個人，你這一世還沒有去看他。';
+  else if (all) truth = '九頁都在你這裡。還有一段，玄微沒有想起來。';
+  else truth = `它叫玄微。天機殘頁還差 ${FRAGMENT_TOTAL - pages} 頁，還有些事，他想不起來。`;
+  return { line: `問道系統 ${s.sys.lv} 級・天機殘頁 ${pages} / ${FRAGMENT_TOTAL}`, truth };
+}
+
+/** The chapter's last lines: as your page ended (docs/2.3歸墟做法.md 三); the finger you took, thrown or not. */
+const LAST3 = {
+  wash: '命簿上，你那一頁還是空的。天河的那一頭，有一道門。',
+  keep: '命簿上，你那一頁寫滿了。最後一行是「飛升」，底下是空的。',
+  write_self: '你那一頁只有一行，是你自己寫的。天外，那隻手學會了一行新的字。',
+  write_su: '蘇清瑤那一頁後面，多了一頁。你自己那一頁，最後一行還是「飛升」。天外，那隻手學會了一行新的字。',
+};
+
+export function chapter3Next(s) {
+  const E = pageEnd(s);
+  const key = !E ? null : E.how === 'write' ? (E.who === 'su' ? 'write_su' : 'write_self') : E.how;
+  const lines = [LAST3[key] || '命簿上，你那一頁，還沒有了結。'];
+  if (f(s, 'finger_thrown')) lines.push('那根手指，沉進了歸墟。天外，那隻手再也拿不回它了。');
+  else if (f(s, 'finger_taken')) lines.push('你手腕上那一點紅，還在。天外，那隻手還在找它。');
+  return lines;
 }
 
 /**

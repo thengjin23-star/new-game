@@ -60,6 +60,9 @@ import { guardsFor, guardOf, setGuard } from '../world/guard.js';
 import { shenKnown, shenChoices, shenOf, setShen } from '../world/shentong.js';
 import { SHENTONG } from '../content/shentong.js';
 
+/** A chapter's ending is up: the world waits (world/ending.js). */
+const endingOn = END.endingOpen;
+
 const VERSION = '2.2';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
@@ -563,7 +566,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
 
   /** The 3D world where the device can draw it (and the player has not asked for the flat map). */
   function makeView(canvas) {
-    const opts = { onFrame, idle: () => !!(ui.s && (ui.s.pending || ui.sheet || ui.s.dead || ui.s.flags.chapter1_ending || ui.s.flags.chapter2_ending)) };
+    const opts = { onFrame, idle: () => !!(ui.s && (ui.s.pending || ui.sheet || ui.s.dead || endingOn(ui.s))) };
     if (viewMode() === '3d') {
       try {
         let chosen = null;
@@ -643,7 +646,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
   function onFrame(dt) {
     const s = ui.s;
     if (!s || !ui.shell) return;
-    const paused = !!(s.pending || s.dead || s.secl || ui.sheet || s.flags.chapter1_ending || s.flags.chapter2_ending);
+    const paused = !!(s.pending || s.dead || s.secl || ui.sheet || endingOn(s));
     if (!paused) {
       const input = currentInput();
       const before = [s.world.x, s.world.y];
@@ -686,7 +689,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
 
   function layerKeyOf(s) {
     if (s.dead && !s.pending) return 'dead';
-    if ((s.flags.chapter1_ending || s.flags.chapter2_ending) && !s.pending) return s.flags.chapter2_ending ? 'ending2' : 'ending';
+    if (endingOn(s) && !s.pending) return s.flags.chapter3_ending ? 'ending3' : s.flags.chapter2_ending ? 'ending2' : 'ending';
     if (s.pending) {
       const p = s.pending;
       return `ev:${p.id || p.title}:${p.step}:${p.result ? 1 : 0}:${p.notice ? 1 : 0}`;
@@ -1880,6 +1883,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     el.classList.remove('dim');
     if (s.pending) el.appendChild(eventSheet());
     else if (s.dead) el.appendChild(deathScreen());
+    else if (s.flags.chapter3_ending) el.appendChild(ending3Screen());
     else if (s.flags.chapter2_ending) el.appendChild(ending2Screen());
     else if (s.flags.chapter1_ending) el.appendChild(endingScreen());
     else if (ui.sheet) {
@@ -2838,6 +2842,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       s.flags.chapter1_done ? h('div.pad', h('button.btn.small', { onclick: () => act((x) => { x.flags.chapter1_ending = true; }) }, '再看一次第一章的結局')) : null,
       // (1.3) and the second's
       s.flags.chapter2_done ? h('div.pad', h('button.btn.small', { onclick: () => act((x) => { x.flags.chapter2_ending = true; }) }, '再看一次第二章的結局')) : null,
+      // (2.3) and the third's
+      s.flags.chapter3_done ? h('div.pad', h('button.btn.small', { onclick: () => act((x) => { x.flags.chapter3_ending = true; }) }, '再看一次第三章的結局')) : null,
       h('h3.pad', `成就　${FEATS.filter((f) => got[f.id] !== undefined).length} / ${FEATS.length}`),
       h('ul.feats', FEATS.map((f) => h('li' + (got[f.id] !== undefined ? '.got' : ''),
         h('b', f.name),
@@ -3250,6 +3256,33 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         h('p.ending-next', END.chapter2Next(s)),
         h('p.muted.small', '世界照樣往前走。第九頁天機殘頁，還在某個地方。'),
         h('button.btn.primary.wide', { onclick: () => act((x) => { delete x.flags.chapter2_ending; }) }, `回到${MAPS[s.world?.map || 'donghuang']?.name || '東荒'}`),
+      ),
+    );
+  }
+
+  /**
+   * (2.3) 第三章 完: you and your page, those you knew, 玄微; the last lines, as your page ended and the finger was
+   * left. The world goes on after (up at his pier — the boat puts in once this is closed — or on the rim).
+   */
+  function ending3Screen() {
+    const s = ui.s;
+    const me = END.chapter3Self(s);
+    const sys = END.chapter3System(s);
+    const to = (s.world?.cross && CROSSINGS[s.world.cross]?.to) || s.world?.map || 'donghuang';
+    return h('div.death.ending.ending3',
+      h('div.death-inner',
+        h('p.muted.small', '第三章'),
+        h('h2', '無盡海'),
+        h('p.ending-seal', '完'),
+        h('p.epitaph', me.line),
+        h('p.muted', me.more),
+        me.page ? h('p', me.page) : null,
+        h('ul.fates', END.chapter3Fates(s).map(([who, line]) => h('li', h('b', who), h('span', line)))),
+        h('p.small', sys.line),
+        h('p.small.muted', sys.truth),
+        ...END.chapter3Next(s).map((line, i) => h(i ? 'p.ending-next' : 'p.ending-next.water', line)),
+        h('p.muted.small', '世界照樣往前走。歸墟一帶、墟底，都還去得了。天上那道縫的另一頭是什麼，還沒有人知道。'),
+        h('button.btn.primary.wide', { onclick: () => act((x) => { delete x.flags.chapter3_ending; }) }, `回到${MAPS[to]?.name || '東荒'}`),
       ),
     );
   }

@@ -14,6 +14,7 @@ import { landTable } from '../world/maps/index.js';
 import { sunkCovers } from '../world/tide.js';
 import { jiaziNight, JIAZI_SHORES } from '../world/ferryman.js';
 import { seasonLook } from '../world/atlas.js';
+import { endingOpen } from '../world/ending.js';
 import { ctx, unlockOn, onReady, duck, muffle, setLight } from './engine.js';
 import { setCue, setFight, wake } from './music.js';
 import { setBeds, happen } from './ambience.js';
@@ -115,11 +116,18 @@ const SOUNDS = {
   guixu: { beds: { wind: 0.55, surf: 0.85, drone: 0.12 }, day: { gulls: 0.015, whale: 0.006 }, night: { whale: 0.012 } },
   whalefall: { beds: { wind: 0.6, surf: 0.6, drone: 0.2 }, day: { gulls: 0.02, creak: 0.012, whale: 0.02 }, night: { creak: 0.02, whale: 0.028 } },
   rim: { beds: { abyss: 1, wind: 0.3, surf: 0.25 }, day: {}, night: {} },
+  // (2.3) 墟底: the sea far overhead going down, the thread of the 天河's last water, a glint of its silver; no wind
+  xudi: { beds: { abyss: 0.8, stream: 0.3, shimmer: 0.45 }, day: { drip: 0.05 }, night: { drip: 0.05 } },
   seamarket: { beds: { surf: 0.5, crowd: 0.4, shimmer: 0.3 }, day: {}, night: { shellbell: 0.06, moonbell: 0.01 } },
 };
 
 /** Out on the water, no cricket sings. */
-const NO_INSECTS = new Set(['peak', 'cave', 'ruins', 'sea', 'mirage', 'wreck', 'guixu', 'whalefall', 'rim', 'seamarket']);
+const NO_INSECTS = new Set(['peak', 'cave', 'ruins', 'sea', 'mirage', 'wreck', 'guixu', 'whalefall', 'rim', 'seamarket', 'xudi']);
+
+/** (2.3) The cards that are only water: on the reef beside 玄微, and all of it remembered (content/events/xu.js). */
+const ONLY_WATER = new Set(['xu_reef', 'sys_whole']);
+/** (2.3) The fights with your own ink: 墨色的你 at 歸墟's bottom, and the other you at night on land (world/xu.js). */
+const INK_FOES = new Set(['moxin', 'moxin_night']);
 
 /**
  * The sound of the moment. view: { screen: 'title' | 'create' | 'world' |
@@ -131,6 +139,10 @@ export function soundScene(s, view = {}) {
   if (view.screen === 'title' || view.screen === 'create') return { ...quiet, cue: 'title' };
   if (!s || !s.world) return quiet;
   if (view.screen === 'death' || (s.dead && !s.pending)) return { ...quiet, cue: 'death', beds: { wind: 0.3 } };
+  // (2.3) a chapter's ending: its own tune (the third's, with the silver of the 天河's last water in it)
+  if (endingOpen(s) && !s.pending) return { ...quiet, cue: s.flags.chapter3_ending ? 'ending3' : 'ending', beds: { wind: 0.15 } };
+  // (2.3) the ninth page, and 「你恨我嗎？」: no music; the sea, and the water going down
+  if (s.pending && ONLY_WATER.has(s.pending.id)) return { ...quiet, beds: { surf: 0.5, abyss: 0.35 }, muffle: 9000 };
   const region = s.player.loc;
   let place = PLACE[region] || 'hill';
   // ((2.2) 海市: a market only on the night of the full moon — any other time it is under the sea, and sounds as the sea)
@@ -226,17 +238,20 @@ export function soundScene(s, view = {}) {
   let fight = 'none';
   let rage = false;
   let low = false;
+  let ink = false;
   if (C.on && !s.pending) {
     const boss = CB.bossOf(s);
     fight = boss ? 'boss' : 'fight';
     rage = !!boss?.enraged;
+    // (2.3) your own ink: an 二胡 over the drums instead of the 嗩吶
+    ink = INK_FOES.has(boss?.kind) || CB.beastsInWorld(s, 900).some((b) => INK_FOES.has(b.kind) && b.aggro && b.state !== 'dead');
     const me = CB.hero(s, C);
     low = me.hp < me.cap * 0.3;
   } else if (view.cbtReady && !s.pending && !s.secl) fight = 'tense';
   // under a story, the music steps back; under a page from the menu, a little
   const duckTo = s.pending ? 0.45 : view.sheet ? 0.75 : 1;
   if (s.pending) for (const k of Object.keys(beds)) beds[k] *= 0.7;
-  return { cue, beds, ev, muffle: cut, fight, rage, low, duck: duckTo };
+  return { cue, beds, ev, muffle: cut, fight, rage, low, ink, duck: duckTo };
 }
 
 // ── putting it into effect ──
@@ -265,7 +280,7 @@ export function screen(name) {
 
 function apply(sc) {
   setCue(sc.cue);
-  setFight(sc.fight, { rage: sc.rage, low: sc.low });
+  setFight(sc.fight, { rage: sc.rage, low: sc.low, ink: !!sc.ink });
   setBeds(sc.beds);
   muffle(sc.muffle);
   duck('music', sc.duck);

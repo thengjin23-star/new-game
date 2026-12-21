@@ -119,12 +119,17 @@ export const CUES = {
   'whalefall:day': { lead: 'guqin', second: 'xun', pad: true, mode: 'shang', root: 43, bpm: 42, reg: [55, 79], bassReg: [31, 43], rhythm: { 1.5: 2, 2: 3, 3: 2 }, slide: 0.35, rest: [4, 8], play: [60, 90], pause: [60, 110] },
   'whalefall:night': { lead: 'xun', pad: true, mode: 'shang', root: 41, bpm: 36, reg: [53, 72], rhythm: { 2: 3, 3: 2 }, rest: [6, 10], play: [40, 70], pause: [80, 130] },
   'rim:day': { lead: 'xun', pad: true, mode: 'yu', root: 38, bpm: 30, reg: [50, 70], rhythm: { 3: 3, 4: 2 }, slide: 0.25, rest: [8, 14], play: [30, 50], pause: [100, 160] },
+  // (2.3) 墟底: lower than the rim, a held dark under it; over it now and then a 古琴 harmonic, the silver of the last water
+  'xudi:day': { lead: 'guqin', pad: true, mode: 'yu', root: 36, bpm: 28, reg: [60, 84], rhythm: { 3: 3, 4: 3 }, harm: 0.75, slide: 0.2, echo: 0.45, rest: [9, 15], play: [30, 50], pause: [90, 150] },
   'seamarket:night': { lead: 'xiao', second: 'pipa', bells: 'chime', pad: true, mode: 'jue', root: 50, bpm: 58, reg: [62, 86], bassReg: [38, 50], rhythm: { 1: 3, 1.5: 2, 2: 3 }, harm: 0.5, slide: 0.4, sway: 0.5, rest: [3, 6], play: [60, 90], pause: [40, 80] },
   jiazi: { lead: 'guqin', second: 'xiao', bells: 'qing', pad: true, mode: 'shang', root: 45, bpm: 36, reg: [57, 81], bassReg: [33, 45], rhythm: { 2: 3, 3: 2 }, harm: 0.6, slide: 0.5, echo: 0.5, rest: [4, 8], play: [60, 100], pause: [40, 80] },
   sky: { lead: 'dizi', second: 'xiao', pad: true, mode: 'gong', root: 55, bpm: 70, reg: [67, 88], rhythm: { 0.5: 2, 1: 4, 2: 2 }, rest: [1, 3], play: [90, 140], pause: [20, 40] },
   secl: { lead: 'guqin', pad: true, mode: 'gong', root: 48, bpm: 36, reg: [64, 88], rhythm: { 2: 3, 3: 3 }, harm: 0.8, rest: [6, 12], play: [150, 240], pause: [30, 60] },
   realm: { lead: 'xun', pad: true, mode: 'jue', root: 44, bpm: 42, reg: [56, 76], rhythm: { 2: 3, 3: 2 }, rest: [4, 8], play: [90, 150], pause: [30, 60] },
   death: { lead: 'erhu', bass: 'guqin', mode: 'shang', root: 50, bpm: 48, reg: [62, 81], bassReg: [38, 50], rhythm: { 1: 2, 1.5: 2, 2: 3 }, len: [5, 8], echo: 0.4, rest: [2, 3], play: [60, 80], pause: [999, 999] },
+  // (2.3) a chapter's end: the 古琴 and the 簫, unhurried; the third's in the 羽 mode, a pad under it and the harmonics of the last water
+  ending: { lead: 'guqin', second: 'xiao', bass: 'guqin', mode: 'gong', root: 50, bpm: 50, reg: [57, 81], bassReg: [38, 50], rhythm: { 1: 3, 1.5: 2, 2: 3, 3: 1 }, harm: 0.25, slide: 0.4, sway: 0.5, rest: [2, 4], play: [90, 140], pause: [20, 40] },
+  ending3: { lead: 'xiao', second: 'guqin', pad: true, mode: 'yu', root: 45, bpm: 40, reg: [57, 79], bassReg: [33, 45], rhythm: { 1.5: 2, 2: 3, 3: 2 }, harm: 0.5, slide: 0.45, echo: 0.4, sway: 0.4, rest: [3, 6], play: [80, 120], pause: [30, 60] },
 };
 
 // ((2.2) 海市 is never up by day — under the sea it sounds as the sea does, audio/director.js — but for the same
@@ -266,10 +271,12 @@ class Fight {
     this.alive = true;
   }
 
-  set(layer, { rage = false, low = false } = {}) {
+  set(layer, { rage = false, low = false, ink = false } = {}) {
     this.layer = layer;
     this.rage = rage;
     this.low = low;
+    // ((2.3) against your own ink: the tune is an 二胡's, in 商)
+    this.ink = ink;
     const c = ctx();
     // (a fight is louder than a walk, but not by much: it is the drums that make it urgent)
     this.out.gain.setTargetAtTime(layer === 'tense' ? 0.35 : layer === 'boss' ? 0.62 : 0.52, c.currentTime, 0.4);
@@ -308,13 +315,13 @@ class Fight {
         }
         // over it, every other bar, a tune: the 琵琶's, or a 嗩吶's for a 首領
         if (this.bar % 2 === 1) {
-          const lead = this.layer === 'boss' ? 'suona' : 'pipa';
-          const ph = phrase({ root: 45, mode: 'yu', reg: lead === 'suona' ? [69, 88] : [64, 84], len: [4, 6], rhythm: { 0.5: 4, 1: 3, 1.5: 1 }, trem: lead === 'pipa' ? 0.3 : 0 }, Math.random, this.prev);
+          const lead = this.ink ? 'erhu' : this.layer === 'boss' ? 'suona' : 'pipa';
+          const ph = phrase({ root: 45, mode: this.ink ? 'shang' : 'yu', reg: lead === 'suona' ? [69, 88] : lead === 'erhu' ? [62, 84] : [64, 84], len: [4, 6], rhythm: lead === 'erhu' ? { 1: 3, 1.5: 2, 2: 2 } : { 0.5: 4, 1: 3, 1.5: 1 }, trem: lead === 'pipa' ? 0.3 : 0 }, Math.random, this.prev);
           this.prev = ph;
           for (const n of ph.notes) {
             if (n.at >= 4) break;
             const at = t + n.at * beat;
-            if (lead === 'suona') blow('suona', n.midi, at, n.dur * beat * 0.9, { vel: n.vel, node: into });
+            if (lead === 'suona' || lead === 'erhu') blow(lead, n.midi, at, n.dur * beat * 0.9, { vel: n.vel, node: into });
             else pluck('pipa', n.midi, at, { vel: n.vel * 0.9, dur: n.dur * beat, node: into });
           }
         }
@@ -352,7 +359,7 @@ export function setCue(name) {
 export function setFight(layer, opts = {}) {
   M.fightOpts = opts;
   if (layer === M.layer) {
-    if (M.fight && (opts.rage !== M.fight.rage || opts.low !== M.fight.low)) M.fight.set(layer, opts);
+    if (M.fight && (opts.rage !== M.fight.rage || opts.low !== M.fight.low || !!opts.ink !== !!M.fight.ink)) M.fight.set(layer, opts);
     return;
   }
   M.layer = layer;

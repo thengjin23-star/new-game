@@ -143,6 +143,14 @@ export const FEATS = [
   { id: 'atu', name: '替我看著他', desc: '阿土出海來找你：王二的孫子，問你修仙是為了什麼。', test: (s) => !!s.flags.atu_met },
   { id: 'zhao_end', name: '無人收屍', desc: '那一夜在青石鎮的街角，命簿上趙虎那一行，沒有照寫。', test: (s) => ['saved', 'buried'].includes(s.vars?.zhao_end) },
   { id: 'yz_held', name: '初一', desc: '玉指峰那一夜，天上伸下來一隻手的影子。你和葉孤寒守到了天亮。', test: (s) => s.vars?.finger?.held === 'together' },
+  // (2.3) 歸墟 (content/events/xu.js): the last trip down, 墨色的你, how your page ended, all of it remembered, the finger
+  { id: 'xu_last', name: '最後一趟', desc: '老船夫撐著船，帶你下了歸墟。', test: (s) => s.vars?.xu?.down != null },
+  { id: 'ink_self', name: '墨色的你', desc: '在墟底，打倒你那一頁的墨凝成的另一個你。', test: (s) => s.vars?.xu?.beat != null },
+  { id: 'page_wash', name: '洗掉', desc: '走進天河最後的水，把你那一頁的墨洗掉。', test: (s) => s.vars?.page?.end?.how === 'wash' },
+  { id: 'page_keep', name: '留著', desc: '伸出手，把你那一頁留下來。', test: (s) => s.vars?.page?.end?.how === 'keep' },
+  { id: 'page_write', name: '自己寫', desc: '用那根手指蘸墨，在命簿上寫一行自己的字。', test: (s) => s.vars?.page?.end?.how === 'write' },
+  { id: 'xu_whole', name: '你恨我嗎', desc: '九頁天機殘頁齊了，玄微想起了全部。', test: (s) => s.sys?.whole != null },
+  { id: 'finger_xu', name: '扔進歸墟', desc: '把那根手指，扔進水流盡的地方。', test: (s) => !!s.flags.finger_thrown },
   { id: 'reborn', name: '再世', desc: '輪迴轉世，又活了一次。', test: (s) => (s.meta?.life || 1) >= 2 },
 ];
 

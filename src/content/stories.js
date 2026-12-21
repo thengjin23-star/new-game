@@ -6,12 +6,12 @@
 
 import { WINDOWS } from '../world/arcs.js';
 import { fmtDate } from '../core/calendar.js';
-import { lineOf, openLine } from '../world/page.js';
+import { lineOf, openLine, pageEnd } from '../world/page.js';
 import { rivalOf, RIVAL_WINS } from '../world/rival.js';
 import { duel2Due, duel3Due } from '../world/duel.js';
 import { seaNightDate } from '../world/night.js';
 import { CLUE_NAME, cluesOf, hasClue, sawSwallow, ferryTold } from '../world/ferryman.js';
-import { xuDown, xuKnows } from '../world/xu.js';
+import { xuDown, xuKnows, climbedReef } from '../world/xu.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -43,6 +43,31 @@ function lineStep(s, id) {
   const how = lineOf(s, id)?.how;
   return how === 'follow' || how === 'refuse' ? `${LINE_SEEN[id]}：${LINE_HOW[how]}` : `命簿上的一行：${LINE_HOW[how] || '日子還沒到'}`;
 }
+
+/** (2.3) How your page ended (world/page.js pageEnd), as a key: wash, keep, write_self, write_su. */
+const endKey = (s) => {
+  const E = pageEnd(s);
+  return !E ? null : E.how === 'write' ? (E.who === 'su' ? 'write_su' : 'write_self') : E.how;
+};
+const PAGE_END_STEP = {
+  wash: '天河最後的水：你那一頁，洗掉了',
+  keep: '伸出手：你那一頁，留著',
+  write_self: '用那根手指，在自己那一頁寫了一行',
+  write_su: '用那根手指，給蘇清瑤寫了下一頁',
+};
+const PAGE_END_WORD = {
+  wash: '在歸墟的底，洗掉了。命簿上，你那一頁又是一片空白。',
+  keep: '你把它留了下來。最後一行還是「飛升」，底下是空的。',
+  write_self: '只剩一行，是你自己寫的：「一介散修。」',
+  write_su: '你把它留了下來。蘇清瑤那一頁後面，多了一頁。',
+};
+/** (2.3) What 玄微 says to your answer, as the thread closes. */
+const XW_END = {
+  yes: '你說：「恨。」他說：「那就恨著吧。恨著，路上就不是一個人了。」',
+  no: '你說：「不恨。」他笑了一聲，很輕，很短。',
+  unsure: '你說：「不知道。」他說：「那我們就一起，慢慢想吧。」',
+  silent: '你沒有說話。他說：「走吧。路還長。」',
+};
 
 export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海'];
 
@@ -101,25 +126,53 @@ export const STORIES = [
       ['望潮城：不問來歷', (s) => visited(s, 'wangchao')],
       ['命簿上，你那一頁有了第一筆', f('page_first')],
       ['海上的夜裡，天上沒有那本書', f('sea_sleep')],
+      // (2.3) 第四幕「歸墟」 (content/events/xu.js)
+      ['「最後一趟。」老船夫帶你下了歸墟', (s) => xuDown(s)],
+      [(s) => PAGE_END_STEP[endKey(s)] || '你那一頁，了結了', (s) => !!pageEnd(s)],
+      ['從歸墟的底上來', f('chapter3_done')],
     ],
-    end: () => null,
+    end: (s) => (s.flags.chapter3_done ? '第三章「無盡海」，完。' : null),
     next: (s) =>
       !s.flags.wuhai_crossed ? '白鶴渡、鶴歸渡的老船夫，都能載你順江而下；江上的戒嚴解了以後，臨江碼頭也有上官家的樓船。'
         : !visited(s, 'wangchao') ? '江口往東，沿著海岸走，就是望潮城。'
-          : s.flags.page_first && !s.flags.sea_sleep ? '在海上過一夜。' : null,
+          : s.flags.page_first && !s.flags.sea_sleep ? '在海上過一夜。'
+            : !xuDown(s) ? (ferryTold(s) ? '坐老船夫的船的時候，跟他說：「帶我下歸墟。」' : null)
+              : !pageEnd(s) ? (s.flags.page_first ? '墟底最深的地方，你那一頁的墨，在等你。' : '你那一頁還沒有字。墟底的墨，還凝不成你的樣子。')
+                : '從墟底上來。',
   },
   // (2.1) 命中注定: the hand writes your page a line at a time, the old 氣運之子's life copied onto you
   {
     id: 'main4', group: '主線', title: '命中注定',
-    start: (s) => (s.vars.page?.lines || []).length > 0,
+    start: (s) => (s.vars.page?.lines || []).length > 0 || !!pageEnd(s),
     steps: [
       ...LINES.map((id) => [(s) => lineStep(s, id), (s) => !!lineOf(s, id)?.how]),
       ['夜裡，一個蒼老的聲音', f('voice_met')],
       ['天驕榜的第一百零一名，有字了', f('page_ink3')],
       ['墨到六：雷劫找上門來', f('page_ink6')],
+      // (2.3) settled at 歸墟's bottom
+      [(s) => PAGE_END_STEP[endKey(s)] || '你那一頁，了結了', (s) => !!pageEnd(s)],
     ],
-    end: () => null,
+    end: (s) => PAGE_END_WORD[endKey(s)] || null,
     next: (s) => (openLine(s) ? '命簿上又寫了一行。日子到了，它會找上你——那幾天在海上的話，墨寫不住。' : null),
+  },
+  // (2.3) 玄微: the system's own thread — its name, what it remembers level by level, its body on the reef, all of it
+  {
+    id: 'xuanwei', group: '主線', title: '玄微',
+    start: f('sys_awakened'),
+    steps: [
+      ['五級：它想起了自己的名字', f('sys_awakened')],
+      ['六級：中州的四十年，七個孩子', f('sys_six_seen')],
+      ['七級：一條船，一片海', f('sys_seven_seen')],
+      ['歸墟邊上的礁石：他的身子', (s) => climbedReef(s)],
+      ['天機殘頁，九頁齊了', (s) => frags(s) >= 9],
+      ['記憶校正，百分之百：「你恨我嗎？」', (s) => s.sys?.whole != null],
+    ],
+    end: (s) => (s.sys?.whole != null ? XW_END[s.sys.hate] || '他想起了全部。' : null),
+    next: (s) =>
+      !s.flags.sys_six_seen ? '系統升到六級，他會想起更多。'
+        : !s.flags.sys_seven_seen ? '系統升到七級，他會想起更多。'
+          : !climbedReef(s) ? (xuDown(s) ? '從墟底坐船上來的時候，船會停在那塊礁石邊。' : '歸墟邊上，更裡面那塊礁石上，坐著一個人。')
+            : frags(s) < 9 ? `天機殘頁還差 ${9 - frags(s)} 頁。` : null,
   },
   // ── 人物 ──
   {

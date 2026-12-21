@@ -1949,6 +1949,27 @@ ul.fates b {
   letter-spacing: 0.08em;
 }
 
+/* (2.3) 第三章 完: 墟底's colours (docs/美術風格.md) — the seal in ink ringed with the silver of the 天河's last water,
+   a thread of that water under the last lines, the paper going grey-blue toward the foot as the sea does there */
+.ending3 {
+  background: linear-gradient(to bottom, rgba(239, 233, 220, 0.97) 55%, rgba(222, 224, 230, 0.98));
+}
+
+.ending3 .ending-seal {
+  color: #e8edf6;
+  background: #1c1824;
+  box-shadow: inset 0 0 0 3px rgba(200, 214, 238, 0.55);
+}
+
+.ending3 .ending-next {
+  color: #2c2a44;
+}
+
+.ending3 .ending-next.water {
+  padding-top: 14px;
+  background: linear-gradient(to right, transparent, rgba(150, 170, 210, 0.85), transparent) top center / 60% 1px no-repeat;
+}
+
 /* 命簿殘影 (系統五級): the next stroke, faint, under a name */
 p.fate {
   margin-top: 4px;

@@ -151,6 +151,16 @@ const LAST = {
   ],
 };
 
+/**
+ * (2.3) Up out of 歸墟, your page settled: the third chapter is done (docs/2.3歸墟做法.md 六; world/ending.js) —
+ * shown once, over whatever card brought you up (and again from 生平).
+ */
+const chapterEnd = (s) => (pageEnd(s) && !flag(s, 'chapter3_done') ? [['flag', 'chapter3_done'], ['flag', 'chapter3_ending'], ['sysexp', 50], ['log', '第三章「無盡海」，完']] : []);
+
+/** Going up with the finger still on you, your page settled (it could go in first: the deepest place, where the water runs out). */
+const throwFirst = (s) => canThrow(s) && !!pageEnd(s) && !flag(s, 'chapter3_done');
+const THROW_FIRST = '你手腕上那一點紅，跳了一下。那根手指，還在你身上。';
+
 // ── 墟底 ──
 
 const BOTTOM = [
@@ -182,13 +192,17 @@ const BOTTOM = [
     cond: boatWaits,
     title: '擺渡人的船',
     text: (s) =>
-      variant(s, [
-        '老船夫坐在船頭抽旱煙。旱煙那一點紅，是這裡除了那條水以外，唯一亮的東西。\n\n「走了？」',
-        '老船夫在船艙裡打盹，斗笠蓋在臉上。你剛走近，斗笠底下就傳出一句：「上船？」',
-        '老船夫拿竿子撥著船邊那條銀色的水，像在數它還剩多少。看見你，他把竿子收了回來。「走了？」',
+      join([
+        variant(s, [
+          '老船夫坐在船頭抽旱煙。旱煙那一點紅，是這裡除了那條水以外，唯一亮的東西。\n\n「走了？」',
+          '老船夫在船艙裡打盹，斗笠蓋在臉上。你剛走近，斗笠底下就傳出一句：「上船？」',
+          '老船夫拿竿子撥著船邊那條銀色的水，像在數它還剩多少。看見你，他把竿子收了回來。「走了？」',
+        ]),
+        throwFirst(s) ? THROW_FIRST : '',
       ]),
     choices: [
       { text: '上船，回去。', out: { text: '你上了船。他把竿子從黑裡拔了出來。', goto: 'xu_reef' } },
+      { text: '先去把那根手指扔了。', show: throwFirst, out: { text: '「去吧。」他說，「水流盡的地方，在坡底下。」' } },
       { text: '「再待一會兒。」', out: { text: '他點點頭，又把斗笠拉了下來。' } },
     ],
   },
@@ -201,7 +215,7 @@ const BOTTOM = [
     priority: 10,
     cond: xuKnows,
     title: '往上的水',
-    text: '坡頂上，頭頂的海水往下流，流到這裡，一級一級的，像台階。\n\n水讓你踩。歸墟認得你了。',
+    text: (s) => join(['坡頂上，頭頂的海水往下流，流到這裡，一級一級的，像台階。\n\n水讓你踩。歸墟認得你了。', throwFirst(s) ? THROW_FIRST : '']),
     choices: [
       {
         text: '往上走。',
@@ -214,10 +228,11 @@ const BOTTOM = [
             ]),
           effects: (s, ctx) => {
             ctx.boat = boatWaits(s);
-            return [(x) => goUp(x, { walk: true }), ['move', 'gx_rim']];
+            return [(x) => goUp(x, { walk: true }), ['move', 'gx_rim'], ...chapterEnd(s)];
           },
         },
       },
+      { text: '先去把那根手指扔了。', show: throwFirst, out: { text: '你轉過身，往坡底下走。' } },
       { text: '「再待一會兒。」', out: {} },
     ],
   },
@@ -497,6 +512,7 @@ function leave(lead) {
       return [
         ...(ctx.first ? [['chip', '歸墟認得你了：以後在歸墟邊上的礁石邊，自己就下得去', 'good'], ['log', '從歸墟的底上來。歸墟認得你了']] : []),
         ...(way ? [['cross', way]] : []),
+        ...chapterEnd(s),
       ];
     },
   };

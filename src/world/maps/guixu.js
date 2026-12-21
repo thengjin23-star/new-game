@@ -249,11 +249,12 @@ const grove = { fudao: 0.03, aobei: 0.025 };
 
 /**
  * What each region sounds like (audio/director.js PLACE): (2.2 Q7) the sea of 歸墟一帶 its own, darker and lower;
- * 鯨落 with its whales; 歸墟邊上 the low sound of the sea going down; 海市 a market only on its night.
+ * 鯨落 with its whales; 歸墟邊上 the low sound of the sea going down; 海市 a market only on its night. (2.3) 墟底
+ * its own: lower still, and the thread of silver water.
  */
 const sound = {
   gx_chencheng: 'cave', gx_shizhu: 'ruins', gx_haishi: 'seamarket', jingluo: 'whalefall', fudao: 'forest', aobei: 'forest', gx_rim: 'rim', gx_sea: 'guixu',
-  gx_xudi: 'rim',
+  gx_xudi: 'xudi',
 };
 
 export const GUIXU_LAND_BASE = { ground, trees, settled, roll, under, grove, sound };
