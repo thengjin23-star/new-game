@@ -334,7 +334,7 @@ const POIS = [
   // 沉城: the stair up
   { id: 'cc_stair', region: 'gx_chencheng', x: CHEN[0], y: CHEN[1] + 200, name: '台階', verb: '走上去' },
   // 歸墟邊上
-  { id: 'gr_edge', region: 'gx_rim', x: RIM_AT[0] + 60, y: RIM_AT[1], name: '礁石邊', verb: '查看', text: '礁石的另一邊，海水不是往前流，是往下流。水面一層一層地矮下去，矮到最後，是黑的。' },
+  { id: 'gr_edge', region: 'gx_rim', x: RIM_AT[0] + 60, y: RIM_AT[1], name: '礁石邊', verb: '查看', text: '礁石的另一邊，海水不是往前流，是往下流。水面一層一層地矮下去，矮到最後，是黑的。\n\n黑的邊上，更裡面，還有一塊礁石。上面好像坐著一個人，一動也不動。' },
   // ── (2.3) 墟底 (content/events/xu.js): the ferryman's boat where it came down (while it waits: s.vars.xu.boat — the
   // checks are world/xu.js's, written out here as this file is read before it), the way back up the water (歸墟
   // knowing you: s.vars.xu.up), the last of the 天河's water, the place where it runs out ──
