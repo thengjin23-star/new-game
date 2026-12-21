@@ -133,7 +133,7 @@ export function chapter2Fates(s) {
   if (Y.met && Y.alive) out.push(['葉孤寒', f(s, 'finger_sealed') ? '天劍宗的劍子。玉指峰頂那一池合上的墨，他帶著師弟們守著。' : f(s, 'finger_destroyed') ? '天劍宗的劍子。門規碑上那一條「指在一日，劍不入鞘」——劍，可以入鞘了。' : '天劍宗的劍子。']);
   // 衛長庚
   if (npc(s, 'wei_changgeng').met || f(s, 'wei_beaten')) {
-    out.push(['衛長庚', f(s, 'finger_destroyed') ? '留在玉指峰頂，看著風把那捧灰吹乾淨。' : f(s, 'finger_sealed') ? '把監正的印放在池邊，一個人下了山。欽天監散了。' : f(s, 'finger_taken') ? '還是欽天監的監正，只是不再上峰。' : '官復原職。']);
+    out.push(['衛長庚', f(s, 'finger_destroyed') ? '留在玉指峰頂，看著風把那捧灰吹乾淨。' : f(s, 'finger_sealed') ? '把監正的印放在池邊，一個人下了山。欽天監散了。' : f(s, 'finger_thrown') ? '還是欽天監的監正。聽說他常常一個人笑：有人替他把一件事做完了。' : f(s, 'finger_taken') ? '還是欽天監的監正，只是不再上峰。' : '官復原職。']);
   }
   // the sky over 東荒
   if (n?.done) out.push(['東荒', `那一夜，東荒的紙上落了 ${n.total} 筆。${s.vars.night_crack === 'open' ? '天上那道縫沒有合上，夜裡看得見一道紅痕。' : '天上那道縫合上了。'}`]);
@@ -144,6 +144,7 @@ export function chapter2Fates(s) {
 export function chapter2Next(s) {
   if (f(s, 'finger_destroyed')) return '天外，那隻少了一根指頭的手，停了下來。';
   if (f(s, 'finger_sealed')) return '玉指峰頂，一池合上的墨。天外，那隻手在等。';
+  if (f(s, 'finger_thrown')) return '你手腕上那一點紅，在歸墟洗掉了。天外，那隻手握了一下拳。';
   if (f(s, 'finger_taken')) return '你的手腕上有一點紅，洗不掉。天外，那隻手轉了過來。';
   return '月亮還會紅。下一頁，不知道輪到哪裡。';
 }
@@ -244,6 +245,8 @@ export function fateLine(s, id) {
       // (1.1) 百草谷 has written to him: he means to close it himself
       return f(s, 'sun_to_baicao') ? '命簿：回春堂會在血月那年關門。——關門的那隻手，是他自己的。' : '命簿：回春堂會在血月那年關門。';
     case 'su_qingyao':
+      // (2.3) a next page for her, written with the finger at 歸墟's bottom
+      if (s.flags.su_next_page) return '命簿：這一頁，寫到三〇二二年。——後面多了一頁，字跡不是那隻手的。';
       // (2.1) she has seen it herself: the new part ends in 3022
       if (s.flags.su_nopage_seen) return `命簿：這一頁，寫到三〇二二年，就沒有了。${s.flags.su_at_sea ? '——她在海上，連那一點字跡，都洇開了。' : ''}`;
       // (1.3) through the night of the blood moon: the old line (「歿」) has dried, and gone pale
@@ -295,6 +298,8 @@ function weiLine(s) {
   // (1.3) the finger seen to: what is written for him after
   if (s.flags.finger_destroyed) return went === 'jingluo' ? '命簿：玉指峰頂，看著風把那捧灰吹乾淨。——再往下，一個字也沒有：他在海上，墨寫不住。' : '命簿：玉指峰頂，看著風把那捧灰吹乾淨。——這一行，是他自己寫上去的。';
   if (s.flags.finger_sealed) return went === 'wangchao' ? '命簿：欽天監監正，致仕。——再往下，一個字也沒有：望潮城，墨寫不住。' : '命簿：欽天監監正，致仕。下一行，空著。';
+  // (2.3) the finger thrown into 歸墟, as he asked: no one to look for
+  if (s.flags.finger_thrown) return s.flags.wei_taken_talk ? '命簿：欽天監監正，從此不再上峰。——底下那一行「尋人」，劃掉了。' : '命簿：欽天監監正，從此不再上峰。——底下多了一行：「笑」。';
   if (s.flags.finger_taken) return s.flags.wei_taken_talk ? '命簿：欽天監監正，從此不再上峰。——底下一行：「尋人。」墨已經乾了。' : '命簿：欽天監監正，從此不再上峰。';
   if (s.flags.finger_court) return '命簿：欽天監監正，官復原職。';
   // (1.3) the night come and gone: the stroke fell, or he put the brush down halfway

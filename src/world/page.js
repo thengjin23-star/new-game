@@ -36,7 +36,7 @@ export const atSea = (s) => SEA_MAPS.includes(s.world?.map) && !ringHolds(s);
 
 /** How many days after the night the first stroke comes: half a year, or a quarter for one with the ink on them. */
 export function firstStrokeDay(s) {
-  const inked = !!s.flags?.night_ink_full || !!s.flags?.finger_taken;
+  const inked = !!s.flags?.night_ink_full || (!!s.flags?.finger_taken && !s.flags?.finger_thrown);
   return nightDay(s) + (inked ? 90 : 180);
 }
 
@@ -93,14 +93,20 @@ export const dueEvent = (id) => DUE_EVENT[id] || 'pg_due';
 /** Your page's book-keeping (null before the first stroke). */
 export const pageOf = (s) => s.vars?.page || null;
 
+/** The finger in your keeping still ((2.3) not thrown into 歸墟). */
+const fingerOn = (s) => !!s.flags?.finger_taken && !s.flags?.finger_thrown;
+
 /** Ink you start with: the night's (墨滿 +2), the finger's (taken: +3); (2.2) 望潮城's ring, drawn with your own hand (+2). */
 export function startInk(s) {
-  return (s.flags?.night_ink_full ? 2 : 0) + (s.flags?.finger_taken ? 3 : 0) + (s.flags?.sea_court_drew && s.vars?.seaNight?.held?.[1] ? 2 : 0);
+  return (s.flags?.night_ink_full ? 2 : 0) + (fingerOn(s) ? 3 : 0) + (s.flags?.sea_court_drew && s.vars?.seaNight?.held?.[1] ? 2 : 0);
 }
 
-/** How fast the hand writes you: with the finger in your keeping, faster; with it destroyed, slower (old ink). */
+/**
+ * How fast the hand writes you: with the finger in your keeping, faster; with it destroyed, slower (old ink). (2.3)
+ * Thrown into 歸墟, it is not on you any more: the usual pace.
+ */
 export function pace(s) {
-  return s.flags?.finger_taken ? 0.7 : s.flags?.finger_destroyed ? 1.5 : 1;
+  return fingerOn(s) ? 0.7 : s.flags?.finger_destroyed ? 1.5 : 1;
 }
 
 /** Your page's ink. */

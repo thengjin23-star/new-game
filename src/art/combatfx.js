@@ -136,7 +136,8 @@ const PEOPLE = {
 
 /** (0.26) The 心魔 and its shadows: you, as you are drawn, holding what you hold — washed in ink. */
 // ((2.3) and 墨色的你 at 歸墟's bottom, and its shadows: you, in ink, the same)
-export const mirrorOf = (b) => b.kind === 'xinmo' || b.kind === 'xinmo_shade' || b.kind === 'moxin' || b.kind === 'moxin_shade';
+// ((2.3) and the other you, at night on land at 墨 9)
+export const mirrorOf = (b) => b.kind === 'xinmo' || b.kind === 'xinmo_shade' || b.kind === 'moxin' || b.kind === 'moxin_shade' || b.kind === 'moxin_night';
 
 function personLook(b) {
   if (mirrorOf(b)) return { look: LOOKS.player, weapon: b.weaponSet || b.master?.weaponSet || 'qinggang_sword' };

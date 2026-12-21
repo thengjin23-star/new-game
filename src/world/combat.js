@@ -2046,10 +2046,13 @@ function chase(s, C, b, dt, io, d, ux, uy) {
     return;
   }
   const [near, far] = standOff(b, may);
-  if (d > far) {
+  // ((2.3) one that fights from afar, a wall between you: what it throws cannot reach you from there — it comes round
+  // to where it can, rather than stand there behind the wall for good)
+  const blind = !!R.keep && d <= far && (!b.tgt || b.tgt === s.world) && !clearShot(b.x, b.y, s.world.x, s.world.y);
+  if (d > far || blind) {
     const pace = b.speed * paceOf(b) * (b.enraged ? 1.15 : 1);
     const [gx, gy] = route(s, C, b, d, ux, uy);
-    b.moving = beastStep(s, b, gx, gy, Math.min(d - far + 1, pace * dt)) > 0.01;
+    b.moving = beastStep(s, b, gx, gy, blind ? pace * dt : Math.min(d - far + 1, pace * dt)) > 0.01;
   } else if (d < near) {
     // too close for how it fights: it backs off, still facing you
     b.moving = beastStep(s, b, -ux, -uy, b.speed * 0.7 * dt) > 0.01;

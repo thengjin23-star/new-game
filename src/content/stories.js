@@ -218,12 +218,15 @@ export const STORIES = [
       ['抄本閣：她那一行的兩段字跡', f('su_archive')],
       // (2.1) after the night
       ['「我沒有下一頁了」', f('su_nopage_seen')],
+      // (2.3) at 歸墟's bottom, with the finger (content/events/xu.js xd_end)
+      ['下一頁，是你寫的', f('su_next_page')],
     ],
     end: (s) =>
       dead(s, 'su_qingyao') ? '她沒有活過這一世。'
-        : s.flags.su_at_sea ? '她跟你出了海。望潮城的碼頭上，多了一個看海的女子。'
-          : s.flags.su_free ? '她沒有下一頁了。她說，她從來沒有這麼想睡覺過。'
-            : null,
+        : s.flags.su_next_page ? '她那一頁後面，多了一頁。字跡不是那隻手的。'
+          : s.flags.su_at_sea ? '她跟你出了海。望潮城的碼頭上，多了一個看海的女子。'
+            : s.flags.su_free ? '她沒有下一頁了。她說，她從來沒有這麼想睡覺過。'
+              : null,
     next: (s) =>
       !s.flags.su_left ? null
         : !s.flags.zhongzhou_crossed ? '她去了中州。'
@@ -243,19 +246,23 @@ export const STORIES = [
       ['鯨落：「墨最後，都流到這裡。」', f('wei_jl_met')],
       ['望潮城的酒肆：一介散修', f('wei_wc_met')],
       ['「把它扔下去。」', f('wei_taken_talk')],
+      // (2.3) and it was (content/events/xu.js xd_end)
+      ['那根手指，扔進了歸墟', f('finger_thrown')],
     ],
     end: (s) =>
-      s.flags.wei_jl_met ? '他在鯨落，看著墨往東漂。只有歸墟洗得掉。'
-        : s.flags.wei_wc_met ? '兩百年來，他第一回不知道明天會怎麼樣。'
-          : s.flags.wei_taken_talk ? '他說：別想太久。它在你身上，你那一頁就寫得快。'
-            : s.flags.finger_court ? '官復原職。' : null,
+      s.flags.finger_thrown ? '那根手指，你扔進了歸墟。聽說他常常一個人笑。'
+        : s.flags.wei_jl_met ? '他在鯨落，看著墨往東漂。只有歸墟洗得掉。'
+          : s.flags.wei_wc_met ? '兩百年來，他第一回不知道明天會怎麼樣。'
+            : s.flags.wei_taken_talk ? '他說：別想太久。它在你身上，你那一頁就寫得快。'
+              : s.flags.finger_court ? '官復原職。' : null,
     next: (s) => {
       if (!s.flags.blood_night_done) return '那一夜，他在玉指峰頂下筆。';
       if (!s.flags.finger_done) return '玉指峰頂，他在等你。';
       const w = s.vars.finger?.wei;
       if (s.flags.finger_destroyed) return w === 'jingluo' ? '有人在東邊的海上見過他：站在一條鯨魚的骨頭上，看著海。' : '他留在玉指峰頂，看著風把那捧灰吹乾淨。';
       if (s.flags.finger_sealed) return w === 'wangchao' ? '聽說他去了海邊的望潮城，在酒肆裡喝酒。' : '他把監正的印放在池邊，一個人下了山。';
-      if (s.flags.finger_taken) return '他不再上峰了。聽說，他在找你。';
+      if (s.flags.finger_thrown) return null;
+      if (s.flags.finger_taken) return s.flags.wei_taken_talk ? '無盡海往東，歸墟。把它扔下去。' : '他不再上峰了。聽說，他在找你。';
       return null;
     },
   },

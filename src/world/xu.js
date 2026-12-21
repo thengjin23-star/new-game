@@ -8,10 +8,15 @@
 // s.vars.xu: { down: the day you first went down (null: never), up: the day you first came back up (歸墟 knows you),
 // trips: how many times down, from: the pier you boarded his boat at this time (null: you came down yourself), boat:
 // his boat waiting at 墟底, beat: the day you first brought 墨色的你 down (null: not yet), beats: how many times }.
-// (Q4–Q5 add the rest of what happens at the bottom.)
+// (2.3 Q4) How your page ends down there (world/page.js endPage): reach out to it and it is yours again (keep); bring
+// it down, and walk into the last of the 天河's water (wash); or, the finger with you, write a line yourself with it
+// (write). And the finger, thrown in where the water runs out. On land, at 墨 9, another you at night (s.vars.inkDouble).
+// (Q5 adds what happens at the reef.)
 
-import { pageEnd, pageOf, inkOf } from './page.js';
+import { pageEnd, pageOf, inkOf, endPage, atSea } from './page.js';
 import { fightPower } from '../core/cultivation.js';
+import { rand } from '../core/rng.js';
+import { rumor } from './rumors.js';
 import { XU_BOAT, XU_END } from './maps/guixu.js';
 
 /** His piers (content/events/ferry.js, zhongzhou.js, wuhai.js), as he names them. */
@@ -96,11 +101,10 @@ export const SAFE_R = 90;
 export const TETHER_R = 330;
 
 /**
- * What it says (docs/2.3歸墟做法.md 二): the words on your page — the lines you went along with, the old voice's gifts
- * you took, a face taken, the finger at your wrist, the ink of that night — and last, what it is. cry: as it comes;
- * at: half gone (the water about it turning); last: a quarter, and a rage.
+ * The words on your page, as it would say them (docs/2.3歸墟做法.md 二): the lines you went along with, the old voice's
+ * gifts you took, a face taken, the finger at your wrist, the ink of that night. (None gone along with: none.)
  */
-export function inkWords(s) {
+export function pageWords(s) {
   const f = s.flags || {};
   const v = s.vars || {};
   const did = (id) => !!pageOf(s)?.lines?.some((L) => L.id === id && L.how === 'follow');
@@ -116,6 +120,15 @@ export function inkWords(s) {
   if (f.duoshe_done) lines.push(`「你這張臉，是${v.duoshe?.name || '別人'}的。你看——我也戴得上。」`);
   if (f.finger_taken && !f.finger_thrown) lines.push('「你帶走了那根手指。你手腕上那一點紅，就是我。」');
   if (f.night_ink_full) lines.push('「血月那一夜，那一筆落在你身上。從那一夜起，我就在了。」');
+  return lines;
+}
+
+/**
+ * What it says (docs/2.3歸墟做法.md 二): the words on your page — and last, what it is. cry: as it comes; at: half gone
+ * (the water about it turning); last: a quarter, and a rage.
+ */
+export function inkWords(s) {
+  const lines = pageWords(s);
   // (nothing you went along with: still, the page has your name on it)
   if (!lines.length) lines.push('「你一行也沒有照著走。」它的聲音很淡，像隔著一層水。', '「可你那一頁上，還是有字。有字，就有我。」');
   if (lines.length < 2) lines.push('「你以為不照著走，那些字就不是你的了？」');
@@ -154,3 +167,141 @@ export function inkSelfBeaten(s) {
   X.beat ??= s.day;
   X.beats = (X.beats || 0) + 1;
 }
+
+// ── (2.3 Q4) how your page ends, at the bottom (docs/2.3歸墟做法.md 三) ──
+
+/** The finger with you, still (taken off the peak, not yet thrown in down here). */
+export const fingerWith = (s) => !!s.flags?.finger_taken && !s.flags?.finger_thrown;
+/** Thrown in where the water runs out: any time at 墟底, the finger with you (and its matter on the peak settled). */
+export const canThrow = (s) => fingerWith(s) && !!s.flags?.finger_done;
+/** Written with it, a line of your own: the finger with you, and 墨色的你 brought down (lying there, ink). */
+export const canWrite = (s) => fingerWith(s) && !!s.flags?.finger_done && inkSelfDown(s);
+/** 蘇清瑤's page, for a line: she lives, and has looked at her own page (no next one: content/events/page.js su_nopage). */
+export const suPageOpen = (s) => !!s.npcs?.su_qingyao?.alive && !!s.flags?.su_nopage_seen;
+/** Washed out: 墨色的你 brought down, into the last of the 天河's water. */
+export const canWash = (s) => inkSelfDown(s);
+
+/** Keep it: reach out to it (standing, or lying there as ink), and it goes back into you. */
+export function keepPage(s) {
+  return endPage(s, 'keep');
+}
+
+/** Wash it out, in the last of the 天河's water. */
+export function washPage(s) {
+  return endPage(s, 'wash');
+}
+
+/**
+ * A line of your own, written with the finger dipped in 墟底's ink: on your own page (「一介散修。」— closed to the hand)
+ * or on 蘇清瑤's (her next page; yours kept as it was). Once: after it, the red at the finger's tip is dry.
+ */
+export function writePage(s, who) {
+  if (!endPage(s, 'write', { who: who === 'su' ? 'su' : 'self' })) return false;
+  s.flags.finger_dry = true;
+  if (who === 'su') s.flags.su_next_page = true;
+  return true;
+}
+
+/** The finger thrown in where the water runs out: the red at your wrist goes; the hand will never have it back. */
+export function throwFinger(s) {
+  if (!canThrow(s)) return false;
+  s.flags.finger_thrown = true;
+  xuState(s).thrown = s.day;
+  return true;
+}
+
+// ── (2.3 Q4) 墨到 9: on land, at night, another you (docs/2.3歸墟做法.md 二.5) ──
+
+/** From this much ink on your page. */
+export const INK_DOUBLE = 9;
+/** The first time, some days after the ink comes to it (or a save already there is loaded); after that, a month or two between. */
+export const DOUBLE_FIRST = [3, 10];
+export const DOUBLE_GAP = [30, 60];
+/** How long it stands there, once seen (game hours): it can be walked up to so long. */
+export const DOUBLE_STAYS = 3;
+/**
+ * How strong, against your own 戰力: as strong as you (so the system reads it: 勢均力敵) — and weaker than the one at
+ * 歸墟's bottom (INK_SELF_TOP at 墨 9, a boss's body, and what it does half gone). Its body and its blows are a share over
+ * a match of yours (content/foes.js moxin_night): a small fight, one who only stands and strikes comes out of it with
+ * half or more left.
+ */
+export const DOUBLE_EDGE = 1;
+
+/** { next: the day it may next be seen, up: till when (in hours) it stands where it was seen, seen, met, beat }. */
+export const doubleOf = (s) => s.vars?.inkDouble || null;
+const hoursNow = (s) => s.day * 24 + (s.tod ?? 12);
+const isNight = (s) => (s.tod ?? 12) >= 19.5 || (s.tod ?? 12) < 5;
+const between = (s, [a, b]) => a + Math.floor(rand(s) * (b - a + 1));
+
+/** Is your page there yet (墨 9, and not settled)? */
+export const doubleInk = (s) => inkOf(s) >= INK_DOUBLE && !pageEnd(s);
+
+/** (each day) The ink come to 9: the first time it may be seen. */
+export function doubleDays(s) {
+  if (!doubleInk(s)) return;
+  s.vars.inkDouble ||= { next: null, up: 0, seen: 0, met: 0, beat: 0 };
+  const D = s.vars.inkDouble;
+  if (D.next == null) D.next = s.day + between(s, DOUBLE_FIRST);
+}
+
+/** Out there now, to be seen (or still standing where it was): on land, at night, its day come. */
+export function doubleUp(s) {
+  const D = doubleOf(s);
+  // (not on the sea, where ink does not hold; nor down at 歸墟, where the one that is yours stands already)
+  if (!D || !doubleInk(s) || atSea(s) || s.world?.map === 'guixu' || !isNight(s)) return false;
+  return hoursNow(s) < (D.up || 0) || (D.next != null && s.day >= D.next);
+}
+
+/** Seen, far off (world/director.js: its scene set out): it stands there a while; the next time, a month or two on. */
+export function doubleSeen(s) {
+  const D = doubleOf(s);
+  if (!D) return;
+  D.seen += 1;
+  D.up = hoursNow(s) + DOUBLE_STAYS;
+  D.next = s.day + between(s, DOUBLE_GAP);
+}
+
+/** Walked up to: it says its line, and goes. The first time, word of it gets about. */
+export function doubleMet(s) {
+  const D = doubleOf(s);
+  if (!D) return;
+  D.met += 1;
+  D.up = 0;
+  // (come on it without seeing it first — no ground to set it out on: the next time is a month or two on all the same)
+  if (D.next == null || D.next <= s.day) D.next = s.day + between(s, DOUBLE_GAP);
+  if (D.met === 1) rumor(s, '有人在夜裡看見兩個一模一樣的人。', 'world');
+}
+
+/** Its 戰力: yours, as a fight measures you. */
+export function doublePower(s) {
+  return Math.round(Math.max(4, fightPower(s)) * DOUBLE_EDGE);
+}
+
+/** What it says: a line off your page, in your voice. */
+export function doubleWords(s) {
+  const lines = pageWords(s);
+  // (nothing gone along with: still, the page has your name on it — as the one at the bottom says)
+  if (!lines.length) return '「你一行也沒有照著走。可你那一頁上，還是有字。有字，就有我。」';
+  return lines[Math.floor(rand(s) * lines.length)];
+}
+
+/**
+ * Going at it (a small fight: weaker than the one at the bottom, no water turning; you can run — it does not follow
+ * far). Brought down, it goes up in ink, and comes again.
+ */
+export function doubleFight(s, say) {
+  return {
+    foes: [['moxin_night', 1, { tier: s.player.realm }]],
+    title: '另一個你',
+    phantom: true,
+    mirror: true,
+    rt: { cry: `另一個你：${say}`, gone: '另一個你散了，散成一陣墨色的煙。' },
+  };
+}
+
+/** Brought down: it will come again. */
+export function doubleBeaten(s) {
+  const D = doubleOf(s);
+  if (D) D.beat += 1;
+}
+

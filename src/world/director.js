@@ -53,6 +53,9 @@ export function groundOk(kind, x, y) {
       return t === T.PAVED || t === T.ROAD;
     case 'water':
       return NATURAL.has(t) && near(x, y, WATER, 70);
+    // ((2.3) anywhere one could stand out of doors, in a town's streets too)
+    case 'anywhere':
+      return NATURAL.has(t) || WOODS.has(t) || ROADS.has(t) || t === T.PAVED;
     default:
       return NATURAL.has(t) || WOODS.has(t) || ROADS.has(t);
   }
@@ -103,7 +106,7 @@ function findSpot(s, L, def, around) {
     const x = Math.round(w.x + Math.cos(a) * dist);
     const y = Math.round(w.y + Math.sin(a) * dist);
     if (x < 3 * CELL || y < 3 * CELL || x > WORLD_W - 3 * CELL || y > WORLD_H - 3 * CELL) continue;
-    if (!def.regions.includes(regionAt(s, x, y))) continue;
+    if (def.regions !== '*' && !def.regions.includes(regionAt(s, x, y))) continue;
     if (!isReachable(x, y) || collides(s, x, y, 18)) continue;
     if (!groundOk(def.ground, x, y)) continue;
     if (taken.some(([px, py]) => Math.hypot(px - x, py - y) < 150)) continue;
@@ -149,7 +152,14 @@ export function stageScene(s, L, eventId, { around = false } = {}) {
     }),
   };
   scenesOf(L).push(sc);
+  def.staged?.(s, sc);
   return sc;
+}
+
+/** Is an event's scene out there already, waiting for you to come up to it? (it is that, not something new) */
+export function sceneUp(L, eventId) {
+  const def = SCENE_OF_EVENT[eventId];
+  return !!def && scenesOf(L).some((sc) => sc.def === def && sc.state === 'idle');
 }
 
 /** An offset turned so that its +y points along (ux, uy), away from you. */

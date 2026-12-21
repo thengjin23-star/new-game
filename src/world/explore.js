@@ -13,7 +13,7 @@ import { MAPS, CROSSINGS, mapId, useMap, wayFrom } from './atlas.js';
 import { landTable } from './maps/index.js';
 import { NAMED } from './npcs.js';
 import { reveal, fogOf, syncFog, forgetFog } from './fog.js';
-import { stageScene, updateScenes, sceneTargets, sceneByUid, meetScene, scenesOf } from './director.js';
+import { stageScene, updateScenes, sceneTargets, sceneByUid, meetScene, scenesOf, sceneUp } from './director.js';
 import { peopleNow, folkNow, folkChat, updatePeople } from './people.js';
 import { updateWild, wildNow, spawnCritter } from './wildlife.js';
 import { sysGain } from './system.js';
@@ -299,7 +299,9 @@ export function step(s, dt, input) {
     L.moving = false;
     return;
   }
-  if (fight.on) {
+  // (a story's fight, over but its story not yet told — the beat before what comes of it: still the fight)
+  const inFight = fight.on || !!s.rtFight;
+  if (inFight) {
     // while it lasts, time runs at the fight's pace, and nothing else comes up
     L.fightHours = (L.fightHours || 0) + dt * FIGHT_HOURS;
     if (L.fightHours >= 0.02) {
@@ -345,7 +347,7 @@ export function step(s, dt, input) {
   if (fight.hold) {
     // a dash or a blow is carrying you
     L.moving = fight.moved > 0.01;
-    if (fight.moved > 0) afterMove(s, L, fight.moved, fight.on);
+    if (fight.moved > 0) afterMove(s, L, fight.moved, fight.on || !!s.rtFight);
     return;
   }
   let dx = 0;
@@ -395,7 +397,7 @@ export function step(s, dt, input) {
   }
   if (!mag) {
     L.moving = false;
-    if (fight.moved > 0) afterMove(s, L, fight.moved, fight.on);
+    if (fight.moved > 0) afterMove(s, L, fight.moved, fight.on || !!s.rtFight);
     return;
   }
   const want = WALK_SPEED * footing(s, w.x, w.y) * walkMult(s) * mag * dt * climb(w.x, w.y, dx, dy) * fight.mult;
@@ -440,7 +442,7 @@ export function step(s, dt, input) {
       if (L.stuck > 0.6) repath(s, L);
     } else L.stuck = 0;
   }
-  if (moved + fight.moved > 0) afterMove(s, L, moved + fight.moved, fight.on);
+  if (moved + fight.moved > 0) afterMove(s, L, moved + fight.moved, fight.on || !!s.rtFight);
 }
 
 // ── 輕功: a leap ──
@@ -1455,6 +1457,8 @@ function encounter(s, L, moved) {
   if (!id) return ambient(s, L);
   // something out there: if it can be seen, set it ahead of you and let you choose
   if (stageScene(s, L, id)) return;
+  // (its scene is out there already, waiting to be come up to: not a second one out of nowhere)
+  if (sceneUp(L, id)) return ambient(s, L);
   stopWalking(L);
   startEvent(s, id);
 }
@@ -1855,7 +1859,7 @@ export function search(s) {
       L.feed.push({ kind: 'find', text: '附近好像有動靜。' });
       return;
     }
-    if (id) return startEvent(s, id, { pre });
+    if (id && !sceneUp(L, id)) return startEvent(s, id, { pre });
   }
   startEvent(s, 'generic_explore', { pre });
 }

@@ -7,6 +7,8 @@
 // A scene names its event (content/events), where it can happen, what kind
 // of ground it needs, when, and who and what stands there.
 
+import { doubleSeen, DOUBLE_STAYS } from './xu.js';
+
 /** Regions where the road is the thing (the old 'travel' encounters happen here). */
 export const ROAD_REGIONS = ['wilds', 'farmland', 'mirror_lake', 'crane_ferry', 'fox_shrine'];
 
@@ -21,6 +23,8 @@ export const ROAD_REGIONS = ['wilds', 'farmland', 'mirror_lake', 'crane_ferry', 
  * move: { speed, east } walks off east or west; { speed, toward } runs straight at you
  * orient: the actors' `at` turns with the scene: +y points away from you (who chases whom)
  * faceWater: everyone in it faces the nearest water
+ * regions: '*' — wherever the road takes you (its event says where it may not be)
+ * staged(s, sc): what it changes in the world, set out where you can see it
  */
 export const SCENES = [
   {
@@ -344,6 +348,23 @@ SCENES.push(
     actors: [{ a: 'beast', beast: 'spirit_deer', at: [0, 0] }],
   },
 );
+
+// (2.3) 墨到 9: at night, on land, another you — far off, standing, looking at you (world/xu.js; content/events/xu.js)
+SCENES.push({
+  id: 'ink_double',
+  event: 'xu_double',
+  regions: '*',
+  ground: 'anywhere',
+  when: 'night',
+  start: 'near',
+  radius: 80,
+  name: '另一個你',
+  verb: '走近',
+  after: 'vanish',
+  life: DOUBLE_STAYS,
+  actors: [{ a: 'person', look: 'ink_you', pose: 'stand', at: [0, 0], side: 'foe' }],
+  staged: doubleSeen,
+});
 
 export const SCENE_BY_ID = Object.fromEntries(SCENES.map((d) => [d.id, d]));
 export const SCENE_OF_EVENT = Object.fromEntries(SCENES.map((d) => [d.event, d]));

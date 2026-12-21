@@ -582,6 +582,16 @@ export const FOES = {
       notice: 0, moves: ['qi', 'slash'], keep: [110, 220], dodge: 0.4,
     },
   },
+  // (2.3) 墨到 9: on land at night, another you — far off, standing, looking at you. As strong as you, its body and
+  // blows a share over (share); weaker than the one at 歸墟's bottom (no boss, nothing it turns into half gone), and
+  // it does not follow you far: you can run
+  moxin_night: {
+    name: '另一個你', hp: 0.9, atk: 0.9,
+    rt: {
+      share: 1.35, tier: 1, person: true, look: 'foe', speed: 176, walk: 40, sight: 700, lose: 420, loseT: 2.5, leash: 99999, body: 10, tall: 37,
+      notice: 0, moves: ['slash', 'qi', 'blink'], keep: [100, 220], dodge: 0.3,
+    },
+  },
   // 雷劫 (化神): the cloud. It is the sky — not seen, not touched, not aimed at; it pours itself out in
   // thunder over wherever you are (it cannot find you, not being able to find your name), and is gone when
   // it has (its def's cloud: in how many seconds). Three 重 of thunder, each thicker.

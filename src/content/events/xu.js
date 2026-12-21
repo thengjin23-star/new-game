@@ -10,7 +10,11 @@
 import { flag, variant } from '../helpers.js';
 import { ferryTold } from '../../world/ferryman.js';
 import { inkOf, pageEnd } from '../../world/page.js';
-import { XU_PIERS, xuOf, xuDown, xuKnows, boatWaits, goDown, goUp, inkSelfThere, inkSelfEdge, inkSelfUp, inkSelfDown, inkSelfPower, inkSelfFight, inkSelfBeaten, inkWords } from '../../world/xu.js';
+import {
+  XU_PIERS, xuOf, xuDown, xuKnows, boatWaits, goDown, goUp, inkSelfThere, inkSelfEdge, inkSelfUp, inkSelfDown, inkSelfPower, inkSelfFight, inkSelfBeaten, inkWords,
+  canWash, canWrite, canThrow, suPageOpen, keepPage, washPage, writePage, throwFinger,
+  doubleUp, doubleMet, doubleWords, doublePower, doubleFight, doubleBeaten,
+} from '../../world/xu.js';
 import { cnNum } from '../../core/calendar.js';
 
 const XD = ['gx_xudi'];
@@ -21,6 +25,33 @@ const sysLv = (s) => (s.sys?.bound ? s.sys.lv || 0 : 0);
 const join = (parts) => parts.filter(Boolean).join('\n\n');
 /** The pier you are at (one of his), else 白鶴渡. */
 const pierHere = (s) => (XU_PIERS[s.player.loc] ? s.player.loc : 'crane_ferry');
+
+/**
+ * What each way of ending your page comes to, set out before you choose (docs/2.3歸墟做法.md 三: 「選之前，卡上把代價寫
+ * 清楚」). Chosen, it stays chosen.
+ */
+const KEEP_COST = [
+  '【留著】墨照舊，一行也不少。天驕榜上，你的名字會往上爬；運氣好一點，打倒的東西，掉的寶略多；雷劫照舊找得到你。',
+  '代價：命簿抄不到化神以上。天上那道縫，你過不去。',
+  '選了，就不能改——至少，現在不能。',
+].join('\n\n');
+const WASH_COST = [
+  '【洗掉】墨歸零。寫了的那幾行，洗掉；還沒寫的，不再寫。天驕榜上你那一格，空了；雷劫找不到你；那個蒼老的聲音，不再來；還沒結嬰的，心魔弱一點。',
+  '拿到的好處都還在——那些是真的。只是命簿上，從此沒有你：還是一介散修。',
+  '選了，就不能改——至少，現在不能。',
+].join('\n\n');
+const WRITE_COST = '代價：那隻手只會抄舊的，寫不出新的命。你寫了一行新的，它就學會了一行。';
+const WRITE_SELF_COST = [
+  '【自己寫】那隻手再也寫不了你：你那一頁上的墨洗掉，命簿上，你那一頁只有這一行。那一頁不是空的，也就沒有「飛升」底下那一塊空白：天上那道縫，擋不住你。',
+  WRITE_COST,
+  '只能寫一次。選了，就不能改。',
+].join('\n\n');
+const WRITE_SU_COST = [
+  '【給她下一頁】她那一頁，會多出一頁。你自己那一頁，照「留著」算：墨照舊，運氣好一點；天上那道縫，你過不去。',
+  WRITE_COST,
+  '只能寫一次。選了，就不能改。',
+].join('\n\n');
+const THROW_COST = '【扔掉手指】手腕上那一點紅，洗掉；那隻手，再也拿不回它。';
 
 /** 系統五級 and up: what is down there, against you. */
 function sysSays(s) {
@@ -164,86 +195,248 @@ const BOTTOM = [
       { text: '「再待一會兒。」', out: {} },
     ],
   },
-  // the last of the 天河's water
+  // the last of the 天河's water: it washes ink out — your page too, once 墨色的你 is brought down (docs/2.3歸墟做法.md 三)
   {
     id: 'xd_water',
     trigger: 'explore',
     poi: 'xd_water',
     nodes: XD,
     title: '天河最後的水',
-    text: (s) =>
-      join([
-        '一條很淺的水，只沒過腳背，銀色的，順著坡往下流。',
-        '你蹲下來，把手伸進去。水是涼的。手背上不知什麼時候沾了一點墨，一碰到這水，就散了，一點也不剩。',
-        ferryTold(s) ? '「天河的水，洗得掉墨。」老船夫說過。' : '',
-      ]),
-    choices: [{ text: '把手收回來。', out: { effects: [['mind', 2]] } }],
+    steps: {
+      start: {
+        text: (s) =>
+          join([
+            '一條很淺的水，只沒過腳背，銀色的，順著坡往下流。',
+            '你蹲下來，把手伸進去。水是涼的。手背上不知什麼時候沾了一點墨，一碰到這水，就散了，一點也不剩。',
+            ferryTold(s) ? '「天河的水，洗得掉墨。」老船夫說過。' : '',
+            canWash(s)
+              ? '坡底下，最深的地方，那一灘墨還在慢慢地動。你那一頁上的墨，這水也洗得掉——只要你走進去。'
+              : inkSelfUp(s)
+                ? '你那一頁上的墨，這水也洗得掉。可是坡底下，最深的地方，那個墨色的你還站著，看著這邊。墨不肯走：它不肯被洗掉。'
+                : '',
+          ]),
+        choices: [
+          { text: '走進水裡。', show: canWash, out: { next: 'wash' } },
+          { text: '把手收回來。', out: { effects: [['mind', 2]] } },
+        ],
+      },
+      wash: {
+        text: () => join(['你站在水邊。水從你腳邊流過去，流進坡底那片黑裡，不急，也不停。', WASH_COST]),
+        choices: [
+          {
+            text: '走進去。',
+            out: {
+              text: (s) =>
+                join([
+                  '你走進水裡。水沒過腳背，沒過膝蓋，沒過腰。不冷，也不熱，像沒有溫度。',
+                  '你身上的墨，一行一行地流了出去：那些字從你身上剝下來，在水裡散開，順著水往下，流進最深的那片黑裡。坡底那一灘墨，也跟著淌了進去，再也沒有起來。',
+                  '水退到腳背的時候，你低頭看了看自己的手。乾乾淨淨的。',
+                  s.sys?.bound ? '系統很久沒有說話。\n\n然後它說：「……宿主那一頁，空了。本系統……也讀不到宿主了。」\n\n它停了一下：「這樣也好。」' : '',
+                ]),
+              effects: [washPage, ['insight', 5], ['sysexp', 80], ['chip', '你那一頁洗掉了：命簿上，沒有你', 'good'], ['log', '在歸墟的底，走進天河最後的水裡，把自己那一頁洗掉了']],
+            },
+          },
+          { text: '再想想。', out: { text: '你退了回來。水還是那樣流著，不急。', next: 'start' } },
+        ],
+      },
+    },
   },
   // where it runs out: the ink of your page, stood up in your shape (docs/2.3歸墟做法.md 二) — or, brought down, lying
-  // there till your page is settled
+  // there till your page is settled. Reach out to it, and it is yours again (keep); the finger with you, write a line
+  // with it; and the finger, thrown in here (三)
   {
     id: 'xd_end',
     trigger: 'explore',
     poi: 'xd_end',
     nodes: XD,
     title: (s) => (inkSelfUp(s) ? '墨色的你' : '水流盡的地方'),
-    text: (s) =>
-      join([
-        '坡到這裡就到了底。那條銀色的水流到這裡，滲進黑裡，就不見了。',
-        inkSelfDown(s)
-          ? '地上那一灘墨還在。很大的一灘，還在慢慢地動。你一走近，它就往你腳邊淌；淌到一半，又停住了，像在等你說一句什麼。'
-          : inkSelfThere(s)
-            ? join([
-                '黑裡有一個人影。它站著，跟你一樣高，一樣站著。你往前走一步，它也往前走一步。',
-                '它的臉是你的臉，它手裡拿著的，是你手裡拿著的東西。只是它整個人是墨的：墨從它身上往下淌，淌到地上，又從腳底下淌回它身上。',
-                inkWords(s).cry,
-                sysSays(s),
-              ])
-            : '黑裡什麼也沒有。地上的墨一灘挨著一灘，還沒有一灘，凝成什麼的樣子。',
-      ]),
-    choices: [
-      {
-        text: '動手。',
-        show: inkSelfUp,
-        check: { kind: 'power', diff: (s) => inkSelfPower(s) },
-        fight: (ctx, s) => inkSelfFight(s),
-        ok: {
-          text: (s) =>
-            join([
-              '它跪了下去。不是跪你：它的膝蓋化開了，化成了墨，往地上淌。',
-              '「你會回來的。」它說。它的臉也開始化了，化到最後，只剩下那一雙眼睛，跟你的一模一樣。「你那一頁上的字，還在。」',
-              '然後，它就只是一灘墨了。很大的一灘，在地上，還在慢慢地動。',
-              s.sys?.bound ? '系統說：「……墨色的你，已擊倒。宿主那一頁上的墨……沒有少。」' : '',
-            ]),
-          effects: [inkSelfBeaten, ['insight', 3], ['sysexp', 60], ['log', '在墟底，打倒了墨色的你']],
-        },
-        fail: {
-          text: (s, ctx) =>
-            join([
-              '你倒在墨裡。墨是涼的，一點一點往你身子裡滲。它站在你面前，低頭看著你，沒有再動手。',
-              '「你還不是我。」它說，「還不是。」',
-              ctx.boat
-                ? '一根竹竿伸了過來，勾住了你的衣領。老船夫把你從墨裡挑了起來，扔進了船艙。\n\n「改天再來。」他說。'
-                : '一根竹竿從黑裡伸了過來，勾住了你的衣領——是老船夫的船，不知道什麼時候到的。他把你從墨裡挑了起來，扔進船艙，撐著船，順著那條水往上走。\n\n他把你放在歸墟邊上的礁石上。「改天再來。」',
-            ]),
-          effects: (s, ctx) => {
-            ctx.boat = boatWaits(s);
-            // (it does not kill you: hurt, never past what a body can take)
-            const hurt = (s.player.injury || 0) < 3 ? [['hurt', 1]] : [];
-            if (ctx.boat) ctx.goto = 'xu_reef';
-            return [...hurt, ['log', '在墟底，敗給了墨色的你。老船夫把你從墨裡撈了上來'], ...(ctx.boat ? [] : [(x) => goUp(x, { walk: true }), ['move', 'gx_rim']])];
+    steps: {
+      start: {
+        text: (s) =>
+          join([
+            '坡到這裡就到了底。那條銀色的水流到這裡，滲進黑裡，就不見了。',
+            inkSelfDown(s)
+              ? '地上那一灘墨還在。很大的一灘，還在慢慢地動。你一走近，它就往你腳邊淌；淌到一半，又停住了，像在等你說一句什麼。'
+              : inkSelfThere(s)
+                ? join([
+                    '黑裡有一個人影。它站著，跟你一樣高，一樣站著。你往前走一步，它也往前走一步。',
+                    '它的臉是你的臉，它手裡拿著的，是你手裡拿著的東西。只是它整個人是墨的：墨從它身上往下淌，淌到地上，又從腳底下淌回它身上。',
+                    inkWords(s).cry,
+                    sysSays(s),
+                  ])
+                : pageEnd(s)
+                  ? '黑裡什麼也沒有。地上的墨一灘挨著一灘，往這裡淌，淌到你腳邊，繞了過去。'
+                  : '黑裡什麼也沒有。地上的墨一灘挨著一灘，還沒有一灘，凝成什麼的樣子。',
+            inkSelfDown(s) ? '坡上那條銀色的水，洗得掉墨。' : '',
+            canThrow(s) ? '你手腕上那一點紅，跳了一下。' : '',
+          ]),
+        choices: [
+          {
+            text: '動手。',
+            show: inkSelfUp,
+            check: { kind: 'power', diff: (s) => inkSelfPower(s) },
+            fight: (ctx, s) => inkSelfFight(s),
+            ok: {
+              text: (s) =>
+                join([
+                  '它跪了下去。不是跪你：它的膝蓋化開了，化成了墨，往地上淌。',
+                  '「你會回來的。」它說。它的臉也開始化了，化到最後，只剩下那一雙眼睛，跟你的一模一樣。「你那一頁上的字，還在。」',
+                  '然後，它就只是一灘墨了。很大的一灘，在地上，還在慢慢地動。',
+                  s.sys?.bound ? '系統說：「……墨色的你，已擊倒。宿主那一頁上的墨……沒有少。」' : '',
+                ]),
+              effects: [inkSelfBeaten, ['insight', 3], ['sysexp', 60], ['log', '在墟底，打倒了墨色的你']],
+            },
+            fail: {
+              text: (s, ctx) =>
+                join([
+                  '你倒在墨裡。墨是涼的，一點一點往你身子裡滲。它站在你面前，低頭看著你，沒有再動手。',
+                  '「你還不是我。」它說，「還不是。」',
+                  ctx.boat
+                    ? '一根竹竿伸了過來，勾住了你的衣領。老船夫把你從墨裡挑了起來，扔進了船艙。\n\n「改天再來。」他說。'
+                    : '一根竹竿從黑裡伸了過來，勾住了你的衣領——是老船夫的船，不知道什麼時候到的。他把你從墨裡挑了起來，扔進船艙，撐著船，順著那條水往上走。\n\n他把你放在歸墟邊上的礁石上。「改天再來。」',
+                ]),
+              effects: (s, ctx) => {
+                ctx.boat = boatWaits(s);
+                // (it does not kill you: hurt, never past what a body can take)
+                const hurt = (s.player.injury || 0) < 3 ? [['hurt', 1]] : [];
+                if (ctx.boat) ctx.goto = 'xu_reef';
+                return [...hurt, ['log', '在墟底，敗給了墨色的你。老船夫把你從墨裡撈了上來'], ...(ctx.boat ? [] : [(x) => goUp(x, { walk: true }), ['move', 'gx_rim']])];
+              },
+            },
+            flee: {
+              text: (s) =>
+                boatWaits(s)
+                  ? '你退到船邊，一步跨了上去。老船夫一竿子把船撐開了幾丈。\n\n它追到水邊就站住了，看著你，直到黑把它整個吞了回去。'
+                  : '你退到坡頂上，退到那片往上流的水邊。它追到這裡就站住了，看著你，直到黑把它整個吞了回去。',
+              effects: [['log', '在墟底，從墨色的你面前退了回來']],
+            },
           },
-        },
-        flee: {
-          text: (s) =>
-            boatWaits(s)
-              ? '你退到船邊，一步跨了上去。老船夫一竿子把船撐開了幾丈。\n\n它追到水邊就站住了，看著你，直到黑把它整個吞了回去。'
-              : '你退到坡頂上，退到那片往上流的水邊。它追到這裡就站住了，看著你，直到黑把它整個吞了回去。',
-          effects: [['log', '在墟底，從墨色的你面前退了回來']],
-        },
+          { text: '伸手。', show: inkSelfUp, out: { next: 'keep' } },
+          { text: '伸手，把它收回來。', show: inkSelfDown, out: { next: 'keep' } },
+          { text: '用那根手指，蘸這墨。', show: canWrite, out: { next: 'write' } },
+          { text: '把那根手指扔進去。', show: canThrow, out: { next: 'throw' } },
+          { text: '往回走。', out: {} },
+        ],
       },
-      { text: '往回走。', out: {} },
-    ],
+      // keep it: it goes back into you (docs/2.3歸墟做法.md 二.4)
+      keep: {
+        text: (s) =>
+          join([
+            inkSelfUp(s)
+              ? '你朝它伸出手。它看著你的手，也朝你伸出手。兩隻手之間，只隔著一指寬。'
+              : '你在那一灘墨旁邊蹲了下來，把手伸過去。墨往你的指尖淌，淌到一半，停住了，等著。',
+            KEEP_COST,
+          ]),
+        choices: [
+          {
+            text: (s) => (inkSelfUp(s) ? '握住它。' : '讓它淌上來。'),
+            out: {
+              text: (s, ctx) =>
+                join([
+                  ctx.standing
+                    ? '你握住了它的手。墨是涼的，涼得像井水。它往前走了一步，又一步——走進了你的身子裡。'
+                    : '墨淌上了你的指尖，順著手腕、手臂，一路淌進了你的身子裡。地上一點也沒有剩下。',
+                  '你那一頁上的字，一行也沒有少。墨跡乾了。',
+                  s.sys?.bound ? '系統說：「……宿主那一頁，已保存。」它停了一下，又說：「本系統，記住了。」' : '',
+                ]),
+              effects: (s, ctx) => {
+                ctx.standing = inkSelfUp(s);
+                return [keepPage, ['insight', 3], ['sysexp', 60], ['chip', '你那一頁留著：墨照舊，運氣好一點', 'good'], ['log', '在歸墟的底，把自己那一頁留了下來']];
+              },
+            },
+          },
+          { text: '把手收回來。', out: { text: '你把手收了回來。墨在原地等著，不急。', next: 'start' } },
+        ],
+      },
+      // write a line yourself, with the finger dipped in 墟底's ink (三: 自己寫)
+      write: {
+        text: (s) =>
+          join([
+            '你把那根手指拿了出來。在這裡，它是溫的。',
+            '你用它蘸了蘸地上的墨。指尖那一點紅亮了起來，紅得像剛剛割開的。',
+            '你知道，用它寫下的字，會寫在命簿上——不是你那一頁，也可以不是。只能寫一行。寫完，指尖的紅就乾了。',
+            WRITE_COST,
+          ]),
+        choices: [
+          { text: '在自己那一頁寫：「一介散修。」', out: { next: 'write_self' } },
+          { text: '在蘇清瑤那一頁，給她下一頁。', show: suPageOpen, out: { next: 'write_su' } },
+          { text: '再想想。', out: { text: '你把手指收了起來。指尖的紅，暗了下去。', next: 'start' } },
+        ],
+      },
+      write_self: {
+        text: () => join(['寫在你自己那一頁上，只有一行。', WRITE_SELF_COST]),
+        choices: [
+          {
+            text: '寫。',
+            out: {
+              text: (s) =>
+                join([
+                  '你在黑裡寫下了四個字：一介散修。',
+                  '字沒有落在地上。它們往上飄，飄進了頭頂那一層一層往下流的海水裡，不見了。',
+                  '你那一頁上原來的字，一行一行地淡了下去，淡到最後，只剩下這一行。坡底那一灘墨不動了，慢慢地滲進了地裡。',
+                  '指尖的紅，乾了。',
+                  s.sys?.bound ? '系統說：「……宿主那一頁，只剩一行。」\n\n它念了一遍：「一介散修。」又念了一遍。' : '',
+                ]),
+              effects: [(s) => writePage(s, 'self'), ['insight', 6], ['sysexp', 100], ['chip', '你那一頁只有一行：一介散修。', 'good'], ['log', '在歸墟的底，用那根手指，在自己那一頁寫了一行：一介散修。']],
+            },
+          },
+          { text: '再想想。', out: { next: 'write' } },
+        ],
+      },
+      write_su: {
+        text: () => join(['寫在蘇清瑤那一頁上：她那一頁只寫到三〇二二年。你給她下一頁。', WRITE_SU_COST]),
+        choices: [
+          {
+            text: '寫。',
+            out: {
+              text: (s) =>
+                join([
+                  '你想了很久，在黑裡寫下了一行字。寫的是什麼，你沒有念出來。',
+                  '字往上飄，飄進了頭頂的海水裡。你知道它會落在哪裡：天衍城，欽天監，那一排一排的架子上，一本很舊的書，某一頁的後面。',
+                  '指尖的紅，乾了。你自己那一頁，墨跡也乾了，一行也沒有少。坡底那一灘墨，慢慢地淌進了你的影子裡。',
+                  s.sys?.bound ? '系統說：「……蘇清瑤，命簿，多了一頁。」它停了一下：「宿主那一頁，已保存。」' : '',
+                ]),
+              effects: [(s) => writePage(s, 'su'), ['favor', 'su_qingyao', 10], ['insight', 4], ['sysexp', 80], ['chip', '蘇清瑤那一頁，多了一頁', 'good'], ['log', '在歸墟的底，用那根手指，給蘇清瑤寫了下一頁']],
+            },
+          },
+          { text: '再想想。', out: { next: 'write' } },
+        ],
+      },
+      // the finger, thrown in where the water runs out (三: 扔掉手指)
+      throw: {
+        text: (s) =>
+          join([
+            '你把那根手指拿了出來。它在你手心裡，很輕，輕得像一截枯枝。',
+            '水流到這裡，滲進黑裡，就不見了。扔進去的東西，也一樣。',
+            THROW_COST,
+            canWrite(s) || (inkSelfThere(s) && !pageEnd(s)) ? '扔了，就不能用它寫字了。' : '',
+          ]),
+        choices: [
+          {
+            text: '扔進去。',
+            out: {
+              text: (s) =>
+                join([
+                  '你把它扔了進去。它沒有聲音，也沒有沉下去的樣子：黑把它接住了，就像從來沒有過。',
+                  '手腕上那一點紅，淡了，淡了，沒有了。',
+                  '很遠很遠的地方——遠到不在海裡，也不在天上——有什麼東西，輕輕地握了一下拳。',
+                  s.sys?.bound ? '系統說：「……那根手指，讀取不到了。」' : '',
+                ]),
+              effects: (s) => [
+                throwFinger,
+                ...(s.player.items.yuzhi ? [['item', 'yuzhi', -1]] : []),
+                ['insight', 3],
+                ['sysexp', 40],
+                ['chip', '手腕上那一點紅，洗掉了', 'good'],
+                ...(s.npcs.wei_changgeng?.alive ? [['rumor', '欽天監的監正，聽說最近常常一個人笑。問他笑什麼，他說：「有人替我把一件事做完了。」', 'arc']] : []),
+                ['log', '在歸墟的底，把那根手指扔進了水流盡的地方'],
+              ],
+            },
+          },
+          { text: '再想想。', out: { text: '你把它收了回去。手腕上那一點紅，還在。', next: 'start' } },
+        ],
+      },
+    },
   },
 ];
 
@@ -313,4 +506,66 @@ const EDGE = {
   ],
 };
 
-export default [LAST, ...BOTTOM, REEF, EDGE];
+// 墨到 9 (docs/2.3歸墟做法.md 二.5; world/xu.js doubleUp): on land, at night, once in a month or two, another you far
+// off, standing, looking at you (world/scenes.js ink_double). Walk up to it: it says a line off your page in your own
+// voice, and goes. Strike, and it is a small fight (weaker than the one at 墟底): brought down, it comes again; too
+// much for you, run. Not on the sea (the ink does not hold there); not once your page is settled.
+const DOUBLE = {
+  id: 'xu_double',
+  trigger: ['explore', 'travel'],
+  priority: 6,
+  cond: doubleUp,
+  title: '另一個你',
+  steps: {
+    start: {
+      effects: [
+        (s, ctx) => {
+          ctx.say = doubleWords(s);
+        },
+        doubleMet,
+      ],
+      text: (s, ctx) =>
+        join([
+          '夜裡，遠遠的，有一個人站在那裡，看著你。',
+          '你走近了。它跟你一樣高，穿的是你身上這件衣服。月光照在它身上，照不出影子：它自己就是一團影子，墨色的，邊上還在慢慢地往下淌。',
+          '它的臉是你的臉。',
+          `它開口了，用的是你的聲音：${ctx.say}`,
+          '說完，它就開始散了：從指尖開始，一點一點，散成夜裡的一陣墨色的煙。',
+          s.sys?.bound ? '系統說：「……兩個宿主。本系統，分不出來。」' : '',
+        ]),
+      choices: [
+        {
+          text: '動手。',
+          check: { kind: 'power', diff: (s) => doublePower(s) },
+          fight: (ctx, s) => doubleFight(s, ctx.say),
+          ok: {
+            text: (s) =>
+              join([
+                '它散了。這一回，是被你打散的：散成一陣墨色的煙，被夜風吹開，地上什麼也沒有留下。',
+                '可是你知道它還會來。你那一頁上的墨，一點也沒有少。',
+                s.sys?.bound ? '系統說：「……墨，還在。宿主，還是兩個。」' : '',
+              ]),
+            effects: [doubleBeaten, ['insight', 1], ['sysexp', 15], ['log', '夜裡，打散了另一個你。它還會來']],
+          },
+          fail: {
+            text: '你倒在地上。它低頭看著你，看了很久，像在認一個認不太清楚的字。\n\n「你還不是我。」它說完，就散了。\n\n你躺到天快亮，才爬起來。',
+            effects: (s) => [...((s.player.injury || 0) < 3 ? [['hurt', 1]] : []), ['hours', 3], ['log', '夜裡，敗給了另一個你']],
+          },
+          flee: {
+            text: '你轉身就走。走出很遠，回頭看，它還站在那裡，看著你。\n\n再回頭，就不見了。',
+            effects: [['log', '夜裡，從另一個你面前走開了']],
+          },
+        },
+        {
+          text: '看著它散去。',
+          out: {
+            text: '你沒有動。它也沒有動。\n\n它散到只剩下一雙眼睛的時候，那雙眼睛還在看你。然後，夜裡就只剩你一個人了。',
+            effects: [['mind', 1]],
+          },
+        },
+      ],
+    },
+  },
+};
+
+export default [LAST, ...BOTTOM, REEF, EDGE, DOUBLE];

@@ -24,7 +24,7 @@ import { SLOTS, STAT_WORD, gearOf, slotOf } from '../core/body.js';
 import { fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
 import { NODES, canSecludeAt, nodeQi, mapOf } from '../world/map.js';
 import { MAPS, CROSSINGS, mapId, wayFrom } from '../world/atlas.js';
-import { pageCard, setPageWake, yingOpen } from '../world/page.js';
+import { pageCard, setPageWake, yingOpen, pageEnd, pageKept } from '../world/page.js';
 import { WORLD_W, WORLD_H, COLS, ROWS, CELL } from '../world/geo.js';
 import { findPath, regionIdAt, world } from '../world/terrain.js';
 import { heights } from '../world/height.js';
@@ -2371,8 +2371,17 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     return h('section.card.bt',
       h('h3', '化神之後'),
       h('p', '修為已經滿了，卻找不到下一道關。再往上是煉虛、合體、大乘、渡劫——命簿上沒有那幾頁。'),
-      h('p.muted.small', '玄微之後三千年，沒有人過得了化神。可是命簿上，本來就沒有你。'),
+      h('p.muted.small', `玄微之後三千年，沒有人過得了化神。${pageBeyond(ui.s) || '可是命簿上，本來就沒有你。'}`),
     );
+  }
+
+  /** (2.3) What your page, as it was settled at 歸墟, says of the way past 化神 (null: not settled). */
+  function pageBeyond(s) {
+    const E = pageEnd(s);
+    if (!E) return null;
+    if (pageKept(s)) return '你那一頁留著：命簿抄不到化神以上，天上那道縫，你過不去。';
+    if (E.how === 'write') return '你那一頁只有一行：「一介散修。」沒有「飛升」底下那一塊空白，天上那道縫，擋不住你。';
+    return '命簿上，你那一頁洗掉了：本來就沒有你。';
   }
 
   /** 境界一覽: the whole way, where you stand on it, and what lies past the top of this age. */
@@ -2385,7 +2394,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         REALMS.map((r, k) => h('li' + (k === p.realm ? '.on' : k < p.realm ? '.past' : ''),
           h('b', r.name), h('span', span(r)), h('span', `壽元 ${r.lifespan}`))),
         BEYOND.map((r) => h('li.beyond', h('b', r.name), h('span', r.hint), h('span', '命簿以外')))),
-      h('p.muted.small', '三千年來，沒有人過得了化神。'),
+      h('p.muted.small', `三千年來，沒有人過得了化神。${pageBeyond(ui.s) || ''}`),
     );
   }
 

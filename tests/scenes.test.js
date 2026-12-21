@@ -10,6 +10,9 @@ import { NODES } from '../src/world/map.js';
 import { eligible, startEvent, choose, continueEvent } from '../src/core/events.js';
 import { fresh, resolvePending } from './helpers.js';
 
+/** Where a scene can be: its regions ('*': wherever the road takes you — tried in the wilds). */
+const regionsOf = (def) => (def.regions === '*' ? ['wilds'] : def.regions);
+
 /** Walk straight towards a point for up to n frames, or until something happens. */
 function walkToward(s, x, y, n = 600) {
   for (let k = 0; k < n && !s.pending; k++) {
@@ -98,7 +101,7 @@ test('the director only sets scenes on ground that suits them, in their regions'
       const sc = stageScene(s, L, def.event, { around: true });
       if (!sc) continue;
       n++;
-      assert.ok(def.regions.includes(regionIdAt(sc.x, sc.y)), `${def.id} in its region`);
+      assert.ok(def.regions === '*' || def.regions.includes(regionIdAt(sc.x, sc.y)), `${def.id} in its region`);
       assert.ok(groundOk(def.ground, sc.x, sc.y), `${def.id} on ${def.ground}`);
     }
   }
@@ -110,7 +113,7 @@ test('every scene can be set somewhere in its own country, at its hour', () => {
     const s = fresh(31);
     s.player.realm = 1;
     s.flags.valley_safe = true;
-    const region = def.regions[0];
+    const region = regionsOf(def)[0];
     const tod = def.when === 'night' ? 22 : 10;
     s.tod = tod;
     E.placeAt(s, ...NODES[region].at);
@@ -131,7 +134,7 @@ test('a scene of the night is not met by day, as a story with no picture', () =>
     const s = fresh(32);
     s.tod = 12;
     const ev = EVENTS[def.event];
-    assert.equal(eligible(s, ev, ['explore', 'travel'], def.regions[0]), false, `${def.event} waits for dark`);
+    assert.equal(eligible(s, ev, ['explore', 'travel'], regionsOf(def)[0]), false, `${def.event} waits for dark`);
   }
 });
 

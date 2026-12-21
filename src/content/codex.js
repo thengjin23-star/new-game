@@ -100,4 +100,4 @@ export const BEAST_NOTES = {
 };
 
 /** Who is not a foe of yours (幫手) or never alone (分身): not in the book. */
-export const NOT_IN_BOOK = new Set(['escort', 'fox_phantom', 'xinmo', 'xinmo_shade', 'moxin', 'moxin_shade', 'jieyun', 'mingbu', 'shen_ghost', 'haishi_ying']);
+export const NOT_IN_BOOK = new Set(['escort', 'fox_phantom', 'xinmo', 'xinmo_shade', 'moxin', 'moxin_shade', 'moxin_night', 'jieyun', 'mingbu', 'shen_ghost', 'haishi_ying']);
