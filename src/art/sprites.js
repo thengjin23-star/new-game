@@ -2038,6 +2038,88 @@ export function wallSprite(dir, season, mud = false) {
 
 // ── things found off the road ──
 
+/**
+ * (2.3) 玄微 on the reef further in at 歸墟 (world/maps/guixu.js gx_xuanwei), as you see him from the rim: from behind,
+ * cross-legged, in a 星官's robe the sea has washed of its colour, the star on his sleeve's hem still bright; white hair
+ * in a knot, his beard blown out to one side; the page in his hand, till it is yours.
+ */
+function drawXuanwei(ctx, page) {
+  shadow(ctx, 17, 36, 14, 3.5, 0.2);
+  const ROBE = [104, 114, 130];
+  ctx.strokeStyle = rgba(INK, 0.8);
+  ctx.lineWidth = 0.8;
+  // the crossed legs: a low, wide spread of robe
+  ctx.fillStyle = rgba(ROBE, 0.97);
+  ctx.beginPath();
+  ctx.moveTo(3, 36);
+  ctx.quadraticCurveTo(4, 28, 11, 27);
+  ctx.lineTo(23, 27);
+  ctx.quadraticCurveTo(30, 28, 31, 36);
+  ctx.quadraticCurveTo(17, 38.5, 3, 36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // his back, the robe from the shoulders down; its seam and folds
+  ctx.fillStyle = rgba(ROBE, 1);
+  ctx.beginPath();
+  ctx.moveTo(9, 31);
+  ctx.quadraticCurveTo(8.5, 18, 12, 14.5);
+  ctx.quadraticCurveTo(17, 12.5, 22, 14.5);
+  ctx.quadraticCurveTo(25.5, 18, 25, 31);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  line(ctx, [[17, 15], [17, 30]], 0.5, rgba(INK, 0.35));
+  line(ctx, [[12.5, 19], [11.5, 29]], 0.4, rgba(INK, 0.25));
+  line(ctx, [[21.5, 19], [22.5, 29]], 0.4, rgba(INK, 0.25));
+  // a sleeve at his side, the star on its hem
+  ctx.fillStyle = rgba([96, 106, 122], 1);
+  ctx.beginPath();
+  ctx.moveTo(24, 17);
+  ctx.quadraticCurveTo(28.5, 22, 28, 29);
+  ctx.lineTo(24.5, 29.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(INK, 0.8);
+  ctx.stroke();
+  dab(ctx, 26.4, 27.6, 0.9, [236, 206, 120], 1, 1);
+  // the page, in his hand at his knee
+  if (page) {
+    ctx.save();
+    ctx.translate(28.6, 30.6);
+    ctx.rotate(0.25);
+    ctx.fillStyle = rgba([246, 244, 234], 1);
+    ctx.fillRect(-2.2, -3, 4.4, 5.5);
+    ctx.strokeStyle = rgba(INK, 0.5);
+    ctx.lineWidth = 0.5;
+    ctx.strokeRect(-2.2, -3, 4.4, 5.5);
+    ctx.restore();
+  }
+  // the back of his neck and head: white hair in a knot, a wooden pin; his beard blown out to one side
+  dab(ctx, 17, 13.6, 2.4, [214, 196, 170], 1, 0.8);
+  ctx.fillStyle = rgba([232, 230, 224], 1);
+  ctx.beginPath();
+  ctx.ellipse(17, 10, 4.2, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(INK, 0.55);
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  dab(ctx, 17, 5.6, 1.8, [236, 234, 228], 1, 1);
+  line(ctx, [[14.4, 5.4], [19.6, 5.8]], 0.6, rgba([120, 96, 60], 1));
+  line(ctx, [[12.8, 11.8], [9.4, 12.8], [6.6, 12]], 0.9, rgba([238, 236, 230], 0.95));
+  line(ctx, [[13, 13], [9.6, 14.6], [7.2, 14.4]], 0.6, rgba([238, 236, 230], 0.85));
+}
+
+/** (2.3) He sits on a low rock, wet, the sea's sheen along its foot. */
+function xuanweiOnReef(ctx, rnd, page) {
+  rockLump(ctx, rnd, 32, 45, 60, 13, 'summer', false);
+  line(ctx, [[6, 44.5], [20, 46.2], [36, 46.4], [56, 44.6]], 0.7, rgba([214, 226, 230], 0.55));
+  ctx.save();
+  ctx.translate(15, 0);
+  drawXuanwei(ctx, page);
+  ctx.restore();
+}
+
 const PROPS = {
   crane_hurt: { w: 44, h: 30, fx: 22, fy: 27, draw(ctx) {
     ctx.fillStyle = rgba([248, 248, 246], 1);
@@ -2381,6 +2463,14 @@ const PROPS = {
     line(ctx, [[47, 22], [30, 30], [12, 44]], 1, rgba([96, 120, 74], 1));
     // his pipe: the one red thing down here
     dab(ctx, 45.5, 19.5, 1.1, [236, 96, 60], 1, 1);
+  } },
+  // (2.3) 玄微 on the reef: the page in his hand; and, once it is yours (this life or one before), his hands empty —
+  // sitting on a low wet rock (the reef itself lies under 歸墟's dark: art/worldview.js drawDeep)
+  xuanwei: { w: 64, h: 50, fx: 32, fy: 45, draw(ctx, rnd) {
+    xuanweiOnReef(ctx, rnd, true);
+  } },
+  xuanwei_empty: { w: 64, h: 50, fx: 32, fy: 45, draw(ctx, rnd) {
+    xuanweiOnReef(ctx, rnd, false);
   } },
   sword_scar: { w: 70, h: 30, fx: 35, fy: 24, draw(ctx, rnd) {
     rockLump(ctx, rnd, 35, 26, 66, 12, 'summer', false);

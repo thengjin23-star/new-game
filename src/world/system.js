@@ -1,6 +1,7 @@
 import { NODES } from './map.js';
 import { DAYS_PER_YEAR } from '../core/calendar.js';
-import { schedule, isScheduled } from '../core/schedule.js';
+import { schedule, isScheduled, unschedule } from '../core/schedule.js';
+import { FRAGMENTS, FRAGMENT_TOTAL, NINTH } from '../content/fragments.js';
 
 // 問道輔助系統. It grows through 見聞 (exploration), never through fighting.
 
@@ -84,16 +85,24 @@ export function trySubstitute(s, report) {
   if (s.sys.rechargeAt === null) s.sys.rechargeAt = s.day + rechargeDays(s.sys.lv);
   s.player.injury = 3;
   s.player.injuryDays = 150;
-  report?.toasts.push('叮——替死已觸發。宿主存活。替死需重新凝聚。');
+  report?.toasts.push(sysSay(s, '叮——替死已觸發。宿主存活。替死需重新凝聚。', (h) => `叮——替死已觸發，需重新凝聚。${SAVED_SAYS[h]}`));
   return true;
 }
+
+/** (2.3) What 玄微 says when it has saved you, by what you answered him. */
+const SAVED_SAYS = {
+  yes: '你還活著。……恨著我也好，活著就好。',
+  no: '你還活著。……還好。',
+  unsure: '你還活著。',
+  silent: '……還活著就好。',
+};
 
 export function rechargeTick(s, report) {
   const sys = s.sys;
   if (sys.rechargeAt !== null && s.day >= sys.rechargeAt) {
     sys.subs = Math.min(sys.subsMax, sys.subs + 1);
     sys.rechargeAt = sys.subs < sys.subsMax ? s.day + rechargeDays(sys.lv) : null;
-    report?.toasts.push('叮——替死凝聚完成。');
+    report?.toasts.push(sysSay(s, '叮——替死凝聚完成。', (h) => (h === 'no' ? '叮——替死凝好了。下回，別嚇我。' : '叮——替死凝好了。')));
   }
 }
 
@@ -137,6 +146,13 @@ export const DEDUCE = [
     cond: (s) => s.sys.lv >= 5 && !hasFrag(s, 'frag_star') && !!s.flags.zhongzhou_crossed,
     text: '臨江城北，一座光禿禿的荒山頂上，有一座塌了一半的石台。石台的縫裡夾著一頁殘頁——夜裡，星光照得進去的時候，才看得見。台邊蹲著的那隻石獸，守了它三千年。',
     effects: [['discover', 'guanxing']],
+  },
+  // (2.3) the last of them: in his hand, on the reef further in at 歸墟 (content/events/xu.js xu_reef)
+  {
+    id: NINTH,
+    cond: (s) => s.sys.lv >= 5 && !hasFrag(s, NINTH) && !!s.flags.wuhai_crossed,
+    text: '海的盡頭，歸墟邊上，更裡面還有一塊礁石。礁石上坐著一個人，手裡攥著一頁殘頁。那塊礁石，走不過去，也飛不過去——停得下來的，只有一條船。',
+    effects: [],
   },
   {
     id: 'kun',
@@ -211,6 +227,54 @@ export const DEDUCE_FALLBACK = [
   '推演結果：宿主今日宜閉關，忌與人爭執。……本系統不負責解釋。',
   '天機遮蔽。系統只看見一片雲霧，和雲霧後面很遠很遠的地方。',
 ];
+
+/** (2.3) The same, once it remembers all of it and says them as 玄微 (world/system.js sysSay). */
+export const DEDUCE_FALLBACK_HIS = [
+  '天機混沌。……我也看不清了。',
+  '今天什麼也推不出來。你歇一歇吧。',
+  '雲霧很厚。雲霧後面，很遠很遠的地方……還是看不清。',
+];
+
+// ── (2.3) the last page, and the one thing it has wanted to ask (docs/2.3歸墟做法.md 四.3–4) ──
+
+/** All nine pages found (in this life, or carried over from lives before). */
+export function fragsAll(s) {
+  return new Set((s.sys?.frags || []).filter((f) => FRAGMENTS[f])).size >= FRAGMENT_TOTAL;
+}
+
+/**
+ * It can remember all of it: bound, awake (五級: it knows its name), past what 七級 brought back (the boat, the sea —
+ * so the percentages never go backwards), and the nine pages found. Not yet asked, this life.
+ */
+export const wholeDue = (s) => !!s.sys?.bound && !!s.flags?.sys_awakened && !!s.flags?.sys_seven_seen && fragsAll(s) && s.sys.whole == null;
+
+/** The answers to 「你恨我嗎？」: 恨、不恨、不知道、不說話. */
+export const HATE = ['yes', 'no', 'unsure', 'silent'];
+
+/** What you answered him, this life (null: he has not asked). */
+export const hateOf = (s) => s.sys?.hate || null;
+
+/** What you answered him last, in a life before this one (null: he never asked). */
+export const pastHate = (s) => [...(s.meta?.hates || [])].reverse().find(Boolean) || null;
+
+/** You answered him: all of it remembered, and the way it talks to you from now on (no numbers change). */
+export function answerHim(s, ans) {
+  s.sys.whole = s.day;
+  s.sys.hate = HATE.includes(ans) ? ans : 'silent';
+  unschedule(s, 'sys_whole');
+}
+
+/**
+ * Its words: as the system has always said them; or, once it remembers all of it and has asked you, as 玄微 says them
+ * (his: a string, an answer-keyed object, or (answer) => string).
+ */
+export function sysSay(s, plain, his) {
+  const h = hateOf(s);
+  if (!h || his == null) return plain;
+  if (typeof his === 'function') return his(h);
+  if (typeof his === 'string') return his;
+  return his[h] ?? plain;
+}
 
 export function nodeName(id) {
   return NODES[id]?.name || id;

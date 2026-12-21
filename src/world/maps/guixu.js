@@ -342,6 +342,11 @@ const POIS = [
   { id: 'xd_up', region: 'gx_xudi', x: XU_BOAT[0] - 20, y: XU_BOAT[1] - 62, name: '往上的水', verb: '往上走', show: (s) => s.vars?.xu?.up != null },
   { id: 'xd_water', region: 'gx_xudi', x: 4990, y: 3236, name: '天河最後的水', verb: '查看' },
   { id: 'xd_end', region: 'gx_xudi', x: XU_END[0] + 44, y: XU_END[1] + 4, name: '水流盡的地方', verb: '查看' },
+  // ── (2.3) the reef further in: 玄微, sitting (content/events/xu.js xu_reef): seen from the rim, never walked to
+  // (afar: from how far off he is seen — from the rim's reefs — with nothing to do there but look: no verb); the page in
+  // his hand till it is yours (frag_xu: content/fragments.js NINTH) ──
+  { id: 'gx_xuanwei', region: 'gx_sea', x: INNER[0], y: INNER[1] - 6, name: '礁石上的人', afar: 640, sprite: 'xuanwei', show: (s) => !(s.sys?.frags || []).includes('frag_xu') },
+  { id: 'gx_xuanwei_empty', region: 'gx_sea', x: INNER[0], y: INNER[1] - 6, name: '礁石上的人', afar: 640, sprite: 'xuanwei_empty', show: (s) => (s.sys?.frags || []).includes('frag_xu') },
   // 外海: the lone reef
   { id: 'gs_reef', region: 'gx_sea', x: 620, y: 2500, name: '孤礁', verb: '查看', text: '一塊孤零零的礁石，比一張床大不了多少。石頭上有幾道刻痕，像是有人在這裡數過日子。' },
   // ── (2.2 Q3) the map's places and what they keep (content/events/guixu_places.js) ──

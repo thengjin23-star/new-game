@@ -137,7 +137,8 @@ export function newGame({ name, gender, origin, fate, seed, meta }) {
     pending: null,
     dead: null,
     stats: { explores: 0, events: 0, travels: 0, seclDays: 0, breakthroughs: 0 },
-    meta: { life: (meta?.life || 0) + 1, past: [...(meta?.past || [])] },
+    // (2.3) hates: what you answered 玄微 in each life before (world/system.js pastHate)
+    meta: { life: (meta?.life || 0) + 1, past: [...(meta?.past || [])], hates: [...(meta?.hates || [])] },
   };
   initNpcs(s);
   // the sets you will carry into a fight (修煉 → 技能): left to choose themselves, for now

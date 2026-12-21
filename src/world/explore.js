@@ -1190,6 +1190,7 @@ function afterMove(s, L, moved, fighting = false) {
   if (!L.lastReveal || Math.hypot(w.x - L.lastReveal[0], w.y - L.lastReveal[1]) > 16) {
     L.lastReveal = [w.x, w.y];
     clearClouds(s, L, w.x, w.y, revealRadius(s));
+    seeAfar(s, L);
   }
   const region = regionAt(s, w.x, w.y);
   if (region !== w.region) {
@@ -1205,6 +1206,21 @@ function afterMove(s, L, moved, fighting = false) {
     if (fireDue(s, L)) return;
   }
   encounter(s, L, moved);
+}
+
+/** How much about what is seen from afar comes clear (places.js afar). */
+const AFAR_R = 90;
+
+/**
+ * (2.3) What is only ever seen from afar, never walked up to (places.js afar: how far off it can be seen — 玄微 on the
+ * reef in 歸墟, from the rim): from within that far, the clouds over it part.
+ */
+function seeAfar(s, L) {
+  const w = s.world;
+  for (const p of POIS) {
+    if (!p.afar || !poiVisible(s, p) || Math.hypot(p.x - w.x, p.y - w.y) > p.afar) continue;
+    clearClouds(s, L, p.x, p.y, AFAR_R);
+  }
 }
 
 function clearClouds(s, L, x, y, r) {

@@ -14,7 +14,10 @@ import {
   XU_PIERS, xuOf, xuDown, xuKnows, boatWaits, goDown, goUp, inkSelfThere, inkSelfEdge, inkSelfUp, inkSelfDown, inkSelfPower, inkSelfFight, inkSelfBeaten, inkWords,
   canWash, canWrite, canThrow, suPageOpen, keepPage, washPage, writePage, throwFinger,
   doubleUp, doubleMet, doubleWords, doublePower, doubleFight, doubleBeaten,
+  ninthHere, climbedReef, climbReef, askDue,
 } from '../../world/xu.js';
+import { HATE, answerHim, hateOf, pastHate, sysSay } from '../../world/system.js';
+import { FRAGMENTS, FRAGMENT_TOTAL, NINTH } from '../fragments.js';
 import { cnNum } from '../../core/calendar.js';
 
 const XD = ['gx_xudi'];
@@ -22,6 +25,13 @@ const RIM = ['gx_rim'];
 
 /** How far the system has come (0: none bound). */
 const sysLv = (s) => (s.sys?.bound ? s.sys.lv || 0 : 0);
+/** Awake: the system knows its name, and speaks as 玄微 (content/events/chapter.js sys_awaken). */
+const awake = (s) => !!s.flags?.sys_awakened;
+/**
+ * The system's words (none bound: none); once it remembers all of it and has asked you 「你恨我嗎？」, 玄微's
+ * (world/system.js sysSay: 只改……它之後說話的口氣).
+ */
+const says = (s, plain, his) => (s.sys?.bound ? sysSay(s, plain, his) : '');
 const join = (parts) => parts.filter(Boolean).join('\n\n');
 /** The pier you are at (one of his), else 白鶴渡. */
 const pierHere = (s) => (XU_PIERS[s.player.loc] ? s.player.loc : 'crane_ferry');
@@ -56,6 +66,7 @@ const THROW_COST = '【扔掉手指】手腕上那一點紅，洗掉；那隻手
 /** 系統五級 and up: what is down there, against you. */
 function sysSays(s) {
   if (sysLv(s) < 5 || pageEnd(s)) return '';
+  if (hateOf(s)) return hisScan(s);
   if (!inkSelfThere(s)) return '叮——下方掃描完畢。墨，很多，一灘一灘，有幾灘還在動。凝成了形的……沒有。';
   const e = inkSelfEdge(inkOf(s));
   const how =
@@ -67,6 +78,21 @@ function sysSays(s) {
           ? '約是宿主的一倍半。本系統建議宿主：會閃，再下去。'
           : `約是宿主的${e >= 2.3 ? '兩倍半' : '兩倍'}。本系統建議宿主：……本系統不建議。`;
   return `叮——下方掃描完畢。最深的地方，有一個跟宿主一模一樣的東西。戰力${how}`;
+}
+
+/** The same, as 玄微 says it once he remembers all of it. */
+function hisScan(s) {
+  if (!inkSelfThere(s)) return '叮——下方掃描完畢。\n\n「墨很多，」玄微說，「一灘一灘的，有幾灘還在動。凝成了形的，沒有。」';
+  const e = inkSelfEdge(inkOf(s));
+  const how =
+    e < 0.9
+      ? `比你弱，約是你的${cnNum(Math.round(e * 10))}成。你打得過。`
+      : e < 1.2
+        ? '跟你差不多。五五之數。'
+        : e < 1.7
+          ? '比你強一半。會閃，再下去。'
+          : `是你的${e >= 2.3 ? '兩倍半' : '兩倍'}。……我不想你下去。`;
+  return `叮——下方掃描完畢。\n\n「最深的地方，有一個你。」玄微說，「${how}」`;
 }
 
 /** Down the river (or out of its mouth), by the pier you set out from. */
@@ -231,7 +257,7 @@ const BOTTOM = [
                   '你走進水裡。水沒過腳背，沒過膝蓋，沒過腰。不冷，也不熱，像沒有溫度。',
                   '你身上的墨，一行一行地流了出去：那些字從你身上剝下來，在水裡散開，順著水往下，流進最深的那片黑裡。坡底那一灘墨，也跟著淌了進去，再也沒有起來。',
                   '水退到腳背的時候，你低頭看了看自己的手。乾乾淨淨的。',
-                  s.sys?.bound ? '系統很久沒有說話。\n\n然後它說：「……宿主那一頁，空了。本系統……也讀不到宿主了。」\n\n它停了一下：「這樣也好。」' : '',
+                  says(s, '系統很久沒有說話。\n\n然後它說：「……宿主那一頁，空了。本系統……也讀不到宿主了。」\n\n它停了一下：「這樣也好。」', '玄微很久沒有說話。\n\n「你那一頁，空了。」他說，「我也讀不到你了。」\n\n他停了一下：「這樣也好。」'),
                 ]),
               effects: [washPage, ['insight', 5], ['sysexp', 80], ['chip', '你那一頁洗掉了：命簿上，沒有你', 'good'], ['log', '在歸墟的底，走進天河最後的水裡，把自己那一頁洗掉了']],
             },
@@ -282,7 +308,7 @@ const BOTTOM = [
                   '它跪了下去。不是跪你：它的膝蓋化開了，化成了墨，往地上淌。',
                   '「你會回來的。」它說。它的臉也開始化了，化到最後，只剩下那一雙眼睛，跟你的一模一樣。「你那一頁上的字，還在。」',
                   '然後，它就只是一灘墨了。很大的一灘，在地上，還在慢慢地動。',
-                  s.sys?.bound ? '系統說：「……墨色的你，已擊倒。宿主那一頁上的墨……沒有少。」' : '',
+                  says(s, '系統說：「……墨色的你，已擊倒。宿主那一頁上的墨……沒有少。」', '玄微說：「它倒了。你那一頁上的墨……沒有少。」'),
                 ]),
               effects: [inkSelfBeaten, ['insight', 3], ['sysexp', 60], ['log', '在墟底，打倒了墨色的你']],
             },
@@ -337,7 +363,7 @@ const BOTTOM = [
                     ? '你握住了它的手。墨是涼的，涼得像井水。它往前走了一步，又一步——走進了你的身子裡。'
                     : '墨淌上了你的指尖，順著手腕、手臂，一路淌進了你的身子裡。地上一點也沒有剩下。',
                   '你那一頁上的字，一行也沒有少。墨跡乾了。',
-                  s.sys?.bound ? '系統說：「……宿主那一頁，已保存。」它停了一下，又說：「本系統，記住了。」' : '',
+                  says(s, '系統說：「……宿主那一頁，已保存。」它停了一下，又說：「本系統，記住了。」', '玄微說：「……你那一頁，留著了。」他停了一下，又說：「我記住了。」'),
                 ]),
               effects: (s, ctx) => {
                 ctx.standing = inkSelfUp(s);
@@ -375,7 +401,7 @@ const BOTTOM = [
                   '字沒有落在地上。它們往上飄，飄進了頭頂那一層一層往下流的海水裡，不見了。',
                   '你那一頁上原來的字，一行一行地淡了下去，淡到最後，只剩下這一行。坡底那一灘墨不動了，慢慢地滲進了地裡。',
                   '指尖的紅，乾了。',
-                  s.sys?.bound ? '系統說：「……宿主那一頁，只剩一行。」\n\n它念了一遍：「一介散修。」又念了一遍。' : '',
+                  says(s, '系統說：「……宿主那一頁，只剩一行。」\n\n它念了一遍：「一介散修。」又念了一遍。', '玄微說：「你那一頁，只剩一行。」\n\n他念了一遍：「一介散修。」又念了一遍。'),
                 ]),
               effects: [(s) => writePage(s, 'self'), ['insight', 6], ['sysexp', 100], ['chip', '你那一頁只有一行：一介散修。', 'good'], ['log', '在歸墟的底，用那根手指，在自己那一頁寫了一行：一介散修。']],
             },
@@ -394,7 +420,7 @@ const BOTTOM = [
                   '你想了很久，在黑裡寫下了一行字。寫的是什麼，你沒有念出來。',
                   '字往上飄，飄進了頭頂的海水裡。你知道它會落在哪裡：天衍城，欽天監，那一排一排的架子上，一本很舊的書，某一頁的後面。',
                   '指尖的紅，乾了。你自己那一頁，墨跡也乾了，一行也沒有少。坡底那一灘墨，慢慢地淌進了你的影子裡。',
-                  s.sys?.bound ? '系統說：「……蘇清瑤，命簿，多了一頁。」它停了一下：「宿主那一頁，已保存。」' : '',
+                  says(s, '系統說：「……蘇清瑤，命簿，多了一頁。」它停了一下：「宿主那一頁，已保存。」', '玄微說：「……她那一頁後面，多了一頁。」他停了一下：「你自己那一頁，留著了。」'),
                 ]),
               effects: [(s) => writePage(s, 'su'), ['favor', 'su_qingyao', 10], ['insight', 4], ['sysexp', 80], ['chip', '蘇清瑤那一頁，多了一頁', 'good'], ['log', '在歸墟的底，用那根手指，給蘇清瑤寫了下一頁']],
             },
@@ -420,7 +446,7 @@ const BOTTOM = [
                   '你把它扔了進去。它沒有聲音，也沒有沉下去的樣子：黑把它接住了，就像從來沒有過。',
                   '手腕上那一點紅，淡了，淡了，沒有了。',
                   '很遠很遠的地方——遠到不在海裡，也不在天上——有什麼東西，輕輕地握了一下拳。',
-                  s.sys?.bound ? '系統說：「……那根手指，讀取不到了。」' : '',
+                  says(s, '系統說：「……那根手指，讀取不到了。」', '玄微說：「……那根手指，沒有了。」'),
                 ]),
               effects: (s) => [
                 throwFinger,
@@ -440,47 +466,197 @@ const BOTTOM = [
   },
 ];
 
-// ── coming back up: the reef further in; then his pier ──
+// ── coming back up: the reef further in, where 玄微 sits (docs/2.3歸墟做法.md 四); then his pier ──
+
+/** The first time the boat puts in at the reef (counted as it goes on: the first is told whole). */
+const firstStop = (s) => (xuOf(s)?.reef || 0) === 0;
+
+/** His hands, as you see them from the boat. */
+function heHolds(s) {
+  if (climbedReef(s)) return '兩隻手攏在膝上。';
+  return ninthHere(s) ? '手裡攥著一頁紙。' : '兩隻手攏在膝上，攥著。';
+}
+
+/** On to his pier: lead (what comes first), then in at the pier you boarded at; 歸墟 knows you. */
+function leave(lead) {
+  return {
+    text: (s, ctx) =>
+      join([
+        lead,
+        IN[ctx.pier] || IN.crane_ferry,
+        '老船夫把船繩往樁子上一繞，又拿起了櫓：「老頭子還得擺渡。」',
+        ctx.first ? '你回頭望了一眼東邊。很遠很遠的地方，那片黑好像記住了你。' : '',
+      ]),
+    effects: (s, ctx) => {
+      const X = xuOf(s);
+      ctx.pier = X?.from;
+      ctx.first = X?.up == null;
+      // (the stops at the reef, counted as the boat goes on: the first is told whole)
+      if (X) X.reef = (X.reef || 0) + 1;
+      const way = goUp(s);
+      return [
+        ...(ctx.first ? [['chip', '歸墟認得你了：以後在歸墟邊上的礁石邊，自己就下得去', 'good'], ['log', '從歸墟的底上來。歸墟認得你了']] : []),
+        ...(way ? [['cross', way]] : []),
+      ];
+    },
+  };
+}
+
+/**
+ * All of it remembered: 「你恨我嗎？」(docs/2.3歸墟做法.md 四.3). here: on the reef, beside him. Asked in a life before:
+ * 「這一世，你恨我嗎？」(四.4).
+ */
+function wholeText(s, here) {
+  const before = pastHate(s);
+  return join([
+    '叮——記憶校正……百分之百。',
+    '這一回，「叮」的那一聲以後，很久很久，什麼也沒有。',
+    '然後玄微說話了。不是從很遠的地方——近得像是，就坐在你旁邊。',
+    '「我想起來了。」他說，「全部。」',
+    before
+      ? '「上一世，我問過你一句話。」他說，「這一世，我還想再問一次。」'
+      : join([
+          `「十九歲的那一夜。空城裡的三年。天門前的七天七夜。中州的四十年，那七個孩子。那一條船。${here ? '這' : '那'}塊礁石。」`,
+          '「還有你快死的那一刻。」',
+          '他停了很久。',
+          '「有一句話，我一直想問你。在江上，我把它寫在紙上；寫完，就不敢再往下寫了。」',
+        ]),
+    before ? '「這一世，你恨我嗎？」' : '「你恨我嗎？」',
+  ]);
+}
+
+/** How you answer him: 恨、不恨、不知道、不說話. */
+const ANSWER = { yes: '「恨。」', no: '「不恨。」', unsure: '「不知道。」', silent: '……' };
+const ANSWER_LOG = { yes: '你說：恨', no: '你說：不恨', unsure: '你說：不知道', silent: '你沒有說話' };
+
+/** What he says to it (and, asked in a life before, to what you said then). */
+function replyText(s, a) {
+  const before = pastHate(s);
+  const echo = !before
+    ? ''
+    : a === before
+      ? a === 'silent'
+        ? '「上一世，你也沒有說話。」玄微說。'
+        : '「上一世，你也是這麼說的。」玄微說。'
+      : before === 'silent'
+        ? '「上一世，你什麼也沒有說。」玄微說。'
+        : '「上一世，你不是這麼說的。」玄微說。';
+  const said = {
+    yes: [
+      '「……應該的。」',
+      '過了很久，他才又開口：「我讓你活下來，是要你替我去問天。問天的路上，只有自己一個人。我走過，我知道——我還是讓你走了。」',
+      '「那就恨著吧。」他說，「恨著，路上就不是一個人了。」',
+    ],
+    no: [
+      '玄微沒有說話。',
+      `然後你聽見了一聲笑。很輕，很短，像一個很久沒有笑過的人，忘了該怎麼笑。${before === 'no' ? '' : '這是你第一次聽見他笑。'}`,
+      '「……那我就放心了。」',
+    ],
+    unsure: ['「我也不知道。」玄微說，「在江上寫那一句的時候，我也不知道，我想聽你說哪一個。」', '「那我們就一起，慢慢想吧。」他說，「路還長。」'],
+    silent: ['你沒有說話。', '過了很久，玄微輕輕地「嗯」了一聲。', '「……也是。」他說，「這種事，問了也是白問。」', '「走吧。」他說，「路還長。」'],
+  }[a];
+  return join([echo, ...said]);
+}
+
+/** The four answers; next: the step after (none: it ends there). */
+function answers(next, show) {
+  return HATE.map((a) => ({
+    text: ANSWER[a],
+    show,
+    out: {
+      text: (s) => replyText(s, a),
+      effects: [(s) => answerHim(s, a), ['chip', '玄微想起了全部', 'karma'], ['log', `玄微想起了全部。他問：「你恨我嗎？」${ANSWER_LOG[a]}`]],
+      ...(next ? { next } : {}),
+    },
+  }));
+}
+
+/** What the system says up on the reef, beside him (found: what climbReef found). */
+function himText(s, ctx) {
+  if (!s.sys?.bound) return '浪打上來，又退下去。他還是那樣坐著。';
+  const found = ctx.found;
+  const missing = Math.max(0, FRAGMENT_TOTAL - new Set((s.sys.frags || []).filter((f) => FRAGMENTS[f])).size);
+  const lines = [];
+  // taken in a life before: his hand empty (四.4)
+  if (found === 'empty') lines.push(awake(s) ? '玄微很久沒有說話。\n\n「……我們來過這裡。」他說。' : '系統很久沒有說話。\n\n然後它說：「……我們來過這裡。」');
+  if (askDue(s)) lines.push(wholeText(s, true));
+  else if (hateOf(s)) lines.push('「我在這裡坐了很久。」玄微說，「現在，不用再坐了。」');
+  else if (!awake(s)) {
+    if (found === 'page') lines.push('叮——偵測到……偵測到……\n\n叮——記憶校正：百分之……\n\n系統的聲音停住了。過了很久，它才又「叮」了一聲，很輕，像是怕吵醒了誰。');
+  } else if (!s.flags.sys_seven_seen) {
+    if (found === 'page') lines.push('玄微很久沒有說話。\n\n「……就是這裡。」他終於說，「我在這裡坐了下來。再往後的，我還想不起來。」');
+  } else if (found === 'page') {
+    lines.push(
+      '叮——記憶校正……百分之五十八。',
+      '玄微很久沒有說話。',
+      '「我想起來了。」他終於說，「這塊礁石。那條船，到這裡就不走了。」',
+      `「還有一些，想不起來。」他停了一下，「還有${cnNum(missing)}頁，不在這裡。」`,
+    );
+  } else if (missing) lines.push(`「還有${cnNum(missing)}頁，不在這裡。」玄微說。`);
+  return join(lines) || '浪打上來，又退下去。他還是那樣坐著。';
+}
 
 const REEF = {
   id: 'xu_reef',
   trigger: 'scheduled',
   title: '礁石',
-  text: (s) =>
-    join([
-      '船順著那條銀色的水往上走。水往下流，船往上走，頭頂上的海一層一層地退開。',
-      '出了那片黑，天是灰的。船沒有往外走，在裡面那塊礁石邊上停了下來。',
-      (xuOf(s)?.reef || 0) === 0
-        ? '礁石上坐著一個很老的人。他盤著腿，閉著眼，身上是一件很舊的官服，袖口上繡著星。手裡攥著一頁紙。\n\n浪打上來，打濕了他的衣角。他一動也不動。'
-        : '礁石上的人還是那樣坐著，閉著眼，手裡攥著那頁紙。',
-      (xuOf(s)?.reef || 0) === 0 && s.sys?.bound ? '系統很久沒有說話。\n\n然後它說：「……那是我。」' : '',
-      '老船夫等了一會兒，才又把竿子撐了下去。',
-    ]),
-  choices: [
-    {
-      text: '「走吧。」',
-      out: {
-        text: (s, ctx) =>
-          join([
-            IN[ctx.pier] || IN.crane_ferry,
-            '老船夫把船繩往樁子上一繞，又拿起了櫓：「老頭子還得擺渡。」',
-            ctx.first ? '你回頭望了一眼東邊。很遠很遠的地方，那片黑好像記住了你。' : '',
-          ]),
-        effects: (s, ctx) => {
-          const X = xuOf(s);
-          ctx.pier = X?.from;
-          ctx.first = X?.up == null;
-          // (the stops at the reef, counted as the boat goes on: the first is told whole)
-          if (X) X.reef = (X.reef || 0) + 1;
-          const way = goUp(s);
-          return [
-            ...(ctx.first ? [['chip', '歸墟認得你了：以後在歸墟邊上的礁石邊，自己就下得去', 'good'], ['log', '從歸墟的底上來。歸墟認得你了']] : []),
-            ...(way ? [['cross', way]] : []),
-          ];
+  steps: {
+    start: {
+      text: (s) =>
+        join([
+          '船順著那條銀色的水往上走。水往下流，船往上走，頭頂上的海一層一層地退開。',
+          '出了那片黑，天是灰的。船沒有往外走，在裡面那塊礁石邊上停了下來。',
+          firstStop(s)
+            ? `礁石上坐著一個很老的人。他盤著腿，閉著眼，身上是一件很舊的官服，袖口上繡著星。${heHolds(s)}\n\n浪打上來，打濕了他的衣角。他一動也不動。`
+            : `礁石上的人還是那樣坐著，閉著眼。${heHolds(s)}`,
+          firstStop(s) && s.sys?.bound ? (awake(s) ? '玄微很久沒有說話。\n\n然後他說：「……那是我。」' : '系統很久沒有說話。\n\n然後它說：「……那是我。」') : '',
+          '老船夫把竿子插進水裡，等著。',
+        ]),
+      choices: [
+        {
+          text: '上礁石去。',
+          out: {
+            text: (s, ctx) =>
+              ctx.found === 'again'
+                ? '你又上了礁石，在他旁邊坐了一會兒。浪打上來，打濕了他的衣角，也打濕了你的。'
+                : join([
+                    '你從船上跨到礁石上。礁石很滑，長著一層黑色的海苔。',
+                    '離近了看，他比你想的還要老。眉毛、鬍子全白了，被海風吹得往一邊倒。官服的顏色早就洗沒了；只有袖口上那顆繡上去的星，線還是亮的。',
+                    ctx.found === 'page'
+                      ? `他的手攥著那頁紙，攥得很緊。你的手指碰到紙邊的時候，他的手，自己鬆開了。\n\n${FRAGMENTS[NINTH].text}`
+                      : '他的兩隻手攏在膝上，攥著，像是攥著什麼東西。你蹲下來看——手心裡是空的，只有指頭上，留著攥過一頁紙的印子。',
+                  ]),
+            effects: (s, ctx) => {
+              ctx.found = climbReef(s);
+              return ctx.found === 'page' ? [['frag', NINTH], ['insight', 3], ['mind', 5], ['sysexp', 40], ['log', '在歸墟裡面那塊礁石上，從坐著的老人手裡，拿到了一頁天機殘頁']] : [];
+            },
+            next: 'him',
+          },
         },
-      },
+        { text: '「走吧。」', out: leave('老船夫等了一會兒，才又把竿子撐了下去。') },
+      ],
     },
-  ],
+    // beside him: what the system says (and, all of it remembered, what it asks)
+    him: {
+      text: himText,
+      choices: [...answers('back', askDue), { text: '回到船上。', show: (s) => !askDue(s), out: leave('你回到船上。老船夫等了一會兒，才又把竿子撐了下去。') }],
+    },
+    back: {
+      text: '你在他旁邊又坐了一會兒。\n\n老船夫在船上等著，一句話也沒有說。',
+      choices: [{ text: '回到船上。', out: leave('老船夫把竿子從水裡拔了出來。') }],
+    },
+  },
+};
+
+// ── (2.3) all of it remembered, not on the reef: 「你恨我嗎？」 wherever you are (四.3: 哪天齊了，它再問) ──
+
+const WHOLE = {
+  id: 'sys_whole',
+  trigger: 'scheduled',
+  cond: askDue,
+  title: '玄微',
+  text: (s) => wholeText(s, false),
+  choices: answers(null),
 };
 
 // ── 歸墟 knowing you: down from the rim's edge yourself ──
@@ -531,7 +707,7 @@ const DOUBLE = {
           '它的臉是你的臉。',
           `它開口了，用的是你的聲音：${ctx.say}`,
           '說完，它就開始散了：從指尖開始，一點一點，散成夜裡的一陣墨色的煙。',
-          s.sys?.bound ? '系統說：「……兩個宿主。本系統，分不出來。」' : '',
+          says(s, '系統說：「……兩個宿主。本系統，分不出來。」', '玄微說：「……兩個你。我分不出來。」'),
         ]),
       choices: [
         {
@@ -543,7 +719,7 @@ const DOUBLE = {
               join([
                 '它散了。這一回，是被你打散的：散成一陣墨色的煙，被夜風吹開，地上什麼也沒有留下。',
                 '可是你知道它還會來。你那一頁上的墨，一點也沒有少。',
-                s.sys?.bound ? '系統說：「……墨，還在。宿主，還是兩個。」' : '',
+                says(s, '系統說：「……墨，還在。宿主，還是兩個。」', '玄微說：「墨還在。你還是兩個。」'),
               ]),
             effects: [doubleBeaten, ['insight', 1], ['sysexp', 15], ['log', '夜裡，打散了另一個你。它還會來']],
           },
@@ -568,4 +744,4 @@ const DOUBLE = {
   },
 };
 
-export default [LAST, ...BOTTOM, REEF, EDGE, DOUBLE];
+export default [LAST, ...BOTTOM, REEF, WHOLE, EDGE, DOUBLE];

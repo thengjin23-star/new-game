@@ -11,12 +11,17 @@
 // (2.3 Q4) How your page ends down there (world/page.js endPage): reach out to it and it is yours again (keep); bring
 // it down, and walk into the last of the 天河's water (wash); or, the finger with you, write a line yourself with it
 // (write). And the finger, thrown in where the water runs out. On land, at 墨 9, another you at night (s.vars.inkDouble).
-// (Q5 adds what happens at the reef.)
+// (2.3 Q5) At the reef on the way back up, 玄微's body: climb up to him (s.vars.xu.climb: the day, this life), and the
+// ninth page is in his hand — or, taken in a life before, his hand is empty. The nine found, and it remembers all of
+// it: 「你恨我嗎？」(world/system.js answerHim) — there, or wherever you are once it can.
 
 import { pageEnd, pageOf, inkOf, endPage, atSea } from './page.js';
 import { fightPower } from '../core/cultivation.js';
 import { rand } from '../core/rng.js';
+import { schedule, isScheduled } from '../core/schedule.js';
 import { rumor } from './rumors.js';
+import { wholeDue } from './system.js';
+import { NINTH } from '../content/fragments.js';
 import { XU_BOAT, XU_END } from './maps/guixu.js';
 
 /** His piers (content/events/ferry.js, zhongzhou.js, wuhai.js), as he names them. */
@@ -166,6 +171,30 @@ export function inkSelfBeaten(s) {
   const X = xuState(s);
   X.beat ??= s.day;
   X.beats = (X.beats || 0) + 1;
+}
+
+// ── (2.3 Q5) the reef further in: 玄微 (docs/2.3歸墟做法.md 四) ──
+
+/** The ninth page still in his hand: not yours yet, in this life or one before. */
+export const ninthHere = (s) => !(s.sys?.frags || []).includes(NINTH);
+/** Up on the reef beside him, this life. */
+export const climbedReef = (s) => xuOf(s)?.climb != null;
+
+/** Up on the reef. Returns what you find: 'page' (in his hand, and yours now), 'empty' (taken in a life before), 'again'. */
+export function climbReef(s) {
+  const X = xuState(s);
+  const first = X.climb == null;
+  X.climb ??= s.day;
+  if (!first) return 'again';
+  return ninthHere(s) ? 'page' : 'empty';
+}
+
+/** He can ask now: all of it remembered, and you have been up on the reef beside him this life. */
+export const askDue = (s) => wholeDue(s) && climbedReef(s);
+
+/** (daily: world/arcs.js) Once he can ask and has not at the reef: wherever you are, when nothing else is going on. */
+export function askDays(s) {
+  if (askDue(s) && !isScheduled(s, 'sys_whole') && s.pending?.id !== 'xu_reef') schedule(s, 'sys_whole', 0, 1, { expire: 3600 });
 }
 
 // ── (2.3 Q4) how your page ends, at the bottom (docs/2.3歸墟做法.md 三) ──

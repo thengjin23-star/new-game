@@ -84,7 +84,9 @@ test('every place, person and beast stands somewhere reachable, in its region (o
       useMap(map);
       const found = { flags: { falls_cave_found: true, palace_open: true, hl_open: true } };
       for (const p of POIS) {
-        assert.ok(NODES[p.region]?.air ? airStandable(p.x, p.y) : standable(p.x, p.y), `${p.id} can be walked up to`);
+        // ((2.3) but what is only seen from afar, with nothing to do there: 玄微 on the reef in 歸墟)
+        if (p.afar) assert.ok(!p.verb, `${p.id}: only seen, nothing to do there`);
+        else assert.ok(NODES[p.region]?.air ? airStandable(p.x, p.y) : standable(p.x, p.y), `${p.id} can be walked up to`);
         assert.equal(regionAt(found, p.x, p.y), p.region, `${p.id} lies in ${p.region}`);
       }
       for (const [id, spots] of Object.entries(NPC_SPOTS)) {

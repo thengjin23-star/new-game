@@ -2,7 +2,7 @@ import { NODES, canSecludeAt } from '../world/map.js';
 import { POIS } from '../world/places.js';
 import { ITEMS, SHOPS, displayItem } from '../content/items.js';
 import { TECHS } from '../content/techniques.js';
-import { DEDUCE, DEDUCE_FALLBACK } from '../world/system.js';
+import { DEDUCE, DEDUCE_FALLBACK, DEDUCE_FALLBACK_HIS, hateOf } from '../world/system.js';
 import { advance, newReport, spendHours } from './time.js';
 import { applyEffects, logLife, techValue } from './effects.js';
 import { pickEvent, startEvent, takeDue, notice } from './events.js';
@@ -535,7 +535,7 @@ export function deduce(s) {
     applyEffects(s, hint.effects, {}, report);
     notice(s, '推演', `叮——推演結果：${hint.text}`, { chips: report.chips, toasts: report.toasts });
   } else {
-    notice(s, '推演', `叮——${pick(s, DEDUCE_FALLBACK)}`);
+    notice(s, '推演', `叮——${pick(s, hateOf(s) ? DEDUCE_FALLBACK_HIS : DEDUCE_FALLBACK)}`);
   }
 }
 

@@ -419,7 +419,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const c = ui.create;
     const name = (c.name || '').trim() || randomName();
     const meta = c.meta;
-    const s = migrate(newGame({ name, gender: c.gender, origin: c.origin, fate, seed: c.seed, meta: meta ? { sysExp: meta.sysExp, frags: meta.frags, life: meta.past.length, past: meta.past } : null }));
+    const s = migrate(newGame({ name, gender: c.gender, origin: c.origin, fate, seed: c.seed, meta: meta ? { sysExp: meta.sysExp, frags: meta.frags, life: meta.past.length, past: meta.past, hates: meta.hates || [] } : null }));
     if (meta?.sysExp) s.sys.bound = false; // re-binds during the opening
     s.world = null;
     E.ensureWorld(s);
@@ -3261,6 +3261,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       sysExp: s.sys.exp,
       frags: s.sys.frags,
       past: [...(old.past || []), A.lifeSummary(s)],
+      // (2.3) what you answered 玄微 each life (null: he never asked): the next life, he asks again — 「這一世」
+      hates: [...(old.hates || []), s.sys.hate || null],
     };
     storeMeta(meta);
     forgetSave();
