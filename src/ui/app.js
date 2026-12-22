@@ -63,7 +63,7 @@ import { SHENTONG } from '../content/shentong.js';
 /** A chapter's ending is up: the world waits (world/ending.js). */
 const endingOn = END.endingOpen;
 
-const VERSION = '2.2';
+const VERSION = '2.3';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
 const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去', ship: '坐樓船過去', fly: '自己飛過去' };
@@ -3018,7 +3018,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       ),
       h('section.card.howto',
         h('h3', '玩法說明'),
-        HOWTO.map((g) => h('details', h('summary', g.title), h('p.small', g.text))),
+        HOWTO.filter((g) => !g.when || g.when(s)).map((g) => h('details', h('summary', g.title), h('p.small', g.text))),
       ),
       h('section.card',
         h('h3', '戰鬥試煉'),

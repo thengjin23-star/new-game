@@ -10,14 +10,17 @@ import { useMap, CROSSINGS } from '../src/world/atlas.js';
 import { continueEvent } from '../src/core/events.js';
 import { serialize, parseSave } from '../src/core/save.js';
 import { storiesOf } from '../src/content/stories.js';
+import { nextGoal } from '../src/world/guide.js';
 import { NODES } from '../src/world/map.js';
 import { POI_BY_ID } from '../src/world/places.js';
 import { regionIdAt, regionAt, terrainAt, inDeep, findPath } from '../src/world/terrain.js';
 import { DEEP, POCKETS, THREAD, TERRAIN } from '../src/world/geo.js';
 import { XINMO_EDGE } from '../src/world/combat.js';
 import { XU_BOAT, XU_END, XU_WATER } from '../src/world/maps/guixu.js';
-import { xuOf, xuDown, xuKnows, boatWaits, inkSelfEdge, inkSelfThere, INK_SELF_TOP, INK_SELF_FAINT } from '../src/world/xu.js';
-import { endPage } from '../src/world/page.js';
+import {
+  xuOf, xuDown, xuKnows, boatWaits, inkSelfEdge, inkSelfThere, inkSelfBeaten, washPage, throwFinger, INK_SELF_TOP, INK_SELF_FAINT,
+} from '../src/world/xu.js';
+import { endPage, openPage } from '../src/world/page.js';
 import { fresh, resolvePending, goToPoi, pickText, finish } from './helpers.js';
 
 const tick = (s) => E.step(s, 0.05, null);
@@ -368,6 +371,117 @@ test('墟底 is out of the way of what goes on above: the map page has no way to
   useMap('guixu');
   try {
     assert.ok(inDeep(...CROSSINGS.xu_down_crane.at) && DEEP);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+/** Out on the sea with the second chapter done, 望潮城's own business seen to, and the first line on your page. */
+function atSeaWithPage(seed) {
+  const s = told(seed, { realm: 4 });
+  Object.assign(s.flags, {
+    finger_done: true, wuhai_crossed: true, page_first: true, sea_sleep: true,
+    chaoniang_met: true, dengsou_met: true, jk_paper_seen: true, dengsou_ink: true,
+  });
+  s.nodes.wangchao = { ...(s.nodes.wangchao || {}), known: true, visited: true };
+  openPage(s);
+  s.vars.page.ink = 3;
+  s.vars.ferry = { clues: {}, told: null };
+  over(s, 'crane_sea');
+  finish(s);
+  assert.equal(s.world.map, 'wuhai');
+  return s;
+}
+
+test('the goal line of 第三章: the red cloth, the old ferryman, his last trip; at 墟底 what to do there, and up; down again if it is not settled; nothing more once it is', () => {
+  const s = atSeaWithPage(5501);
+  const key = () => nextGoal(s)?.key;
+  try {
+    s.nodes.longwang = { ...(s.nodes.longwang || {}), known: true };
+    assert.equal(key(), 'xu:cloth', 'nothing yet that points to him: where there is something to see');
+    s.vars.ferry.clues.statue = s.day;
+    assert.equal(key(), 'xu:who', 'one thing seen: ask him');
+    s.vars.ferry.told = s.day;
+    assert.equal(key(), 'xu:last');
+    assert.match(nextGoal(s).text, /帶我下歸墟/);
+    goDownFrom(s, 'jk_pier');
+    finish(s);
+    assert.equal(key(), 'xu:ink');
+    assert.match(nextGoal(s).why, /退到船邊/);
+    // up again with nothing settled, and out at the rim: down again yourself
+    upOnHisBoat(s);
+    finish(s);
+    assert.ok(xuKnows(s));
+    assert.equal(key(), 'xu:again');
+    over(s, 'wh_far');
+    finish(s);
+    assert.equal(s.world.map, 'guixu');
+    assert.equal(key(), 'xu:again', 'out on its sea: before what else there is to see there');
+    atPoi(s, 'gr_edge', ['gr_down']);
+    go(s, '下去');
+    finish(s);
+    assert.match(nextGoal(s).why, /坡頂往上流的水邊/, 'no boat this time');
+    // it beaten: how it is to be settled (with the finger on you, a line of your own as well)
+    inkSelfBeaten(s);
+    assert.equal(key(), 'xu:settle');
+    assert.doesNotMatch(nextGoal(s).why, /手指/);
+    s.flags.finger_taken = true;
+    s.player.items.yuzhi = 1;
+    assert.match(nextGoal(s).why, /那根手指蘸墨/);
+    washPage(s);
+    assert.equal(key(), 'xu:up');
+    assert.match(nextGoal(s).why, /那根手指還在你身上/);
+    throwFinger(s);
+    assert.doesNotMatch(nextGoal(s).why, /手指/);
+    atPoi(s, 'xd_up', ['xd_up']);
+    go(s, '往上走');
+    finish(s);
+    assert.equal(regionAt(s, s.world.x, s.world.y), 'gx_rim');
+    assert.ok(!/^xu:/.test(key()), `settled, and up: ${key()}`);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('墟底 with nothing on your page: the goal line sends you up; the story says where the first line comes', () => {
+  const s = told(5502);
+  try {
+    Object.assign(s.flags, { finger_done: true, wuhai_crossed: true });
+    over(s, 'crane_sea');
+    finish(s);
+    goDownFrom(s, 'jk_pier');
+    finish(s);
+    assert.ok(!s.flags.page_first);
+    assert.equal(nextGoal(s)?.key, 'xu:bare');
+    s.nodes.wangchao = { ...(s.nodes.wangchao || {}), known: true, visited: true };
+    assert.match(storiesOf(s).find((x) => x.id === 'main3').next, /在陸上待些日子，它會寫下第一筆/);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('歸墟一帶 has a goal line of its own: never 南嶺\'s business (as it had been); 鯨落, its 拾骨人, the stair at low tide, the full moon\'s street', () => {
+  const s = told(5503);
+  try {
+    Object.assign(s.flags, { finger_done: true, wuhai_crossed: true, gu_task: true, zhai_met: true });
+    over(s, 'crane_sea');
+    finish(s);
+    over(s, 'wh_far');
+    finish(s);
+    assert.equal(s.world.map, 'guixu');
+    const key = () => nextGoal(s)?.key;
+    delete s.nodes.jingluo?.visited;
+    assert.equal(key(), 'gx:jingluo');
+    s.nodes.jingluo = { known: true, visited: true };
+    assert.equal(key(), 'gx:shigu');
+    s.flags.shigu_met = true;
+    s.nodes.gx_shizhu = { known: true, visited: true };
+    assert.equal(key(), 'gx:chen');
+    s.flags.cc_been = true;
+    s.flags.shigu_haishi = true;
+    assert.equal(key(), 'gx:haishi');
+    s.flags.hs_seen = true;
+    assert.ok(!/^(gx|nl):/.test(key()), `none left: ${key()}`);
   } finally {
     useMap('donghuang');
   }

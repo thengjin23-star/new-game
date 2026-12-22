@@ -137,8 +137,11 @@ export const STORIES = [
         : !visited(s, 'wangchao') ? '江口往東，沿著海岸走，就是望潮城。'
           : s.flags.page_first && !s.flags.sea_sleep ? '在海上過一夜。'
             : !xuDown(s) ? (ferryTold(s) ? '坐老船夫的船的時候，跟他說：「帶我下歸墟。」' : null)
-              : !pageEnd(s) ? (s.flags.page_first ? '墟底最深的地方，你那一頁的墨，在等你。' : '你那一頁還沒有字。墟底的墨，還凝不成你的樣子。')
-                : '從墟底上來。',
+              : pageEnd(s) ? '從墟底上來。'
+                : s.flags.page_first ? '墟底最深的地方，你那一頁的墨，在等你。'
+                  // (nothing on it yet: down too early, or on the sea ever since the night — where it cannot be written)
+                  : s.flags.blood_night_done ? '你那一頁還沒有字，墟底的墨還凝不成你的樣子。在陸上待些日子，它會寫下第一筆；海上，墨寫不住。'
+                    : '你那一頁還沒有字。墟底的墨，還凝不成你的樣子。',
   },
   // (2.1) 命中注定: the hand writes your page a line at a time, the old 氣運之子's life copied onto you
   {

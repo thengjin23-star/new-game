@@ -30,6 +30,7 @@ import {
 import { FRAGMENTS, NINTH } from '../src/content/fragments.js';
 import { chapter3Self, chapter3Fates, chapter3System, chapter3Next } from '../src/world/ending.js';
 import { storiesOf } from '../src/content/stories.js';
+import { nextGoal } from '../src/world/guide.js';
 import { scenesOf } from '../src/world/director.js';
 import { SCENE_OF_EVENT } from '../src/world/scenes.js';
 import { fresh, resolvePending, waitUntil, goToPoi } from './helpers.js';
@@ -362,6 +363,11 @@ function invariants(s, was) {
   if (end?.who === 'su') assert.ok(s.flags.su_next_page, '蘇清瑤\'s next page');
   if (s.flags.finger_thrown) assert.ok(s.flags.finger_taken && !s.player.items.yuzhi, 'thrown: not in the bag');
   if (s.vars.xu?.boat) assert.ok(s.vars.xu.from, 'his boat waits only for one who came down on it');
+  // the line at the top: something to say of where you are, and nothing left to do with a page once it is settled
+  const goal = nextGoal(s);
+  if (!s.secl && !s.dead) assert.ok(goal?.key && goal.text && goal.why, `the goal line (${s.world.map})`);
+  if (s.world.map === 'guixu') assert.doesNotMatch(goal?.key || '', /^nl:/, 'not 南嶺\'s, on the sea');
+  if (end && !inXudi(s)) assert.doesNotMatch(goal?.key || '', /^xu:/, 'settled, and up');
   return end ? { ...end } : null;
 }
 

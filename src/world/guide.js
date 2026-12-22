@@ -12,9 +12,11 @@ import * as Q from './quests.js';
 import * as SECT from './sect.js';
 import { WINDOWS } from './arcs.js';
 import { seaRoute } from './searoute.js';
-import { JIAZI_DAY } from './ferryman.js';
+import { JIAZI_DAY, ferryTold, mayAsk, hasClue } from './ferryman.js';
 import { fmtDate } from '../core/calendar.js';
 import { yzNightDay, yzNightDone } from './finger.js';
+import { pageEnd } from './page.js';
+import { inXudi, xuKnows, boatWaits, inkSelfDown, canWrite, canThrow } from './xu.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -50,6 +52,41 @@ function wuhaiGoal(s) {
   if ((f.page_first || f.night_ink_full || f.finger_taken) && !f.dengsou_ink) return { key: 'wh:ink', text: '燈塔：燈叟', why: '燈叟在海上待了三百年。你手上的墨，他也許認得。' };
   if (f.page_first && !f.sea_sleep) return { key: 'wh:sleep', text: '在海上過一夜', why: '燈叟說過：在海上，墨寫不住。' };
   if (f.alian_seen && !f.alian_met) return { key: 'wh:alian', text: '夜裡，鮫人礁', why: '礁石上唱歌的那個人，看見你就鑽進了海裡。夜裡再去，站遠一點，等她。' };
+  return null;
+}
+
+/** (2.2) 無盡海・歸墟一帶: somewhere to set foot, the old 拾骨人, the stair the low tide bares, the street on the night of the full moon. */
+function guixuGoal(s) {
+  const f = s.flags;
+  const n = s.nodes;
+  if (!n.jingluo?.visited) return { key: 'gx:jingluo', text: '去鯨落', why: '骨頭露出海面的那座島：底下搭著拾骨人的棚子，也有船回望潮城。在這片海上，先找個落腳的地方。' };
+  if (!f.shigu_met) return { key: 'gx:shigu', text: '鯨落：拾骨人', why: '在鯨落鋸骨頭的老人。這一帶的事，他都知道一點。' };
+  if (n.gx_shizhu?.visited && !f.cc_been) return { key: 'gx:chen', text: '石柱圈：等退潮', why: '柱子圈著的那一池水，退潮的時候會乾，底下有台階，一級一級往下走。清晨四點、下午四點前後，潮水退得最低。' };
+  if (f.shigu_haishi && !f.hs_seen) return { key: 'gx:haishi', text: '月圓的夜裡：海市', why: '拾骨人說，每月十五，天一黑，鰲背島西南邊的海上會浮起一條街。天亮以前一定要走。' };
+  return null;
+}
+
+/**
+ * (2.3) Where 第三章 stands with your own page once there is something on it: who the old ferryman is, his last trip
+ * down, 墟底 (and what to do there), and down again yourself if you came up with it still not settled.
+ */
+function pageGoal(s) {
+  const f = s.flags;
+  if (inXudi(s)) {
+    const way = boatWaits(s) ? '老船夫的船還停在下來的地方' : '坡頂那片往上流的水，踩著就走得上去';
+    if (pageEnd(s)) return { key: 'xu:up', text: '從墟底上來', why: `${way}。${canThrow(s) ? '那根手指還在你身上：想扔，先回水流盡的地方扔。' : ''}` };
+    if (!f.page_first) return { key: 'xu:bare', text: '從墟底上來', why: `你那一頁還沒有字，這裡的墨凝不成你的樣子。${way}。` };
+    if (inkSelfDown(s)) {
+      return { key: 'xu:settle', text: '你那一頁，要怎麼了結', why: `走進天河最後的水，洗掉；向水流盡的地方那一灘墨伸手，留著${canWrite(s) ? '；或用那根手指蘸墨，自己寫一行' : ''}。卡上寫著代價，選了就不能改。` };
+    }
+    return { key: 'xu:ink', text: '水流盡的地方', why: `跟著那條銀色的水往下走，走到最深的地方，你那一頁的墨在那裡等你。打不過，退到${boatWaits(s) ? '船邊' : '坡頂往上流的水邊'}，就算跑掉了。` };
+  }
+  if (!f.page_first || pageEnd(s)) return null;
+  if (xuKnows(s)) return { key: 'xu:again', text: '歸墟邊上：再下去', why: '歸墟認得你了：到歸墟一帶最東邊那圈礁石邊，自己就下得去。你那一頁，還沒有了結。' };
+  if (ferryTold(s)) return { key: 'xu:last', text: '老船夫：「帶我下歸墟。」', why: '他說過：天河的水洗得掉墨，那水最後流盡在歸墟。準備好了，就到白鶴渡、鶴歸渡或江口，坐他的船的時候跟他說。' };
+  if (mayAsk(s)) return { key: 'xu:who', text: '老船夫：他到底是誰', why: '你看見的事，夠問他一句了。白鶴渡、鶴歸渡、江口，坐他的船的時候直接問。' };
+  // (nothing yet that points to him: the red cloth is there to be lifted whenever you will)
+  if (s.nodes.longwang?.known && !hasClue(s, 'statue')) return { key: 'xu:cloth', text: '龍王廟：紅布底下', why: '江口到望潮城，人人拜龍王。廟裡那尊神像披著紅布，看不清是什麼。' };
   return null;
 }
 
@@ -261,9 +298,12 @@ export function nextGoal(s) {
       ? { key: 'peak', text: '玉指峰頂：衛長庚在等你', why: '欽天監後面的天梯開了。天亮以後，什麼時候上去都可以——峰頂上有一頭守峰的獸，衛長庚是元嬰。' }
       : { key: 'peak', text: '去天衍城：玉指峰', why: '那一夜的朱筆，是從中州天衍城的玉指峰頂落下來的。官道關往東三天，或臨江城的傳送陣。' };
   }
+  // (2.3) your own page: at 墟底, or a step from it (歸墟 knows you, and you are out on its sea) — before the rest of it
+  const page = pageGoal(s);
+  if (page && s.world?.map === 'guixu' && (inXudi(s) || xuKnows(s))) return page;
   // where the stories of the land you are in stand
   if (away) {
-    const g = ({ ximo: ximoGoal, beiyuan: beiyuanGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal, wuhai: wuhaiGoal }[s.world.map] || nanlingGoal)(s);
+    const g = { nanling: nanlingGoal, ximo: ximoGoal, beiyuan: beiyuanGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal, wuhai: wuhaiGoal, guixu: guixuGoal }[s.world.map]?.(s);
     if (g) return g;
   }
   // the work you took
@@ -278,6 +318,7 @@ export function nextGoal(s) {
     const w = taken[0];
     return { key: `work:${w.key}`, text: `差事：${w.title}（${w.have}/${w.need}）`, why: Q.askOf(w) };
   }
+  if (page) return page;
   // (0.23) a dead man's letter, carried home from the north
   if (s.player.items.frozen_letter > 0 && !away) return { key: 'chen', text: '鎮南田野：陳家', why: '那封凍住的信，寫著「青石鎮南，陳家小石收」。' };
   // 築基: the chapter's end is across the river

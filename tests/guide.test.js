@@ -75,6 +75,12 @@ test('圖鑑: every foe you can meet has its notes; the guide has its topics', (
   }
   assert.ok(GUIDE.length >= 8);
   for (const g of GUIDE) assert.ok(g.title && g.text.length > 20);
+  // (what would give the story away before its time is not there till then)
+  const s = fresh();
+  const shown = () => GUIDE.filter((g) => !g.when || g.when(s)).map((g) => g.title);
+  assert.ok(!shown().includes('你那一頁'));
+  s.flags.page_first = true;
+  assert.ok(shown().includes('你那一頁'));
 });
 
 test('a life opens on fair days', () => {

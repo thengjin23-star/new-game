@@ -2036,8 +2036,9 @@ p.fate.wet {
    * the big button under the right thumb and the ring of three round it,
    * the stick under the left.
    */
-  --card: min(290px, 38cqw);
-  --mm: clamp(72px, 23cqh, 120px);
+  /* (held upright on a narrow page: the minimap a little smaller, and the card clear of the menu beside it) */
+  --card: min(290px, 38cqw, calc(100cqw - var(--sl) - var(--sr) - var(--mm) - 120px));
+  --mm: clamp(72px, min(23cqh, 28cqw), 120px);
   --main: clamp(70px, 21cqh, 92px);
   --skill: clamp(50px, 15cqh, 62px);
   --ring: clamp(84px, 25cqh, 112px);
@@ -2095,6 +2096,8 @@ canvas.world-overlay {
   top: calc(var(--st) + 6px);
   width: var(--card);
   display: grid;
+  /* (its one column no wider than the card: a long goal must not push the card out under the menu) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -3894,7 +3897,9 @@ span.el {
 .hud-goal {
   appearance: none;
   justify-self: start;
-  max-width: 100%;
+  /* (as long as it needs, past the card if it must: under the menu there is room for it) */
+  width: max-content;
+  max-width: max(100%, 66cqw);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -4306,5 +4311,17 @@ span.el {
   .coach[data-at='strike']::after {
     right: 44px;
     bottom: -5px;
+  }
+  /* a closer look (and the goal's how), and the 術 list: between the stick and the buttons there is no room for them
+     either — above the buttons, right across */
+  .caption,
+  .arts-pop {
+    --above: calc(var(--pb) + var(--ring) + var(--skill) / 2 + 12px);
+    right: calc(var(--sr) + 12px);
+    bottom: var(--above);
+    max-height: calc(100% - var(--above) - var(--st) - var(--mm) - 78px);
+  }
+  .caption {
+    left: calc(var(--sl) + 12px);
   }
 }
