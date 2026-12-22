@@ -38,32 +38,14 @@ import { onBeaten, banditsHostile } from './factions.js';
 import { SHENTONG } from '../content/shentong.js';
 import { shenOf, knowsShen } from './shentong.js';
 import { inkOf, luckOf, pageClosed } from './page.js';
+import { GAP, SHARE, ALLY_SHARE, ALLY_LIFT, BOSS_HP, biteOver, takenOver } from './odds.js';
 
-/** Blood a wound holds back: 輕傷 leaves you three quarters of it, and so on. */
 /** A beast of your own strength falls to about this many plain blows… */
 const HITS = 18;
 /** …and fells you with about this many bites, if you never get out of the way. */
 const BITES = 8;
-/** How sharply a gap in strength tells (as in the old fights). */
-const GAP = 0.42;
-/**
- * How strong each of a group is, as a share of one alone of the group's power:
- * fewer of them go at you at once than in the old fights, and a group gives up
- * before the last of it falls, so each is a larger share than it was there.
- */
-const SHARE = [0, 1, 0.58, 0.5, 0.42, 0.37];
-/** Those at your side are about this share of what the fight asks… */
-const ALLY_SHARE = 0.55;
-/** …and with them there, those against you are made this much stronger for each (as the square root of how many). */
-const ALLY_LIFT = 0.45;
 /** Far stronger than a beast, and it runs. */
 const FAR_STRONGER = 2.2;
-/** A boss is a fight of its own: this much more blood than another of its strength (by simulation). */
-let BOSS_HP = 2;
-/** For tuning by simulation. */
-export function tune(k, v) {
-  if (k === 'BOSS_HP') BOSS_HP = v;
-}
 /** Further off than this, a beast rests at home and is not thought about. */
 const AWAKE = 1700;
 /** Ground a beast will not follow you onto. */
@@ -427,7 +409,7 @@ function arm(s, C, b) {
   b.hp = Math.max(1, Math.round(b.maxHp * frac));
   // 境界壓制: a realm above yours bites harder, moves faster, and shrugs off most of what you do
   // (one below yours, a little the other way)
-  b.dmg = ((((me.baseHp ?? me.maxHp) / BITES) * rel * K.atk) / shape) * (gap > 0 ? 1 + 0.6 * gap : Math.pow(0.85, -gap));
+  b.dmg = ((((me.baseHp ?? me.maxHp) / BITES) * rel * K.atk) / shape) * biteOver(gap);
   // under a blood moon, everything out there has red eyes
   if (!b.story && moonTonight(s, 'bloodmoon')) b.dmg *= 1.15;
   // (1.3) about a place struck hard on the night of the blood moon, for a year after: red-eyed still
@@ -437,7 +419,7 @@ function arm(s, C, b) {
     b.hp = Math.max(1, Math.round(b.maxHp * frac));
   }
   b.speed = R.speed * (gap > 0 ? 1 + 0.08 * gap : 1);
-  b.taken = gap > 0 ? Math.pow(0.45, gap) : 1 + 0.15 * -gap;
+  b.taken = takenOver(gap);
   b.armed = true;
 }
 

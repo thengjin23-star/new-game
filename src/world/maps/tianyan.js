@@ -608,12 +608,21 @@ const routines = {
       [23, [2470, 1650], 'home'],
     ],
   },
+  // (2.2) 葉孤寒, up on 玉指峰 for 玉指峰那一夜 (world/finger.js): by the pool, facing it — sitting by day, on his feet in the dark
+  ye_guhan: {
+    yuzhi: [
+      [0, [2768, 1262], 'stand', -1],
+      [5, [2768, 1262], 'sit', -1],
+      [19, [2768, 1262], 'stand', -1],
+    ],
+  },
 };
 
 /** Where they stand, by the region they are in (places.js NPC_SPOTS). */
 const spots = {
   wei_changgeng: { qintianjian: [2660, 1670] },
   su_qingyao: { qintianjian: [2500, 1660] },
+  ye_guhan: { yuzhi: [2768, 1262] },
 };
 
 /** The air of each region in the 3D world (art/world3d.js MOODS). */

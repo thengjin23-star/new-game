@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/world/explore.js';
 import * as A from '../src/core/actions.js';
+import * as CB from '../src/world/combat.js';
 import { continueEvent, endRealFight } from '../src/core/events.js';
 import { NPC_SPOTS } from '../src/world/places.js';
 import { useMap } from '../src/world/atlas.js';
@@ -265,6 +266,111 @@ test('玉指峰那一夜, not there: it goes by; 葉孤寒 holds it alone and is
   assert.ok(!s.sched.some((x) => x.ev === 'fg_yz_night'), 'nothing left waiting');
   assert.match(storiesOf(s).find((x) => x.id === 'zz_yzhand').end, /那一夜你不在/);
   assert.notEqual(nextGoal(s)?.key, 'yuzhi');
+});
+
+/** Up on the peak at this hour of a day so far from the night's, and nothing on screen. */
+function upThere(s, off, tod) {
+  waitUntil(s, yzNightDay(s) + off);
+  s.tod = tod;
+  s.pending = null;
+  s.queue = [];
+  E.placeAt(s, 2700, 1290);
+  tick(s);
+  finish(s);
+}
+/** 葉孤寒, as the map has him now (null: not on it). */
+const yeHere = (s) => E.peopleInWorld(s).find((p) => p.id === 'ye_guhan') || null;
+
+test('葉孤寒 is up there for it: from the day before, sitting by the pool, facing it; call on him, and wait with him for the dark; the night comes', () => {
+  const s = seenTo(6120, 'sealed');
+  try {
+    waitUntil(s, s.day + YE_LETTER_AFTER + 31);
+    until(s, 'fg_ye_letter');
+    finish(s);
+    toTianyan(s);
+    assert.equal(s.npcs.ye_guhan.loc, 'tianjian', 'at home till then');
+    upThere(s, -2, 10);
+    assert.equal(yeHere(s), null, 'not yet');
+    upThere(s, -1, 10);
+    const him = yeHere(s);
+    assert.ok(him && him.act === 'sit' && him.fixed && him.face < 0, 'sitting there, his face to the pool');
+    assert.equal(regionIdAt(him.x, him.y), 'yuzhi');
+    A.visit(s, 'ye_guhan', { near: true });
+    assert.equal(s.pending?.id, 'fg_ye_peak');
+    assert.match(s.pending.text, /「明天。」/);
+    assert.ok(!s.pending.choices.some((c) => c.text.includes('等到天黑')), 'not a day early');
+    finish(s);
+    // in the dark he is on his feet: so the card says
+    upThere(s, -1, 22);
+    assert.equal(yeHere(s).act, 'stand');
+    A.visit(s, 'ye_guhan', { near: true });
+    assert.match(s.pending.text, /^葉孤寒站在池邊/);
+    finish(s);
+    // the day itself: wait it out with him
+    upThere(s, 0, 11);
+    A.visit(s, 'ye_guhan', { near: true });
+    assert.match(s.pending.text, /「今晚。」/);
+    const favor = s.npcs.ye_guhan.favor;
+    pickText(s, '等到天黑');
+    assert.ok(s.tod >= 19 && s.tod < 20, `after dusk (${s.tod})`);
+    assert.equal(s.day, yzNightDay(s));
+    assert.equal(s.npcs.ye_guhan.favor, favor + 3);
+    continueEvent(s);
+    for (let k = 0; k < 6 && s.pending?.id !== 'fg_yz_night'; k++) {
+      finish(s);
+      E.rest(s, 0.5);
+    }
+    assert.equal(s.pending?.id, 'fg_yz_night');
+    // in the fight he is at your side: not by the pool as well
+    pickText(s, '守');
+    tick(s);
+    assert.ok(CB.fightingPeople(s).has('ye_guhan'));
+    endRealFight(s, 'won');
+    finish(s);
+    // the morning after, and the day after that
+    upThere(s, 1, 9);
+    A.visit(s, 'ye_guhan', { near: true });
+    assert.match(s.pending.text, /「你該睡一覺。」/);
+    assert.ok(!s.pending.choices.some((c) => c.text.includes('療傷丹')), 'not hurt');
+    finish(s);
+    upThere(s, 2, 9);
+    assert.equal(yeHere(s), null, 'gone home');
+    assert.equal(s.npcs.ye_guhan.loc, 'tianjian');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('the morning after a night you were not there for: he sits by the pool, hurt; a 療傷丹 left by his hand; what you saw yourself is not told you again', () => {
+  const s = seenTo(6121, 'sealed');
+  try {
+    waitUntil(s, s.day + YE_LETTER_AFTER + 31);
+    until(s, 'fg_ye_letter');
+    finish(s);
+    toTianyan(s);
+    upThere(s, 1, 9);
+    assert.equal(s.vars.finger.held, undefined, 'nothing set down of it yet');
+    s.player.items.heal_pill = 2;
+    A.visit(s, 'ye_guhan', { near: true });
+    assert.equal(s.pending?.id, 'fg_ye_peak');
+    assert.match(s.pending.text, /「守住了。」他說。\n\n他沒有問你昨夜去了哪裡。/);
+    assert.equal(s.vars.finger.held, 'alone');
+    assert.ok(s.flags.yz_ye_hurt);
+    const favor = s.npcs.ye_guhan.favor;
+    pickText(s, '療傷丹');
+    assert.match(s.pending.result.text, /欠你一顆/);
+    assert.equal(s.player.items.heal_pill, 1);
+    assert.equal(s.npcs.ye_guhan.favor, favor + 5);
+    continueEvent(s);
+    A.visit(s, 'ye_guhan', { near: true });
+    assert.ok(!s.pending.choices.some((c) => c.text.includes('療傷丹')), 'once');
+    finish(s);
+    waitUntil(s, yzNightDay(s) + 4);
+    assert.ok(!heard(s, '一個人守在池邊'), 'you were there to see it');
+    assert.equal(s.npcs.ye_guhan.loc, 'tianjian', 'home again');
+  } finally {
+    useMap('donghuang');
+  }
 });
 
 test('taken: 衛長庚 finds you once — ashore only, never on the sea — and asks you to throw it into 歸墟', () => {

@@ -22,6 +22,7 @@
  *   moves: what it does (content/moves.js), tried in that order; hop: after a blow up close, how often it
  *     springs back out of reach; howl: below this share of its blood it howls and turns savage
  *   share: how strong each of a group is, against the usual share (by simulation)
+ *   odds: how much harder than its 戰力 the 系統 counts it (world/odds.js; one that is a match for you by the story)
  *   keep: [near, far] — it fights from this far off (falling back if you close in)
  *   tokens: how many of a group go at you at once (the rest circle at ring, waiting their turn)
  *   pack: it runs once more than half the pack is down; mourn: one falls, and the rest turn savage
@@ -588,7 +589,7 @@ export const FOES = {
   moxin_night: {
     name: '另一個你', hp: 0.9, atk: 0.9,
     rt: {
-      share: 1.35, tier: 1, person: true, look: 'foe', speed: 176, walk: 40, sight: 700, lose: 420, loseT: 2.5, leash: 99999, body: 10, tall: 37,
+      share: 1.35, odds: 2, tier: 1, person: true, look: 'foe', speed: 176, walk: 40, sight: 700, lose: 420, loseT: 2.5, leash: 99999, body: 10, tall: 37,
       notice: 0, moves: ['slash', 'qi', 'blink'], keep: [100, 220], dodge: 0.3,
     },
   },
@@ -960,7 +961,7 @@ export const FOES = {
   sudi: {
     name: '宿敵', hp: 1.25, atk: 1.1,
     rt: {
-      share: 2, tier: 3, person: true, look: 'tianjiao', weapon: 'qinggang_sword', speed: 185, walk: 40, sight: 320, lose: 500, loseT: 2, leash: 900,
+      share: 2, odds: 2, tier: 3, person: true, look: 'tianjiao', weapon: 'qinggang_sword', speed: 185, walk: 40, sight: 320, lose: 500, loseT: 2, leash: 900,
       body: 10, tall: 38, notice: 0.3, moves: ['slash', 'qifan', 'rush'], keep: [110, 210], dodge: 0.4, yield: 0.1,
       low: { at: 0.35, mode: 'wary', line: '{name}退開一步，抹了一把嘴角的血，笑了：「命簿上說，我會贏。」' },
       cry: '{name}拔劍出鞘：「命簿上說，你是我的宿敵。」',

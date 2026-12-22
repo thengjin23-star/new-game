@@ -1223,6 +1223,18 @@ function seeAfar(s, L) {
   }
 }
 
+/** What is seen only from afar, and near enough to see now: { x, y, d (how far), k (0 at the edge of its sight, 1 well within) }, for the view to lean to (art/lean.js). */
+export function farSight(s) {
+  const w = s.world;
+  let best = null;
+  for (const p of POIS) {
+    if (!p.afar || !poiVisible(s, p)) continue;
+    const d = Math.hypot(p.x - w.x, p.y - w.y);
+    if (d < p.afar && (!best || d < best.d)) best = { x: p.x, y: p.y, d, k: Math.min(1, (p.afar - d) / 60) };
+  }
+  return best;
+}
+
 function clearClouds(s, L, x, y, r) {
   const res = reveal(s, x, y, r);
   for (const id of res.done) {

@@ -110,7 +110,7 @@ function kit(s) {
   Object.assign(s.player, { weapon: 'qinggang_sword', hp: 99999 });
   s.player.items.qinggang_sword = 1;
   s.player.items.fire_talisman = 5;
-  s.player.items.huichun_pill = 3;
+  s.player.items.heal_pill = 3;
   s.player.techs = ['qingmu', 'xuanshui', 'fox_fire', 'jianzhen'];
   s.player.arts = [...new Set([...(s.player.arts || []), 'jianzhen'])];
 }

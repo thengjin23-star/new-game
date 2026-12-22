@@ -6,7 +6,7 @@ import { power } from '../../core/cultivation.js';
 import { fmtDate } from '../../core/calendar.js';
 import { SEA_MAPS } from '../../world/page.js';
 import { ferryTold } from '../../world/ferryman.js';
-import { setYzNight, yzNightDay, yzNightNow } from '../../world/finger.js';
+import { setYzNight, yzNightDay, yzNightNow, yzNightDone, yzNightMissed, yeOnPeak } from '../../world/finger.js';
 
 const W = 'wei_changgeng';
 const held = (how) => (s) => {
@@ -173,4 +173,50 @@ const NIGHT = {
   ],
 };
 
-export default [JINGLUO, WANGCHAO, TAKEN, LETTER, NIGHT];
+/** 葉孤寒 on the peak, called on: before it, waiting for dark; the morning after. */
+const PEAK = {
+  id: 'fg_ye_peak',
+  trigger: 'visit',
+  npc: 'ye_guhan',
+  nodes: ['yuzhi'],
+  priority: 9,
+  cond: (s) => yeOnPeak(s) && !yzNightNow(s),
+  title: '葉孤寒',
+  // (come up the morning after, not there for it)
+  effects: [(s) => { yzNightMissed(s); }],
+  text: (s) => {
+    // (sitting by day, on his feet in the dark: world/maps/tianyan.js)
+    const dark = s.tod >= 19 || s.tod < 5;
+    if (!yzNightDone(s)) {
+      const today = s.day >= yzNightDay(s);
+      return `${dark ? '葉孤寒站在池邊，手按在劍柄上，看著天' : '葉孤寒坐在池邊，劍橫在膝上，閉著眼睛'}。池面上的墨合著，像一塊黑色的冰；冰上有一道紋，${today ? '比頭髮還細' : '很細'}。\n\n「${today ? '今晚' : '明天'}。」他沒有${dark ? '回頭' : '睜眼'}，「天黑以後。」`;
+    }
+    if (s.vars.finger.held === 'together') {
+      return dark
+        ? '葉孤寒站在池邊，劍收在鞘裡。池面平得像一面鏡子，照得見星星。\n\n「今晚沒有東西。」他說。\n\n過了一會兒，他又說：「我再看一會兒。」'
+        : '葉孤寒坐在池邊，劍收在鞘裡。天亮以後，池面平得像一面鏡子，照得見雲。\n\n「你該睡一覺。」他說。\n\n他自己沒有要睡的意思。';
+    }
+    return `葉孤寒${dark ? '站' : '坐'}在池邊，左手垂著，斷了半截的劍插在腳邊的石縫裡。池面上的墨合得好好的，一道紋也沒有。\n\n「守住了。」他說。${s.vars.finger.held === 'alone' ? '\n\n他沒有問你昨夜去了哪裡。' : ''}`;
+  },
+  choices: [
+    {
+      text: '在池邊坐下來，和他一起等到天黑。',
+      show: (s) => !yzNightDone(s) && s.day === yzNightDay(s),
+      out: {
+        text: '你在池子的另一邊坐了下來。\n\n誰也沒有說話。太陽一點一點地往西邊落，天衍城的燈一盞一盞地亮起來。最後一點光從峰頂上退走的時候，葉孤寒睜開了眼睛。',
+        effects: (s) => [...(flag(s, 'yz_waited') ? [] : [['flag', 'yz_waited'], ['favor', 'ye_guhan', 3]]), ['hours', Math.max(1, 19.2 - s.tod)]],
+      },
+    },
+    {
+      text: '把一顆療傷丹放在他手邊。',
+      show: (s) => yzNightDone(s) && s.vars.finger.held !== 'together' && !flag(s, 'yz_pill') && s.player.items.heal_pill > 0,
+      out: {
+        text: '他看著那顆丹藥，看了一會兒，拿起來，吞了。\n\n「欠你一顆。」他說。',
+        effects: [['item', 'heal_pill', -1], ['flag', 'yz_pill'], ['favor', 'ye_guhan', 5]],
+      },
+    },
+    { text: '「你忙。」', out: {} },
+  ],
+};
+
+export default [JINGLUO, WANGCHAO, TAKEN, LETTER, PEAK, NIGHT];

@@ -7,7 +7,7 @@ import { createWorldView, paintWorldThumb } from '../art/worldview.js';
 import { createWorld3D, canDraw3D } from '../art/world3d.js';
 import { loadAssets, asset } from '../art/assets.js';
 import { newGame, rollFate, ORIGINS, ATTRS, attrWord } from '../core/state.js';
-import { startEvent, choose, continueEvent, notice } from '../core/events.js';
+import { startEvent, takeChoice, continueEvent, notice } from '../core/events.js';
 import * as A from '../core/actions.js';
 import * as E from '../world/explore.js';
 import { flyMeans } from '../world/air.js';
@@ -63,7 +63,7 @@ import { SHENTONG } from '../content/shentong.js';
 /** A chapter's ending is up: the world waits (world/ending.js). */
 const endingOn = END.endingOpen;
 
-const VERSION = '2.3';
+const VERSION = '2.3.1';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
 const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去', ship: '坐樓船過去', fly: '自己飛過去' };
@@ -3169,11 +3169,12 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         pend.notice ? h('button.btn.primary.wide', { onclick: () => act(continueEvent) }, pend.ok || '繼續') : null,
         !pend.notice && !pend.result
           ? h('div.choices', pend.choices.map((c) =>
-              h('button.choice', { disabled: !!c.disabled, onclick: () => { SND.ui.choose(); act((x) => choose(x, c.i)); } },
+              h('button.choice', { disabled: !!c.disabled, onclick: () => { SND.ui.choose(); act((x) => takeChoice(x, c.i)); } },
                 h('span.ctext', c.text),
                 c.disabled ? h('span.why', c.disabled) : null,
                 c.fight ? h('span.hint.fight', '戰') : null,
                 c.hint ? h('span.hint.' + c.hint.kind, c.hint.label) : null,
+                c.hint?.over ? h('span.hint.bad', c.hint.over) : null,
                 c.hint?.karma ? h('span.hint.karma', '因果') : null,
               )))
           : null,

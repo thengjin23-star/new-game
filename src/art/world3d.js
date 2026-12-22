@@ -42,6 +42,7 @@ import * as CB from '../world/combat.js';
 import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay } from './combatfx.js';
 import { stream } from '../core/rng.js';
 import { fallOf, skyLight, drawSkyVeil } from './sky.js';
+import { leanTo, roomFor } from './lean.js';
 import { arid } from '../world/weather.js';
 
 const DEG = Math.PI / 180;
@@ -185,7 +186,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const on = CB.inCombat(s);
     if (on) {
       if (cbtZoomFrom === null) {
-        cbtZoomFrom = zoom;
+        // (just landed, the view still coming in: it goes back to where it was before you flew)
+        const up = E.airborne(s);
+        cbtZoomFrom = up ? zoom : flyZoomFrom ?? zoom;
+        if (!up) flyZoomFrom = null;
         cbtZoomT = 0;
       }
       cbtZoomT += dt;
@@ -202,11 +206,15 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   // up in the air the camera draws back, to show how far you can see; it comes in again when you land
   let flyZoomFrom = null;
+  let ownZoom = false;
 
-  function flightZoom(dt) {
-    if (E.airborne(s)) {
+  // ((2.3) and so it does, on a narrow screen, in sight of what is only seen from afar — unless you set it yourself)
+  function flightZoom(dt, far) {
+    if (!far) ownZoom = false;
+    const room = ownZoom ? Infinity : Math.max(ZMIN, roomFor(far, s.world.x, s.world.y, W, H));
+    if (E.airborne(s) || room < (flyZoomFrom ?? zoom)) {
       if (flyZoomFrom === null) flyZoomFrom = zoom;
-      const want = Math.min(flyZoomFrom, s.world.fly.by === 'sword' ? 0.62 : 0.7);
+      const want = Math.min(flyZoomFrom, room, E.airborne(s) ? (s.world.fly.by === 'sword' ? 0.62 : 0.7) : Infinity);
       zoom += (want - zoom) * (1 - Math.exp(-dt * 1.4));
     } else if (flyZoomFrom !== null) {
       zoom += (flyZoomFrom - zoom) * (1 - Math.exp(-dt * 2));
@@ -219,7 +227,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   function followCamera(dt, snap) {
     const w = s.world;
-    flightZoom(dt);
+    const far = CB.inCombat(s) ? null : E.farSight(s);
+    flightZoom(dt, far);
     const lead = combatZoom(dt) ? 0.12 : 0.35;
     if (lastPos && dt > 0) {
       const vx = (w.x - lastPos[0]) / dt;
@@ -228,8 +237,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       vel.y += (vy - vel.y) * Math.min(1, dt * 4);
     }
     lastPos = [w.x, w.y];
-    const tx = Math.max(260, Math.min(WORLD_W - 260, w.x + vel.x * lead));
-    const ty = Math.max(420, Math.min(WORLD_H - 120, w.y + vel.y * lead));
+    // (half of what it takes in, at your distance: about W and H at zoom 1 — fovFor)
+    const [lx, ly] = leanTo(far, w.x, w.y, W / 2 / zoom, H / 2 / zoom);
+    const tx = Math.max(260, Math.min(WORLD_W - 260, w.x + vel.x * lead + lx));
+    const ty = Math.max(420, Math.min(WORLD_H - 120, w.y + vel.y * lead + ly));
     // (it rises with you when you fly)
     // ((2.0) in the sea, on the water, not down on the sea bed)
     const th = heightAt(w.x, w.y) + (w.fly ? E.liftOf(s).z * 0.8 : w.swim ? E.liftOf(s).z : 0);
@@ -986,6 +997,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     },
     setZoom(z) {
       zoom = Math.max(ZMIN, Math.min(ZMAX, z));
+      ownZoom = true;
+      if (s && !E.airborne(s)) flyZoomFrom = null;
     },
     setHighlight(tg) {
       highlight = tg;

@@ -92,7 +92,7 @@ test('every place, person and beast stands somewhere reachable, in its region (o
       for (const [id, spots] of Object.entries(NPC_SPOTS)) {
         for (const [region, [x, y]] of Object.entries(spots)) {
           if (mapOf(region) !== map) continue;
-          assert.ok(standable(x, y), `${id} at ${region}`);
+          assert.ok(NODES[region]?.air ? airStandable(x, y) : standable(x, y), `${id} at ${region}`);
           assert.equal(regionIdAt(x, y), region, `${id} stands in ${region}`);
         }
       }

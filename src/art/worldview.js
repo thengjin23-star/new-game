@@ -15,6 +15,7 @@ import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite, P
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, groundShadow } from './figures.js';
 import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
+import { leanTo, roomFor } from './lean.js';
 import { moodOf } from './moods.js';
 import { drawActor, drawPose, poseOf, lookOf, drawSpeech } from './scenery.js';
 import * as CB from '../world/combat.js';
@@ -933,13 +934,30 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
   // in a fight as you move: a little closer, and back after
   let cbtZoomFrom = null;
   let cbtZoomT = 0;
+  // in sight of what is only seen from afar, a narrow picture: drawn back, and in again after (unless you set it yourself)
+  let farZoomFrom = null;
+  let ownZoom = false;
 
   function followCamera(dt, snap) {
     const w = s.world;
     const fighting = CB.inCombat(s);
+    const far = fighting ? null : E.farSight(s);
+    if (!far) ownZoom = false;
+    const room = ownZoom ? Infinity : Math.max(0.45, roomFor(far, w.x, w.y, W, H));
+    if (room < (farZoomFrom ?? zoom)) {
+      farZoomFrom ??= zoom;
+      zoom = snap ? room : zoom + (room - zoom) * (1 - Math.exp(-dt * 1.6));
+    } else if (farZoomFrom !== null && !fighting) {
+      zoom += (farZoomFrom - zoom) * (1 - Math.exp(-dt * 2));
+      if (Math.abs(zoom - farZoomFrom) < 0.01) {
+        zoom = farZoomFrom;
+        farZoomFrom = null;
+      }
+    }
     if (fighting) {
       if (cbtZoomFrom === null) {
-        cbtZoomFrom = zoom;
+        cbtZoomFrom = farZoomFrom ?? zoom;
+        farZoomFrom = null;
         cbtZoomT = 0;
       }
       cbtZoomT += dt;
@@ -959,8 +977,9 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     }
     lastPos = [w.x, w.y];
     const lead = fighting ? 0.12 : 0.35;
-    const tx = w.x + vel.x * lead;
-    const ty = w.y + vel.y * lead - 20;
+    const [lx, ly] = leanTo(far, w.x, w.y, W / 2 / zoom, H / 2 / zoom);
+    const tx = w.x + vel.x * lead + lx;
+    const ty = w.y + vel.y * lead - 20 + ly;
     if (snap || Math.hypot(tx - cam.x, ty - cam.y) > 900) {
       cam.x = tx;
       cam.y = ty;
@@ -1902,6 +1921,8 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     },
     setZoom(z) {
       zoom = Math.max(0.45, Math.min(1.5, z));
+      ownZoom = true;
+      farZoomFrom = null;
     },
     setHighlight(tg) {
       highlight = tg;

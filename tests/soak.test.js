@@ -199,7 +199,7 @@ function soak(seed, steps, cultivated, away = null) {
     Object.assign(s.player, { realm: away === 'page21' || away === 'page21land' ? 4 : core ? 3 : 2, stage: away === 'beiyuan' ? 2 : away === 'page21ying' ? 3 : core ? 0 : 1, weapon: 'qinggang_sword' });
     s.player.items.qinggang_sword = 1;
     s.player.items.fire_talisman = 5;
-    s.player.items.huichun_pill = 3;
+    s.player.items.heal_pill = 3;
     s.player.techs = ['qingmu', 'xuanshui', 'fox_fire', 'jianzhen'];
     s.player.arts = [...new Set([...(s.player.arts || []), 'jianzhen'])];
   }

@@ -103,10 +103,13 @@ export function drawSkyVeil(ctx, s, W, H, t) {
     // (2.2) on a night the hand is at it, the seam burns a little brighter
     const a = 0.22 + 0.06 * Math.sin(t * 0.0009) + 0.1 * hand;
     const u = Math.max(1, W / 900);
+    // (on a short picture, a phone on its side, the card and the map take the top of it: it runs lower, out from under
+    // the one and in under the other)
+    const [y0, dy] = H < 480 ? [0.1, 0.22] : [0.02, 0.13];
     const pts = [];
     for (let i = 0; i <= 14; i++) {
       const q = i / 14;
-      pts.push([W * (0.1 + 0.8 * q), H * (0.02 + 0.13 * q) + Math.sin(i * 2.3 + 0.7) * H * 0.012 * (1 - Math.abs(q - 0.5))]);
+      pts.push([W * (0.1 + 0.8 * q), H * (y0 + dy * q) + Math.sin(i * 2.3 + 0.7) * H * 0.012 * (1 - Math.abs(q - 0.5))]);
     }
     // (2.2) the shadow of a hand's fingertips, come down through it (drawn first: the seam's light runs across their roots)
     if (hand > 0) drawCrackHand(ctx, s, pts, W, H, hand, t);

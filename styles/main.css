@@ -2153,6 +2153,17 @@ canvas.world-overlay {
   white-space: nowrap;
 }
 
+/* (the narrowest: the 靈石 on a line of their own, or they go in under the menu) */
+@container app (max-width: 360px) {
+  .hud-line:not(.sub) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .hud-name {
+    display: none;
+  }
+}
+
 .hud-ls {
   margin-left: auto;
   display: flex;
@@ -2181,6 +2192,14 @@ canvas.world-overlay {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-top: 3px;
+}
+
+/* (a narrow card: one under the other, or there is no room in them for how much) */
+@container app (max-width: 600px) {
+  .hud-vitals {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
 }
 
 .vbar {
@@ -2274,6 +2293,11 @@ canvas.world-overlay {
   flex-wrap: wrap;
   gap: 4px;
   padding-top: 2px;
+}
+
+/* (paper under every one of them: over the night, too, they are to be read) */
+.hud-flags .pill {
+  background: rgba(239, 233, 219, 0.85);
 }
 
 .pill.season {
@@ -3234,6 +3258,16 @@ canvas.fu-canvas {
 .walk-hint.on {
   display: grid;
   animation: toastIn 0.4s ease-out;
+}
+
+/* (a narrow page has no room for it between the stick and the buttons: over them) */
+@container app (max-width: 620px) {
+  .walk-hint {
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--pb) + var(--ring) + var(--skill) / 2 + 16px);
+    max-width: calc(100% - 24px);
+  }
 }
 
 /* a painted scene at the head of an event, when one has been put in its slot */

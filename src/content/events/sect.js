@@ -9,6 +9,8 @@ const doneThisYear = (s) => {
 };
 /** How hard the one across the stage is, against how strong you are now. */
 const match = (k) => (s) => Math.max(10, Math.round(power(s) * k));
+/** Who they are: of your own realm (up to top, no more than a disciple's); it ends when one of you has had enough. */
+const bout = (name, top) => (ctx, s) => ({ foes: [['swordsman', 1, { name, tier: Math.max(1, Math.min(top, s.player.realm)) }]], spar: true });
 
 const S = ['qingyun_sect'];
 
@@ -171,8 +173,8 @@ export default [
         choices: [
           {
             text: '抱拳還禮，出手。',
-            check: { kind: 'power', diff: match(0.8) },
-            fight: { foes: [['swordsman', 1, { name: '外門師兄' }]], spar: true },
+            check: { kind: 'power', diff: match(1) },
+            fight: bout('外門師兄', 2),
             ok: { text: '他退了三步，收劍：「承讓。」台下有人叫好。', effects: [['gx', 30]], next: 'r2' },
             fail: { text: '你被他一劍點在胸口，止步第一場。\n\n執事在名冊上給你記了一筆：「勇氣可嘉。」', effects: [['gx', 10], doneThisYear] },
           },
@@ -183,8 +185,8 @@ export default [
         choices: [
           {
             text: '再戰。',
-            check: { kind: 'power', diff: match(1) },
-            fight: { foes: [['swordsman', 1, { name: '內門師姐' }]], spar: true },
+            check: { kind: 'power', diff: match(1.7) },
+            fight: bout('內門師姐', 2),
             ok: { text: '最後一招，你的劍停在她喉前三寸。她看了你一眼，收劍下台。', effects: [['gx', 60], ['item', 'juqi_pill', 1]], next: 'r3' },
             fail: { text: '她的劍太快了。你輸得心服口服。', effects: [['gx', 20], doneThisYear] },
           },
@@ -195,8 +197,8 @@ export default [
         choices: [
           {
             text: '拔劍。',
-            check: { kind: 'power', diff: match(1.15) },
-            fight: { foes: [['swordsman', 1, { name: '內門首席' }]], spar: true },
+            check: { kind: 'power', diff: match(3) },
+            fight: bout('內門首席', 3),
             ok: {
               text: '一炷香之後，你站在擂台中央，台下的歡呼聲像潮水一樣湧上來。\n\n長老親手把魁首的玉牌掛在你腰上：「好。」',
               effects: [['gx', 150], ['rep', 'sect', 15], ['flag', 'tourney_champion'], ['log', '奪得青雲宗大比魁首'], doneThisYear],

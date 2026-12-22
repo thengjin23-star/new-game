@@ -21,6 +21,7 @@ import { goDown, xuOf, climbedReef, askDue, askDays, ninthHere } from '../src/wo
 import {
   DEDUCE, DEDUCE_FALLBACK_HIS, HATE, fragsAll, wholeDue, hateOf, pastHate, answerHim, sysSay, trySubstitute,
 } from '../src/world/system.js';
+import { leanTo, roomFor } from '../src/art/lean.js';
 import { fresh, resolvePending, goToPoi, pickText } from './helpers.js';
 
 /** The eight pages before this one. */
@@ -363,6 +364,49 @@ test('from the rim you can see him: a figure on the reef further in, the page in
     // a stone's throw past the rim's edge: never to be gone to
     const edge = POI_BY_ID.gr_edge;
     assert.ok(Math.hypot(p.x - edge.x, p.y - edge.y) < 600);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('and the picture shows it: near the rim the view leans toward him (a narrow one draws back too), so both of you are in it; away from there, or anywhere else, it stays on you', () => {
+  try {
+    const s = fresh(7581);
+    s.sys.frags = [];
+    s.world.map = 'guixu';
+    useMap('guixu');
+    const p = POI_BY_ID.gx_xuanwei;
+    const edge = POI_BY_ID.gr_edge;
+    Object.assign(s.world, { x: edge.x, y: edge.y + 40 });
+    const far = E.farSight(s);
+    assert.deepEqual([far.x, far.y], [p.x, p.y]);
+    assert.ok(far.d < p.afar && far.k > 0 && far.k <= 1);
+    // a phone on its side, one upright, a wide window: half of what each takes in
+    for (const [W, H] of [[844, 390], [667, 375], [390, 844], [320, 640], [1280, 800]]) {
+      const zoom = Math.max(0.45, Math.min(1, roomFor(far, s.world.x, s.world.y, W, H)));
+      const [hw, hh] = [W / 2 / zoom, H / 2 / zoom];
+      const [lx, ly] = leanTo(far, s.world.x, s.world.y, hw, hh);
+      const him = [(far.x - s.world.x - lx) / hw, (far.y - s.world.y - ly) / hh];
+      const you = [-lx / hw, -ly / hh];
+      for (const [who, at] of [['him', him], ['you', you]]) {
+        assert.ok(Math.abs(at[0]) < 0.9 && Math.abs(at[1]) < 0.9, `${who} in the picture at ${W}×${H}: ${at.map((v) => v.toFixed(2))}`);
+      }
+      assert.ok(W >= 1280 ? zoom === 1 : zoom < 1, `${W}×${H}: ${zoom}`);
+    }
+    // it comes on as you come near, not all at once; past his sight, nothing
+    s.world.x = p.x - (p.afar - 30);
+    s.world.y = p.y;
+    const faint = E.farSight(s);
+    assert.ok(faint.k > 0.4 && faint.k < 0.6);
+    assert.equal(roomFor(faint, s.world.x, s.world.y, 390, 844), Infinity, 'drawn back only once he is well in sight');
+    s.world.x = p.x - p.afar - 5;
+    assert.equal(E.farSight(s), null);
+    assert.deepEqual(leanTo(null, s.world.x, s.world.y, 400, 200), [0, 0]);
+    assert.equal(roomFor(null, 0, 0, 390, 844), Infinity);
+    // nothing of the kind on 東荒
+    useMap('donghuang');
+    const d = fresh(7582);
+    assert.equal(E.farSight(d), null);
   } finally {
     useMap('donghuang');
   }

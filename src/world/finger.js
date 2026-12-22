@@ -9,7 +9,8 @@
 // - Given to the court: 海上的血月 (world/night.js SEA; content/events/seanight.js).
 //
 // Kept in s.vars.finger: { at (the day this began), old (an old save, come in long after the peak), wei (where 衛長庚
-// went), letter ('sent' | 'read'), night (its day), held ('together' | 'thrown' | 'alone') }.
+// went), letter ('sent' | 'read'), night (its day), held ('together' | 'thrown' | 'alone'), up ('there' while 葉孤寒 is on
+// the peak for it, 'back' once he has gone home), from (where he was) }.
 import { schedule, isScheduled } from '../core/schedule.js';
 import { rumor } from './rumors.js';
 
@@ -40,6 +41,32 @@ export function yzNightNow(s) {
 /** Has that night been, one way or another? */
 export const yzNightDone = (s) => !!s.vars?.finger?.held;
 
+/** The night gone by and nothing set down of it yet (the morning after, you not there): he held it alone, and is hurt. */
+export function yzNightMissed(s) {
+  const d = yzNightDay(s);
+  if (d == null || s.vars.finger.held || s.day <= d || yzNightNow(s)) return false;
+  s.vars.finger.held = 'alone';
+  s.flags.yz_ye_hurt = true;
+  return true;
+}
+
+/** Is 葉孤寒 up on the peak now, for that night: from the day before it to the day after? */
+export const yeOnPeak = (s) => s.vars?.finger?.up === 'there';
+
+/** 葉孤寒 up on the peak for that night, and home again after it (what waits for him at 天劍宗 waits till then). */
+function yeUpAndBack(s, F) {
+  const Y = s.npcs.ye_guhan;
+  if (F.night == null || !Y?.alive) return;
+  if (!F.up && s.day >= F.night - 1 && s.day <= F.night + 1) {
+    F.up = 'there';
+    F.from = Y.loc;
+    Y.loc = 'yuzhi';
+  } else if (F.up === 'there' && s.day > F.night + 1) {
+    F.up = 'back';
+    if (Y.loc === 'yuzhi') Y.loc = F.from || 'tianjian';
+  }
+}
+
 /** Each day (world/beats3.js runBeats3): 衛長庚 on his way; 葉孤寒's letter; the night gone by without you. */
 export function fingerDays(s) {
   const f = s.flags;
@@ -63,9 +90,8 @@ export function fingerDays(s) {
     F.letter = 'sent';
     schedule(s, 'fg_ye_letter', 0, 30);
   }
-  if (F.night != null && !F.held && s.day > F.night + 1) {
-    F.held = 'alone';
-    s.flags.yz_ye_hurt = true;
+  yeUpAndBack(s, F);
+  if (s.day > F.night + 1 && yzNightMissed(s)) {
     rumor(s, '初一那一夜，玉指峰頂上有東西從天上伸下來。天劍宗的葉孤寒一個人守在池邊，守到了天亮。下山的時候，他的劍斷了半截，左手抬不起來。', 'arc', 'ye_guhan');
   }
 }

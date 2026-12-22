@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/world/explore.js';
 import { ROUTINES, EXTRAS, entryAt, doorsOf } from '../src/world/people.js';
-import { regionIdAt, collides, isReachable, findPath } from '../src/world/terrain.js';
+import { regionIdAt, collides, isReachable, isAiry, findPath } from '../src/world/terrain.js';
 import { NODES, mapOf } from '../src/world/map.js';
 import { useMap } from '../src/world/atlas.js';
 import { fresh, resolvePending } from './helpers.js';
@@ -28,7 +28,8 @@ test('everyone has somewhere to stand at every hour, and a road between', () => 
       useMap(mapOf(region));
       assert.equal(list[0][0], 0, `${id}'s day in ${region} starts at midnight`);
       list.forEach(([, [x, y], act], k) => {
-        assert.ok(!collides(null, x, y, 9) && isReachable(x, y), `${id} ${region} #${k} (${act}) can be stood on`);
+        // (up in the air, too: 葉孤寒 on 玉指峰)
+        assert.ok(!collides(null, x, y, 9) && (isReachable(x, y) || isAiry(x, y)), `${id} ${region} #${k} (${act}) can be stood on`);
         assert.equal(regionIdAt(x, y), region, `${id} ${region} #${k} is in ${region}`);
         const [, [nx, ny]] = list[(k + 1) % list.length];
         assert.ok(findPath(null, x, y, nx, ny), `${id} can walk from #${k} to the next`);

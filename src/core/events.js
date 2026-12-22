@@ -4,7 +4,7 @@ import { checkChance, CHECK_NAME } from './checks.js';
 import { rand, pickWeighted } from './rng.js';
 import { newReport } from './time.js';
 import { NODES } from '../world/map.js';
-import { fightPower } from './cultivation.js';
+import { oddsOf } from '../world/odds.js';
 
 /** Resolve a text field: a string with {name}/{npc}/{loc} tokens, or a function. */
 export function resolve(x, s, ctx = {}) {
@@ -87,11 +87,11 @@ function hintFor(s, c, ctx) {
   // running, out in the world, is up to your legs: no odds to give
   if (c.run && !c.fight && ctx.data?.beast) return null;
   if (c.fight) {
-    // a fight: how you measure up against what you face
-    const diff = typeof c.check.diff === 'function' ? c.check.diff(s, ctx) : c.check.diff;
-    const r = (fightPower(s) * [1, 0.8, 0.6, 0.4][s.player.injury || 0]) / diff;
-    const [kind, word] = r >= 1.5 ? ['good', '穩操勝券'] : r >= 1.15 ? ['good', '佔上風'] : r >= 0.87 ? ['mid', '勢均力敵'] : r >= 0.65 ? ['bad', '落下風'] : ['bad', '凶多吉少'];
+    // a fight: how it would go, as you are now, against what the story sets before you (world/odds.js)
+    const { kind, word, over, person } = oddsOf(s, fightSpec(s, c, ctx), diffOf(s, c, ctx), ctx.npcId || null);
     h = { kind, label: lv >= 2 ? word : { good: '吉', mid: '平', bad: '凶' }[kind], fight: true };
+    // (a realm above yours is most of it: said, so you know what to do about it)
+    if (over > 0 && lv >= 2) h.over = `高你${['', '一', '兩', '三', '四'][over]}${person ? '境' : '階'}`;
   } else if (c.check) {
     const p = checkChance(s, c.check, ctx);
     const kind = p >= 0.7 ? 'good' : p >= 0.4 ? 'mid' : 'bad';
@@ -180,6 +180,19 @@ export function choose(s, i) {
     check = { ok, p, kind: CHECK_NAME[c.check.kind] };
   }
   settle(s, c, out, check);
+}
+
+/** Is there anything on this result card to read? */
+const saysNothing = (r) => !r.text && !r.check && !r.died && !r.saved && !r.chips.length && !r.toasts.length;
+
+/**
+ * A choice as the player takes it (the screen's buttons): with nothing to say for itself — 「離開。」, or only on to the
+ * next page — straight on; no empty card to put away.
+ */
+export function takeChoice(s, i) {
+  choose(s, i);
+  const pend = s.pending;
+  if (pend && !pend.notice && pend.result && saysNothing(pend.result)) continueEvent(s);
 }
 
 /** Is this choice (of the open step) a fight? */
