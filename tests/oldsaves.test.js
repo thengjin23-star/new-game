@@ -1,7 +1,7 @@
 // Saves made by the builds players have actually played (tests/fixtures: each made by playing the long-play
-// test of that build — 1.3 「血月」, 2.0 「出海」 and 2.1 「命中注定」 — and saving where it stopped), loaded into this one: what
-// they are given on loading, and that they play on (walking about, sitting out days, saving and loading) with
-// nothing thrown.
+// test of that build — 1.3 「血月」, 2.0 「出海」, 2.1 「命中注定」 and 2.2 「擺渡人」 — and saving where it stopped), loaded into
+// this one: what they are given on loading, and that they play on (walking about, sitting out days, saving and
+// loading) with nothing thrown.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,15 @@ import { mapOf } from '../src/world/map.js';
 import { firstStrokeDay, lineOf, WRITE_AFTER } from '../src/world/page.js';
 import { shenOpen, shenKnown, shenChoices } from '../src/world/shentong.js';
 import { checkFeats } from '../src/world/feats.js';
-import { resolvePending, waitUntil, finish, pickText } from './helpers.js';
+import { resolvePending, waitUntil, finish, pickText, goToPoi } from './helpers.js';
+import { continueEvent, endRealFight } from '../src/core/events.js';
+import { inkOf, pageEnd } from '../src/world/page.js';
+import { doubleOf, doubleUp, xuKnows, inkSelfDown, inkSelfPower, INK_SELF_TOP, INK_SELF_FAINT } from '../src/world/xu.js';
+import { fightPower } from '../src/core/cultivation.js';
+import { NINTH } from '../src/content/fragments.js';
+import { chapter3Self, chapter3Next, chapter3System } from '../src/world/ending.js';
+import { storiesOf } from '../src/content/stories.js';
+import { regionAt } from '../src/world/terrain.js';
 import { BEATS3, BANXIAN_DAY } from '../src/world/beats3.js';
 import { seaNightDone } from '../src/world/night.js';
 import { heightAt } from '../src/world/height.js';
@@ -192,6 +200,189 @@ test('a 2.1 save out on the sea (a 金丹 at the gate of 元嬰 at 龍王廟, th
     E.step(s, 0.05, null);
     assert.equal(s.world.map, 'wuhai');
     s = playOn(s, 200, 81);
+    assert.ok(!s.dead);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+/** Up to a place (as if walked there) and see to it, till its card comes up (whatever else comes on the way, seen to). */
+function card(s, poi, id = poi) {
+  goToPoi(s, poi);
+  for (let k = 0; k < 6 && s.pending?.id !== id; k++) {
+    finish(s);
+    E.interact(s, { kind: 'poi', id: poi });
+  }
+  assert.equal(s.pending?.id, id, `${poi}: ${s.pending?.id}`);
+}
+
+/** At 白鶴渡: 「老人家，帶我下歸墟。」, 「走吧。」— and down at 墟底 (洇墨 kept off: the story is what is tested). */
+function downFromCrane(s) {
+  s.tod = 10;
+  card(s, 'ferry_pier', 'ferry_again');
+  pickText(s, '帶我下歸墟');
+  continueEvent(s);
+  assert.equal(s.pending?.id, 'xu_last', 'his last trip');
+  const said = s.pending.text;
+  pickText(s, '走吧');
+  finish(s);
+  E.step(s, 0.05, null);
+  finish(s);
+  assert.equal(s.world.map, 'guixu');
+  assert.equal(regionAt(s, s.world.x, s.world.y), 'gx_xudi', 'down at 墟底');
+  s.world.mobs ||= {};
+  for (const id of ['yinmo_a', 'yinmo_b']) s.world.mobs[id] = s.day + 99;
+  return said;
+}
+
+test('a 2.2 save (an 元嬰 six years past the night, the finger taken, 墨 9, the ferryman has told who he is, at 白鶴渡): 2.3 comes in — another you at night from the next day on; he takes you down; 墨色的你 at its strongest; a line of your own with the finger, and the finger thrown in; up by his boat, the ninth page on the reef, the third chapter\'s end; it plays on', () => {
+  let s = parseSave(fixture('save-2.2.json'));
+  try {
+    assert.ok(s, 'it loads');
+    E.ensureWorld(s);
+    assert.equal(s.world.map, 'donghuang');
+    assert.equal(s.player.loc, 'crane_ferry');
+    assert.equal(s.player.realm, 4);
+    assert.ok(s.flags.finger_taken && s.player.items.yuzhi, 'the finger, taken off the peak');
+    assert.ok(s.flags.ferry_told, 'he has told who he is');
+    assert.equal(inkOf(s), 9);
+    // nothing of 2.3's yet: never down, nothing settled, no other you
+    assert.equal(s.vars.xu, undefined);
+    assert.equal(pageEnd(s), null);
+    assert.equal(doubleOf(s), null);
+    assert.ok(!s.sys.frags.includes(NINTH));
+    assert.deepEqual(checkFeats(s), [], '(成就, the first time asked: caught up quietly)');
+    // 墨 9 from before there was any of this: the day after, its first night is set
+    waitUntil(s, s.day + 1);
+    finish(s);
+    assert.ok(doubleOf(s)?.next >= s.day, 'another you, on its way');
+    // down on his last trip: 「你那一頁上寫了些什麼，底下就有些什麼。」
+    assert.match(downFromCrane(s), /你那一頁上寫了些什麼/);
+    // 墨色的你 at 墨 9: as strong as it comes
+    card(s, 'xd_end');
+    assert.equal(s.pending.title, '墨色的你');
+    assert.equal(inkSelfPower(s), Math.round(Math.max(4, fightPower(s)) * INK_SELF_TOP));
+    pickText(s, '動手');
+    assert.ok(s.rtFight?.story, 'fought where it stands');
+    endRealFight(s, 'won');
+    finish(s);
+    assert.ok(inkSelfDown(s), 'brought down');
+    // a line of your own, with the finger dipped in its ink
+    card(s, 'xd_end');
+    pickText(s, '蘸這墨');
+    continueEvent(s);
+    pickText(s, '在自己那一頁寫');
+    continueEvent(s);
+    pickText(s, '寫');
+    finish(s);
+    assert.deepEqual([pageEnd(s)?.how, pageEnd(s)?.who], ['write', 'self']);
+    assert.ok(s.flags.finger_dry);
+    // and the finger, in where the water runs out
+    card(s, 'xd_end');
+    pickText(s, '把那根手指扔進去');
+    continueEvent(s);
+    pickText(s, '扔進去');
+    finish(s);
+    assert.ok(s.flags.finger_thrown && !s.player.items.yuzhi);
+    // up on his boat: the reef, the ninth page in the old man's hand; in at 白鶴渡 — the third chapter's end
+    card(s, 'xd_boat');
+    pickText(s, '上船');
+    continueEvent(s);
+    assert.equal(s.pending?.id, 'xu_reef');
+    pickText(s, '上礁石去');
+    continueEvent(s);
+    assert.ok(s.sys.frags.includes(NINTH), 'the ninth page');
+    pickText(s, '回到船上');
+    finish(s);
+    assert.ok(s.flags.chapter3_done && s.flags.chapter3_ending, 'the third chapter\'s end, up on the screen');
+    assert.match(chapter3Self(s).page, /一介散修/);
+    assert.match(chapter3Next(s).at(-1), /沉進了歸墟/);
+    assert.ok(storiesOf(s).find((x) => x.id === 'main3')?.done);
+    delete s.flags.chapter3_ending;
+    E.step(s, 0.05, null);
+    finish(s);
+    assert.equal(s.world.map, 'donghuang', 'in at 白鶴渡');
+    s = playOn(s, 160, 91);
+    assert.ok(!s.dead);
+    assert.ok(!doubleUp(s), 'its page settled: no other you, ever');
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('a 2.2 save on 歸墟一帶 (an 元嬰 at the rim, the finger destroyed, 七級 with all eight pages 2.2 had, out on the sea since the night so no page yet, the ferryman never asked): 2.3 comes in — the rim\'s edge does not let you down; 8 / 9; ashore, the first stroke; he tells, and takes you down; the page kept; the ninth page on the reef, all nine — 「你恨我嗎？」; the third chapter\'s end; it plays on', () => {
+  let s = parseSave(fixture('save-2.2-guixu.json'));
+  try {
+    assert.ok(s, 'it loads');
+    E.ensureWorld(s);
+    assert.equal(s.world.map, 'guixu');
+    assert.equal(s.player.loc, 'gx_rim');
+    assert.ok(s.flags.finger_destroyed);
+    assert.ok(s.flags.sys_awakened && s.flags.sys_seven_seen);
+    assert.equal(s.sys.frags.length, 8);
+    assert.ok(!s.sys.frags.includes(NINTH));
+    assert.match(chapter3System(s).line, /8 \/ 9/);
+    assert.ok(!s.flags.page_first && !s.vars.page, 'no page yet: out on the sea since the night');
+    assert.ok(!s.flags.ferry_told);
+    assert.deepEqual(checkFeats(s), []);
+    // the rim's edge: 歸墟 does not know you yet — no going down yourself
+    assert.ok(!xuKnows(s));
+    goToPoi(s, 'gr_edge');
+    finish(s);
+    E.interact(s, { kind: 'poi', id: 'gr_edge' });
+    assert.notEqual(s.pending?.id, 'gr_down');
+    finish(s);
+    // back by 上官家's bone ship, up the river, ashore at 白鶴渡; the first stroke comes ashore
+    for (const way of ['jingluo', 'jiangkou']) {
+      finish(s);
+      assert.ok(E.crossTo(s, way), way);
+      E.step(s, 0.05, null);
+      finish(s);
+    }
+    assert.equal(s.world.map, 'donghuang');
+    s = playOn(s, 300, 95, (x) => !!x.vars.page);
+    assert.ok(s.flags.page_first && s.vars.page, 'the first stroke, and the page open');
+    // a clue seen (the pole in the water); asked at the pier, he tells who he is — then down
+    finish(s);
+    s.vars.ferry ||= { clues: {}, told: null };
+    (s.vars.ferry.clues ||= {}).pole = s.day;
+    s.tod = 10;
+    card(s, 'ferry_pier', 'ferry_again');
+    pickText(s, '你到底是誰');
+    finish(s);
+    assert.ok(s.flags.ferry_told);
+    downFromCrane(s);
+    // 墨色的你, faint: little on the page yet; reached out to, and the page is yours again
+    card(s, 'xd_end');
+    assert.equal(s.pending.title, '墨色的你');
+    assert.ok(inkSelfPower(s) <= Math.round(Math.max(4, fightPower(s)) * (INK_SELF_FAINT + 0.6)), 'not yet like you');
+    pickText(s, '伸手');
+    continueEvent(s);
+    pickText(s, '握住它');
+    finish(s);
+    assert.equal(pageEnd(s)?.how, 'keep');
+    // up on his boat: the ninth page on the reef — all nine, and it remembers all of it: 「你恨我嗎？」
+    card(s, 'xd_boat');
+    pickText(s, '上船');
+    continueEvent(s);
+    pickText(s, '上礁石去');
+    continueEvent(s);
+    assert.equal(s.sys.frags.length, 9, 'all nine');
+    assert.match(s.pending.text, /你恨我嗎/);
+    pickText(s, '「不恨。」');
+    continueEvent(s);
+    pickText(s, '回到船上');
+    finish(s);
+    assert.equal(s.sys.hate, 'no');
+    assert.ok(s.sys.whole != null);
+    assert.ok(s.flags.chapter3_done && s.flags.chapter3_ending);
+    assert.match(chapter3System(s).line, /9 \/ 9/);
+    assert.match(chapter3System(s).truth, /玄微想起了全部/);
+    delete s.flags.chapter3_ending;
+    E.step(s, 0.05, null);
+    finish(s);
+    assert.equal(s.world.map, 'donghuang');
+    s = playOn(s, 160, 97);
     assert.ok(!s.dead);
   } finally {
     useMap('donghuang');
