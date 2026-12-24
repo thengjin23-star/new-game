@@ -33,7 +33,7 @@ import { createWater } from './gl/water.js';
 import { createClouds } from './gl/clouds.js';
 import { createBuildings } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
-import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
+import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE, lookOfAge } from './figures.js';
 import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
 import { liveProp, isLive } from './skyprops.js';
 import { drawEye, eyeSpot, skyLamps, bolts, drawBolt, hemHaze, EYE_W, EYE_H } from './skylive.js';
@@ -460,7 +460,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const dn = Math.hypot(n.x - w.x, n.y - w.y);
       // at home: they come to the door when you are close
       if (n.inside && dn > E.DOOR) continue;
-      const look = LOOKS[n.id] || LOOKS.stranger;
+      const look = lookOfAge(n.npc, s.day);
       const pose = poseOf(n, night);
       // busy with something, they face their work; otherwise they turn to you
       const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;

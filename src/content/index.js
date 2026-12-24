@@ -29,6 +29,7 @@ import beiyuan from './events/beiyuan.js';
 import tianqing from './events/tianqing.js';
 import houmen from './events/houmen.js';
 import luoxing from './events/luoxing.js';
+import lives from './events/lives.js';
 import fields from './events/fields.js';
 import travel from './events/travel.js';
 import air from './events/air.js';
@@ -41,7 +42,7 @@ import generic, { GENERIC_EXPLORE } from './events/generic.js';
 
 export const EVENT_LIST = [
   ...opening, ...town, ...hill, ...temple, ...forest, ...market, ...valley,
-  ...sect, ...ruins, ...shrine, ...ferry, ...pass, ...nanling, ...ximo, ...beiyuan, ...zhongzhou, ...tianyan, ...bloodnight, ...finale, ...wuhai, ...guixu, ...guixuPlaces, ...ferryman, ...xu, ...years3, ...finger, ...seanight, ...page, ...tianqing, ...houmen, ...luoxing, ...fields, ...travel, ...air, ...realms, ...world, ...chapter, ...lore, ...inquire, ...generic,
+  ...sect, ...ruins, ...shrine, ...ferry, ...pass, ...nanling, ...ximo, ...beiyuan, ...zhongzhou, ...tianyan, ...bloodnight, ...finale, ...wuhai, ...guixu, ...guixuPlaces, ...ferryman, ...xu, ...years3, ...finger, ...seanight, ...page, ...tianqing, ...houmen, ...luoxing, ...lives, ...fields, ...travel, ...air, ...realms, ...world, ...chapter, ...lore, ...inquire, ...generic,
   GENERIC_INQUIRE, GENERIC_EXPLORE,
 ];
 

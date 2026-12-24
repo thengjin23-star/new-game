@@ -36,7 +36,9 @@ import { TECHS } from '../content/techniques.js';
 import { PILL_CD, MOVES } from '../content/moves.js';
 import { FRAGMENTS, FRAGMENT_TOTAL, fragmentText } from '../content/fragments.js';
 import { SYS_LEVELS, SYS_FEATURES } from '../world/system.js';
-import { npcAge, npcRealm, NAMED, pastOf } from '../world/npcs.js';
+import { npcAge, npcRealm, pastOf } from '../world/npcs.js';
+import { HEIRS, bioOf, whoNow } from '../world/heirs.js';
+import { yearWords } from '../world/tianqing.js';
 import { storiesOf, GROUPS as STORY_GROUPS } from '../content/stories.js';
 import { annalsOf, ERAS as ANNAL_ERAS } from '../content/annals.js';
 import { saveGame, loadGame, clearGame, exportCode, importCode, migrate, saveMeta, loadMeta, parseSave } from '../core/save.js';
@@ -2803,22 +2805,50 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const s = ui.s;
     const list = Object.values(s.npcs).filter((n) => n.met);
     if (!list.length) return h('p.muted.pad', '還沒結識什麼人。');
-    list.sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0) || b.favor - a.favor);
-    return h('ul.people-list', list.map((n) =>
+    // (3.1) those who have gone come after, the latest first; what they left you, and who keeps their place now
+    const L = s.vars.lives;
+    const goneOn = (n) => L?.gone?.[n.id]?.day ?? n.diedDay ?? 0;
+    const later = (n) => {
+      if (!L?.gone?.[n.id]) return null;
+      const now = whoNow(s, n.id);
+      const who = now && now.met ? now.name : now ? '一個你還不認得的人' : '';
+      return [
+        L.keep[n.id] ? h('p.fate', `留給你的：${L.keep[n.id]}。`) : null,
+        now && HEIRS[now.id] ? h('p.muted.small', `現在${HEIRS[now.id].post}的，是${who}。`) : null,
+      ];
+    };
+    const person = (n) =>
       h('li' + (n.alive ? '' : '.dead'),
         seal(n.name[0], n.alive ? '' : 'grey'),
         h('div',
           h('div.person-head', h('b', n.name), h('span', n.title),
             s.sys.lv >= 3 && n.luck ? h('span.tag.karma', '氣運之子') : null),
-          h('p.muted.small', n.alive ? `${npcRealm(n)}・${npcAge(s, n)} 歲・${favorWord(n.favor)}${n.loc && NODES[n.loc] ? `・在${NODES[n.loc].name}` : ''}` : `已故・${favorWord(n.favor)}`),
-          h('p', n.named ? NAMED[n.id].bio : `性情${n.trait}。相識於${NODES[n.metAt]?.name || '路上'}。`),
+          h('p.muted.small', n.alive ? `${npcRealm(n)}・${npcAge(s, n)} 歲・${favorWord(n.favor)}${n.loc && NODES[n.loc] ? `・在${NODES[n.loc].name}` : ''}` : `已故・${favorWord(n.favor)}${L?.gone?.[n.id] ? `・${yearWords(dateOf(goneOn(n)).year)}` : ''}`),
+          h('p', n.named ? bioOf(n) : `性情${n.trait}。相識於${NODES[n.metAt]?.name || '路上'}。`),
           // (0.25) what you have come to know of them since
           n.named && pastOf(s, n.id).length ? h('ul.past', pastOf(s, n.id).map((line) => h('li', line))) : null,
           END.fateLine(s, n.id) ? h('p.fate', END.fateLine(s, n.id)) : null,
           // (1.2) 命簿全頁: a line you have changed, its ink still wet
           END.fateWet(s, n.id) && !/墨跡還是濕的/.test(END.fateLine(s, n.id) || '') ? h('p.fate.wet', '命簿全頁：這一行，是你改的。墨跡還是濕的。') : null,
+          later(n),
         ),
-      )));
+      );
+    // (those who kept a place after them, whom you knew well, and who have gone in their turn)
+    const kept = (x) =>
+      h('li.dead', seal(x.name[0], 'grey'),
+        h('div',
+          h('div.person-head', h('b', x.name), h('span', x.title)),
+          h('p.muted.small', `已故・${favorWord(x.favor)}・${yearWords(dateOf(x.day).year)}`),
+          h('p', bioOf({ id: x.id, gen: x.gen, heir: true })),
+        ));
+    const alive = list.filter((n) => n.alive).sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0) || b.favor - a.favor);
+    const gone = [
+      ...list.filter((n) => !n.alive).map((n) => [goneOn(n), person(n)]),
+      ...(L?.past || []).map((x) => [x.day, kept(x)]),
+    ].sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+    return h('div',
+      h('ul.people-list', alive.map(person)),
+      gone.length ? [h('h3', '走了的人'), h('ul.people-list', gone)] : null);
   }
 
   function logPlaces() {

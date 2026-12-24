@@ -12,6 +12,7 @@ import { world, regionAt, regionIdAt, collides, isReachable, findPath, hash2, RE
 import { STRUCTURES, NPC_SPOTS, NPC_SHOW, WANDERERS } from './places.js';
 import { NODES, PEOPLE_PLACES, mapOf } from './map.js';
 import { mapId, onMapChange } from './atlas.js';
+import { saysOf } from './heirs.js';
 import { landTable, landList, landPeopleTable } from './maps/index.js';
 
 /** Beyond this distance from you, nobody walks: they are already there. */
@@ -102,6 +103,17 @@ export const ROUTINES = {
       [19, [3830, 2366], 'home'],
     ],
   },
+  // (3.1) home from the sea, with a broom (world/heirs.js); those who keep the others' places keep the others' hours
+  a_tu: {
+    qingxu_temple: [
+      [0, [1084, 3186], 'home'],
+      [5, [1190, 3200], 'sweep'],
+      [9, [1210, 3150], 'stand'],
+      [12, [1120, 3250], 'sit'],
+      [15, [1190, 3240], 'sweep'],
+      [19, [1084, 3186], 'home'],
+    ],
+  },
 };
 // (the other maps' people, and the other maps' days of 東荒's people: world/maps/)
 Object.assign(ROUTINES, landPeopleTable('routines', ROUTINES));
@@ -122,8 +134,11 @@ export function entryAt(list, tod) {
   return e;
 }
 
-export function routineOf(id, region) {
-  return ROUTINES[id]?.[region] || null;
+/** (3.1) Whose hours, or whose places, someone keeps: their own, or those of the one they came after (world/heirs.js). */
+const asWho = (npc, table) => (table[npc.id] ? npc.id : npc.of);
+
+export function routineOf(npc) {
+  return ROUTINES[asWho(npc, ROUTINES)]?.[npc.loc] || null;
 }
 
 function inHours([a, b], tod) {
@@ -177,7 +192,7 @@ function settle(k, e) {
 }
 
 function walkerOf(s, L, npc) {
-  const list = routineOf(npc.id, npc.loc);
+  const list = routineOf(npc);
   if (!list) return null;
   const W = walkersOf(L);
   let k = W[npc.id];
@@ -198,7 +213,7 @@ function updateWalkers(s, L, dt) {
     if (!npc.alive || !npc.named || !npc.loc || mapOf(npc.loc) !== mapId()) continue;
     const k = walkerOf(s, L, npc);
     if (!k) continue;
-    const e = entryAt(routineOf(npc.id, npc.loc), s.tod);
+    const e = entryAt(routineOf(npc), s.tod);
     const seen = !jumped && (Math.hypot(k.x - w.x, k.y - w.y) < SEE || Math.hypot(e[1][0] - w.x, e[1][1] - w.y) < SEE);
     if (e !== k.entry) {
       if (!seen) {
@@ -271,7 +286,7 @@ export function peopleNow(s, L) {
         });
         continue;
       }
-      const spot = NPC_SPOTS[npc.id]?.[npc.loc];
+      const spot = NPC_SPOTS[asWho(npc, NPC_SPOTS)]?.[npc.loc];
       if (!spot) continue;
       const [x, y] = typeof spot === 'function' ? spot(s) : spot;
       out.push({ id: npc.id, x, y, named: true, met: npc.met, name: npc.met ? npc.name : npc.title, npc, act: 'stand' });
@@ -604,7 +619,7 @@ function updateChatter(s, L, dt) {
   for (const k of Object.values(walkersOf(L))) {
     if (k.inside || k.moving || k.sayUntil > L.t) continue;
     if (Math.hypot(k.x - w.x, k.y - w.y) > 300) continue;
-    const lines = SAYS[k.id]?.[k.act];
+    const lines = SAYS[k.id]?.[k.act] || saysOf(s.npcs[k.id]);
     if (lines?.length) cands.push([k, lines]);
   }
   if (!cands.length) return;

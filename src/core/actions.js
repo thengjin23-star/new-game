@@ -5,7 +5,7 @@ import { TECHS } from '../content/techniques.js';
 import { DEDUCE, DEDUCE_FALLBACK, DEDUCE_FALLBACK_HIS, hateOf } from '../world/system.js';
 import { advance, newReport, spendHours } from './time.js';
 import { applyEffects, logLife, techValue } from './effects.js';
-import { pickEvent, startEvent, takeDue, notice } from './events.js';
+import { pickEvent, startEvent, takeDue, notice, enqueue } from './events.js';
 import { breakthroughInfo, realmLabel, REALMS, stageReq } from './cultivation.js';
 import { rise, fallBack, openJie } from './jie.js';
 import { restore, wear, unwearGone } from './body.js';
@@ -19,6 +19,8 @@ import { guardOf } from '../world/guard.js';
 import { JIAZI_DAY } from '../world/ferryman.js';
 import { WANGER_ILL } from '../world/beats3.js';
 import { yzNightDay, yzNightDone } from '../world/finger.js';
+import { lifeWake, yearsAway } from '../world/lives.js';
+import { letterFrom } from '../content/lives.js';
 
 export const MS_PER_DAY = 3000;
 
@@ -127,7 +129,6 @@ export function startSeclusion(s, days, now, speed = 1) {
     stageUps: [],
     lines: [],
     toasts: [],
-    rumorsBefore: s.rumors.length,
     interrupt: null,
   };
 }
@@ -159,6 +160,10 @@ function wakers(s) {
   if (s.npcs?.wang_er?.alive && !s.flags.wg_woken && !s.flags.wake_letters_off && s.day <= WANGER_ILL) {
     out.push({ at: WANGER_ILL, until: WANGER_ILL, why: 'letter', say: '叮——青石鎮來信。', mark: () => { s.flags.wg_woken = true; } });
   }
+  // (3.1) someone you care for, or have something unfinished with, is on their last year, and has written (world/lives.js:
+  // turned off with the same switch)
+  const lw = s.flags.wake_letters_off ? null : lifeWake(s);
+  if (lw) out.push({ at: lw.at, until: lw.until, why: 'letter', say: `叮——${letterFrom(s, lw.id)}。`, mark: lw.mark });
   const pw = pageWake(s);
   if (pw) {
     out.push({ at: pw.at, until: pw.until, why: 'page', say: wakeWords(s, pw.line), mark: () => { lineOf(s, pw.line).woke = true; } });
@@ -264,8 +269,12 @@ function finishSeclusion(s) {
   lines.push(`閉關 ${fmtDuration(x.done)}。${x.interrupt ? '（被迫中止）' : ''}`);
   if (x.stageUps.length) lines.push(`境界提升：${x.stageUps.join('、')}。`);
   if (x.lines.length) lines.push('', ...x.lines);
-  const fresh = s.rumors.length - x.rumorsBefore;
-  const newRumors = s.rumors.slice(0, Math.max(0, Math.min(fresh, 6)));
+  // (3.1) five years and more: who has gone meanwhile, who came after, who wrote, is a card of its own (「這些年」)
+  const years = s.dead ? null : yearsAway(s, x.startDay, x.done);
+  // (the day it came: the list itself is cut at 150, and once full its length says nothing)
+  const news = s.rumors.filter((r) => r.day > x.startDay && !(years && r.kind === 'life'));
+  const fresh = news.length;
+  const newRumors = news.slice(0, 6);
   if (newRumors.length) {
     lines.push('', '出關後，你聽說了這些事：');
     for (const r of newRumors) lines.push(`・${r.text}`);
@@ -280,8 +289,9 @@ function finishSeclusion(s) {
   // days of stillness: blood and 靈力 full again
   restore(s, 1, 1);
   notice(s, '出關', lines.join('\n'), { chips, toasts: x.toasts });
+  if (years) enqueue(s, 'lv_years', { data: years });
   const due = takeDue(s, p.loc);
-  if (due) s.queue.push(due.id);
+  if (due) enqueue(s, due.id, { data: due.data });
 }
 
 // ── 突破 ──

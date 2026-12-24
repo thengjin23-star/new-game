@@ -6,6 +6,7 @@ import { TECHS } from '../src/content/techniques.js';
 import { NODES } from '../src/world/map.js';
 import { CROSSINGS } from '../src/world/atlas.js';
 import { NAMED } from '../src/world/npcs.js';
+import { HEIRS } from '../src/world/heirs.js';
 import { POI_BY_ID, DONGHUANG_PLACES } from '../src/world/places.js';
 import { LANDS } from '../src/world/maps/index.js';
 import { FOES } from '../src/content/foes.js';
@@ -50,7 +51,7 @@ test('every event is well formed', () => {
     const triggers = Array.isArray(ev.trigger) ? ev.trigger : [ev.trigger];
     for (const t of triggers) assert.ok(TRIGGERS.has(t), `${ev.id}: bad trigger ${t}`);
     for (const n of ev.nodes || []) assert.ok(NODES[n], `${ev.id}: unknown node ${n}`);
-    if (ev.npc) assert.ok(NAMED[ev.npc], `${ev.id}: unknown npc ${ev.npc}`);
+    if (ev.npc) assert.ok(NAMED[ev.npc] || HEIRS[ev.npc], `${ev.id}: unknown npc ${ev.npc}`);
     const steps = stepsOf(ev);
     assert.ok(steps.start, `${ev.id}: no start step`);
     for (const [sid, st] of Object.entries(steps)) {
@@ -78,7 +79,7 @@ test('every reference in content points at something real', () => {
         if (op === 'tech') assert.ok(TECHS[a], `${where} unknown tech ${a}`);
         if (op === 'discover' || op === 'move') assert.ok(NODES[a], `${where} unknown node ${a}`);
         if (op === 'cross') assert.ok(CROSSINGS[a], `${where} unknown way over ${a}`);
-        if (['favor', 'meet', 'npc'].includes(op) && a !== 'npc') assert.ok(NAMED[a], `${where} unknown npc ${a}`);
+        if (['favor', 'meet', 'npc'].includes(op) && a !== 'npc') assert.ok(NAMED[a] || HEIRS[a], `${where} unknown npc ${a}`);
         if (op === 'sched' || op === 'goto' || op === 'queue') assert.ok(EVENTS[a], `${where} unknown event ${a}`);
         if (op === 'sched') assert.equal(EVENTS[a].trigger, 'scheduled', `${where} ${a} should be trigger 'scheduled'`);
       }

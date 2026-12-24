@@ -7,6 +7,7 @@
 
 import { T } from './geo.js';
 import { omenAt } from './happenings.js';
+import { liesHere } from './stars.js';
 import { LANDS, landTable, landPeopleTable } from './maps/index.js';
 
 const night = (s) => s.tod >= 19.5 || s.tod < 5;
@@ -215,6 +216,11 @@ export let POIS = [
   { id: 'lake_pavilion', region: 'mirror_lake', x: 3260, y: 3622, name: '湖心亭', verb: '歇腳', text: '湖面如鏡，倒映著天上的雲。你在亭子裡坐了一會兒，心也跟著靜了下來。', rest: true },
   // (0.25) 孫掌櫃's master, under the willow by the lake (there once you have heard of him)
   { id: 'ge_grave', region: 'mirror_lake', x: 3380, y: 3460, name: '葛老的墳', verb: '祭拜', sprite: 'grave', show: (s) => !!s.flags.sun_past, text: '一座小土墳，木牌上的字快看不清了。' },
+  // (3.1) the graves of those who have gone (world/lives.js; content/events/lives.js lv_grave)
+  { id: 'gr_sun_zg', region: 'mirror_lake', x: 3450, y: 3472, name: '孫掌櫃的墳', verb: '祭拜', sprite: 'grave', show: liesHere('sun_zg'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_song_he', region: 'qingxu_temple', x: 926, y: 3286, name: '松鶴道人的墳', verb: '祭拜', sprite: 'grave_pine', show: liesHere('song_he'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_a_tu', region: 'qingxu_temple', x: 1160, y: 3312, name: '阿土的墳', verb: '祭拜', sprite: 'grave_bowl', show: liesHere('a_tu'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_gu_yuan', region: 'qingyun_sect', x: 4366, y: 1250, name: '顧遠的墳', verb: '祭拜', sprite: 'grave', show: liesHere('gu_yuan', 'qingyun_sect'), text: '風吹過去，草動了一下。' },
   // 路上
   { id: 'roadside_tea', region: 'wilds', x: 3415, y: 2914, name: '路邊茶棚', verb: '歇腳', text: '路邊的茶棚，一個老婆婆在燒水。茶是粗茶，兩文錢一碗。趕路的人都在這裡歇歇腳。', rest: true },
   { id: 'hill_god', region: 'wilds', x: 2840, y: 2292, name: '山神廟', verb: '查看', text: '路邊的破山神廟，神像的頭不知被誰砍了去。供桌下有一堆灰燼，像是有人在這裡避過雨。', rest: true },

@@ -11,14 +11,14 @@ import { POIS, POI_BY_ID, GATHER, GATHER_RESPAWN } from './places.js';
 import { NODES, mapOf } from './map.js';
 import { MAPS, CROSSINGS, mapId, useMap, wayFrom } from './atlas.js';
 import { landTable } from './maps/index.js';
-import { NAMED } from './npcs.js';
+import { bioOf } from './heirs.js';
 import { reveal, fogOf, syncFog, forgetFog } from './fog.js';
 import { stageScene, updateScenes, sceneTargets, sceneByUid, meetScene, scenesOf, sceneUp } from './director.js';
 import { peopleNow, folkNow, folkChat, updatePeople } from './people.js';
 import { updateWild, wildNow, spawnCritter } from './wildlife.js';
 import { sysGain } from './system.js';
 import { ITEMS, displayItem } from '../content/items.js';
-import { pickEvent, startEvent, takeDue, notice } from '../core/events.js';
+import { pickEvent, startEvent, takeDue, notice, enqueue } from '../core/events.js';
 import { updateCombat, beastTargets, beastsInWorld, fightingPeople, comeUpon, strikeAt, FIGHT_HOURS, combatOf, inCombat, leaveMap, nightFight } from './combat.js';
 import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, flyBlocked, farEdge, landingNear, flyCost } from './air.js';
 import { weatherNow, frigid } from './weather.js';
@@ -1424,7 +1424,7 @@ function arrivals(s, L, to) {
   if (queue.length) {
     stopWalking(L);
     startEvent(s, queue[0].id, { data: queue[0].data || null });
-    for (const q of queue.slice(1)) s.queue.push(q.id);
+    for (const q of queue.slice(1)) enqueue(s, q.id, { data: q.data });
   }
 }
 
@@ -1998,8 +1998,7 @@ function meetNpc(s, L, id) {
   if (npc.named && !npc.met) {
     const report = newReport();
     applyEffects(s, [['meet', id]], {}, report);
-    const d = NAMED[id];
-    notice(s, npc.name, `${d.title}，${npc.name}。\n\n${d.bio}`, { chips: report.chips, toasts: report.toasts });
+    notice(s, npc.name, `${npc.title}，${npc.name}。\n\n${bioOf(npc)}`, { chips: report.chips, toasts: report.toasts });
     return;
   }
   visit(s, id, { near: true });

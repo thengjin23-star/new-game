@@ -5,6 +5,7 @@
 // liveProp, called by both views.
 
 import { INK, rgba } from './ink.js';
+import { GRAVE_LIVE } from './graveprops.js';
 
 const BLACK = [58, 56, 64];
 const BLACK_LIT = [104, 102, 110];
@@ -578,6 +579,7 @@ export function liveProp(ctx, kind, t) {
 export const isLive = (kind) => !!LIVE[kind];
 
 const LIVE = {
+  ...GRAVE_LIVE,
   hm_fire(ctx, t) {
     ctx.globalCompositeOperation = 'source-over';
     for (const [n, w, h, c] of [[5, 7.4, 25, [214, 74, 36]], [4, 5.4, 20, [246, 148, 52]], [3, 3.2, 13, [255, 236, 170]]]) {

@@ -30,6 +30,8 @@ function stepsOf(ev) {
  */
 export function eligible(s, ev, trigger, node, opts = {}) {
   if (Array.isArray(trigger)) return trigger.some((t) => eligible(s, ev, t, node, opts));
+  // (3.1: all but this one — what they would say to you if they were not saying goodbye)
+  if (opts.not === ev.id) return false;
   if (Array.isArray(ev.trigger) ? !ev.trigger.includes(trigger) : ev.trigger !== trigger) return false;
   if (ev.nodes && !ev.nodes.includes(node)) return false;
   if (ev.npc && trigger === 'visit' && ev.npc !== opts.npc) return false;
@@ -79,6 +81,9 @@ export function takeDue(s, node) {
   }
   return null;
 }
+
+/** (3.1) A choice marked `other`: what they would have talked of on any other day (the visit card there would be, but for this one). */
+const otherTalk = (s, pend) => ['visit', s.npcs[pend.ctx.npcId]?.loc || s.player.loc, { npc: pend.ctx.npcId, not: pend.id }];
 
 function hintFor(s, c, ctx) {
   if (!s.sys.bound) return null;
@@ -134,6 +139,7 @@ export function enterStep(s, stepId) {
   pend.choices = raw
     .map((c, i) => {
       if (c.show && !c.show(s, ctx)) return null;
+      if (c.other && !EVENT_LIST.some((x) => eligible(s, x, ...otherTalk(s, pend)))) return null;
       const reason = c.need ? c.need(s, ctx) : null;
       return { i, text: resolve(c.text, s, ctx), hint: hintFor(s, c, ctx), disabled: reason || null, fight: !!c.fight };
     })
@@ -251,6 +257,7 @@ function settle(s, c, out, check) {
   // read as things stood when it was taken (`before: true`); any others once it is done: what chance decided is in them
   const said = out.before ? resolve(out.text || '', s, ctx) : null;
   applyEffects(s, effects, ctx, report);
+  if (c.other) ctx.goto = pickEvent(s, ...otherTalk(s, pend));
   pend.result = {
     text: (said ?? resolve(out.text || '', s, ctx)) + extra,
     check,
@@ -288,9 +295,15 @@ export function continueEvent(s) {
   }
   s.pending = null;
   if (s.queue.length) {
-    const nextId = s.queue.shift();
-    if (EVENTS[nextId]) startEvent(s, nextId);
+    const next = s.queue.shift();
+    const { id, data = null, npcId = null } = typeof next === 'string' ? { id: next } : next;
+    if (EVENTS[id]) startEvent(s, id, { data, npcId });
   }
+}
+
+/** Something to come once what is on the screen is done with: an event, and what it is about (what a due event was scheduled with). */
+export function enqueue(s, id, { data = null, npcId = null } = {}) {
+  s.queue.push(data || npcId ? { id, data, npcId } : id);
 }
 
 /** A plain message box (results of actions such as 突破 or 出關). */

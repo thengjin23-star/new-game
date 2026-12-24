@@ -59,6 +59,7 @@ test('at any hour you can find them where their day says, and call on them', () 
     idle(s);
     for (const [id, regions] of Object.entries(ROUTINES)) {
       const npc = s.npcs[id];
+      if (!npc) continue; // ((3.1) not here yet: 阿土, home from the sea — tests/heirs.test.js)
       const list = regions[npc.loc];
       // (someone on another map is not about here)
       if (!list || mapOf(npc.loc) !== s.world.map) continue;

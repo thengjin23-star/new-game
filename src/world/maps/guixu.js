@@ -15,6 +15,7 @@
 
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { liesHere } from '../stars.js';
 
 // ── the land ──
 
@@ -327,6 +328,8 @@ const STRUCTURES = [
 
 /** Places you can walk up to (places.js POIS, for this map). */
 const POIS = [
+  // (3.1) the graves of those who have gone (world/lives.js; content/events/lives.js lv_grave)
+  { id: 'gr_shigu', region: 'jingluo', x: 2404, y: 722, name: '拾骨人的墳', verb: '祭拜', sprite: 'grave_saw', show: liesHere('shigu'), text: '風吹過去，草動了一下。' },
   // 鯨落: the pier, where the 樓船 to 望潮港 ties up
   { id: 'jl_pier', region: 'jingluo', x: 2600, y: 790, name: '棧橋', verb: '查看', text: '拿鯨骨和船板拼起來的棧橋，一直伸到深水裡。上官家的樓船隔幾天來一趟，載走鯨骨，送來米和淡水。' },
   // 石柱圈: the stair down (bare only at low water), and the pillars

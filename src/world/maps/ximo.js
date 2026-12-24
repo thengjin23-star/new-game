@@ -11,6 +11,7 @@
 
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { liesHere } from '../stars.js';
 
 // ── the land ──
 
@@ -307,6 +308,13 @@ const QUICK_POIS = QUICKSAND.map(([x, y, r], k) => ({ id: `qs_${'abcdefgh'[k]}`,
 
 /** Places you can walk up to (places.js POIS, for this map). */
 const POIS = [
+  // (3.1) the graves of those who have gone (world/lives.js; content/events/lives.js lv_grave)
+  { id: 'gr_lao_qin', region: 'luori_pass', x: 4906, y: 1598, name: '老秦的墳', verb: '祭拜', sprite: 'grave_spear', show: liesHere('lao_qin'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_yue_niang', region: 'yuequan', x: 3630, y: 1862, name: '月娘的墳', verb: '祭拜', sprite: 'grave_lamp', glow: () => true, show: liesHere('yue_niang'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_song_fuzi', region: 'yuequan', x: 3464, y: 1766, name: '宋夫子的墳', verb: '祭拜', sprite: 'grave_stele', show: liesHere('song_fuzi'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_kang_tuotou', region: 'yuequan', x: 3938, y: 1762, name: '康駝頭的墳', verb: '祭拜', sprite: 'grave_ring', show: liesHere('kang_tuotou'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_liao_kong', region: 'shatuo_temple', x: 3022, y: 3702, name: '了空的塔', verb: '祭拜', sprite: 'stupa_sand', glow: () => true, show: liesHere('liao_kong', 'shatuo_temple'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_liao_kong_yq', region: 'yuequan', x: 3338, y: 1956, name: '了空的墳', verb: '祭拜', sprite: 'grave_lamps', glow: () => true, show: liesHere('liao_kong', 'yuequan'), text: '風吹過去，草動了一下。' },
   // 落日關
   { id: 'luori_gate', region: 'luori_pass', x: 5150, y: 1650, name: '山口', verb: '回東荒', text: '山口那頭，是東荒。' },
   {

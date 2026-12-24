@@ -11,6 +11,7 @@
 
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { liesHere } from '../stars.js';
 
 // ── the land ──
 
@@ -375,6 +376,8 @@ const STRUCTURES = [
 
 /** Places you can walk up to (places.js POIS, for this map). */
 const POIS = [
+  // (3.1) the graves of those who have gone (world/lives.js; content/events/lives.js lv_grave)
+  { id: 'gr_deng_sou', region: 'dengta', x: 4766, y: 2560, name: '燈叟坐過的石頭', verb: '坐一會兒', sprite: 'seat_stone', show: liesHere('deng_sou'), text: '風吹過去，草動了一下。' },
   // 江口
   { id: 'jk_pier', region: 'jiangkou', x: 1080, y: 2150, name: '渡口', verb: '坐船', text: '蘆葦叢邊一道短短的棧橋。老船夫的船有時泊在這裡，有時不在。' },
   { id: 'jk_nets', region: 'jiangkou', x: 1210, y: 2350, name: '漁網', verb: '查看', text: '幾個漁民在灘上收網，網裡有魚、有蝦，也有從江上漂下來的東西：斷木、破鞋、一隻空酒罈。' },

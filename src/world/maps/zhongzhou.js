@@ -12,6 +12,7 @@
 
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { liesHere } from '../stars.js';
 
 // ── the land ──
 
@@ -415,6 +416,9 @@ const STRUCTURES = [
 
 /** Places you can walk up to (places.js POIS, for this map). */
 const POIS = [
+  // (3.1) the graves of those who have gone (world/lives.js; content/events/lives.js lv_grave)
+  { id: 'gr_shangguan_jin', region: 'shangguan', x: 704, y: 2056, name: '上官瑾的墳', verb: '祭拜', sprite: 'grave_mast', show: liesHere('shangguan_jin'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_xie_xuanlang', region: 'xiejia', x: 2740, y: 2060, name: '謝玄朗的墳', verb: '祭拜', sprite: 'grave_grand', show: liesHere('xie_xuanlang'), text: '風吹過去，草動了一下。' },
   // 鶴歸渡
   { id: 'hg_pier', region: 'heguidu', x: 700, y: 3906, name: '渡口', verb: '坐船', text: '老船夫的船泊在棧橋頭。江那邊，是東荒。' },
   { id: 'hg_stele', region: 'heguidu', x: 860, y: 3870, name: '渡碑', verb: '查看', text: '碑上刻著「鶴歸」兩個大字，底下一行小字：「天元元年，大衍立渡於此。」' },

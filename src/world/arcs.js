@@ -14,6 +14,7 @@ import { callDays } from './tianqing.js';
 import { isScheduled } from '../core/schedule.js';
 import { addRep, seaShuns } from './factions.js';
 import { runBeats3 } from './beats3.js';
+import { livesDay } from './lives.js';
 
 // The world's own timeline. These beats happen whether or not the player is
 // there; content events let the player witness or change them inside their
@@ -436,6 +437,8 @@ export function recurring(s) {
   seaYears(s);
   // (2.2) 第三章's days (world/beats3.js)
   runBeats3(s);
+  // (3.1) the people of the first three chapters grow old (world/lives.js)
+  livesDay(s);
   // (0.25) 孫掌櫃, three months after his master's letter came back to him: out of seclusion, a layer up
   if (s.flags.sun_master_done && !s.flags.sun_out && s.day >= (s.vars.sun_secl_day ?? Infinity) + 90) {
     s.flags.sun_out = true;

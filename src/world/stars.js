@@ -9,6 +9,15 @@ import { dayAt } from '../core/calendar.js';
 /** How many stars you can find of your own dead (maps/tianqing.js: ls_star_0 …), the earliest gone first. */
 export const STAR_SLOTS = 12;
 
+/**
+ * (3.1) The graves of the people of the story (world/lives.js): is this one's to be seen here? Only if you knew them; and
+ * where they went (one who might have been in either of two places lies in the one he went from).
+ */
+export const liesHere = (id, at = null) => (s) => {
+  const n = s.npcs?.[id];
+  return !!(s.vars?.lives?.gone?.[id] && n?.met && (!at || n.wentAt === at));
+};
+
 /** Where a save has no day for it, about when a named one went (their stories did not always write it down). */
 const GONE_DAY = {
   // (坐化 in the spring of 三〇一六; or, given twenty more years, at his second try at 築基 two or three years on)

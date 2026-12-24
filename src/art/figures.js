@@ -55,6 +55,120 @@ export const LOOKS = {
   yun_niang: { robe: [118, 138, 150], trim: [222, 212, 190], hair: 'long', pin: true },
 };
 
+/**
+ * (3.1) Those who keep a place after them (world/heirs.js): three of each line, the clothes of the work and a face of their
+ * own. The fourth has none here: that one is drawn as the first was, to the last thread.
+ */
+const HEIR_LOOKS = {
+  h_ming: [
+    { robe: [126, 112, 104], trim: [222, 226, 228], hair: 'bun', short: true, skin: [220, 188, 160] },
+    { robe: [104, 100, 98], trim: [204, 210, 214], hair: 'cap', skin: [212, 178, 148] },
+    { robe: [120, 124, 132], trim: [230, 232, 234], hair: 'long', skin: [222, 194, 168] },
+  ],
+  h_bao: [
+    { robe: [98, 70, 52], trim: [190, 172, 142], hair: 'bun', big: true, skin: [210, 174, 142] },
+    { robe: [84, 64, 52], trim: [176, 158, 130], hair: 'cap', beard: true, skin: [206, 170, 138] },
+    { robe: [120, 62, 46], trim: [204, 178, 140], hair: 'long', skin: [214, 180, 148] },
+  ],
+  h_lang: [
+    { robe: [150, 126, 98], trim: [240, 236, 228], hair: 'bun', short: true, bow: true, skin: [216, 182, 150] },
+    { robe: [132, 110, 86], trim: [228, 222, 212], hair: 'cap', big: true, short: true, bow: true, skin: [204, 166, 132] },
+    { robe: [96, 96, 112], trim: [226, 226, 230], hair: 'long', short: true, bow: true, skin: [220, 190, 162] },
+  ],
+  h_sui: [
+    { robe: [112, 96, 74], trim: [156, 62, 46], hair: 'bun', skin: [210, 172, 134] },
+    { robe: [98, 88, 70], trim: [148, 56, 42], hair: 'cap', skin: [198, 158, 118] },
+    { robe: [120, 104, 82], trim: [150, 60, 44], hair: 'long', skin: [206, 168, 130] },
+  ],
+  h_bei: [
+    { robe: [98, 110, 124], trim: [58, 62, 70], hair: 'topknot' },
+    { robe: [92, 104, 100], trim: [60, 64, 62], hair: 'long', pin: true },
+    { robe: [112, 108, 100], trim: [66, 62, 58], hair: 'bun', short: true },
+  ],
+  h_deng: [
+    { robe: [190, 148, 80], trim: [144, 68, 42], hair: 'bald', lamp: true, skin: [210, 174, 136] },
+    { robe: [176, 132, 70], trim: [132, 60, 38], hair: 'bald', skin: [198, 160, 120] },
+    { robe: [186, 146, 88], trim: [120, 58, 44], hair: 'bald', lamp: true, skin: [204, 168, 130] },
+  ],
+  h_yi: [
+    { robe: [184, 92, 66], trim: [224, 194, 126], hair: 'bun', skin: [212, 174, 136] },
+    { robe: [150, 82, 74], trim: [216, 188, 130], hair: 'long', skin: [214, 178, 140] },
+    { robe: [168, 104, 60], trim: [226, 200, 140], hair: 'long', pin: true, skin: [216, 180, 144] },
+  ],
+  h_tuo: [
+    { robe: [158, 96, 60], trim: [216, 180, 100], hair: 'turban', wrapCol: [226, 206, 170], skin: [200, 156, 114] },
+    { robe: [138, 86, 58], trim: [206, 170, 96], hair: 'turban', wrapCol: [214, 214, 204], skin: [192, 148, 106] },
+    { robe: [104, 122, 138], trim: [214, 190, 120], hair: 'turban', wrapCol: [198, 214, 222], skin: [204, 162, 120] },
+  ],
+  h_zhai: [
+    { robe: [46, 52, 82], trim: [176, 66, 54], hair: 'wrap', silver: true, cane: true },
+    { robe: [50, 58, 74], trim: [158, 70, 54], hair: 'wrap', beard: true, cane: true },
+    { robe: [44, 64, 82], trim: [170, 72, 60], hair: 'wrap', silver: true },
+  ],
+  h_lie: [
+    { robe: [102, 90, 66], trim: [62, 54, 42], hair: 'wrap', wrapCol: [104, 116, 70], short: true },
+    { robe: [82, 78, 62], trim: [54, 50, 42], hair: 'wrap', wrapCol: [64, 58, 48], short: true, bow: true },
+    { robe: [92, 98, 70], trim: [58, 60, 44], hair: 'wrap', wrapCol: [84, 74, 56], short: true, bow: true },
+  ],
+  h_gu: [
+    { robe: [40, 48, 72], trim: [166, 60, 62], hair: 'wrap', silver: true },
+    { robe: [46, 58, 66], trim: [150, 82, 66], hair: 'wrap', silver: true, short: true },
+    { robe: [38, 46, 62], trim: [142, 54, 50], hair: 'wrap' },
+  ],
+  h_ling: [
+    { robe: [104, 96, 78], trim: [150, 66, 50], hair: 'bun', short: true, sword: true },
+    { robe: [90, 92, 84], trim: [62, 60, 54], hair: 'cap', short: true },
+    { robe: [84, 98, 96], trim: [58, 64, 62], hair: 'long', short: true, sword: true },
+  ],
+  h_chun: [
+    { robe: [112, 88, 66], trim: [66, 50, 38], hair: 'bun', big: true },
+    { robe: [116, 94, 88], trim: [74, 54, 48], hair: 'long', pin: true },
+    { robe: [104, 92, 70], trim: [62, 54, 40], hair: 'cap' },
+  ],
+  a_tu: [{ robe: [132, 126, 112], trim: [88, 82, 70], hair: 'topknot', short: true, skin: [188, 144, 104] }],
+  h_guan: [
+    { robe: [152, 156, 150], trim: [92, 96, 90], hair: 'topknot' },
+    { robe: [166, 164, 152], trim: [104, 98, 86], hair: 'topknot', whisk: true },
+    { robe: [142, 150, 156], trim: [86, 92, 98], hair: 'topknot', beard: true },
+  ],
+  h_sg: [
+    { robe: [46, 88, 104], trim: [214, 188, 116], hair: 'bun' },
+    { robe: [52, 104, 100], trim: [224, 198, 124], hair: 'long', pin: true },
+    { robe: [40, 78, 92], trim: [206, 176, 104], hair: 'bun', pin: true },
+  ],
+  h_xie: [
+    { robe: [112, 62, 78], trim: [190, 166, 110], hair: 'bun' },
+    { robe: [140, 56, 76], trim: [226, 192, 112], hair: 'long', pin: true },
+    { robe: [104, 48, 66], trim: [206, 176, 110], hair: 'topknot', fan: true },
+  ],
+  h_mao: [
+    { robe: [120, 116, 106], trim: [84, 76, 62], hair: 'bun', short: true, skin: [204, 166, 130] },
+    { robe: [108, 110, 104], trim: [76, 72, 62], hair: 'straw', short: true, skin: [194, 154, 118] },
+    { robe: [128, 118, 98], trim: [88, 76, 58], hair: 'long', short: true, skin: [208, 170, 134] },
+  ],
+  h_ta: [
+    { robe: [108, 126, 134], trim: [198, 178, 140], hair: 'long', lamp: true },
+    { robe: [94, 96, 92], trim: [66, 62, 54], hair: 'cap', beard: true, lamp: true, skin: [202, 164, 128] },
+    { robe: [120, 112, 128], trim: [206, 190, 150], hair: 'bun', lamp: true },
+  ],
+};
+
+/** How someone of the story is drawn (n: their record): their own look, or the next in line's; a child is small. */
+export function lookFor(n) {
+  if (!n) return LOOKS.stranger;
+  if (!n.heir) return LOOKS[n.id] || LOOKS.stranger;
+  const kin = HEIR_LOOKS[n.id];
+  return kin?.[kin.length === 1 ? 0 : (n.gen - 1) % 4] || LOOKS[n.of] || LOOKS.stranger;
+}
+const small = new Map();
+/** …as old as they are: under fourteen, drawn as a child. */
+export function lookOfAge(n, day) {
+  const look = lookFor(n);
+  if (!n?.heir || (day - n.born) / 360 >= 14) return look;
+  if (!small.has(look)) small.set(look, { ...look, child: true });
+  return small.get(look);
+}
+
 /** Townsfolk: farmer, woman, elder, child, cultivator, disciple. */
 export const FOLK_LOOKS = [
   { robe: [140, 112, 76], trim: [90, 70, 50], hair: 'straw', short: true },

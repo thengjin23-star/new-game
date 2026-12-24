@@ -10,6 +10,7 @@
 
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { liesHere } from '../stars.js';
 
 // ── the land ──
 
@@ -405,6 +406,11 @@ const lit = (s) => s.tod >= 19.5 || s.tod < 5;
 
 /** Places you can walk up to (places.js POIS, for this map). */
 const POIS = [
+  // (3.1) the graves of those who have gone (world/lives.js; content/events/lives.js lv_grave)
+  { id: 'gr_yan_bo', region: 'qingzhu_village', x: 3540, y: 1040, name: '岩伯的墳', verb: '祭拜', sprite: 'graves_row', show: liesHere('yan_bo'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_a_luo', region: 'qingzhu_village', x: 2764, y: 1256, name: '阿蘿的墳', verb: '祭拜', sprite: 'grave_moss', show: liesHere('a_luo'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_a_shan', region: 'qingzhu_village', x: 2800, y: 1088, name: '阿山的墳', verb: '祭拜', sprite: 'graves_two', show: liesHere('a_shan'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_han_san', region: 'ling_pass', x: 2722, y: 612, name: '韓三的墳', verb: '祭拜', sprite: 'grave', show: liesHere('han_san'), text: '風吹過去，草動了一下。' },
   {
     id: 'ling_pass_gate', region: 'ling_pass', x: 2615, y: 92, name: '山隘', verb: '翻回東荒',
     text: '山隘那頭，是東荒。',

@@ -12,6 +12,7 @@
 
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { liesHere } from '../stars.js';
 
 // ── the land ──
 
@@ -315,6 +316,11 @@ const STRUCTURES = [
 
 /** Places you can walk up to (places.js POIS, for this map). */
 const POIS = [
+  // (3.1) the graves of those who have gone (world/lives.js; content/events/lives.js lv_grave)
+  { id: 'gr_huo_bao', region: 'hantie_fort', x: 2336, y: 3528, name: '霍堡主的墳', verb: '祭拜', sprite: 'graves_row', show: liesHere('huo_bao'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_gu_yuan_ht', region: 'hantie_fort', x: 2310, y: 3600, name: '顧遠的墳', verb: '祭拜', sprite: 'grave', show: liesHere('gu_yuan', 'hantie_fort'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_a_lan', region: 'bailang_camp', x: 4404, y: 2918, name: '阿蘭的墳', verb: '祭拜', sprite: 'grave_snow', show: liesHere('a_lan'), text: '風吹過去，草動了一下。' },
+  { id: 'gr_bing_sou', region: 'beiming', x: 1206, y: 2716, name: '冰叟的墳', verb: '祭拜', sprite: 'grave_rod', show: liesHere('bing_sou'), text: '風吹過去，草動了一下。' },
   // 雪嶺口
   { id: 'xueling_gate', region: 'xueling_kou', x: 2600, y: 4540, name: '山口', verb: '回東荒', text: '山口那頭，是雁回嶺，再過去是東荒。' },
   { id: 'xl_cairn', region: 'xueling_kou', x: 2680, y: 4300, name: '石堆', verb: '查看', text: '石頭一塊壓一塊，壘得比人還高。布條上寫著字，被風雪磨得只剩一點墨痕。' },
