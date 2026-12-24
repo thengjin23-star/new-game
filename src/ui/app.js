@@ -675,7 +675,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       }
     } else ui.feel?.calm();
     combatHud();
-    SND.frame(s, dt, { sheet: ui.sheet, cbtReady: ui.cbtReady });
+    SND.frame(s, dt, { sheet: ui.sheet, cbtReady: ui.cbtReady, clock: ui.view?.clock?.() });
     for (const f of E.takeFeed(s)) toast(f.text, f.kind);
     for (const sig of E.takeSignals(s)) onSignal(sig);
     // something happened out there: an event, a death

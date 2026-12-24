@@ -427,6 +427,8 @@ export function sparks(ctx, t, x, y, w, h, n = 3, a = 0.9) {
 export function thunderBeast(ctx, t, moving, { drum = 0, claw = 0, rage = false } = {}) {
   const sway = Math.sin(t * 1.2) * 1.6;
   const lit = Math.max(drum, rage ? 0.45 + 0.25 * Math.sin(t * 6) : 0.08 + 0.06 * Math.sin(t * 2));
+  // (its coils are drawn about the middle of them: set down with their underside on the ground)
+  ctx.translate(0, -7);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   // the coils it sits on, and the tail behind

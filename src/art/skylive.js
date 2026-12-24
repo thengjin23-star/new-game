@@ -201,7 +201,7 @@ export function skyLamps(s, x, y, far, t) {
       const kind = typeof p.sprite === 'function' ? p.sprite(s) : p.sprite;
       const c = OF_STAR[kind] || (kind === 'light_hole' ? [255, 232, 184] : STARLIGHT);
       const breath = kind === 'star_warm' ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin((t + p.x * 0.01) * 1.15)) : 1;
-      out.push({ x: p.x, y: p.y, up: 10, r: LIGHT.lit, c, a: 0.95 * breath });
+      out.push({ x: p.x, y: p.y, up: 10, r: LIGHT.lit, c, a: 0.95 * breath, hole: kind === 'light_hole' });
     }
   }
   return out;

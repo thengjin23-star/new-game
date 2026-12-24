@@ -4,11 +4,12 @@
 // doing; and things that happen now and then over them (a bird, thunder, a
 // wind chime, a far bell, the night watchman's clapper, a drop of water in
 // a cave, a wolf far off, a caravan's bells, a gull, a conch over the water, a ship's timbers creaking; (2.2) a whale's
-// song, 海市's bells of shell; and the low sound of 歸墟, the sea going down). A bed that has been silent a while is put to
+// song, 海市's bells of shell; and the low sound of 歸墟, the sea going down; (3.0) 天傾: the breath of what lies in its
+// west, a stone laid on a board, the sky's edge lifting like paper). A bed that has been silent a while is put to
 // sleep, and woken when it is wanted again.
 
 import { ctx, bus, noise } from './engine.js';
-import { bell, burst, drum, sweep } from './voices.js';
+import { bell, burst, crackle, drum, sweep } from './voices.js';
 
 /** How each bed is made: noise through filters (with a wobble), or tones. */
 const BEDS = {
@@ -29,6 +30,8 @@ const BEDS = {
   shimmer: { tones: [2093, 2637, 3136], wobTone: 0.17, gain: 0.006 },
   // (2.2) 歸墟邊上: the sea going down — very low, felt more than heard, swelling slower than any wave
   abyss: { filters: [['lowpass', 160, 0.7], ['peaking', 58, 1.2, 8]], wob: [[0.045, 0.55], [0.011, 0.35]], gain: 0.6 },
+  // (3.0) 燭陰, breathing: something very big asleep with its eye open — in, and out, a breath every nine seconds
+  breath: { filters: [['lowpass', 420, 0.6], ['peaking', 130, 0.9, 7]], wob: [[0.11, 0.92]], gain: 0.42 },
 };
 
 const A = { beds: {}, levels: {}, events: {}, last: 0 };
@@ -106,7 +109,7 @@ function makeBed(name) {
 
 /**
  * Set the beds: { wind, leaves, stream, river, surf, rain, crowd, insects,
- * sand, drone, shimmer } from 0 to 1 (missing: 0). They glide to it.
+ * sand, drone, shimmer, abyss, breath } from 0 to 1 (missing: 0). They glide to it.
  */
 export function setBeds(levels) {
   const c = ctx();
@@ -139,7 +142,8 @@ export function setBeds(levels) {
 /**
  * Now and then: odds per second of each thing happening (set with the
  * beds), rolled each call. ev: { birds, thunder, chimes, bell, clapper,
- * drip, howl, owl, frogs, moonbell, camelbell, gulls, conch, creak, whale, shellbell }.
+ * drip, howl, owl, frogs, moonbell, camelbell, gulls, conch, creak, whale, shellbell; (3.0) paper, ember, chess, rubble,
+ * spark, starbell, gnaw }.
  */
 export function happen(ev, dt) {
   const c = ctx();
@@ -211,6 +215,32 @@ export function happen(ev, dt) {
       const top = 89 + Math.floor(Math.random() * 4);
       const n = 3 + Math.floor(Math.random() * 3);
       for (let k = 0; k < n; k++) bell('chime', top + [0, 2, 4, 7, 9][Math.floor(Math.random() * 5)], t + k * (0.07 + Math.random() * 0.12), { ...o, vel: 0.22 });
+    } else if (name === 'paper') {
+      // (3.0) the sky is paper: far off, the loose edge of it lifts in the wind, and settles
+      const n = 2 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < n; k++) burst(t + k * (0.09 + Math.random() * 0.07), { ...o, type: 'highpass', hz: 2200 + Math.random() * 1400, q: 0.6, vel: 0.075 - k * 0.012, len: 0.05 + Math.random() * 0.05 });
+    } else if (name === 'ember') {
+      // (3.0) the fire on 候門坡, that has not gone out
+      crackle(t, { ...o, pan: pan * 0.3, dur: 0.35, count: 3 + Math.floor(Math.random() * 3), vel: 0.4 });
+    } else if (name === 'chess') {
+      // (3.0) a stone laid on 候門坡's board: one click, and nothing after it for a long time
+      burst(t, { ...o, hz: 2300, q: 3, vel: 0.75, len: 0.016 });
+      sweep(t + 0.002, { ...o, from: 520, to: 340, dur: 0.04, vel: 0.34 });
+    } else if (name === 'rubble') {
+      // (3.0) a little of the fallen pillar, still coming down: a few small stones rolling to a stop
+      const n = 3 + Math.floor(Math.random() * 4);
+      for (let k = 0; k < n; k++) burst(t + k * (0.11 + k * 0.03) + Math.random() * 0.03, { ...o, hz: 900 + Math.random() * 900, q: 1.6, vel: 0.62 * (1 - k / (n + 2)), len: 0.035 });
+    } else if (name === 'spark') {
+      // (3.0) 雷澤: thunder left in the water, running over the top of it
+      crackle(t, { ...o, dur: 0.18, count: 8, vel: 0.5 });
+      sweep(t, { ...o, type: 'sawtooth', from: 118, to: 112, dur: 0.16, vel: 0.06, lp: 1500 });
+    } else if (name === 'starbell') {
+      // (3.0) 落星原 by night: a star, somewhere in the grass, giving out one note
+      bell('chime', 91 + [0, 2, 4, 7][Math.floor(Math.random() * 4)], t, { ...o, vel: 0.42 });
+    } else if (name === 'gnaw') {
+      // (3.0) 天蠹 at the sky: a dry rustle, like a great many people turning pages
+      const n = 5 + Math.floor(Math.random() * 6);
+      for (let k = 0; k < n; k++) burst(t + k * (0.05 + Math.random() * 0.05), { ...o, hz: 3000 + Math.random() * 1800, q: 1.1, vel: 0.2 + Math.random() * 0.12, len: 0.022 });
     }
   }
 }

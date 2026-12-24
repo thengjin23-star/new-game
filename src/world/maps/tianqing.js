@@ -57,7 +57,7 @@ export const CORE_OUT = [CORE.x0 + 70, CORE.y + 14];
 
 /** Regions, in priority order (the first shape containing a cell owns it). */
 const REGION_SHAPES = [
-  { id: 'zhuxin', poly: [[60, 3930], [1470, 3930], [1470, 4390], [60, 4390]] },
+  { id: 'zhuxin', poly: [[0, 3930], [1470, 3930], [1470, 4600], [0, 4600]] },
   // where the sky comes down: a band along its foot (and what lies under it)
   { id: 'tianjiao', poly: [[0, 0], [2080, 0], [0, 2080]] },
   { id: 'daozhu', band: [...FOOT, ...HEAD, 126] },
@@ -149,7 +149,7 @@ export const TIANQING_GEO = {
   // the light there is: the eye — and where something has eaten through the sky, the dark that comes down (蠹穴) [x, y, r]
   LAMP: { at: EYE, high: 130, holes: HOLES },
   // in by the hole in the broken end of the pillar's first piece, out by the one near its head (content/events/tianqing.js)
-  POCKETS: { zhuxin: { at: CORE_IN, say: '頭頂上也是石頭。這根柱子是空的，可是沒有空到飛得起來。' } },
+  POCKETS: { zhuxin: { at: CORE_IN, rock: [60, 3930, 1470, 4390], say: '頭頂上也是石頭。這根柱子是空的，可是沒有空到飛得起來。' } },
   // whoever falls here is brought back to 候門坡
   RESCUE: ['houmen'],
   CARRY_SAY: (s) => `醒過來的時候，你躺在一間石屋裡，身上蓋著一件舊披風，門外有水燒開的聲音。\n\n「撿回來的。」${s.flags.hm_met ? '雲娘' : '一個女人'}把一碗茶放在你手邊，「這一帶倒下的人，都是我撿。${s.flags.hm_met ? '你又重了。' : '你算輕的。'}」`,
@@ -221,8 +221,8 @@ const grove = { xilu: 0.02, houmen: 0.02, daozhu: 0.004, luoxing: 0.004, butian:
 
 /** What each region sounds like (audio/director.js PLACE). */
 const sound = {
-  xilu: 'highland', houmen: 'highland', daozhu: 'pillar', luoxing: 'highland', butian: 'ruins', leize: 'highland', duxue: 'ruins', zhuyin: 'pillar',
-  tianjiao: 'pillar', zhuxin: 'cave', dahuang: 'highland',
+  xilu: 'lowsky', houmen: 'waitgate', daozhu: 'pillar', luoxing: 'starfall', butian: 'mendpit', leize: 'leize', duxue: 'duxue', zhuyin: 'zhuyin',
+  tianjiao: 'skyfoot', zhuxin: 'pillarheart', dahuang: 'lowsky',
 };
 
 export const TIANQING_LAND_BASE = { ground, trees, settled, roll, under, grove, barren, sound };
@@ -504,9 +504,9 @@ const moods = {
   butian: { tint: [0.92, 0.86, 0.76], amount: 0.24, dim: 0.98, motes: null },
   leize: { tint: [0.74, 0.76, 0.85], amount: 0.36, dim: 0.9, motes: null },
   duxue: { tint: [0.66, 0.62, 0.6], amount: 0.42, dim: 0.8, motes: 'ash' },
-  zhuyin: { tint: [1, 0.78, 0.58], amount: 0.34, dim: 1.04, motes: 'mote' },
+  zhuyin: { tint: [1, 0.78, 0.58], amount: 0.34, dim: 1.04, motes: 'dust' },
   tianjiao: { tint: [0.98, 0.93, 0.8], amount: 0.36, dim: 1.05, motes: null },
-  zhuxin: { tint: [0.34, 0.31, 0.33], amount: 0.6, dim: 0.52, sun: 0.3, motes: 'mote' },
+  zhuxin: { tint: [0.34, 0.31, 0.33], amount: 0.6, dim: 0.52, sun: 0.3, motes: 'dust' },
   dahuang: { tint: [0.94, 0.88, 0.75], amount: 0.24, dim: 1, motes: null },
 };
 

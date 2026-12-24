@@ -1270,6 +1270,12 @@ function makeMountains(g) {
     out.push({ kind: 'bigcliff', x: (ax + bx) / 2, y: Math.max(ay, by) + 14, w: Math.hypot(bx - ax, by - ay) + 50, h: 150, v: 0 });
   }
   // ((2.2) a pillar's rock is no mountain: its pillar (makeDecor) is what stands there)
+  // ((3.0) inside the pillar: none in there, and none in front of it to stand over it)
+  for (const { rock } of Object.values(POCKETS || {})) {
+    if (!rock) continue;
+    const [x0, y0, x1, y1] = rock;
+    return out.filter((m) => m.x + m.w / 2 < x0 || m.x - m.w / 2 > x1 || m.y < y0 || m.y - m.h > y1 || (m.kind === 'cliff' && m.y < y1 - CELL * 5));
+  }
   const pillars = PEAKS.filter((p) => p[4] === 'pillar');
   if (pillars.length) return out.filter((m) => m.kind !== 'mount' || !pillars.some(([cx, cy, rx, ry]) => Math.abs(m.x - cx) < rx + CELL && Math.abs(m.y - cy) < ry + CELL));
   return out;

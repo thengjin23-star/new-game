@@ -122,6 +122,23 @@ export const CUES = {
   // (2.3) 墟底: lower than the rim, a held dark under it; over it now and then a 古琴 harmonic, the silver of the last water
   'xudi:day': { lead: 'guqin', pad: true, mode: 'yu', root: 36, bpm: 28, reg: [60, 84], rhythm: { 3: 3, 4: 3 }, harm: 0.75, slide: 0.2, echo: 0.45, rest: [9, 15], play: [30, 50], pause: [90, 150] },
   'seamarket:night': { lead: 'xiao', second: 'pipa', bells: 'chime', pad: true, mode: 'jue', root: 50, bpm: 58, reg: [62, 86], bassReg: [38, 50], rhythm: { 1: 3, 1.5: 2, 2: 3 }, harm: 0.5, slide: 0.4, sway: 0.5, rest: [3, 6], play: [60, 90], pause: [40, 80] },
+  // (3.0) 天傾: two tunes for the open land, as its eye is open or shut. Open: the 簫 long and low over the 古琴, 羽調, wide
+  // and a little too slow, as the light is a little too low; shut: the 古琴 alone, all harmonics, a 磬 struck far apart.
+  // 候門坡, where they wait: 宮調, a plain unhurried 古琴 — it is the only one at home here. 落星原 by night: harmonics and
+  // chimes, high up, over nothing. 燭陰谷: the 塤 and one drum to a breath. 雷澤: a low 琵琶 and the 大鼓. 蠹穴: the 塤 in 角,
+  // crooked. 補天坑: the 古琴 with the 編鐘, five kinds of stone. 天腳: the 簫, so high and so slow it is hardly there.
+  // 柱心: under everything, the 古琴's harmonics, and a held dark
+  'lowsky:day': { lead: 'xiao', second: 'guqin', pad: true, mode: 'yu', root: 46, bpm: 42, reg: [58, 79], bassReg: [34, 46], rhythm: { 1.5: 2, 2: 3, 3: 2 }, slide: 0.4, harm: 0.3, rest: [4, 8], play: [60, 90], pause: [60, 110] },
+  'lowsky:night': { lead: 'guqin', pad: true, bells: 'qing', mode: 'yu', root: 41, bpm: 32, reg: [58, 82], rhythm: { 2: 3, 3: 3 }, harm: 0.75, rest: [7, 12], play: [40, 70], pause: [80, 140] },
+  'waitgate:day': { lead: 'guqin', second: 'xiao', bass: 'guqin', mode: 'gong', root: 48, bpm: 46, reg: [57, 81], bassReg: [36, 48], rhythm: { 1: 2, 2: 3, 3: 2 }, slide: 0.35, harm: 0.2, sway: 0.4, rest: [3, 7], play: [70, 110], pause: [50, 90] },
+  'waitgate:night': { lead: 'xiao', bass: 'guqin', pad: true, mode: 'gong', root: 45, bpm: 40, reg: [57, 76], bassReg: [33, 45], rhythm: { 1.5: 2, 2: 3, 3: 2 }, slide: 0.35, rest: [4, 8], play: [60, 90], pause: [60, 110] },
+  'starfall:night': { lead: 'guqin', bells: 'chime', pad: true, mode: 'gong', root: 45, bpm: 34, reg: [66, 90], rhythm: { 2: 3, 3: 3 }, harm: 0.9, echo: 0.3, rest: [5, 9], play: [50, 80], pause: [60, 110] },
+  'zhuyin:day': { lead: 'xun', pad: true, drum: 'dagu', mode: 'yu', root: 38, bpm: 30, reg: [50, 70], rhythm: { 3: 3, 4: 2 }, slide: 0.25, rest: [7, 12], play: [40, 60], pause: [80, 140] },
+  'leize:day': { lead: 'pipa', drum: 'dagu', pad: true, mode: 'shang', root: 43, bpm: 52, reg: [55, 76], rhythm: { 1: 2, 1.5: 2, 2: 3 }, trem: 0.35, rest: [4, 8], play: [50, 80], pause: [60, 110] },
+  'duxue:day': { lead: 'xun', pad: true, mode: 'jue', root: 40, bpm: 36, reg: [52, 72], rhythm: { 1.5: 2, 2: 2, 3: 3 }, slide: 0.55, sway: 0.5, rest: [6, 11], play: [40, 70], pause: [80, 130] },
+  'mendpit:day': { lead: 'guqin', bells: 'zhong', pad: true, mode: 'zhi', root: 43, bpm: 38, reg: [55, 79], rhythm: { 2: 3, 3: 3 }, harm: 0.45, rest: [6, 10], play: [50, 80], pause: [70, 120] },
+  'skyfoot:day': { lead: 'xiao', bells: 'qing', pad: true, mode: 'gong', root: 50, bpm: 28, reg: [66, 88], rhythm: { 3: 3, 4: 2 }, slide: 0.3, echo: 0.4, rest: [8, 14], play: [40, 60], pause: [90, 150] },
+  'pillarheart:day': { lead: 'guqin', pad: true, mode: 'yu', root: 36, bpm: 28, reg: [57, 82], rhythm: { 3: 3, 4: 3 }, harm: 0.8, slide: 0.2, echo: 0.5, rest: [9, 15], play: [30, 50], pause: [90, 150] },
   jiazi: { lead: 'guqin', second: 'xiao', bells: 'qing', pad: true, mode: 'shang', root: 45, bpm: 36, reg: [57, 81], bassReg: [33, 45], rhythm: { 2: 3, 3: 2 }, harm: 0.6, slide: 0.5, echo: 0.5, rest: [4, 8], play: [60, 100], pause: [40, 80] },
   sky: { lead: 'dizi', second: 'xiao', pad: true, mode: 'gong', root: 55, bpm: 70, reg: [67, 88], rhythm: { 0.5: 2, 1: 4, 2: 2 }, rest: [1, 3], play: [90, 140], pause: [20, 40] },
   secl: { lead: 'guqin', pad: true, mode: 'gong', root: 48, bpm: 36, reg: [64, 88], rhythm: { 2: 3, 3: 3 }, harm: 0.8, rest: [6, 12], play: [150, 240], pause: [30, 60] },
@@ -135,6 +152,8 @@ export const CUES = {
 // ((2.2) 海市 is never up by day — under the sea it sounds as the sea does, audio/director.js — but for the same
 // table as every place: its day, the sea's)
 CUES['seamarket:day'] = CUES['guixu:day'];
+// ((3.0) 落星原 by day is only land, as the rest of 天傾 is)
+CUES['starfall:day'] = CUES['lowsky:day'];
 
 // (a cue that has no night of its own plays its day one; no day: no music, only the place's sounds)
 export function cueFor(name) {

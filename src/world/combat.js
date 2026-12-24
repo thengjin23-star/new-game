@@ -684,7 +684,7 @@ function lowBlood(s, C, b, io) {
   b.lowDone = true;
   if (L.mode === 'rage') {
     b.enraged = true;
-    if (!b.R.person) C.fx.push({ kind: 'howl', x: b.x, y: b.y, t0: C.t, dur: 0.9 });
+    if (!b.R.person) C.fx.push({ kind: 'howl', x: b.x, y: b.y, t0: C.t, dur: 0.9, by: b.kind || b.def?.kind });
   } else if (L.mode === 'wary') b.wary = true;
   if (L.line) io.feed('bad', L.line.replaceAll('{name}', b.name));
 }
@@ -884,7 +884,7 @@ function phaseUp(s, C, b, io) {
   }
   if (!up) return;
   Object.assign(b, { state: 'roar', st: 0, moving: false, move: null, combo: 0, zones: null, kb: null });
-  C.fx.push({ kind: 'roar', x: b.x, y: b.y, t0: C.t, dur: 0.9 });
+  C.fx.push({ kind: 'roar', x: b.x, y: b.y, t0: C.t, dur: 0.9, by: b.kind || b.def?.kind });
   hit(C, 'phase', b.x, b.y, { boss: true });
   io.signal({ combat: 'phase', name: b.name, phase: b.phase, enraged: b.enraged });
 }
@@ -1654,7 +1654,11 @@ export function updateCombat(s, dt, io) {
       b.state = b.def.loose ? 'vanished' : 'gone';
       continue;
     }
-    if (b.state === 'gone') reset(b);
+    if (b.state === 'gone') {
+      // ((3.0) one that ran from the light is back when it has had time to go round — and not before your eyes)
+      if (b.shy && (C.t < (b.backAt || 0) || Math.hypot(b.home[0] - w.x, b.home[1] - w.y) < 150)) continue;
+      reset(b);
+    }
     // the matter settled (you paid, they spoke, the fight is over): on their way
     if ((b.stay || b.story) && (b.state === 'talk' || b.state === 'yield') && !s.rtFight && !C.rt) leave(b);
     if (!b.phantom && !b.stay && !b.story && !b.summon && !hunting(b) && Math.hypot(b.x - w.x, b.y - w.y) > AWAKE) {
@@ -2056,6 +2060,7 @@ function think(s, C, b, dt, io) {
         // gone for the day (one from a story, or called in, for good)
         // ((3.0) one that only ran from the light: back when it is dark again)
         if (!passing(b) && !b.shy) away(s, b.def.id, 1);
+        if (b.shy) b.backAt = C.t + 14;
         b.stay = false;
         b.state = passing(b) ? 'vanished' : 'gone';
       }
@@ -2639,7 +2644,7 @@ function summon(s, C, b, M, io) {
     C.foes.add(x2.uid);
     C.fx.push({ kind: K.phantom ? 'blink' : 'land', x, y, t0: C.t, dur: 0.6 });
   }
-  C.fx.push({ kind: M.fx || 'howl', x: b.x, y: b.y, t0: C.t, dur: 0.9 });
+  C.fx.push({ kind: M.fx || 'howl', x: b.x, y: b.y, t0: C.t, dur: 0.9, by: b.kind || b.def?.kind });
   if (K.line) io.feed('bad', K.line);
 }
 

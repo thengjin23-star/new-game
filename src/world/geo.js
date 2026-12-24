@@ -256,7 +256,8 @@ export let RESCUE = [];
  *   from each of them, not only from REACH_FROM);
  * - DEEP: where the sea goes down into the dark ({ at, r: an ellipse, say }): nothing flies or swims in past its rim;
  * - POCKETS: the places down under the sea, reached only by the way down ({ region: { at: a spot surely in it, say:
- *   what you are told if you would fly up out of it } });
+ *   what you are told if you would fly up out of it; (3.0) rock: [x0, y0, x1, y1] — shut in on every side by rock, no
+ *   mountain stands over it, and there is no cloud over what you have not walked of it, only the dark } });
  * - SUNK: ground the sea gives up only on some nights ({ region, when }: 海市, on the night of the full moon);
  * - FAR: the edge you fly off over the open sea to another map ({ side, event });
  * - RESCUE_SAY: who pulls you out of the sea there, if not the fishermen;

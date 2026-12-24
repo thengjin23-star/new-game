@@ -2,11 +2,12 @@
 // chunks, everything standing on it sorted by depth, clouds over what you
 // have not seen, and the light of the hour.
 
-import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER, DEEP, THREAD, RIDGES, SKY, LAMP } from '../world/geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER, DEEP, THREAD, RIDGES, SKY, LAMP, POCKETS } from '../world/geo.js';
 import { fallenPillar, fallenSky, longShadows, nightHoles, strewnStars } from './tianqing.js';
 import { liveProp, isLive } from './skyprops.js';
 import { drawEye, eyeSpot, eyeGlow, skyLamps, bolts, drawBolt, hemHaze, EYE_W, EYE_H } from './skylive.js';
 import { eyeLid } from '../world/candle.js';
+import { hasLamp } from '../world/dark.js';
 import { awayFrom } from '../world/candle.js';
 import { riverBackwards } from '../world/ferryman.js';
 import { riverDrift } from './riverdrift.js';
@@ -183,7 +184,8 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
       if (t === T.FARM) continue;
       if (t === T.PEAK || t === T.CLIFF) t = UNDER_MOUNTAIN[REGION_IDS[g.reg[idxOf(i, j)]]] || T.GRASS;
       const c = groundColor(t, season);
-      const r = CELL * (t === T.WATER ? 0.95 : 1.12);
+      // ((3.0) 天傾's bare ground is darker than the paper: laid wider, or the cells show)
+      const r = CELL * (t === T.WATER ? 0.95 : LAMP ? 1.5 : 1.12);
       const x = cellX(i) + (hash2(i, j, 1) - 0.5) * 10;
       const y = cellY(j) + (hash2(i, j, 2) - 0.5) * 10;
       ctx.globalAlpha = 0.62;
@@ -1079,6 +1081,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     drawGroundFx();
     const above = drawStanding(x0, y0, x1, y1);
     drawLight();
+    drawOver();
     // (3.0) the haze along the foot of the sky; the lightning over 雷澤 (over the dark: it is its own light)
     if (SKY) {
       const mx = (x0 + x1) / 2;
@@ -1388,10 +1391,14 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     ctx.globalAlpha = 0.3;
     drawItem({ kind: 'player', a: w });
     ctx.globalAlpha = 1;
+    return above;
+  }
+
+  /** Names, a fight's blows and numbers: over the dark, not under it (as in the other view), so you can read them at night. */
+  function drawOver() {
     drawLabels();
     const C = CB.combatOf(s);
     if (C.beasts?.length || C.shots.length || C.fx.length || C.pops.length) drawCombatOverlay(ctx, (x, y, up) => [x, y - up], 1 / zoom, s, C, LOOKS.player, t, FONT);
-    return above;
   }
 
   function drawSprite(sp, x, y, w, h) {
@@ -1651,12 +1658,31 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     glowDot(x, y, [255, 240, 190], 8, 0.35 * a);
   }
 
-  function glowDot(x, y, c, r, a) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  function glowDot(x, y, c, r, a, on = ctx) {
+    const g = on.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, rgba(c, a));
     g.addColorStop(1, rgba(c, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    on.fillStyle = g;
+    on.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  /** (3.0) A small picture of the dark over all you see (a quarter of its size: everything in it is soft), to put lights in. */
+  let darkCanvas = null;
+  function darkSheet(night) {
+    const k = 0.25;
+    const w = Math.max(2, Math.ceil(W * k));
+    const h = Math.max(2, Math.ceil(H * k));
+    darkCanvas ||= document.createElement('canvas');
+    if (darkCanvas.width !== w || darkCanvas.height !== h) Object.assign(darkCanvas, { width: w, height: h });
+    const dc = darkCanvas.getContext('2d');
+    dc.setTransform(1, 0, 0, 1, 0, 0);
+    dc.globalCompositeOperation = 'source-over';
+    dc.fillStyle = night;
+    dc.fillRect(0, 0, w, h);
+    // (screened, not added: two lights over one spot do not burn out its colour)
+    dc.globalCompositeOperation = 'screen';
+    dc.setTransform((w / W) * zoom, 0, 0, (h / H) * zoom, w / 2 - cam.x * (w / W) * zoom, h / 2 - cam.y * (h / H) * zoom);
+    return dc;
   }
 
   /** Names over people close by, and over the thing you would act on. */
@@ -1747,18 +1773,24 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     }
     if (dark > 0.01) {
-      ctx.globalCompositeOperation = 'multiply';
       // (a night with neither moon nor stars is darker)
-      const [nr, ng, nb] = LAMP ? [74, 78, 112] : [104, 116, 160];
+      const [nr, ng, nb] = LAMP ? [56, 58, 88] : [104, 116, 160];
       const r = Math.round(255 - (255 - nr) * dark);
       const g = Math.round(255 - (255 - ng) * dark);
       const b = Math.round(255 - (255 - nb) * dark);
-      ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      const night = `rgb(${r},${g},${b})`;
+      // ((3.0) there, the lights are laid on the dark, and the dark on the land: what is lit shows its own colours)
+      const sheet = LAMP ? darkSheet(night) : null;
+      const shine = [];
+      if (!sheet) {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = night;
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
       ctx.globalCompositeOperation = 'lighter';
       const lamp = (x, y, c, rad, a) => {
         if (x < x0 - rad || x > x1 + rad || y < y0 - rad || y > y1 + rad) return;
-        glowDot(x, y, c, rad, a * dark);
+        glowDot(x, y, c, rad, a * dark, sheet || ctx);
       };
       for (const st of STRUCTURES) {
         if (!st.sprite) continue;
@@ -1784,9 +1816,19 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       if (LAMP) {
         const far = Math.max(x1 - x0, y1 - y0) / 2 + 200;
         for (const l of skyLamps(s, (x0 + x1) / 2, (y0 + y1) / 2, far, t)) {
-          lamp(l.x, l.y - 4, l.c, l.r, 0.5 * l.a);
-          lamp(l.x, l.y - l.up, l.c, 12 + l.r * 0.12, 0.6 * l.a);
+          lamp(l.x, l.y - 4, l.c, l.r * 1.15, 0.85 * l.a);
+          // (and the thing itself, that shines)
+          shine.push([l.x, l.y - l.up, l.c, 12 + l.r * 0.12, 0.55 * l.a * dark]);
+          if (l.hole) shine.push([l.x, l.y - 30, l.c, 46, 0.9 * l.a * dark], [l.x, l.y - 30, l.c, 24, 0.9 * l.a * dark]);
         }
+        // a blow about to fall on you in the dark: its mark shows
+        const C = CB.combatOf(s);
+        for (const b of C.beasts || []) {
+          if (b.state !== 'windup' && b.state !== 'leap') continue;
+          if (b.zones) for (const [zx, zy] of b.zones) lamp(zx, zy, [255, 176, 150], 74, 0.5);
+          else lamp(b.x + (b.aim?.[0] || 0) * 44, b.y + (b.aim?.[1] || 0) * 44, [255, 176, 150], 120, 0.5);
+        }
+        for (const q of [...(C.pools || []), ...(C.bursts || [])]) lamp(q.x, q.y, [255, 190, 170], q.r * 1.3, 0.4);
       }
       for (const p of POIS) {
         if (!E.poiVisible(s, p)) continue;
@@ -1798,7 +1840,9 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         if (p.camp?.(s)) lamp(p.x, p.y + 50, [255, 150, 70], 70, 0.55);
       }
       const w = s.world;
-      lamp(w.x, w.y - 12, [255, 220, 170], 110 + 20 * Math.min(4, s.player.realm), LAMP ? 0.42 : 0.2);
+      // ((3.0) with a 星燈: whiter, and brighter — and nothing comes at you out of the dark, world/dark.js)
+      if (LAMP) lamp(w.x, w.y - 12, hasLamp(s) ? [214, 228, 255] : [255, 220, 170], hasLamp(s) ? 200 : 180, hasLamp(s) ? 0.95 : 0.72);
+      else lamp(w.x, w.y - 12, [255, 220, 170], 110 + 20 * Math.min(4, s.player.realm), 0.2);
       // lamps carried at night: the watchman's, and whoever comes to the door
       for (const fk of E.folkInWorld(s)) if (fk.act === 'gong') lamp(fk.x + fk.face * 12, fk.y - 15, [255, 170, 90], 40, 0.6);
       for (const n of E.peopleInWorld(s)) if (n.inside && Math.hypot(n.x - w.x, n.y - w.y) <= E.DOOR) lamp(n.x + (n.x > w.x ? -12 : 12), n.y - 15, [255, 170, 90], 38, 0.55);
@@ -1815,6 +1859,15 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       for (const c of E.wildInWorld(s)) {
         if (c.kind === 'fox') lamp(c.x + c.face * 13, c.y - 6, [110, 160, 255], 40, 0.6 * (1 - c.fade));
         if (c.kind === 'spirit_deer') lamp(c.x, c.y - 16, [190, 255, 230], 46, 0.5 * (1 - c.fade));
+      }
+      if (sheet) {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(sheet.canvas, 0, 0, canvas.width, canvas.height);
+        worldTransform();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const d of shine) glowDot(...d);
       }
     } else {
       // daytime glows still show, softly
@@ -1875,6 +1928,12 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     if (dark > 0.01) {
       fc.globalCompositeOperation = 'source-atop';
       fc.fillStyle = `rgba(70,80,116,${0.42 * dark})`;
+      fc.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    // ((3.0) inside the pillar no cloud: the dark)
+    if (POCKETS?.[s.player.loc]?.rock) {
+      fc.globalCompositeOperation = 'source-atop';
+      fc.fillStyle = 'rgba(38,35,38,0.94)';
       fc.fillRect(x0, y0, x1 - x0, y1 - y0);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1970,6 +2029,8 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
   }
 
   return {
+    /** The time it draws by (the sound of what it shows keeps to it: audio/director.js). */
+    clock: () => t,
     setState(next) {
       s = next;
       if (s) {

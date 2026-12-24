@@ -7,8 +7,10 @@
 import * as CB from '../world/combat.js';
 import * as E from '../world/explore.js';
 import { terrainAt } from '../world/terrain.js';
-import { T } from '../world/geo.js';
-import { weatherNow, skySigns } from '../world/weather.js';
+import { T, SKY, LAMP } from '../world/geo.js';
+import { weatherNow, skySigns, still } from '../world/weather.js';
+import { underEye, blinkOf, isDark, lidAt } from '../world/candle.js';
+import { bolts } from '../art/skylive.js';
 import { seasonOf } from '../core/calendar.js';
 import { landTable } from '../world/maps/index.js';
 import { sunkCovers } from '../world/tide.js';
@@ -119,10 +121,24 @@ const SOUNDS = {
   // (2.3) 墟底: the sea far overhead going down, the thread of the 天河's last water, a glint of its silver; no wind
   xudi: { beds: { abyss: 0.8, stream: 0.3, shimmer: 0.45 }, day: { drip: 0.05 }, night: { drip: 0.05 } },
   seamarket: { beds: { surf: 0.5, crowd: 0.4, shimmer: 0.3 }, day: {}, night: { shellbell: 0.06, moonbell: 0.01 } },
+  // (3.0) 天傾: nothing sings here, by day or by night. The wind, and now and then, far off, the loose edge of the sky; on
+  // 候門坡 a fire, and a stone laid on a board; 落星原 by night, a note here and there out of the grass; in 補天坑 and in the
+  // pillar, small stones still coming down; 雷澤's water (its thunder comes with its lightning: frame, below); 蠹穴, a
+  // rustle overhead; 燭陰谷, the breath of it; 天腳, the wind stops — and there is the paper
+  lowsky: { beds: { wind: 0.85, drone: 0.08 }, day: { paper: 0.018 }, night: { paper: 0.018 } },
+  waitgate: { beds: { wind: 0.5 }, day: { ember: 0.5, chess: 0.02, paper: 0.006 }, night: { ember: 0.7, chess: 0.012 } },
+  starfall: { beds: { wind: 0.7 }, day: { paper: 0.01 }, night: { starbell: 0.16 } },
+  mendpit: { beds: { wind: 0.4, drone: 0.3 }, day: { rubble: 0.022 }, night: { rubble: 0.022 } },
+  leize: { beds: { wind: 0.4, stream: 0.22, drone: 0.12 }, day: { spark: 0.16 }, night: { spark: 0.2 } },
+  duxue: { beds: { wind: 0.22, drone: 0.38 }, day: { gnaw: 0.12, paper: 0.03 }, night: { gnaw: 0.3, paper: 0.03 } },
+  zhuyin: { beds: { wind: 0.25, breath: 1, drone: 0.15 }, day: { rubble: 0.008 }, night: { rubble: 0.008 } },
+  skyfoot: { beds: { wind: 0.16, breath: 0.12 }, day: { paper: 0.12 }, night: { paper: 0.12 } },
+  pillarheart: { beds: { drone: 0.32, breath: 0.16 }, day: { rubble: 0.035, gnaw: 0.05 }, night: { rubble: 0.035, gnaw: 0.05 } },
 };
 
 /** Out on the water, no cricket sings. */
-const NO_INSECTS = new Set(['peak', 'cave', 'ruins', 'sea', 'mirage', 'wreck', 'guixu', 'whalefall', 'rim', 'seamarket', 'xudi']);
+const NO_INSECTS = new Set(['peak', 'cave', 'ruins', 'sea', 'mirage', 'wreck', 'guixu', 'whalefall', 'rim', 'seamarket', 'xudi',
+  'lowsky', 'waitgate', 'starfall', 'mendpit', 'leize', 'duxue', 'zhuyin', 'skyfoot', 'pillarheart', 'pillar']);
 
 /** (2.3) The cards that are only water: on the reef beside 玄微, and all of it remembered (content/events/xu.js). */
 const ONLY_WATER = new Set(['xu_reef', 'sys_whole']);
@@ -147,7 +163,8 @@ export function soundScene(s, view = {}) {
   let place = PLACE[region] || 'hill';
   // ((2.2) 海市: a market only on the night of the full moon — any other time it is under the sea, and sounds as the sea)
   if (place === 'seamarket' && sunkCovers(s)) place = 'guixu';
-  const night = (s.tod ?? 8) < 5 || (s.tod ?? 8) >= 19;
+  // ((3.0) over 天傾 it is night when 燭陰's eye is shut)
+  const night = underEye() ? lidAt(s.tod ?? 8) < 0.5 : (s.tod ?? 8) < 5 || (s.tod ?? 8) >= 19;
   const season = seasonOf(s.day);
   const wx = weatherNow(s);
   const signs = skySigns(s);
@@ -212,10 +229,17 @@ export function soundScene(s, view = {}) {
     if (beds.wind) beds.wind *= 0.5;
     delete ev.birds;
   }
-  // the sky's signs, at night
-  if (night && signs.includes('bloodmoon')) beds.drone = Math.max(beds.drone || 0, 0.7);
-  if (night && signs.includes('fullmoon')) ev.moonbell = 0.02;
-  if (signs.includes('tide')) beds.shimmer = 0.8;
+  // the sky's signs, at night ((3.0) none over 天傾, that has no moon)
+  if (!still(region)) {
+    if (night && signs.includes('bloodmoon')) beds.drone = Math.max(beds.drone || 0, 0.7);
+    if (night && signs.includes('fullmoon')) ev.moonbell = 0.02;
+    if (signs.includes('tide')) beds.shimmer = 0.8;
+  }
+  // (3.0) 燭陰 blowing out, or breathing in: all of 天傾 hears it
+  if (wx.breath) {
+    beds.breath = Math.max(beds.breath || 0, 0.42);
+    beds.wind = Math.max(beds.wind || 0, 0.8);
+  }
   // (2.0) in the sea: the waves at your ears, the land's sounds far off and dulled
   if (E.swimming(s)) {
     for (const k of Object.keys(beds)) beds[k] *= 0.4;
@@ -249,14 +273,21 @@ export function soundScene(s, view = {}) {
     low = me.hp < me.cap * 0.3;
   } else if (view.cbtReady && !s.pending && !s.secl) fight = 'tense';
   // under a story, the music steps back; under a page from the menu, a little
-  const duckTo = s.pending ? 0.45 : view.sheet ? 0.75 : 1;
+  let duckTo = s.pending ? 0.45 : view.sheet ? 0.75 : 1;
+  // (3.0) its eye shut by day, a few breaths long: the wind drops, the music is far away, and there is a rustling
+  if (underEye() && blinkOf(s).phase === 'shut' && !night) {
+    for (const k of Object.keys(beds)) if (k !== 'breath') beds[k] *= 0.45;
+    if (isDark(s) && !s.pending) ev.gnaw = Math.max(ev.gnaw || 0, 0.7);
+    cut = Math.min(cut, 1500);
+    duckTo = Math.min(duckTo, 0.3);
+  }
   if (s.pending) for (const k of Object.keys(beds)) beds[k] *= 0.7;
   return { cue, beds, ev, muffle: cut, fight, rage, low, ink, duck: duckTo };
 }
 
 // ── putting it into effect ──
 
-const D = { screen: 'title', acc: 0, s: null, seen: new WeakSet(), walked: 0, stepAt: 0, up: false, secl: false, dead: false, stage: null, pending: null, lift: false, birds: false };
+const D = { screen: 'title', acc: 0, eye: 'open', bolts: new Set(), s: null, seen: new WeakSet(), walked: 0, stepAt: 0, up: false, secl: false, dead: false, stage: null, pending: null, lift: false, birds: false };
 
 /** On the first touch the sound comes on; button presses tick. */
 export function init(root) {
@@ -305,11 +336,34 @@ export function frame(s, dt, view = {}) {
     D.up = E.airborne(s);
     D.secl = !!s.secl;
     D.dead = !!s.dead;
+    D.eye = 'open';
   }
   fightSounds(s);
   feet(s);
   changes(s);
   birdCries(s, dt);
+  if (underEye()) eyeSounds(s, view.clock);
+}
+
+/** (3.0) Over 天傾: the sigh before its eye shuts, out of the west; the eye shut, and open; the thunder of each stroke of lightning you see. clock: the view's own time. */
+function eyeSounds(s, clock) {
+  const w = s.world;
+  const side = (x) => Math.max(-0.8, Math.min(0.8, (x - w.x) / 700));
+  const now = blinkOf(s).phase;
+  if (now !== D.eye) {
+    const d = Math.hypot(LAMP.at[0] - w.x, LAMP.at[1] - w.y);
+    if (now === 'sigh') FX.sigh(side(LAMP.at[0]) * 0.7, Math.max(0.55, 1 - d / 7000));
+    else if (now === 'shut') FX.lid(false);
+    else if (D.eye === 'shut') FX.lid(true);
+    D.eye = now;
+  }
+  if (!SKY || clock === undefined || s.secl) return;
+  for (const b of bolts(clock, w.x, w.y, 1000)) {
+    if (D.bolts.has(b.seed)) continue;
+    if (D.bolts.size > 40) D.bolts.clear();
+    D.bolts.add(b.seed);
+    FX.bolt(b.d, side(b.x));
+  }
 }
 
 /** (2.1) The gulls that come after you over the sea: a cry as they come, and now and then while they stay. */
@@ -330,7 +384,7 @@ function fightSounds(s) {
   for (const f of C.fx) {
     if (D.seen.has(f)) continue;
     D.seen.add(f);
-    FX.effect(f.kind, pan(f.x), near(f.x, f.y));
+    FX.effect(f.kind, pan(f.x), near(f.x, f.y), f.by);
   }
   for (const p of C.pops) {
     if (D.seen.has(p)) continue;
@@ -408,7 +462,12 @@ function changes(s) {
   if (s.dead && !D.dead) FX.death();
   D.dead = !!s.dead;
   const pend = s.pending ? `${s.pending.id || s.pending.title}:${s.pending.step}` : null;
-  if (pend && pend !== D.pending && !s.pending.result) FX.page();
+  if (pend && pend !== D.pending && !s.pending.result) {
+    // (3.0) the gate of heaven, knocked at (content/events/houmen.js bz_knock: every page of it after the first is a knock); 候門坡's board
+    if (pend.startsWith('bz_knock:') && s.pending.step !== 'start') FX.knock(s.pending.step === 'back');
+    else if (pend.startsWith('hm_board_look:') || pend.startsWith('yj_game:')) FX.chess();
+    else FX.page();
+  }
   D.pending = pend;
 }
 

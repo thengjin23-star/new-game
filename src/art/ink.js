@@ -870,7 +870,7 @@ export function makeParticles(kind, rnd, W, H, count) {
     x: rnd() * W,
     y: rnd() * H,
     v: 0.2 + rnd() * 0.6,
-    r: kind === 'snow' || kind === 'blizzard' ? 1 + rnd() * 1.8 : 2 + rnd() * 2.5,
+    r: kind === 'snow' || kind === 'blizzard' ? 1 + rnd() * 1.8 : kind === 'dust' ? 0.5 + rnd() * 1 : 2 + rnd() * 2.5,
     ph: rnd() * Math.PI * 2,
     rot: rnd() * Math.PI,
   }));
@@ -974,6 +974,27 @@ export function drawParticles(ctx, kind, list, W, H, dt, t, still) {
         ctx.fillRect(-w * 0.2, -h * 0.1, w * 0.4, Math.max(0.5, h * 0.18));
       }
       ctx.restore();
+    }
+    return;
+  }
+  if (kind === 'dust') {
+    // (3.0) dust hanging in the light, hardly moving; now and then one of them catches it
+    for (const p of list) {
+      if (!still) {
+        p.x += Math.sin(t / 2600 + p.ph) * 0.16 + 0.05;
+        p.y += Math.cos(t / 3100 + p.ph * 1.7) * 0.1 - p.v * dt * 0.0022;
+        if (p.y < -4) {
+          p.y = H + 4;
+          p.x = Math.random() * W;
+        }
+        if (p.x > W + 4) p.x = -4;
+        if (p.x < -4) p.x = W + 4;
+      }
+      const a = 0.12 + 0.5 * Math.max(0, Math.sin(t / 1500 + p.ph * 5)) ** 3;
+      ctx.fillStyle = `rgba(250,226,178,${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
     }
     return;
   }

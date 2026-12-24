@@ -200,9 +200,13 @@ export function talisman() {
   whoosh(t + 0.05, S({ from: 400, to: 1800, dur: 0.3, vel: 0.16 }));
 }
 
-/** An effect in a fight, by its kind (yours or a beast's). */
-export function effect(kind, pan = 0, near = 1) {
+/** What cries like paper torn, not like a wolf ((3.0) 天蠹 and its mother: dry all through). */
+const PAPERY = new Set(['tian_du', 'du_mu']);
+
+/** An effect in a fight, by its kind (yours or a beast's). of: what made it, where that matters. */
+export function effect(kind, pan = 0, near = 1, of = null) {
   if (!ctx()) return;
+  if ((kind === 'howl' || kind === 'roar') && PAPERY.has(of)) kind = 'rip';
   const t = t0();
   const v = near;
   const o = (x) => S({ pan, ...x });
@@ -353,6 +357,75 @@ export function effect(kind, pan = 0, near = 1) {
       burst(t + 0.05, o({ type: 'lowpass', hz: 240, q: 0.6, vel: 0.65 * v, len: 0.8 }));
       sweep(t + 0.05, o({ from: 85, to: 30, dur: 0.7, vel: 0.45 * v }));
       break;
+    // ((3.0) blows of long ago that had never had a sound: venom come down, sand, frost, what goes under the ground)
+    case 'venom':
+      if (!every('fx:venom', 0.12)) break;
+      burst(t, o({ type: 'lowpass', hz: 800, q: 1, vel: 0.26 * v, len: 0.07 }));
+      burst(t + 0.04, o({ type: 'highpass', hz: 4200, q: 0.6, vel: 0.12 * v, len: 0.28 }));
+      break;
+    case 'sting':
+      whoosh(t, o({ from: 1600, to: 4200, dur: 0.1, vel: 0.22 * v, q: 2 }));
+      sweep(t + 0.07, o({ from: 260, to: 110, dur: 0.05, vel: 0.26 * v }));
+      break;
+    case 'sand':
+    case 'sandring':
+    case 'sandspout':
+      if (!every('fx:sand', 0.12)) break;
+      whoosh(t, o({ from: 2400, to: 700, dur: 0.5, vel: 0.24 * v, q: 0.6 }));
+      burst(t + 0.02, o({ type: 'highpass', hz: 2600, q: 0.5, vel: 0.16 * v, len: 0.35 }));
+      break;
+    case 'burrow':
+      burst(t, o({ type: 'lowpass', hz: 220, q: 0.7, vel: 0.85 * v, len: 0.5 }));
+      crackle(t, o({ dur: 0.4, count: 8, vel: 0.24 * v }));
+      break;
+    case 'frost':
+    case 'frostring':
+    case 'frostbreath':
+    case 'icesilk':
+      if (!every('fx:frost', 0.12)) break;
+      whoosh(t, o({ from: 1800, to: 5200, dur: 0.45, vel: 0.15 * v, q: 0.8 }));
+      sweep(t + 0.03, o({ type: 'sine', from: 2500, to: 3700, dur: 0.16, vel: 0.05 * v }));
+      break;
+    case 'icespike':
+      if (!every('fx:icespike', 0.12)) break;
+      sweep(t, o({ type: 'sine', from: 1500, to: 420, dur: 0.12, vel: 0.12 * v }));
+      burst(t, o({ type: 'highpass', hz: 5000, q: 0.7, vel: 0.2 * v, len: 0.1 }));
+      crackle(t + 0.03, o({ dur: 0.2, count: 6, vel: 0.18 * v }));
+      break;
+    case 'snowfall':
+      if (!every('fx:snowfall', 0.2)) break;
+      burst(t, o({ type: 'lowpass', hz: 260, q: 0.6, vel: 0.9 * v, len: 0.7 }));
+      break;
+    case 'zen':
+      bell('zhong', 48, t, o({ vel: 0.55 * v }));
+      break;
+    // (3.0) 天傾: shards of a star coming down; the star in a thing of stone, going out all at once; 不鞘's third stroke;
+    // light, bitten off; and what 天蠹 cry with
+    case 'starfall':
+      if (!every('fx:starfall', 0.1)) break;
+      sweep(t, o({ type: 'sine', from: 2900, to: 1100, dur: 0.22, vel: 0.08 * v }));
+      burst(t + 0.05, o({ type: 'lowpass', hz: 620, q: 0.7, vel: 0.3 * v, len: 0.12 }));
+      bell('chime', 90, t + 0.06, o({ vel: 0.26 * v }));
+      break;
+    case 'starburst':
+      burst(t, o({ type: 'lowpass', hz: 420, q: 0.6, vel: 0.6 * v, len: 0.4 }));
+      for (const [k, m] of [98, 93, 91, 86].entries()) bell('chime', m, t + k * 0.05, o({ vel: 0.34 * v }));
+      crackle(t + 0.04, o({ dur: 0.5, count: 12, vel: 0.18 * v }));
+      break;
+    case 'swordring':
+      bell('qing', 74, t, o({ vel: 0.5 * v }));
+      whoosh(t, o({ from: 700, to: 6000, dur: 0.42, vel: 0.34 * v, q: 1.5, peak: 0.2 }));
+      break;
+    case 'darkbite':
+      whoosh(t, o({ from: 1900, to: 130, dur: 0.5, vel: 0.24 * v, q: 0.9, peak: 0.15 }));
+      sweep(t + 0.08, o({ type: 'sine', from: 210, to: 46, dur: 0.4, vel: 0.3 * v }));
+      break;
+    case 'rip':
+    case 'glare':
+      // a sheet torn across
+      for (let k = 0; k < 9; k++) burst(t + k * 0.045 + Math.random() * 0.02, o({ type: 'highpass', hz: 1700 + k * 240, q: 0.7, vel: (0.16 + Math.random() * 0.1) * v, len: 0.045 }));
+      sweep(t, o({ type: 'sawtooth', from: 520, to: 780, dur: 0.36, vel: 0.05 * v, lp: 2600 }));
+      break;
     case 'jianzhen':
       // six blades drawn, one after another
       for (let k = 0; k < 3; k++) bell('chime', 84 + k * 3, t + k * 0.07, o({ vel: 0.3 }));
@@ -411,6 +484,68 @@ export function pool(kind, pan = 0) {
   const t = t0();
   if (kind === 'poison') for (let k = 0; k < 4; k++) burst(t + k * 0.09, S({ type: 'lowpass', hz: 350 + Math.random() * 300, q: 4, vel: 0.15, len: 0.05, pan }));
   else crackle(t, S({ dur: 0.6, count: 12, vel: 0.22, pan }));
+}
+
+// ── (3.0) 天傾 ──
+
+/** 燭陰 is about to shut its eye: a breath let out, very long and very low. (The phone stirs too, for whoever plays with the sound off.) */
+export function sigh(pan = 0, near = 1) {
+  buzz([30, 90, 60]);
+  if (!ctx()) return;
+  const t = t0();
+  const o = (x) => S({ pan, ...x });
+  whoosh(t, o({ from: 620, to: 150, dur: 3.5, vel: 0.36 * near, q: 0.6, peak: 0.2 }));
+  whoosh(t + 0.1, o({ from: 260, to: 80, dur: 3.7, vel: 0.5 * near, q: 0.8, peak: 0.28 }));
+  sweep(t, o({ type: 'sine', from: 78, to: 44, dur: 2.6, vel: 0.26 * near, attack: 0.8 }));
+}
+
+/** Its lid come down (and all the light with it), or gone up again. */
+export function lid(open) {
+  if (!ctx()) return;
+  const t = t0();
+  if (open) {
+    whoosh(t, S({ from: 140, to: 900, dur: 1.1, vel: 0.16, q: 0.7, peak: 0.6 }));
+    bell('qing', 67, t + 0.5, S({ vel: 0.2 }));
+  } else {
+    sweep(t, S({ from: 64, to: 26, dur: 0.6, vel: 0.5 }));
+    burst(t, S({ type: 'lowpass', hz: 190, q: 0.7, vel: 0.3, len: 0.4 }));
+  }
+}
+
+/** A stroke of lightning come down so many steps off: near, a crack and the roll of it; far, only the roll, and late. */
+export function bolt(d, pan = 0) {
+  if (!ctx()) return;
+  const v = 1 / (1 + (d / 330) ** 2);
+  const t = t0() + d / 1400;
+  if (d < 420 && every('bolt:near', 1.1)) {
+    burst(t, S({ hz: 2800, q: 0.7, vel: 0.42 * v, len: 0.05, pan }));
+    crackle(t, S({ dur: 0.22, count: 8, vel: 0.26 * v, pan }));
+  }
+  if (!every('bolt', 2.4)) return;
+  for (let k = 0; k < 4; k++) burst(t + 0.05 + k * 0.3 + Math.random() * 0.2, S({ type: 'lowpass', hz: 130 + Math.random() * 110, q: 0.7, vel: (0.42 - k * 0.08) * (0.35 + 0.65 * v), len: 0.7, pan }));
+}
+
+/** Three knocks on a gate of stone; and (back) three from the other side of it, just as soft. */
+export function knock(back = false) {
+  buzz([25, 420, 25, 420, 25]);
+  if (!ctx()) return;
+  const t = t0() + 0.15;
+  const one = (at, vel) => {
+    sweep(at, S({ from: 150, to: 62, dur: 0.16, vel: 0.5 * vel }));
+    burst(at, S({ type: 'lowpass', hz: 900, q: 0.8, vel: 0.22 * vel, len: 0.03 }));
+    // the whole mountain, answering
+    sweep(at + 0.05, S({ type: 'sine', from: 58, to: 44, dur: 1.1, vel: 0.2 * vel, attack: 0.15 }));
+  };
+  for (let k = 0; k < 3; k++) one(t + k * 0.5, back ? 0.55 : 1);
+  if (back) for (let k = 0; k < 3; k++) one(t + 3.2 + k * 0.5, 0.4);
+}
+
+/** A stone laid on a board. */
+export function chess() {
+  if (!ctx()) return;
+  const t = t0();
+  burst(t, S({ hz: 2300, q: 3, vel: 0.7, len: 0.016 }));
+  sweep(t + 0.002, S({ from: 520, to: 340, dur: 0.04, vel: 0.34 }));
 }
 
 // ── going about ──

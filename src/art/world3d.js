@@ -12,7 +12,7 @@ import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
 import { NODES, mapOf } from '../world/map.js';
 import { heightAt, waterAt, LEVEL } from '../world/height.js';
-import { SEA_REGION, EDGE_RIVER, LAMP, SKY } from '../world/geo.js';
+import { SEA_REGION, EDGE_RIVER, LAMP, SKY, POCKETS } from '../world/geo.js';
 import { awayFrom, lightOf, eyeLid } from '../world/candle.js';
 import { hasLamp } from '../world/dark.js';
 import { riverBackwards } from '../world/ferryman.js';
@@ -594,6 +594,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         const [r, gg, b] = l.c.map((q) => q / 255);
         if (dark > 0.04 && Math.hypot(l.x - w.x, l.y - w.y) < 900) P.add(l.x, g + 1, l.y, l.r * 1.35, r, gg, b, 0.8 * l.a * dark);
         L.add(l.x, g + l.up, l.y, (l.fire ? 26 : 12) + l.r * 0.1, r, gg, b, l.a * (0.22 + 0.6 * dark));
+        // (a hole through the pillar's side: the day outside, all of it)
+        if (l.hole) for (const [up, size, a] of [[68, 46, 0.62], [46, 44, 0.5], [56, 116, 0.26]]) L.add(l.x, g + up, l.y + 3, size, r, gg, b, a);
       }
       const eye = eyeSpot();
       const open = eyeLid(s);
@@ -976,7 +978,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.setLight(s.tod, E.darkOf(s), season, LAMP ? lightOf(s) : null);
     motes = regionMood(dt);
     weatherLight();
-    renderer.setClearColor(env.u.uHaze.value, 1);
+    // ((3.0) inside the pillar: past the last of the rock, the dark — see below)
+    const rock = !!POCKETS?.[s.player.loc]?.rock;
+    if (rock) renderer.setClearColor(0x0d0c0e, 1);
+    else renderer.setClearColor(env.u.uHaze.value, 1);
     // a fight's ground: trees on it stand back (reaching toward the eye: a crown just in front could hide a fighter)
     if (CB.inCombat(s)) env.u.uClear.value.set(s.world.x, s.world.y + 40, 125);
     else env.u.uClear.value.set(0, 0, 0);
@@ -1000,6 +1005,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.sink(sunkCovers(s));
     standing();
     lightsAndMists();
+    // ((3.0) inside the pillar there is no cloud over what you have not walked: only the rock, and the dark)
+    clouds.group.visible = !rock;
     renderer.render(scene, camera);
     drawOverlay(dt);
   }
@@ -1040,6 +1047,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   return {
     is3D: true,
+    /** The time it draws by (the sound of what it shows keeps to it: audio/director.js). */
+    clock: () => t,
     setState(next) {
       s = next;
       if (s) {
