@@ -8,7 +8,7 @@ import { seaRoute } from '../../world/searoute.js';
 import { atSea } from '../../world/page.js';
 import { weatherAt } from '../../world/weather.js';
 import { seaShuns } from '../../world/factions.js';
-import { rideFx, rideText, ASK, DOWN, CLOTH, clothFx } from './ferryman.js';
+import { rideFx, rideText, ASK, DOWN, TILT, CLOTH, clothFx } from './ferryman.js';
 import { hasClue } from '../../world/ferryman.js';
 
 const LD = ['linjiang_docks'];
@@ -118,6 +118,7 @@ const WAYS = [
       ASK,
       // (2.3) down into 歸墟 (content/events/xu.js)
       DOWN,
+      TILT,
       { text: '再待一陣。', out: {} },
     ],
   },

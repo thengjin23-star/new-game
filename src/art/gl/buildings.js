@@ -48,6 +48,9 @@ const COL = {
   timber: C(112, 84, 58),
   iron: C(66, 68, 72),
   blackstone: C(50, 50, 58),
+  // 天傾 (3.0): the same stone, in the light of the eye
+  basalt: C(78, 76, 88),
+  slab: C(124, 120, 126),
 };
 
 const VERT = /* glsl */ `
@@ -522,6 +525,25 @@ export const BUILD = {
     roofAt(kit, 0, 0, { w: w + 5, d: d + 3, y: H, rise: d * 0.68, over: 6, col: COL.plank, kind: K.WOOD, gable: true, lift: 0 });
     kit.box(w * 0.26, H, -d * 0.12, 6, d * 0.68 + 6, 6, COL.stone, K.STONE);
     for (let k = 0; k < 4; k++) kit.box(-w / 2 - 6, k * 2.2, 0, 4, 2, 11, COL.logDark, K.WOOD, { hull: false });
+  },
+  /**
+   * (3.0) 石屋, 候門坡's: blocks of what fell off the pillar, three courses, each a little in from the one below, and
+   * two slabs for a roof with stones set on them. The door is at its east end, toward the stump: a porch of three
+   * stones, light coming out of it; to the south, a slit of a window.
+   */
+  stonehut(kit, dc, st, rnd) {
+    const w = st.w - 14;
+    const d = st.h - 6;
+    const cx = -5;
+    for (let k = 0; k < 3; k++) kit.box(cx, k * 5.2, 0, w - k * 1.8, 5.3, d - k * 1.6, COL.basalt, K.STONE, { hull: k === 0 });
+    kit.box(cx, 15.6, 0, w + 6, 3.2, d + 8, COL.slab, K.STONE);
+    kit.box(cx - w * 0.12, 18.8, -1.5, w * 0.62, 2.4, d * 0.72, COL.slab, K.STONE);
+    for (let k = 0; k < 5; k++) kit.box(cx + (rnd() - 0.5) * w * 0.9, k < 3 ? 18.8 : 21.2, (rnd() - 0.5) * d * (k < 3 ? 0.9 : 0.5), 4 + rnd() * 2, 2.4 + rnd(), 3.6 + rnd() * 2, COL.basalt, K.STONE, { hull: false });
+    const px = cx + w / 2;
+    kit.box(px + 0.3, 0, 0, 0.8, 11.6, 9, C(214, 140, 74), K.PLAIN, { hull: false });
+    for (const s of [-1, 1]) kit.box(px + 6, 0, s * 7, 5, 12, 3.4, COL.basalt, K.STONE);
+    kit.box(px + 5, 12, 0, 12, 2.8, 20, COL.slab, K.STONE);
+    kit.decal(dc.window(6, 4), cx - w * 0.2, 7, d / 2 + 0.25, 6, 4, 1);
   },
   /**
    * (0.24) 吊腳樓, 南嶺's way: the house up on timber stilts out of the damp, a plank deck along its

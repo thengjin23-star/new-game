@@ -129,7 +129,7 @@ test('what roams the wild fights in real time; those that come to talk have a fi
     if (M.shape === 'call') assert.ok(FOES[M.call.kind]?.rt && M.call.n > 0 && M.call.max >= M.call.n, `${id}: whom it calls`);
     if (M.shape === 'blink') assert.ok(M.near > 0, `${id}: when`);
     if (M.combo) assert.ok(M.combo > 1 && M.again > 0, `${id}: a run of them`);
-    for (const P of [M.pool, M.trail].filter(Boolean)) assert.ok(P.secs > 0 && P.dps > 0, `${id}: the ground it leaves`);
+    for (const P of [M.pool, M.trail].filter(Boolean)) assert.ok(P.secs > 0 && (P.dps > 0 || P.kind === 'dark'), `${id}: the ground it leaves`);
   }
   // a boss's marks come one after another, and what it does after each is something it can do
   for (const [kind, K] of Object.entries(FOES)) {

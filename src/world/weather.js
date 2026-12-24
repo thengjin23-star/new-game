@@ -28,6 +28,14 @@ export const WEATHER = {
   blizzard: { name: '暴風雪', walk: 0.66, see: 0.38, dim: 0.34, snow: true, blizzard: true },
   // (2.0) the sea's (無盡海): a gale off the water, rain driven flat by it (nothing keeps to the air in it)
   gale: { name: '颶風', walk: 0.8, see: 0.55, dim: 0.42, wet: true, gust: true },
+  // (3.0) under the eye (天傾, world/candle.js) nothing falls from the sky: it is too low to hold any. What there is, is
+  // the eye open, or shut; and its breath, 「吹為冬，呼為夏」 — cold as it blows (of a morning), hot as it breathes out
+  // (of an afternoon). Over 雷澤 the lightning is always there: on the water, and looking for what flies
+  candle: { name: '燭照', walk: 1, see: 1, dim: 0 },
+  shut: { name: '閉目', walk: 1, see: 0.9, dim: 0 },
+  chui: { name: '吹氣', walk: 0.97, see: 1, dim: 0.06, breath: 'cold' },
+  hu: { name: '呼氣', walk: 0.97, see: 1, dim: 0, breath: 'hot' },
+  dianguang: { name: '電光', walk: 1, see: 0.92, dim: 0.12, thunder: true },
 };
 
 /** Signs in the sky. */
@@ -69,6 +77,8 @@ const ARID = landTable('arid');
 const FRIGID = landTable('frigid');
 /** (2.0) Sea country (another map's): where a front would storm, a gale comes in off the water (most in summer and autumn). */
 const SALT = landTable('salt');
+/** (3.0) The eye's country (another map's: 天傾): no weather of the sky's at all ('thunder': the lightning marsh). */
+const STILL = landTable('still');
 const GALE = { spring: 0.8, summer: 0.74, autumn: 0.76, winter: 0.84 };
 
 /** Is this frozen country (it is cold there whatever the weather)? */
@@ -90,6 +100,7 @@ export function weatherAt(s, region = s.player?.loc, hour = hourOf(s)) {
   if (s.vars?.sky && WEATHER[s.vars.sky]) return s.vars.sky;
   // (0.26) a 雷劫 under way: the 劫雲 over everything — dark, the rain, the thunder
   if (s.jie?.on && s.jie.kind === 'leijie') return 'storm';
+  if (STILL[region]) return eyeWeather(STILL[region], ((hour % 24) + 24) % 24);
   const seed = (s.seed | 0) ^ 0x5bd1e995;
   const day = Math.floor(hour / 24);
   // the first three days of a life are fair (a first look at the world should be a clear one)
@@ -111,6 +122,20 @@ export function weatherAt(s, region = s.player?.loc, hour = hourOf(s)) {
   if (noise1(seed + 41, hour / 9) + (MISTY[region] || 0) + L.fog + morning > 0.9) return 'fog';
   if (noise1(seed + 13, hour / 20) > 0.7 || wet > 0.6) return 'cloudy';
   return 'clear';
+}
+
+/** (3.0) Is this the eye's country (no moon there, no stars: they are on the ground)? */
+export function still(region) {
+  return !!STILL[region];
+}
+
+/** (3.0) Under the eye: open or shut, its breath out cold of a morning and hot of an afternoon, every day the same. */
+function eyeWeather(kind, tod) {
+  if (kind === 'thunder') return 'dianguang';
+  if (tod >= 19.5 || tod < 5) return 'shut';
+  if (tod >= 7 && tod < 10.5) return 'chui';
+  if (tod >= 13 && tod < 16.5) return 'hu';
+  return 'candle';
 }
 
 /**
@@ -197,6 +222,8 @@ export function skySigns(s, day = s.day) {
 
 /** Is it night under a moon of this kind ('fullmoon' or 'bloodmoon')? */
 export function moonTonight(s, kind) {
+  // (3.0) under the eye there is no moon to be seen, full or red
+  if (still(s.player?.loc)) return false;
   const night = s.tod >= 18.5 || s.tod < 5;
   // (the small hours belong to the night before)
   const day = s.tod < 5 ? s.day - 1 : s.day;

@@ -8,7 +8,7 @@
 import { flag, night, variant } from '../helpers.js';
 import { seeOff } from './chapter.js';
 // (2.2) on his boat: the pole, and who he is (content/events/ferryman.js)
-import { rideFx, rideText, ASK, DOWN } from './ferryman.js';
+import { rideFx, rideText, ASK, DOWN, TILT } from './ferryman.js';
 
 const C = ['crane_ferry'];
 
@@ -106,6 +106,7 @@ export default [
       ASK,
       // (2.3) down into 歸墟 (content/events/xu.js)
       DOWN,
+      TILT,
       { text: '改天吧。', out: {} },
     ],
   },

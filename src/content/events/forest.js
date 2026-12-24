@@ -294,7 +294,17 @@ export default [
             text: '迎戰。',
             check: { kind: 'power', diff: (s, ctx) => npcPower(ctx.npc) * 1.1 },
             fight: { foes: [['cultivator', 1, 'npc']], close: true },
-            ok: { text: '{npc}倒下了。你站在原地喘著粗氣，心裡說不出是什麼滋味。', effects: [['npc', 'npc', 'alive', false], ['mind', -3], ['ls', [10, 30]]] },
+            ok: {
+              text: '{npc}倒下了。你站在原地喘著粗氣，心裡說不出是什麼滋味。',
+              effects: [
+                ['npc', 'npc', 'alive', false], ['mind', -3], ['ls', [10, 30]],
+                // ((3.0) when, and by whom: their star says so — content/events/luoxing.js)
+                (s, ctx) => {
+                  const n = s.npcs[ctx.npcId];
+                  if (n) Object.assign(n, { diedDay: s.day, went: 'you' });
+                },
+              ],
+            },
             fail: { text: '{npc}的劍抵在你喉嚨上，停了很久，最後收了回去：「這次，算扯平了。」', effects: [['hurt', 2], ['favor', 'npc', 30]] },
           },
           {

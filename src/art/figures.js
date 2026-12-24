@@ -43,11 +43,32 @@ export const FOLK_LOOKS = [
   { robe: [212, 222, 230], trim: [60, 100, 150], hair: 'bun', sword: true },
 ];
 
-/** Drawing switches: no shadow when a figure is painted onto a standing card. */
-export const FIGURE = { shadows: true };
+/**
+ * Drawing switches: no shadow when a figure is painted onto a standing card. cast: (3.0) under the eye in 天傾, the
+ * flat view's figures throw long ones too: which way, and how strong ({ x, y, a }).
+ */
+export const FIGURE = { shadows: true, cast: null };
 
 export function groundShadow(ctx, x, y, rx, ry, a = 0.22) {
   if (!FIGURE.shadows) return;
+  if (FIGURE.cast?.a > 0.02) {
+    const c = FIGURE.cast;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(c.y, c.x));
+    const long = rx * 11;
+    const g = ctx.createLinearGradient(0, 0, long, 0);
+    g.addColorStop(0, `rgba(40,28,34,${0.34 * c.a})`);
+    g.addColorStop(1, 'rgba(40,28,34,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -rx * 0.55);
+    ctx.lineTo(long, -rx * 0.42);
+    ctx.lineTo(long, rx * 0.42);
+    ctx.lineTo(0, rx * 0.55);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.fillStyle = `rgba(20,18,16,${a})`;
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);

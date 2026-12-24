@@ -104,9 +104,14 @@ export function createGlows() {
   const lights = layer(240, true);
   const mists = layer(160, false);
   // soft shadows at the feet of whatever moves about
-  const shadows = layer(96, false, true);
+  // ((3.0) under the eye in 天傾 each is a row of them, a long shadow: art/world3d.js)
+  const shadows = layer(260, false, true);
+  // (3.0) light lying on the ground (about you in the dark, about a fire, a fallen star): it is not cut off where a
+  // standing card of light goes into the ground
+  const pools = layer(48, true, true);
+  pools.mesh.renderOrder = 2;
   lights.mesh.renderOrder = 30;
   mists.mesh.renderOrder = 9;
   shadows.mesh.renderOrder = 1;
-  return { lights, mists, shadows };
+  return { lights, mists, shadows, pools };
 }

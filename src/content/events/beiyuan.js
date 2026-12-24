@@ -23,6 +23,18 @@ const RIFT = ['lingmai_rift', 'lingmai_node'];
 const knows = (s, art) => (s.player.arts || []).includes(art);
 /** Killed (by your hand; it does not come back). */
 const killed = (s, kind) => (s.vars.kills?.[kind] || 0) > 0;
+
+/**
+ * (3.0) 寒衣, who could not get past what she carried, gets past it carrying it: her 元嬰 comes (落星原 kept a star for
+ * her, and the qilin lets her by to the vein).
+ */
+const hanyiCore = () => [
+  ['npc', 'han_yi', 'realm', 4],
+  ['npc', 'han_yi', 'stage', 0],
+  ['rumor', '北原的靈脈結上，藍光亮了一整夜。冰原上的獵人說，有人在那裡結成了元嬰，雪是往天上落的。', 'world'],
+  ['log', '寒衣帶著那顆結霜的星，在靈脈結上結成了元嬰'],
+];
+
 /** The system has woken and remembers its name (content/events/chapter.js sys_awaken): it speaks as 玄微. */
 const awake = (s) => flag(s, 'sys_awakened');
 
@@ -541,6 +553,7 @@ export default [
     nodes: RIFT,
     title: '寒衣',
     text: (s) => {
+      if (flag(s, 'snow_star_given') && (s.npcs.han_yi?.realm ?? 3) >= 4) return '石洞口掛著的獸皮不見了，換上了一顆石頭，拿紅繩穿著，結著霜，在風裡一轉一轉的。\n\n寒衣坐在底下，冰麟伏在她腳邊，讓她把手放在額上那隻角的旁邊。「來了。」她說。';
       if (flag(s, 'qilin_fed')) return '寒衣坐在石洞口，膝上橫著一柄拂塵，看著崖腳下伏在雪裡的冰麟。看見你，她笑了一下——你頭一回看見她笑。';
       if (killed(s, 'ice_qilin') || flag(s, 'qilin_slain')) return '寒衣站在石洞口，望著空蕩蕩的靈脈結，臉上什麼表情也沒有。';
       if (flag(s, 'hanyi_met')) return '寒衣坐在石洞口，閉著眼，像一尊雪做的像。';
@@ -577,6 +590,35 @@ export default [
         out: {
           text: '寒衣看著崖腳下的冰麟。\n\n「結嬰的時候，要把一輩子的念頭都放下。」她說，「我放不下一個人。他死在北原的雪裡，我來找他，找了一路，找到這裡。」\n\n「後來我想，大概不是靈脈結的錯，也不是冰麟的錯。」她笑了笑，「是我自己的錯。」\n\n「現在放下了嗎？」\n\n「快了。」',
           effects: [['flag', 'hanyi_story'], ['favor', 'han_yi', 5], ['mind', 3]],
+        },
+      },
+      {
+        // (3.0) from 落星原: the one she came to look for (content/events/luoxing.js ls_snow_read)
+        text: '把那顆結霜的星，放在她手裡。',
+        show: (s) => has(s, 'xing_xuelian'),
+        out: {
+          text: (s) =>
+            `她接過去，看了很久。\n\n「天元二千九百六十九年。」她說，「那年冬天，我在閉關。他留了一張字條，說出門幾天。」\n\n她把星翻過來，看見了背面那一行小字。\n\n風在裂谷裡吹。她一動也沒有動，肩上慢慢地積起了一層雪。\n\n${
+              flag(s, 'qilin_fed')
+                ? '她抬起頭，看著崖腳下的冰麟。冰麟伏在雪裡，也看著她。\n\n「四十年，」她說，「我以為他是來送死的。」\n\n「他比我先知道。」\n\n……\n\n「我一直以為，要放下了，才過得去。」寒衣把那顆星收進懷裡，「原來帶著，也走得過去。」\n\n那天夜裡，靈脈結上的藍光，亮了一整夜。冰麟自己站了起來，讓開了。\n\n天亮的時候，寒衣從結上走下來。頭髮還是白的。她走過的地方，雪沒有化，也沒有留下腳印。'
+                : flag(s, 'qilin_slain') || killed(s, 'ice_qilin')
+                  ? '她抬起頭，看著空蕩蕩的靈脈結。\n\n「他是來餵牠的。」她說。\n\n你沒有說話。\n\n「不怪你。」過了很久，她說，「那時候，你不知道。我也不知道。」\n\n她把那顆星收進了懷裡，放下了簾子。\n\n簾子後面，很久都沒有聲音。'
+                  : '「三朵雪蓮。」她說，「……他比我先知道。」\n\n她看著靈脈結上那一團白色的影子，看了四十年的那一團影子。\n\n「天鏡峰頂上，冰鏡縫裡。」她把那顆星收進懷裡，「你要是上得去，替他把這件事做完。」'
+            }`,
+          effects: (s) => [
+            ['item', 'xing_xuelian', -1], ['flag', 'snow_star_given'], ['flag', 'hanyi_met'], ['flag', 'hanyi_story'], ['mind', 6], ['insight', 2], ['sysexp', 40],
+            ['favor', 'han_yi', flag(s, 'qilin_slain') || (killed(s, 'ice_qilin') && !flag(s, 'qilin_fed')) ? 10 : 30],
+            ...(flag(s, 'qilin_fed') ? hanyiCore() : [['log', '把落星原上那顆結霜的星，還給了寒衣']]),
+          ],
+        },
+      },
+      {
+        // (the star given before the 冰麟 was: she goes up once it has made way)
+        text: '「靈脈結讓開了。前輩不上去嗎？」',
+        show: (s) => flag(s, 'snow_star_given') && flag(s, 'qilin_fed') && (s.npcs.han_yi?.realm ?? 3) < 4,
+        out: {
+          text: '寒衣把手放在胸口。那裡有一顆石頭，還是涼的。\n\n「我一直以為，要放下了，才過得去。」她說，「原來帶著，也走得過去。」\n\n那天夜裡，靈脈結上的藍光，亮了一整夜。\n\n天亮的時候，寒衣從結上走下來。頭髮還是白的。她走過的地方，雪沒有化，也沒有留下腳印。',
+          effects: () => [['mind', 4], ['insight', 2], ['sysexp', 20], ...hanyiCore()],
         },
       },
       {

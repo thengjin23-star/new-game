@@ -5,9 +5,9 @@
 // keep an even grade and towns sit level. Built once from the same data as
 // the grid, so what you see and where you can walk always agree.
 
-import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, CLIFF_LINES, SECT, VALLEY, LAKES, PEAKS, BORDER, AIRY, UPLAND, EDGE_RIVER, HOME_REGION } from './geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, CLIFF_LINES, SECT, VALLEY, LAKES, PEAKS, BORDER, AIRY, UPLAND, EDGE_RIVER, HOME_REGION, RIDGES, SKY } from './geo.js';
 import { STRUCTURES } from './places.js';
-import { world, REGION_IDS, idxOf, cellX, cellY, colOf, rowOf, vnoise, fbm, segDist, insidePoly, edgeAt } from './terrain.js';
+import { world, REGION_IDS, idxOf, cellX, cellY, colOf, rowOf, vnoise, fbm, segDist, insidePoly, edgeAt, ridgeAt, ridgeRound, skyLine, skyAt } from './terrain.js';
 import { mapId } from './atlas.js';
 import { landTable } from './maps/index.js';
 
@@ -240,7 +240,22 @@ function buildHeights() {
   //    as smooth peaks rather than blocks of cells. Wherever a foot can stand
   //    the rock is held down, so the ground there stays level.
   const gorgeAng = VALLEY ? Math.atan2(VALLEY.gorge[1] - VALLEY.cy, VALLEY.gorge[0] - VALLEY.cx) : 0;
-  const rockAt = (x, y) => {
+  /** The lie of the land at a point, before any rock on it. */
+  const lie = (x, y) => sampleCell(baseB, x, y) + (fbm(x / 520, y / 520, 61) - 0.5) * 2 * sampleCell(rollB, x, y);
+  // ((3.0) each piece of a fallen pillar is one stone: it lies straight from the ground at one end of it to the other's)
+  const beds = new Map();
+  const bedOf = (R) => {
+    const key = R.r.pieces[R.piece];
+    if (!beds.has(key)) {
+      const [s0, s1] = key;
+      const len = Math.hypot(R.r.b[0] - R.r.a[0], R.r.b[1] - R.r.a[1]);
+      const end = (s) => lie(R.r.a[0] + ((R.r.b[0] - R.r.a[0]) * s) / len, R.r.a[1] + ((R.r.b[1] - R.r.a[1]) * s) / len);
+      beds.set(key, [end(s0), end(s1)]);
+    }
+    const [z0, z1] = beds.get(key);
+    return z0 + ((z1 - z0) * (R.along - key[0])) / (key[1] - key[0]);
+  };
+  const rockAt = (x, y, z) => {
     let m = 0;
     const [north, west, south, east] = edgeAt(x, y);
     const d = Math.max(north - y, west - x, y - south, x - east);
@@ -268,6 +283,11 @@ function buildHeights() {
       const wall = smoothstep(0.99, 1.04, e) * (1 - smoothstep(1.16, 1.48, e));
       m = smax(m, 175 * wall * open * (0.85 + 0.3 * vnoise(x / 70, y / 70, 75)), 20);
     }
+    // (3.0) the fallen pillar: round, as high as its crown stands there, a little worn along it
+    if (RIDGES.length) {
+      const R = ridgeAt(x, y);
+      if (R && R.crown > 0) m = smax(m, (R.r.height * (0.96 + 0.08 * vnoise(R.along / 90, 3.5, 1402)) + bedOf(R) - z) * R.crown * ridgeRound(R.r, R.across), 8);
+    }
     return m;
   };
   const isRock = (k) => g.terr[k] === T.PEAK || g.terr[k] === T.CLIFF;
@@ -279,7 +299,8 @@ function buildHeights() {
       for (let i = 0; i < COLS; i++) if (Math.hypot((cellX(i) - A.at[0]) / A.r[0], (cellY(j) - A.at[1]) / A.r[1]) < 1) summit[idxOf(i, j)] = 1;
     }
   }
-  const rockish = (k) => isRock(k) || summit[k] === 1;
+  // ((3.0) and a fallen pillar's crown, though you walk on it: it is held down only at the pillar's foot)
+  const rockish = (k) => isRock(k) || summit[k] === 1 || g.ridge?.[k] === 1;
   /** Call fn(k, i, j) for each cell a sample point touches (1, 2 or 4 of them). */
   const touching = (x, y, fn) => {
     const ci = x / CELL;
@@ -313,14 +334,36 @@ function buildHeights() {
 
   const ground = new Float32Array(HW * HH);
   eachIn(0, 0, WORLD_W, WORLD_H, (k, x, y) => {
-    let z = sampleCell(baseB, x, y) + (fbm(x / 520, y / 520, 61) - 0.5) * 2 * sampleCell(rollB, x, y);
+    let z = lie(x, y);
     if (sandB) z += sampleCell(sandB, x, y) * dune(x, y);
     ground[k] = z;
-    let m = rockAt(x, y);
+    let m = rockAt(x, y, z);
     // rock rises sheer from the edge of open ground, never out over it
     if (m > 0) m = Math.min(m, rockDepth(x, y) * 8);
+    // ((3.0) nor up through the sky, where the sky is low: the mountains by its foot are pressed flat on top)
+    if (SKY && m > 0) m = under(m, Math.max(10, skyAt(x, y) - z - 16));
     h[k] = z + m;
   });
+  /** m, kept under a ceiling: rounded where they meet, and not quite flat (the sky does not lie flat either). */
+  function under(m, ceil) {
+    const k = Math.min(30, ceil * 0.6);
+    const d = Math.max(k - Math.abs(m - ceil), 0) / k;
+    return Math.max(0, Math.min(m, ceil) - d * d * k * 0.25);
+  }
+
+  // (3.0) where the sky lies on the ground: in long low folds along the line where it came down, deeper further in
+  if (SKY) {
+    eachIn(0, 0, WORLD_W, WORLD_H, (k, x, y) => {
+      let all = true;
+      touching(x, y, (c) => {
+        if (g.terr[c] !== T.PAPER) all = false;
+      });
+      if (!all) return;
+      const d = Math.max(0, -skyLine(x, y));
+      const bend = d + 70 * fbm(x / 340, y / 340, 1403);
+      h[k] = ground[k] + 3 + (1 - Math.exp(-d / 60)) * (11 + 10 * Math.sin((bend / 128) * Math.PI * 2) * (0.5 + 0.9 * fbm(x / 420, y / 420, 1404)) + d * 0.02);
+    });
+  }
 
   // 3. 斷魂崖: the land north of it stands up to a lip and drops sheer to the
   //    foot; past its ends the step eases into an ordinary slope

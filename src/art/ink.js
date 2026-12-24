@@ -946,6 +946,37 @@ export function drawParticles(ctx, kind, list, W, H, dt, t, still) {
     ctx.stroke();
     return;
   }
+  if (kind === 'paper') {
+    // (3.0) scraps of the sky, turning over as they come down: now their face, now their edge
+    for (const p of list) {
+      if (!still) {
+        p.y += p.v * dt * 0.016;
+        p.x += 0.35 + Math.sin(t / 1500 + p.ph) * 0.5;
+        p.rot += 0.012 + p.v * 0.012;
+        if (p.y > H + 8) {
+          p.y = -8;
+          p.x = Math.random() * W;
+        }
+        if (p.x > W + 8) p.x = -8;
+      }
+      const w = p.r * 1.7;
+      const h = p.r * 1.15 * Math.max(0.12, Math.abs(Math.cos(p.rot * 1.3 + p.ph)));
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot * 0.6);
+      ctx.fillStyle = 'rgba(244,234,206,0.85)';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.strokeStyle = 'rgba(110,88,58,0.4)';
+      ctx.lineWidth = 0.5;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      if (p.r > 3.4) {
+        ctx.fillStyle = 'rgba(50,40,34,0.45)';
+        ctx.fillRect(-w * 0.2, -h * 0.1, w * 0.4, Math.max(0.5, h * 0.18));
+      }
+      ctx.restore();
+    }
+    return;
+  }
   for (const p of list) {
     if (!still && (kind === 'mote' || kind === 'firefly')) {
       // spirit motes rise; fireflies wander

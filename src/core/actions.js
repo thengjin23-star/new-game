@@ -454,7 +454,7 @@ export function craft(s, id) {
   const report = newReport();
   applyEffects(s, [['ls', -(c.ls || 0)], ...Object.entries(c.items || {}).map(([k, n]) => ['item', k, -n]), ['item', id, 1]], {}, report);
   const shop = shopHere(s);
-  const made = shop?.made || '{keeper}收下東西，叮叮噹噹敲了大半天，把一件{item}交到你手上。';
+  const made = (typeof shop?.made === 'function' ? shop.made(id) : shop?.made) || '{keeper}收下東西，叮叮噹噹敲了大半天，把一件{item}交到你手上。';
   notice(s, '打造', made.replace('{keeper}', shop?.keeper || '師傅').replace('{item}', ITEMS[id].name), { chips: report.chips });
 }
 

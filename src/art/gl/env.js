@@ -62,6 +62,10 @@ const DAY = { sun: [0.44, 0.42, 0.38], amb: [0.6, 0.6, 0.61], haze: [0.91, 0.9, 
 const DUSK = { sun: [0.56, 0.36, 0.22], amb: [0.58, 0.48, 0.49], haze: [0.93, 0.79, 0.68] };
 const NIGHT = { sun: [0.12, 0.14, 0.22], amb: [0.2, 0.23, 0.34], haze: [0.13, 0.15, 0.21] };
 
+// (3.0) 天傾's: the light of the eye, red and low, over ground the colour of old paper; and its night, with no moon
+const EYE = { sun: [0.5, 0.36, 0.24], amb: [0.63, 0.59, 0.54], haze: [0.9, 0.84, 0.71] };
+const EYE_SHUT = { sun: [0.06, 0.06, 0.1], amb: [0.19, 0.2, 0.29], haze: [0.085, 0.085, 0.125] };
+
 const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 export function createEnv() {
@@ -172,7 +176,17 @@ export function createEnv() {
       markTex.dispose();
     },
     /** Set the light for an hour of the day (dark: 0 day … 1 night). */
-    setLight(tod, dark, season) {
+    setLight(tod, dark, season, eye = null) {
+      if (eye) {
+        // (3.0) no sun here: the eye's light, from where it is (world/candle.js lightOf); shut, only what comes off the ground
+        u.uSunColor.value.setRGB(...mix3(EYE.sun, EYE_SHUT.sun, dark));
+        u.uAmbient.value.setRGB(...mix3(EYE.amb, EYE_SHUT.amb, dark));
+        u.uHaze.value.setRGB(...mix3(EYE.haze, EYE_SHUT.haze, dark));
+        u.uSunDir.value.set(...eye.dir).lerp(new THREE.Vector3(0, 1, 0.2), dark * 0.7).normalize();
+        u.uDark.value = dark;
+        u.uSnow.value = 0;
+        return;
+      }
       const dusk = tod >= 16 && tod < 19.5 ? Math.sin(((tod - 16) / 3.5) * Math.PI) : tod >= 4.5 && tod < 7 ? Math.sin(((tod - 4.5) / 2.5) * Math.PI) * 0.6 : 0;
       let c = { sun: mix3(DAY.sun, DUSK.sun, dusk), amb: mix3(DAY.amb, DUSK.amb, dusk), haze: mix3(DAY.haze, DUSK.haze, dusk) };
       c = { sun: mix3(c.sun, NIGHT.sun, dark), amb: mix3(c.amb, NIGHT.amb, dark), haze: mix3(c.haze, NIGHT.haze, dark) };

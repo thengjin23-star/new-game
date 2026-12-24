@@ -1082,6 +1082,89 @@ export const FOES = {
       warn: '地上那一灘墨，在動。', cry: '那一灘墨鼓了起來，朝你湧過來——洇墨！', down: '那一團洇墨塌了下去，攤成一灘，滲進了石縫裡。',
     },
   },
+  // (3.0) 天傾's own (docs/3.0天傾做法.md 八; where they stand: world/maps/tianqing.js):
+  // - 不鞘, who has waited eight hundred years at 候門坡: three strokes, once each, and he puts up his sword (script;
+  //   content/events/houmen.js bq_swords). He does not chase; walk out of his reach and it is over. Your blade is
+  //   turned aside, for the most part (parry: this share of a blow tells)
+  bu_qiao: {
+    name: '不鞘', el: '金', hp: 1, atk: 1,
+    rt: {
+      tier: 5, person: true, weapon: 'long_sword', speed: 74, walk: 40, sight: 900, lose: 640, loseT: 1, leash: 99999, body: 12, tall: 41,
+      notice: 0, moves: ['bq_one', 'bq_two', 'bq_three'], script: ['bq_one', 'bq_two', 'bq_three'], parry: 0.3, steady: true,
+      cry: '不鞘站了起來。劍尖垂著，離地三寸。「看好。」', done: '第三劍過去了。不鞘把劍放了下來。',
+    },
+  },
+  // - 天蠹: what eats the sky. Ash-white, flat, quick, in swarms. Only in the dark (darkling: it will not set foot in
+  //   light — world/dark.js; dawn: when the light comes back it scurries off); its jaws go through 護體 like paper.
+  //   Of 金 (it eats through anything), and dry as paper: fire takes it
+  tian_du: {
+    name: '天蠹', el: '金', hp: 0.75, atk: 1.1, burns: 1.4, loot: [[0.34, 'dusi', 1]],
+    rt: {
+      share: 1.1, tier: 4, speed: 196, walk: 46, sight: 210, lose: 420, loseT: 1.6, leash: 620, body: 9, bulk: 0, tall: 15,
+      notice: 0.35, moves: ['du_bite', 'du_dart'], hop: 0.35, pack: true, tokens: 2, ring: 84, night: 1, darkling: true, dawn: 'flee',
+      dawnSay: '光回來了。那些灰白的東西四散，鑽進了石頭縫裡。', warn: '暗處有沙沙的聲音，像很多人在翻書。', cry: '黑裡爬出來一片灰白的東西——天蠹！',
+      scared: ['那隻天蠹把身子貼平在地上，一動也不動。', '那幾隻天蠹把身子貼平在地上，一動也不動。'], broke: '剩下的天蠹鑽進了石頭縫裡。',
+    },
+  },
+  // - 天蠹母, under the widest of the holes: as long as a wall, her back plated like the leaves of a book. Hard in the
+  //   dark, soft in the light (glare: what a blow comes to in each); fire drives her (shoo); she calls out her brood,
+  //   and when you stand in the light she eats the light away
+  du_mu: {
+    name: '天蠹母', el: '金', hp: 1.7, atk: 1.25, boss: true, burns: 1.25, loot: [[1, 'dusi', 4], [1, 'beast_core', 3]],
+    rt: {
+      tier: 4, speed: 112, walk: 0, sight: 260, lose: 480, loseT: 2, leash: 520, body: 28, bulk: 0.5, tall: 40, night: 1,
+      notice: 0.9, moves: ['dm_jaws', 'dm_crush', 'dm_brood', 'dm_eat'], darkling: true, glare: [0.7, 1.6], shoo: 78,
+      phases: [
+        { at: 0.6, moves: ['dm_jaws', 'dm_crush', 'dm_thrash', 'dm_brood', 'dm_eat'], line: '天蠹母背上的硬片一張一張翻了起來，底下全是字！' },
+        { at: 0.3, enrage: true, line: '天蠹母發出一聲裂紙一樣的叫聲——牠發狂了！' },
+      ],
+      warn: '前面那塊黑裡，有什麼東西翻了一個身。', cry: '最大的那個洞底下，一整片灰白的東西抬了起來。你以為是一堵牆。它有嘴。',
+    },
+  },
+  // - 星骸: by night, on 落星原, some of the stones get up. Slow and heavy; nothing in it to be afraid with; brought
+  //   down, the star in it goes out all at once (burst). At daybreak it is stones again
+  xing_hai: {
+    name: '星骸', el: '火', hp: 1.5, atk: 1.35, loot: [[0.7, 'xingsha', 1], [0.2, 'xingsha', 1]],
+    rt: {
+      share: 1.2, tier: 4, speed: 88, walk: 16, sight: 220, lose: 430, loseT: 1.5, leash: 520, body: 15, bulk: 0.8, tall: 46, night: 1,
+      notice: 0.8, moves: ['xh_fist', 'xh_shards'], poise: 2.2, fearless: true, tokens: 1, ring: 96, burst: { after: 1.1, r: 92, mult: 1.6 },
+      dawn: 'fall', dawnSay: '光回來了。星骸站住了，一塊一塊地落在地上，又是一堆石頭。',
+      warn: '地上的一堆石頭裡，亮起了兩點白光。', cry: '那堆石頭站了起來，身上全是裂縫，縫裡漏著光——星骸！', down: '星骸散成了一地碎石。',
+    },
+  },
+  // - 雷蟒: under the mud at the pools' edge (lair: rings on the water tell where), thunder in its teeth
+  lei_mang: {
+    name: '雷蟒', el: '木', hp: 1.7, atk: 1.25, loot: [[0.55, 'leisui', 1], [0.35, 'beast_core', 1]],
+    rt: {
+      share: 1.2, tier: 4, speed: 150, walk: 0, sight: 130, lose: 420, loseT: 1.5, leash: 480, body: 16, bulk: 0.4, tall: 30,
+      notice: 0.4, moves: ['lm_bite', 'lm_tail', 'lm_bolt'], ambush: true, lair: 'water', night: 1.1,
+      cry: '泥水炸開，一條藍黑色的大蟒竄了出來，背上劈啪作響——雷蟒！', scared: '水底下的那個影子，慢慢地游開了。',
+    },
+  },
+  // - 石儡: a heap of the pillar's stones, until you come near (lair). Its front cannot be hurt to speak of; it turns
+  //   slowly (turn: radians a second), and its back is open (armor)
+  shi_lei: {
+    name: '石儡', el: '土', hp: 1.5, atk: 1.3, loot: [[0.6, 'zhushi', 1]],
+    rt: {
+      share: 1.2, tier: 4, speed: 80, walk: 0, sight: 96, lose: 270, loseT: 1.2, leash: 280, body: 19, bulk: 0.6, tall: 50, night: 1,
+      notice: 0.5, moves: ['sl_arms', 'sl_stamp', 'sl_stone'], ambush: true, lair: 'rubble', rise: 'quake', poise: 3, fearless: true, turn: 1.5,
+      armor: { front: 0.42, side: 0.9, back: 1.8 }, cry: '路邊那堆碎石動了。一塊疊上一塊，站起來比兩個人還高——石儡！', down: '石儡轟隆一聲塌了，又是一堆石頭。',
+    },
+  },
+  // - 雷獸 of 雷澤: 「龍身而人頭，鼓其腹則雷」. A dragon's body, a man's head, a belly like a drum — it beats it, and thunder
+  //   falls in a ring about it, and in a wider one, and a wider
+  lei_shou: {
+    name: '雷獸', el: '木', hp: 2.9, atk: 1.1, boss: true, loot: [[1, 'leisui', 2], [1, 'beast_core', 3]],
+    rt: {
+      tier: 4, speed: 138, walk: 0, sight: 300, lose: 540, loseT: 2, leash: 500, body: 26, bulk: 0.4, tall: 56,
+      notice: 1, moves: ['ls_claw', 'ls_tail', 'ls_drum'],
+      phases: [
+        { at: 0.62, moves: ['ls_claw', 'ls_tail', 'ls_drum', 'ls_bolt'], line: '雷獸低下頭，用一張人的臉看著你。肚子裡的雷，一聲接著一聲。' },
+        { at: 0.3, moves: ['ls_claw', 'ls_tail', 'ls_drum2', 'ls_bolt'], enrage: true, line: '雷獸的肚子整個亮了起來——牠發狂了！' },
+      ],
+      warn: '水底下一聲悶響。你的腳底板麻了一下。', cry: '前面的泥水往兩邊分開。先出來的，是一張人的臉。',
+    },
+  },
   // its breath: what it puts about you (they strike as it does, and are gone at a touch)
   shen_ghost: {
     name: '蜃影', el: '水', hp: 0.4, atk: 0.8, spirit: true,

@@ -29,6 +29,9 @@ const SAND = [226, 200, 150];
 // the north's (北原): logs gone grey with weather, felt
 const LOG = [150, 118, 84];
 const FELT = [222, 216, 202];
+// 天傾 (3.0): the black stone of the pillar, and a slab of it with the light on its face
+const BASALT = [72, 70, 80];
+const SLAB = [118, 114, 120];
 
 const LEAF = {
   spring: [[118, 156, 96], [140, 172, 108]],
@@ -1027,7 +1030,7 @@ function buildingSprite(key, st, season) {
   const { w, h: d, sprite } = st;
   const snow = season === 'winter';
   const tall = { teahouse: 2, auction: 3, tower: 2, bighall: 2, pagoda: 1, beacon: 3, fort: 3, observatory: 2, cairn: 2, minegate: 2, skygate: 3 }[sprite] || 1;
-  const wallH = { mansion: 24, house: 17, shop: 20, teahouse: 18, auction: 18, hall: 26, bighall: 28, farmhouse: 15, shrine_small: 11, shrine: 18, hut: 14, tower: 18, teashed: 16, adobe: 18, beacon: 22, fort: 26, ruinwall: 24, observatory: 22, cabin: 15, smithy: 15, yurt: 14, cairn: 18, minegate: 22, skygate: 24 }[sprite] || 16;
+  const wallH = { mansion: 24, house: 17, shop: 20, teahouse: 18, auction: 18, hall: 26, bighall: 28, farmhouse: 15, shrine_small: 11, shrine: 18, hut: 14, tower: 18, teashed: 16, adobe: 18, beacon: 22, fort: 26, ruinwall: 24, observatory: 22, cabin: 15, smithy: 15, yurt: 14, cairn: 18, minegate: 22, skygate: 24, stonehut: 16 }[sprite] || 16;
   const great = sprite === 'bigtree' || sprite === 'bigpoplar';
   // (0.24) a place's own way of building (南嶺's 吊腳樓, up on stilts: taller by its stilts and its second roof)
   const look = st.look && BUILD[`${st.look}_${sprite}`] ? `${st.look}_${sprite}` : null;
@@ -1669,6 +1672,92 @@ const BUILD = {
     for (let k = 0; k < 3; k++) dab(ctx, cx + k * 3, top - b.d * 0.62 - 4 - k * 6, 3 + k, [214, 214, 214], 0.5 - k * 0.12, 1);
     // a stack of firewood by the wall
     for (let k = 0; k < 4; k++) dab(ctx, b.x0 - 5, b.base - 2 - k * 2.4, 2.2, [130, 96, 62], 1, 0.7);
+  },
+  // ── 天傾 (3.0) ──
+  /**
+   * 石屋, 候門坡's: blocks of what fell off the pillar, laid without mortar, under two slabs weighed down with
+   * stones. Its door is at its east end, toward the stump: from here only the porch of it, and the light that comes
+   * out on the ground; on this side, a slit of a window.
+   */
+  stonehut(ctx, rnd, b) {
+    const top = b.base - b.wallH;
+    const x0 = b.x0 + 2;
+    const x1 = b.x1 - 11;
+    shadow(ctx, b.fx, b.base + 1, b.w * 0.6, 7, 0.26);
+    // the light out of the door, on the ground
+    dab(ctx, b.x1 + 4, b.base - 3, 9, [214, 138, 70], 0.2, 0.4);
+    dab(ctx, b.x1 + 1, b.base - 4, 5, [236, 170, 96], 0.26, 0.45);
+    wall(ctx, x0, x1, top, b.base, BASALT);
+    // the courses, and the joints between the blocks (no two the same length)
+    ctx.strokeStyle = rgba(INK, 0.6);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    const rows = 3;
+    for (let r = 0; r < rows; r++) {
+      const y1 = b.base - (b.wallH * r) / rows;
+      const y0 = y1 - b.wallH / rows;
+      if (r) {
+        ctx.moveTo(x0, y1);
+        ctx.lineTo(x1, y1 + (rnd() - 0.5));
+      }
+      for (let x = x0 + 5 + rnd() * 6; x < x1 - 4; x += 8 + rnd() * 8) {
+        ctx.moveTo(x, y1);
+        ctx.lineTo(x + (rnd() - 0.5) * 1.6, y0);
+      }
+    }
+    ctx.stroke();
+    // (a little light along the top edge of some of the blocks)
+    for (let k = 0; k < 9; k++) {
+      const x = x0 + 3 + rnd() * (x1 - x0 - 12);
+      const y = b.base - (b.wallH * (1 + Math.floor(rnd() * rows))) / rows + 1;
+      line(ctx, [[x, y], [x + 4 + rnd() * 4, y]], 0.8, rgba([148, 144, 152], 0.5));
+    }
+    // the window: a slit, a light behind it
+    const wx = x0 + (x1 - x0) * 0.3;
+    ctx.fillStyle = rgba([232, 164, 88], 0.92);
+    ctx.fillRect(wx, top + b.wallH * 0.36, 6, 3.2);
+    ctx.strokeStyle = rgba(INK, 0.9);
+    ctx.strokeRect(wx, top + b.wallH * 0.36, 6, 3.2);
+    // the roof: a slab from wall to wall, another lying askew on it, stones on them against the wind
+    const back = top - b.d * 0.72;
+    const slab = (xa, xb, y0, y1, thick, tone) => {
+      ctx.fillStyle = rgba(tone, 1);
+      ctx.beginPath();
+      ctx.moveTo(xa, y1);
+      ctx.lineTo(xb, y1);
+      ctx.lineTo(xb - 4, y0);
+      ctx.lineTo(xa + 5, y0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = rgba(INK, 0.85);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = rgba(BASALT, 1);
+      ctx.fillRect(xa, y1, xb - xa, thick);
+      ctx.strokeRect(xa, y1, xb - xa, thick);
+    };
+    slab(b.x0 - 2, b.x1 - 6, back, top - 1, 3.4, SLAB);
+    slab(b.x0 + b.w * 0.08, b.x0 + b.w * 0.66, back - 1, top - b.d * 0.3, 2.4, [104, 102, 110]);
+    line(ctx, [[b.x0 + b.w * 0.72, top - 1], [b.x0 + b.w * 0.68, top - b.d * 0.34], [b.x0 + b.w * 0.74, back]], 0.7, rgba(INK, 0.5));
+    for (const [fx, fy, r] of [[0.14, 0.12, 2.6], [0.8, 0.16, 3], [0.78, 0.5, 2.3], [0.5, 0.42, 2.4], [0.24, 0.5, 2.6]]) {
+      dab(ctx, b.x0 + b.w * fx, top - b.d * fy, r, [70, 68, 76], 1, 0.72);
+      dab(ctx, b.x0 + b.w * fx + r * 0.25, top - b.d * fy - r * 0.3, r * 0.5, [150, 146, 152], 0.6, 0.6);
+    }
+    if (b.snow) {
+      ctx.fillStyle = rgba(SNOW, 0.6);
+      ctx.fillRect(b.x0 + 6, back + 1, b.w * 0.5, b.d * 0.2);
+    }
+    // the porch: two uprights and a lintel out past the east wall
+    ctx.fillStyle = rgba([226, 150, 78], 0.85);
+    ctx.fillRect(x1 + 1, b.base - 12, 5, 12);
+    ctx.fillStyle = rgba(BASALT, 1);
+    ctx.fillRect(x1 + 6, b.base - 12.5, 4, 12.5);
+    ctx.fillStyle = rgba(SLAB, 1);
+    ctx.fillRect(x1 - 1, b.base - 15, 14, 3);
+    ctx.strokeStyle = rgba(INK, 0.85);
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(x1 + 6, b.base - 12.5, 4, 12.5);
+    ctx.strokeRect(x1 - 1, b.base - 15, 14, 3);
   },
   /** 鐵匠鋪: a log shop open at the front, the forge glowing in the dark of it, an anvil before the door. */
   smithy(ctx, rnd, b) {

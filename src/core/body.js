@@ -34,6 +34,8 @@ export const STAT_WORD = {
   wind: () => '定風',
   // (北原) the cold does not get in
   warm: () => '禦寒',
+  // (3.0) 星燈: a ring of light about you when it goes dark, that what fears light keeps out of (world/candle.js)
+  starlight: () => '身邊有光',
 };
 
 /** What you have on, place by place (the weapon in your hand counts). */

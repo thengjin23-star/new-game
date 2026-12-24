@@ -36,6 +36,7 @@ export const T = {
   SNOW: 20,
   ICE: 21,
   THIN: 22,
+  PAPER: 23,
 };
 
 export const TERRAIN = {
@@ -65,6 +66,8 @@ export const TERRAIN = {
   [T.ICE]: { name: '冰面', pass: true, speed: 1.05 },
   // (北冥) ice gone thin and dark over moving water: you can walk on it — till it gives
   [T.THIN]: { name: '薄冰', pass: true, speed: 0.95 },
+  // (3.0, 天傾) where the sky has come down on the ground, and lies there in folds: nobody walks in under it
+  [T.PAPER]: { name: '天', pass: false, speed: 0 },
 };
 
 /**
@@ -256,7 +259,8 @@ export let RESCUE = [];
  *   what you are told if you would fly up out of it } });
  * - SUNK: ground the sea gives up only on some nights ({ region, when }: 海市, on the night of the full moon);
  * - FAR: the edge you fly off over the open sea to another map ({ side, event });
- * - RESCUE_SAY: who pulls you out of the sea there, if not the fishermen.
+ * - RESCUE_SAY: who pulls you out of the sea there, if not the fishermen;
+ * - CARRY_SAY: (3.0) who finds you, where one who falls on land is carried home to RESCUE's place (a function of the state).
  * (2.3) THREAD: a thread of water a hand deep over ground you walk on ({ region, pts, width }: 墟底's, the last of the
  * 天河's water — drawn by art/worldview.js; its bed is sand in the grid).
  */
@@ -266,7 +270,24 @@ export let POCKETS = null;
 export let SUNK = null;
 export let FAR = null;
 export let RESCUE_SAY = null;
+export let CARRY_SAY = null;
 export let THREAD = null;
+
+/**
+ * (3.0) 天傾, where the pillar of 不周山 fell and the sky came down after it:
+ * - RIDGES: a stone pillar lying on the land, that you can walk along the top of ({ a, b: from its foot to its head;
+ *   top: half the width of its crown (walked on); side: how wide its sheer side is; back: how much further the rubble
+ *   lies along its north foot (behind it, where the view does not reach); height; pieces: [from, to, ramp, ramp] along
+ *   it — it broke when it fell, and at each broken end the rubble makes a slope up }): world/terrain.js ridgeAt;
+ * - SKY: how low the sky hangs ({ a, b: the line where it touches the ground (the land lies to the right of a → b);
+ *   low: its height at that line; rise: how much higher it is for every step away from there; say }): nothing flies
+ *   through it (world/air.js), and past the line the ground is under it (T.PAPER);
+ * - LAMP: the eye that is the light there, for want of a sun ({ at, high: how high in its rock, holes: where the sky is
+ *   eaten through and the dark comes down, [x, y, r] }: world/candle.js).
+ */
+export let RIDGES = [];
+export let SKY = null;
+export let LAMP = null;
 
 /** The region a cell belongs to when no shape claims it. */
 export let HOME_REGION = 'wilds';
@@ -330,7 +351,11 @@ export function setGeo(g) {
   SUNK = g.SUNK || null;
   FAR = g.FAR || null;
   RESCUE_SAY = g.RESCUE_SAY || null;
+  CARRY_SAY = g.CARRY_SAY || null;
   THREAD = g.THREAD || null;
+  RIDGES = g.RIDGES || [];
+  SKY = g.SKY || null;
+  LAMP = g.LAMP || null;
   HOME_REGION = g.HOME_REGION;
   REACH_FROM = g.REACH_FROM;
   UPLAND = g.UPLAND || [];

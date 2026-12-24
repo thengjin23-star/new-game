@@ -13,7 +13,7 @@
 // here, and the story ends the way the fight did (core/events.js).
 
 import { collides, speedAt, terrainAt, regionAt, isReachable, isAiry, isSea, findPath, nearestOpen, world, PLAYER_R } from './terrain.js';
-import { T } from './geo.js';
+import { T, CARRY_SAY } from './geo.js';
 import { BEASTS } from './places.js';
 import { NODES, nodeQi } from './map.js';
 import { npcRealm } from './npcs.js';
@@ -39,6 +39,7 @@ import { SHENTONG } from '../content/shentong.js';
 import { shenOf, knowsShen } from './shentong.js';
 import { inkOf, luckOf, pageClosed } from './page.js';
 import { GAP, SHARE, ALLY_SHARE, ALLY_LIFT, BOSS_HP, biteOver, takenOver } from './odds.js';
+import { darkAt } from './dark.js';
 
 /** A beast of your own strength falls to about this many plain blows… */
 const HITS = 18;
@@ -55,9 +56,9 @@ export const SWIM_DASH = 0.6;
 /** The fight's clock: game hours that pass for each second of fighting (walking passes far more). */
 export const FIGHT_HOURS = 1 / 120;
 /** A beast's 境界, as it is named. */
-export const TIER_NAME = ['凡獸', '一階', '二階', '三階', '四階'];
+export const TIER_NAME = ['凡獸', '一階', '二階', '三階', '四階', '五階'];
 /** A person's, likewise. */
-const PERSON_RANK = ['凡人', '煉氣', '築基', '金丹', '元嬰'];
+const PERSON_RANK = ['凡人', '煉氣', '築基', '金丹', '元嬰', '化神'];
 
 /** What a beast is doing that means it is after you. */
 const HUNTING = new Set(['chase', 'windup', 'leap', 'recover', 'hop', 'howl', 'roar', 'stun', 'flinch']);
@@ -93,6 +94,13 @@ const FALL_TEXT = {
   ice_qilin: '冰麟的角挑中了你，寒氣順著傷口一直灌進心口——\n\n醒來時，你躺在裂谷口外的雪地上。冰麟沒有追出來；牠只是把你扔出了牠的地方。',
   snow_wraith: '那個白影子貼上你的背，你只覺得一陣徹骨的冷——\n\n醒來時，你趴在冰面上，嘴裡全是冰碴子，天已經亮了。',
   beast: '你倒下了，眼前一黑——\n\n醒來時，天色已經變了。四下無人，只剩一身的傷。',
+  // (3.0) 天傾: how you went down; who found you is the map's to say (geo.js CARRY_SAY)
+  tian_du: '牠們從四面八方爬上來，一隻疊著一隻。你聽見身上有很多張嘴，在一頁一頁地翻——',
+  du_mu: '天蠹母的身子壓了下來，像一本合上的書——',
+  xing_hai: '那一拳落下來的時候，是燙的。你飛出去，撞在一塊石頭上，那塊石頭還亮著——',
+  lei_mang: '麻從小腿一路竄到舌根。你想喊，嘴張不開，一頭栽進了泥水裡——',
+  shi_lei: '石頭的影子蓋住了你。你舉起手，什麼也沒有擋住——',
+  lei_shou: '你聽見一聲鼓響，在肚子裡響的，是你自己的肚子。然後什麼聲音也沒有了——',
 };
 
 // ── the fight's own state (never saved: a fight does not outlast closing the game) ──
@@ -104,7 +112,7 @@ export function combatOf(s) {
   if (!C) {
     C = {
       on: false, t: 0, me: null, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, notes: [], signals: [],
-      beaten: 0, foes: new Set(), quiet: 0, outcome: null, trial: null, jie: null, night: null, rt: null, heard: {}, told: {}, uid: 0,
+      beaten: 0, foes: new Set(), quiet: 0, outcome: null, trial: null, jie: null, night: null, rt: null, heard: {}, told: {}, uid: 0, bursts: [],
     };
     LIVE.set(s, C);
   }
@@ -119,7 +127,7 @@ export function inCombat(s) {
 /** You crossed into another map: its beasts are another lot, and nothing from the last one is in the air. */
 export function leaveMap(s) {
   const C = combatOf(s);
-  Object.assign(C, { on: false, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, foes: new Set(), trial: null, jie: null, outcome: null, whirl: null });
+  Object.assign(C, { on: false, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, foes: new Set(), trial: null, jie: null, outcome: null, whirl: null, bursts: [] });
   if (C.me) Object.assign(C.me, { act: null, dash: null, kb: null, target: null, auto: false, hold: false, press: 0, steer: null, trail: [] });
 }
 
@@ -295,6 +303,8 @@ function groupOf(s, C, b) {
  */
 function present(s, b) {
   if (b.phantom || b.stay || b.story || b.summon) return true;
+  // (down, or running off: there till it has faded — not gone between one moment and the next)
+  if ((b.state === 'dead' || b.state === 'flee') && b.fade < 1) return true;
   const m = s.world.mobs || {};
   if (s.day < (m[b.def.id] ?? -1)) return false;
   if (b.uid !== b.def.id && s.day < (m[b.uid] ?? -1)) return false;
@@ -308,6 +318,8 @@ function away(s, key, days) {
 }
 
 const alive = (b) => !DOWN.has(b.state) && b.state !== 'vanished';
+/** One of the map's own: not a likeness, nor one of a story's, nor one called into a fight. */
+const wild = (b) => !b.phantom && !b.story && !b.summon && !b.stay;
 /** Alive, and not hidden: something you can see to go for. */
 // (the 劫雲 is the sky: never seen, never aimed at)
 const seen = (b) => alive(b) && b.state !== 'hide' && !b.def?.cloud;
@@ -372,6 +384,7 @@ function reset(b) {
     hp: b.maxHp, armed: false, burn: null, enraged: false, howled: false, fade: 0, lostT: 0, calm: 0, move: null, moving: false,
     token: false, rest: 0, pause: 0, stay: false, Dset: null, tierSet: b.baseTier, rank: b.baseRank, name: b.baseName, tgt: null,
     phase: 0, moves: null, combo: 0, zones: null, holding: false, lowDone: false, wary: false, poise: 0, dodgeT: 0, gen: 0,
+    step: 0, balk: 0, shy: false, turned: 0, caught: false, litYou: false,
   });
   // a leap or a shot takes a moment to come: it does not open with one (nor with a call to others)
   b.cds = Object.fromEntries((b.R.moves || []).map((id) => [id, BEAST_MOVES[id].first ?? (BEAST_MOVES[id].shape === 'fan' ? 0 : 1.2)]));
@@ -419,7 +432,7 @@ function arm(s, C, b) {
     b.hp = Math.max(1, Math.round(b.maxHp * frac));
   }
   b.speed = R.speed * (gap > 0 ? 1 + 0.08 * gap : 1);
-  b.taken = takenOver(gap);
+  b.taken = takenOver(gap) * (R.parry ?? 1);
   b.armed = true;
 }
 
@@ -450,6 +463,8 @@ function sightOf(s, b) {
   if (s.world?.fly) return 0;
   // (2.1) one of the sea's own (a shark): only one in the water with it
   if (b.R.sea && !s.world?.swim) return 0;
+  // ((3.0) what only comes out in the dark has no eyes for one who stands in the light)
+  if (b.R.darkling && !darkAt(s, s.world.x, s.world.y)) return 0;
   const R = b.R;
   const night = s.tod >= 19.5 || s.tod < 5;
   const noon = s.tod >= 10.5 && s.tod < 14.5;
@@ -517,10 +532,15 @@ function paceOf(b) {
 function beastStep(s, b, ux, uy, len) {
   // it will not come into a town after you (people from a story go where they please)
   if (!b.phantom && !b.story && refuge(s, b.x + ux * Math.min(len + 14, 30), b.y + uy * Math.min(len + 14, 30))) return 0;
+  // ((3.0) what only comes out in the dark will not set foot in the light; one caught out in it may go where it likes)
+  if (b.R.darkling && len > 0) {
+    const holes = eaten(combatOf(s));
+    if (!darkAt(s, b.x + ux * (len + 8), b.y + uy * (len + 8), holes) && darkAt(s, b.x, b.y, holes)) return 0;
+  }
   const x0 = b.x;
   const y0 = b.y;
   const moved = slide(s, b, ux, uy, len, b.R.body * 0.65, hitOf(b));
-  if (Math.abs(ux) > 0.15) b.face = ux < 0 ? -1 : 1;
+  if (Math.abs(ux) > 0.15 && !b.R.turn) b.face = ux < 0 ? -1 : 1;
   return tethered(b, x0, y0) ? 0 : moved;
 }
 
@@ -539,9 +559,34 @@ function tethered(b, x0, y0) {
 }
 
 function look(b, ux, uy) {
+  // ((3.0) one of stone turns slowly, so far and no further in a moment: you can get round behind it)
+  if (b.R.turn) [ux, uy] = turned(b, ux, uy);
   b.dir = [ux, uy];
   if (Math.abs(ux) > 0.15) b.face = ux < 0 ? -1 : 1;
 }
+
+/** (3.0) How far round toward (ux, uy) it has got by now (R.turn: radians a second; b.turned: what is left of this moment's). */
+function turned(b, ux, uy) {
+  const a0 = Math.atan2(b.dir[1], b.dir[0]);
+  const da = Math.atan2(Math.sin(Math.atan2(uy, ux) - a0), Math.cos(Math.atan2(uy, ux) - a0));
+  const k = Math.min(Math.abs(da), b.turned || 0);
+  b.turned = (b.turned || 0) - k;
+  const a = a0 + Math.sign(da) * k;
+  return [Math.cos(a), Math.sin(a)];
+}
+
+/**
+ * (3.0) Where a blow lands on one armoured in front (石儡: R.armor { front, side, back }): how much of it tells, by
+ * where it comes from.
+ */
+function plateOf(b, from) {
+  const d = Math.hypot(from.x - b.x, from.y - b.y) || 1;
+  const c = ((from.x - b.x) * b.dir[0] + (from.y - b.y) * b.dir[1]) / d;
+  return c > 0.3 ? b.R.armor.front : c < -0.3 ? b.R.armor.back : b.R.armor.side;
+}
+
+/** (3.0) Where the light has just been eaten away (天蠹母: a pool of the kind 'dark'). */
+const eaten = (C) => (C.pools.some((p) => p.kind === 'dark') ? C.pools.filter((p) => p.kind === 'dark') : null);
 
 /** Is (px, py) inside the fan of a blow from (x, y) toward dir? */
 export function inFan(x, y, dir, reach, arc, px, py) {
@@ -610,7 +655,8 @@ function hit(C, kind, x, y, more = null) {
 const FLINCH = { secs: 0.16, every: 0.9, push: 7, broke: 0.35, brokeEvery: 3 };
 
 function flinch(C, b, blow, crit, ux, uy) {
-  if (b.K.boss || !alive(b) || C.t < (b.poise || 0)) return;
+  // ((3.0) R.steady: nothing you do breaks off what this one has begun — 不鞘)
+  if (b.K.boss || b.R.steady || !alive(b) || C.t < (b.poise || 0)) return;
   if (b.state === 'windup' && (crit || blow === 'heavy')) {
     stagger(b, FLINCH.broke, [ux, uy, FLINCH.push * 1.5]);
     b.poise = C.t + FLINCH.brokeEvery;
@@ -668,6 +714,9 @@ export const FAKE_DRAIN = 0.12;
 
 function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blow = 'skill', of = null } = {}) {
   if (!alive(b) || !foe(b) || b.def.cloud) return false;
+  // ((3.0) the story's fight is decided, and it is about to pick up again: what you strike now changes nothing — beaten
+  // in a spar, you could go on hitting for a moment, and win it after all)
+  if (C.rt?.how && C.tale?.includes(b)) return false;
   // it turns on whoever struck it
   if (kind !== 'burn') {
     b.tgt = by || s.world;
@@ -696,7 +745,10 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   const tinder = b.K.burns && (kind === 'fire' || kind === 'burn' || el === '火') ? b.K.burns : 1;
   // ((2.3) ink, that water washes out — 墟底's 洇墨: a blow of 水 bites the deeper)
   const wash = b.K.wash && el === '水' ? b.K.wash : 1;
-  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa * tinder * wash));
+  // ((3.0) stone in front, open behind — 石儡; and 天蠹母, hard in the dark, soft in the light)
+  const plate = b.R.armor && kind !== 'burn' ? plateOf(b, by || s.world) : 1;
+  const glare = b.R.glare ? b.R.glare[darkAt(s, b.x, b.y, eaten(C)) ? 0 : 1] : 1;
+  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa * tinder * wash * plate * glare));
   b.hp -= dmg;
   b.flashT = C.t;
   // ((2.2) one of the 海市之主's likenesses under a lantern: struck by your hand, it goes up in smoke — and takes some
@@ -720,7 +772,7 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
     C.fx.push({ kind: 'hitfx', x: b.x, y: b.y, tall: b.R.tall, t0: C.t, dur: crit ? 0.42 : 0.3, el, of, blow: mine ? blow : 'ally', crit, dir: [ux, uy] });
     if (mine) hit(C, crit ? 'crit' : blow, b.x, b.y, { el, share: dmg / b.maxHp, boss: !!b.K.boss });
   }
-  pop(C, b.x, b.y, String(dmg), crit ? 'crit' : kind === 'burn' ? 'burn' : spirit < 1 || ke === 'under' ? 'weak' : ke === 'over' ? 'ke' : mine && blow === 'heavy' ? 'heavy' : 'dmg', b.R.tall);
+  pop(C, b.x, b.y, String(dmg), crit ? 'crit' : kind === 'burn' ? 'burn' : spirit < 1 || ke === 'under' || plate < 0.5 || glare < 1 ? 'weak' : ke === 'over' || plate > 1 || glare > 1 ? 'ke' : mine && blow === 'heavy' ? 'heavy' : 'dmg', b.R.tall);
   if (spirit < 1 && !C.told.spirit) {
     C.told.spirit = true;
     io.feed('sys', `兵刃從${b.name}身上穿了過去，傷不了它多少——法術才管用。`);
@@ -733,6 +785,24 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
     C.told.wash = true;
     io.feed('good', `水一沖上${b.name}，墨就化開了一大片——水洗得掉墨。`);
   }
+  if (plate < 0.5 && !C.told.plate) {
+    C.told.plate = true;
+    io.feed('sys', `打在${b.name}身上，只崩下一點石屑——正面打不動。牠轉身很慢，繞到背後去！`);
+  }
+  if (plate > 1 && !C.told.back) {
+    C.told.back = true;
+    io.feed('good', `打中了${b.name}的背後，石縫嘩啦一聲裂開了一大塊！`);
+  }
+  if (glare < 1 && !C.told.dim) {
+    C.told.dim = true;
+    io.feed('sys', `黑地裡，${b.name}的皮硬得像城牆。得把牠弄到亮的地方去——火能把牠往外逼。`);
+  }
+  if (glare > 1 && !C.told.glare) {
+    C.told.glare = true;
+    io.feed('good', `光照在${b.name}身上，牠縮成了一團，皮一下子軟了！`);
+  }
+  // ((3.0) and fire drives it: thrown back from the flame, dark or light)
+  if (b.R.shoo && (kind === 'fire' || el === '火') && kind !== 'burn' && !b.kb) b.kb = { ux, uy, left: b.R.shoo };
   if (ke && kind !== 'burn' && !C.told[`ke:${el}${b.K.el}`]) {
     C.told[`ke:${el}${b.K.el}`] = true;
     io.feed(ke === 'over' ? 'good' : 'sys', ke === 'over' ? `${keWord(el, b.K.el)}：這一招打在${b.name}身上，格外見效。` : `${keWord(el, b.K.el)}：${b.name}屬${b.K.el}，剋住了這一招，傷不了牠多少。`);
@@ -838,10 +908,17 @@ function hurtMe(s, C, b, mult, io, push = null, M = null) {
   if (me.ward) dmg = Math.max(1, Math.round(dmg * (1 - me.ward.k)));
   if (me.faxiang) dmg = Math.max(1, Math.round(dmg * (1 - SHENTONG.faxiang.guard)));
   if (me.shield > 0) {
-    const held = Math.min(me.shield, dmg);
-    me.shield -= held;
+    // ((3.0) 天蠹's jaws: what they bite at of a 護體 goes twice as fast)
+    const gnaw = M?.gnaw || 1;
+    const spentOn = Math.min(me.shield, dmg * gnaw);
+    const held = gnaw > 1 ? Math.min(dmg, Math.ceil(spentOn / gnaw)) : spentOn;
+    me.shield -= spentOn;
     dmg -= held;
     pop(C, w.x + 10, w.y, `擋 ${held}`, 'block', 46);
+    if (gnaw > 1 && !C.told.gnaw) {
+      C.told.gnaw = true;
+      io.feed('bad', '牠們咬的是你的護體——一口一口，像在吃紙。');
+    }
     C.fx.push({ kind: 'shieldhit', x: w.x, y: w.y, t0: C.t, dur: 0.4, broke: me.shield <= 0 });
     if (dmg <= 0) hit(C, 'block', w.x, w.y, { share: held / me.maxHp });
     if (me.shield <= 0) {
@@ -871,6 +948,22 @@ function hurtMe(s, C, b, mult, io, push = null, M = null) {
       if (!C.told.stain) {
         C.told.stain = true;
         io.feed('bad', '墨沾在你身上，擦不掉——靈力不往回走了。過一陣子，墨乾了，才會好。');
+      }
+    }
+    // ((3.0) thunder in its bite — 雷澤's: numb, you cannot step aside a while; 定雷丹 keeps it off)
+    if (M?.numb) {
+      if ((s.player.buffs?.dinglei || 0) > 0) {
+        if (!C.told.dinglei) {
+          C.told.dinglei = true;
+          io.feed('good', '麻到了手腕就散了——定雷丹的藥力還在。');
+        }
+      } else {
+        if (!(me.numb > 0)) pop(C, w.x + 12, w.y, '麻', 'status', 52);
+        me.numb = Math.max(me.numb || 0, M.numb);
+        if (!C.told.numb) {
+          C.told.numb = true;
+          io.feed('bad', '一股麻從傷口竄了上來，腿不聽使喚——這一會兒，閃不開了。');
+        }
       }
     }
     // sand in your eyes: you stumble a moment
@@ -917,9 +1010,17 @@ function untarget(C, b) {
 
 /** It goes down: what it leaves, what you learn from it. */
 function fell(s, C, b, io) {
-  Object.assign(b, { hp: 0, state: 'dead', st: 0, burn: null, moving: false, aggro: false, token: false });
+  Object.assign(b, { hp: 0, state: 'dead', st: 0, burn: null, moving: false, aggro: false, token: false, fellOn: s.day });
   C.beaten += 1;
   untarget(C, b);
+  // ((3.0) 星骸: the star in it goes out all at once, a breath after)
+  if (b.R.burst) {
+    C.bursts.push({ x: b.x, y: b.y, r: b.R.burst.r, mult: b.R.burst.mult, t0: C.t, at: C.t + b.R.burst.after, by: b });
+    if (!C.told.burst) {
+      C.told.burst = true;
+      io.feed('bad', `${b.name}倒了下去，身上的裂縫一條一條亮起來——要炸了，走開！`);
+    }
+  }
   if (b.phantom && b.def.nightPack) {
     // (no spoils off the night's beasts: what is learned of a fight is all)
     const report = newReport();
@@ -961,7 +1062,7 @@ function fell(s, C, b, io) {
   const gains = [['xw', Math.max(1, Math.round(b.D * (b.K.boss ? 0.4 : 0.25)))]];
   // ((2.3) a page kept at 歸墟's bottom: a little luck — what it leaves, a little more often)
   const luck = luckOf(s);
-  for (const [p, item, n] of b.K.loot || []) if (rand(s) < p * luck) gains.push(['item', item, n]);
+  for (const [p, item, n] of b.def.loot || b.K.loot || []) if (rand(s) < p * luck) gains.push(['item', item, n]);
   gains.push(['sysexp', b.K.boss ? 3 : 1]);
   applyEffects(s, gains, {}, report);
   // (R.down: what one looks like brought down, if not the usual — 墟底's 洇墨)
@@ -1135,6 +1236,7 @@ function bested(s, C, io) {
   for (const b of beastsOf(s, C)) if (hunting(b)) Object.assign(b, { state: 'talk', st: 0, aggro: false, moving: false, move: null });
   C.shots = [];
   C.pools = [];
+  C.bursts = [];
   C.on = false;
   C.outcome = 'fell';
   io.signal({ combat: 'spar' });
@@ -1192,6 +1294,7 @@ function fallen(s, C, b, io) {
   for (const x of beastsOf(s, C)) if (hunting(x) || x.state === 'notice') calmDown(x, true);
   C.shots = [];
   C.pools = [];
+  C.bursts = [];
   C.on = false;
   C.outcome = 'fell';
   io.signal({ combat: 'fell' });
@@ -1215,7 +1318,10 @@ function fallen(s, C, b, io) {
   if (s.dead) return;
   hero(s, C);
   me.hp = Math.max(1, Math.round(me.cap * 0.5));
-  const text = fail?.text ? resolve(fail.text, s) : FALL_TEXT[b?.kind] || FALL_TEXT.beast;
+  // ((3.0) 天傾: whoever goes down out there is found, and carried home — world/explore.js carriedHome)
+  const carried = CARRY_SAY && !s.world.swim;
+  if (carried) s.world.carried = true;
+  const text = fail?.text ? resolve(fail.text, s) : carried ? `${FALL_TEXT[b?.kind] || '你倒下了，眼前一黑——'}\n\n${CARRY_SAY(s)}` : FALL_TEXT[b?.kind] || FALL_TEXT.beast;
   notice(s, '倒下', text, { chips: report.chips, toasts: report.toasts });
   // (2.1) the body gone and the 元嬰 out of it — and one who robbed for a living lying dead close by, still warm: 奪舍?
   const down = C.down;
@@ -1288,6 +1394,7 @@ function calmDown(b, heal = false) {
 function finish(s, C, io) {
   C.on = false;
   C.pools = [];
+  C.bursts = [];
   C.me.held = null;
   // won: you beat at least one of them, and none of those you fought is still standing
   const standing = beastsOf(s, C).some((b) => C.foes.has(b.uid) && alive(b) && present(s, b));
@@ -1390,7 +1497,7 @@ function beginStory(s, C, io) {
   });
   // ((2.3) a story's own: what they say and how they come on (rt), a likeness that is not flesh (phantom), its name
   // over the bar (title))
-  const fdef = group('foe', foes, D, { leader, spar: !!spec.spar, rt: spec.spar ? { yield: 0.25, flee: 0 } : spec.rt || null, phantom: !!spec.phantom, title: spec.title || null });
+  const fdef = group('foe', foes, D, { leader, spar: !!spec.spar, rt: spec.spar ? { yield: FOES[foes[0].kind].rt.script ? 0 : 0.25, flee: 0 } : spec.rt || null, phantom: !!spec.phantom, title: spec.title || null });
   const made = foes.map((_, k) => spawn(s, fdef, k));
   // ((2.3) 墨色的你: you, in ink — holding what you hold)
   if (spec.mirror) for (const b of made) b.weaponSet = weaponLook(s);
@@ -1408,7 +1515,7 @@ function beginStory(s, C, io) {
   C.tale = made;
   C.whirl = null;
   const lead = made[0];
-  const line = spec.spar ? `${lead.name}拱了拱手：「請。」` : lead.R.cry || `${lead.name}動手了！`;
+  const line = spec.spar && !lead.R.script ? `${lead.name}拱了拱手：「請。」` : lead.R.cry || `${lead.name}動手了！`;
   engage(s, C, lead, io, line);
 }
 
@@ -1534,6 +1641,10 @@ export function updateCombat(s, dt, io) {
   C.allies = list.filter((b) => b.side === 'ally' && alive(b)).length;
   const heard = new Set();
   for (const b of list) {
+    // (days gone by since it went down — you slept, or read: it lies there no longer)
+    if (wild(b) && b.state === 'dead' && b.reformAt == null && s.day > (b.fellOn ?? Infinity) + 1) b.state = 'gone';
+    // ((3.0) its hours over — the eye open again: it does not go out like a lamp)
+    if (b.R.dawn && !present(s, b)) dawnOn(s, C, b, io);
     if (!present(s, b)) {
       b.state = 'gone';
       continue;
@@ -1573,11 +1684,13 @@ export function updateCombat(s, dt, io) {
   if (s.pending || s.dead) return STILL;
   poolsTick(s, C, dt, io);
   if (s.pending || s.dead) return STILL;
+  if (C.bursts.length) burstTick(s, C, io);
+  if (s.pending || s.dead) return STILL;
   C.fx = C.fx.filter((f) => C.t - f.t0 < (f.dur || 0.6));
   C.pops = C.pops.filter((p) => C.t - p.t0 < 1.1);
   C.hits = C.hits.filter((h) => C.t - h.t0 < 0.6);
   if (C.on) {
-    const still = beastsOf(s, C).some((b) => hunting(b) && present(s, b));
+    const still = C.bursts.length > 0 || beastsOf(s, C).some((b) => hunting(b) && present(s, b));
     C.quiet = still ? 0 : C.quiet + dt;
     if (C.quiet > 0.6) finish(s, C, io);
     if (s.pending || s.dead) return STILL;
@@ -1586,6 +1699,27 @@ export function updateCombat(s, dt, io) {
   // (slower while casting or swinging; dragged at by a whirlpool, quicksand; sand in your eyes)
   const mult = (act && !act.done ? (act.kind === 'cast' ? 0.35 : 0.55) : act ? 0.75 : 1) * (me.slow > 0 ? 0.55 : 1);
   return { on: C.on, moved, hold: !!(me.dash || me.kb || me.held), mult, steer: me.auto ? me.steer : null };
+}
+
+/**
+ * (3.0) The light come back on what only comes out without it (R.dawn), and near enough to see: 天蠹 scurry off into
+ * what dark there is ('flee'); 星骸, a star's husk, stops where it stands and is stones again ('fall').
+ */
+function dawnOn(s, C, b, io) {
+  if (!alive(b) || Math.hypot(b.x - s.world.x, b.y - s.world.y) > 900) return;
+  const was = b.aggro;
+  if (b.R.dawn === 'fall') Object.assign(b, { state: 'dead', st: 0, hp: 0, aggro: false, moving: false, move: null, burn: null, token: false, bare: true });
+  else scurry(b);
+  untarget(C, b);
+  const key = `dawn:${b.def.id}`;
+  if (!was || C.t - (C.heard[key] ?? -99) < 20) return;
+  C.heard[key] = C.t;
+  if (b.R.dawnSay) io.feed('ambient', b.R.dawnSay);
+}
+
+/** (3.0) Off it goes, out of the light (not beaten, not gone for the day: back with the dark). */
+function scurry(b) {
+  Object.assign(b, { state: 'flee', st: 0, fade: 0, aggro: false, moving: false, move: null, burn: null, token: false, shy: true });
 }
 
 /** You hear them before they come (once, as you draw near a group). */
@@ -1612,6 +1746,7 @@ function think(s, C, b, dt, io) {
   const w = s.world;
   const R = b.R;
   b.st += dt;
+  if (R.turn) b.turned = R.turn * (b.enraged ? 1.3 : 1) * dt;
   // one called into the fight: gone with whoever called it (or when its time is up)
   if (b.summon && alive(b) && (!alive(b.master) || !b.master.aggro || (b.until && C.t > b.until))) {
     Object.assign(b, { state: b.phantom ? 'vanish' : 'flee', st: 0, aggro: false, moving: false, move: null, token: false });
@@ -1910,7 +2045,8 @@ function think(s, C, b, dt, io) {
       if (b.st > 1.6) b.fade = Math.min(1, b.fade + dt * 1.5);
       if (b.fade >= 1) {
         // gone for the day (one from a story, or called in, for good)
-        if (!b.story && !b.summon) away(s, b.def.id, 1);
+        // ((3.0) one that only ran from the light: back when it is dark again)
+        if (!b.story && !b.summon && !b.shy) away(s, b.def.id, 1);
         b.stay = false;
         b.state = b.story || b.summon ? 'vanished' : 'gone';
       }
@@ -1963,6 +2099,9 @@ function spotted(s, C, b, io, d, ux, uy) {
   if (b.R.ambush) {
     // it was waiting for you: it strikes before you know it is there
     b.state = 'chase';
+    b.dir = [ux, uy];
+    if (Math.abs(ux) > 0.15) b.face = ux < 0 ? -1 : 1;
+    if (b.R.rise) C.fx.push({ kind: b.R.rise, x: b.x, y: b.y, r: b.R.body * 2, t0: C.t, dur: 0.8 });
     engage(s, C, b, io);
     const move = movesNow(b)[0];
     if (move) windup(b, move, ux, uy, d, 0.75);
@@ -1997,6 +2136,12 @@ function betrayed(s, C, b, io) {
 function chase(s, C, b, dt, io, d, ux, uy) {
   const R = b.R;
   look(b, ux, uy);
+  // ((3.0) 不鞘's three strokes, and no more: made, he puts up his sword)
+  if (R.script && b.step >= R.script.length) {
+    giveUp(s, C, b, io, R.done);
+    killed(s, C, b, true);
+    return;
+  }
   // lost you (if it was after you: one busy with those at your side fights on)
   if (foe(b) && (!b.tgt || b.tgt === s.world) && lost(s, b, d, dt)) {
     calmDown(b);
@@ -2006,6 +2151,7 @@ function chase(s, C, b, dt, io, d, ux, uy) {
     rout(s, C, b, io, `${b.name}畏懼符上的光，退走了。`);
     return;
   }
+  if (R.darkling && balked(s, C, b, dt, io)) return;
   if (b.pause > 0) {
     // a moment before it sees what you are about
     b.pause -= dt;
@@ -2048,6 +2194,80 @@ function chase(s, C, b, dt, io, d, ux, uy) {
   }
 }
 
+/** (3.0) How long 天蠹 go round outside a light you stand in before they lose heart (seconds); how long the light holds 天蠹母 where it catches her. */
+const BALK = 4;
+const GLARE_STUN = 1.5;
+/** (3.0) How far she keeps from one who stands in the light, between one bite of it and the next. */
+const DEN_BACK = 170;
+
+/**
+ * (3.0) What only comes out in the dark (R.darkling), after you: caught out in the light itself, it makes for the dark
+ * (the small ones scatter; 天蠹母 drags herself back to her hole, open to you as she goes); and while it is you who
+ * stand in the light, it will not come in — it goes round outside a while, and then gives it up (天蠹母 does not: she
+ * eats the light away, b.litYou). Returns whether that is all it does this moment.
+ */
+function balked(s, C, b, dt, io) {
+  const holes = eaten(C);
+  if (!darkAt(s, b.x, b.y, holes)) {
+    b.balk = 0;
+    if (!b.K.boss) {
+      scurry(b);
+      untarget(C, b);
+      return true;
+    }
+    // (the light come back over her — what she ate of it closed again, or driven out into it: she cannot move, a breath)
+    if (!b.caught) {
+      b.caught = true;
+      stagger(b, GLARE_STUN * 2);
+      C.fx.push({ kind: 'glare', x: b.x, y: b.y, tall: b.R.tall, t0: C.t, dur: 0.9 });
+      if (C.t - (C.heard.caught ?? -99) > 8) {
+        C.heard.caught = C.t;
+        io.feed('good', `光照了下來——${b.name}僵在光裡，縮成了一團！`);
+      }
+      return true;
+    }
+    const dx = b.home[0] - b.x;
+    const dy = b.home[1] - b.y;
+    const d = Math.hypot(dx, dy) || 1;
+    look(b, dx / d, dy / d);
+    b.moving = beastStep(s, b, dx / d, dy / d, b.speed * 0.8 * dt) > 0.01;
+    return true;
+  }
+  b.caught = false;
+  b.litYou = (!b.tgt || b.tgt === s.world) && !darkAt(s, s.world.x, s.world.y, holes);
+  if (!b.litYou) {
+    b.balk = 0;
+    return false;
+  }
+  if (b.K.boss) {
+    // (she does not lie at the edge of it to be struck from the light: back into the dark, out of reach, till she has eaten her way to you)
+    const w = s.world;
+    const d = Math.hypot(b.x - w.x, b.y - w.y) || 1;
+    const eat = movesNow(b).find((id) => BEAST_MOVES[id].dark === 'only');
+    if (d < DEN_BACK && (b.cds[eat] || 0) > 0) {
+      const [ax, ay] = [(b.x - w.x) / d, (b.y - w.y) / d];
+      b.moving = beastStep(s, b, ax, ay, b.speed * 0.9 * dt) > 0.01;
+      look(b, (w.x - b.x) / d, (w.y - b.y) / d);
+      return true;
+    }
+    // (you have gone off into the light, and are not coming back: she lies down again)
+    b.balk = d > DEN_BACK * 1.7 ? b.balk + dt : 0;
+    if (b.balk > BALK * 1.5) {
+      calmDown(b);
+      return true;
+    }
+    return false;
+  }
+  b.balk += dt;
+  if (b.balk < BALK) return false;
+  for (const x of groupOf(s, C, b)) if (hunting(x)) calmDown(Object.assign(x, { balk: 0 }));
+  if (C.t - (C.heard.balk ?? -99) > 12) {
+    C.heard.balk = C.t;
+    io.feed('ambient', `${b.name}在光的外面轉了幾圈，一隻一隻地散了。`);
+  }
+  return true;
+}
+
 /** Is there a turn free in its group (fewer than its tokens of them at you)? */
 function turnFree(s, C, b) {
   let n = 0;
@@ -2068,10 +2288,15 @@ function standOff(b, may) {
 /** What it can do from where it stands, if anything (its moves, tried in order). */
 function pickMove(s, C, b, d, ux, uy, dt) {
   const w = s.world;
-  for (const id of movesNow(b)) {
+  for (const id of b.R.script ? [b.R.script[b.step]] : movesNow(b)) {
     const M = BEAST_MOVES[id];
     if ((b.cds[id] || 0) > 0) continue;
+    // ((3.0) you stand in the light, and it will not come in: only what reaches you from the dark — and what is for
+    // that alone, only then)
+    if (b.R.darkling && (b.litYou ? !M.dark : M.dark === 'only')) continue;
     if (M.shape === 'fan') {
+      // ((3.0) one slow to turn strikes only what is in front of it)
+      if (b.R.turn && ux * b.dir[0] + uy * b.dir[1] < Math.cos(M.arc / 2)) continue;
       if (d <= M.reach + PLAYER_R * 0.4) return id;
     } else if (M.shape === 'leap') {
       if (d >= M.min && d <= M.max && b.rng() < dt * 2.4 && clearPath(s, b, ux, uy, d)) return id;
@@ -2129,6 +2354,7 @@ function windup(b, move, ux, uy, d, quick = 1, more = false) {
   const M = BEAST_MOVES[move];
   Object.assign(b, { state: 'windup', st: 0, move, moving: false, aim: [ux, uy] });
   look(b, ux, uy);
+  if (b.R.turn) b.aim = [...b.dir];
   if (!more) b.combo = M.combo || 0;
   b.wind = (more ? M.again : M.windup) * (b.enraged ? 0.82 : 1) * quick;
   b.from = [b.x, b.y];
@@ -2152,6 +2378,12 @@ function zonesOf(b, M, ux, uy, d) {
   const r = Math.min(d, M.max);
   const x = b.x + ux * r;
   const y = b.y + uy * r;
+  // ((3.0) 雷獸's belly: a ring of thunder about it, and with each beat of it (the move's combo) a wider one)
+  if (M.rings) {
+    const [far, k] = M.rings[Math.max(0, Math.min(M.rings.length - 1, (M.combo || 1) - (b.combo || 1)))];
+    const a0 = b.rng() * Math.PI * 2;
+    return Array.from({ length: k }, (_, i) => [b.x + Math.cos(a0 + (i / k) * Math.PI * 2) * far, b.y + Math.sin(a0 + (i / k) * Math.PI * 2) * far]);
+  }
   // (0.26) scattered over all the ground about where you are (the 劫雲 cannot find you, so it strikes
   // all round), not one of them meant for where you stand. (2.1) Unless it can (b.found: ink 6 on your page):
   // the first right where you stand, the rest close about it
@@ -2294,6 +2526,8 @@ function poolsTick(s, C, dt, io) {
   const me = C.me;
   const w = s.world;
   for (const p of C.pools) {
+    // ((3.0) only dark, where the light was)
+    if (p.kind === 'dark') continue;
     p.tick -= dt;
     if (p.tick > 0) continue;
     p.tick = 0.5;
@@ -2308,6 +2542,32 @@ function poolsTick(s, C, dt, io) {
     if (s.pending || s.dead) return;
   }
 }
+
+/**
+ * (3.0) 星骸 brought down (R.burst: { after, r, mult }): the star in it goes out all at once — the ring on the ground
+ * (art/combatfx.js), then the light. Whoever is in it is struck by it, its own kind as well.
+ */
+function burstTick(s, C, io) {
+  if (!C.bursts.some((q) => C.t >= q.at)) return;
+  const due = C.bursts.filter((q) => C.t >= q.at);
+  C.bursts = C.bursts.filter((q) => C.t < q.at);
+  const w = s.world;
+  for (const q of due) {
+    C.fx.push({ kind: 'starburst', x: q.x, y: q.y, r: q.r, t0: C.t, dur: 0.7 });
+    for (const o of beastsOf(s, C)) {
+      if (o === q.by || !foe(o) || !alive(o) || !present(s, o) || !o.armed || Math.hypot(o.x - q.x, o.y - q.y) > q.r + o.R.body) continue;
+      hurtBeast(s, C, o, C.me.atk * BURST_HITS, io, { kind: 'burn' });
+      if (s.pending || s.dead) return;
+    }
+    const d = Math.hypot(w.x - q.x, w.y - q.y);
+    if (w.fly || d > q.r + PLAYER_R) continue;
+    hurtMe(s, C, q.by, q.mult, io, d > 1 ? [(w.x - q.x) / d, (w.y - q.y) / d, 40] : null);
+    if (s.pending || s.dead) return;
+  }
+}
+
+/** (3.0) What a star going out does to another of its kind beside it: so many of your plain blows' worth. */
+const BURST_HITS = 5;
 
 /** It calls others into the fight: they come in from about it (no more than max of them at once). */
 function summon(s, C, b, M, io) {
@@ -2363,6 +2623,7 @@ function blinkAway(s, C, b, at, M = null) {
 /** Its move is spent: open to you for a moment, and the move must wait to come again. */
 function spent(b, M) {
   b.cds[b.move] = M.cd;
+  if (b.R.script) b.step += 1;
   b.state = 'recover';
   b.st = 0;
   b.rec = M.recover;
@@ -2463,7 +2724,7 @@ function heroTick(s, C, dt, io) {
     }
   }
   // what a 符 or a 術 gave you, wearing off: faster on foot, hidden, the dead kept away
-  for (const k of ['swift', 'hidden', 'exorcise', 'slow', 'stain']) if (me[k] > 0) me[k] = Math.max(0, me[k] - dt);
+  for (const k of ['swift', 'hidden', 'exorcise', 'slow', 'stain', 'numb']) if (me[k] > 0) me[k] = Math.max(0, me[k] - dt);
   if (me.shieldT > 0) {
     me.shieldT -= dt;
     if (me.shieldT <= 0) {
@@ -2539,7 +2800,7 @@ function heroTick(s, C, dt, io) {
   }
   // (not while it is holding you up in the air; (2.0) in the sea, slowly — and no blood comes back while the water is taking it)
   // ((2.3) ink on you (洇墨): none at all, until it dries)
-  if (!w.fly && !(me.stain > 0)) me.mp = Math.min(me.maxMp, me.mp + me.maxMp * (C.on ? 0.03 : 0.012 * qi * (1 + G.mpRegen)) * (w.swim ? 0.5 : 1) * dt);
+  if (!w.fly && !(me.stain > 0)) me.mp = Math.min(me.maxMp, me.mp + me.maxMp * (C.on ? 0.03 : 0.012 * qi * (1 + G.mpRegen)) * (w.swim ? 0.5 : 1) * (w.numb && s.day * 24 + s.tod < w.numb.till ? 0.5 : 1) * dt);
   if (!C.on && !w.swim && C.t - me.hurtT > 3 && me.hp < me.cap) me.hp = Math.min(me.cap, me.hp + me.cap * 0.006 * (1 + G.regen) * dt);
   // (長春護體: blood back even while you fight)
   const regenFight = C.on ? SK.passiveStats(s).regenFight : 0;
@@ -3267,6 +3528,14 @@ export function dashCmd(s, dir = null) {
   const C = combatOf(s);
   const me = hero(s, C);
   if (me.dash || (me.cds.dash || 0) > 0) return false;
+  // ((3.0) numb — 雷澤's: your legs do not answer)
+  if (me.numb > 0) {
+    if (C.t - (me.numbT ?? -9) > 1) {
+      me.numbT = C.t;
+      pop(C, s.world.x, s.world.y, '麻', 'status', 52);
+    }
+    return false;
+  }
   let [ux, uy] = dir && (dir[0] || dir[1]) ? dir : me.dir;
   const n = Math.hypot(ux, uy) || 1;
   ux /= n;

@@ -32,7 +32,8 @@ const REGION_SHAPES = [
   { id: 'bailang_camp', ellipse: [4180, 2960, 300, 210] },
   { id: 'lingmai_rift', ellipse: [4120, 940, 540, 340] },
   { id: 'beiming', ellipse: SEA },
-  { id: 'duanyun_cliffs', poly: [[180, 200], [1720, 190], [1760, 1420], [200, 1480]] },
+  // ((3.0) with a tongue out to the west: the way round the foot of 不周山 is still 斷雲崖's)
+  { id: 'duanyun_cliffs', poly: [[180, 200], [1720, 190], [1760, 1420], [200, 1480], [190, 900], [0, 900], [0, 800], [188, 800]] },
   { id: 'xueshan', poly: [[1800, 180], [3480, 170], [3520, 1500], [1840, 1540]] },
   { id: 'bingyuan', poly: [[3380, 1450], [5050, 1400], [5050, 4100], [3300, 4150]] },
   { id: 'beiyuan_wilds', default: true },
@@ -88,6 +89,8 @@ const ROADS = [
   { kind: 'trail', width: 28, pts: [[2620, 2100], [3000, 1820], [3500, 1600], [3900, 1430], [4120, 1320], [4120, 1120]] },
   // from the sea's north shore up onto the highland
   { kind: 'trail', width: 26, pts: [[1500, 1700], [1300, 1520], [1080, 1300], [960, 1000]] },
+  // (3.0) and on west, round the foot of 不周山, through a cleft in the rock (天傾 beyond)
+  { kind: 'trail', width: 26, pts: [[960, 1000], [800, 880], [560, 830], [330, 830], [20, 850]] },
 ];
 
 /** The edge of the map: mountains all round; the way in from the south, over the ridge from 東荒. */
@@ -352,6 +355,9 @@ const POIS = [
         : '石縫裡湧出藍光，一縷一縷，像水裡的煙。光的盡頭，裂谷的正中，伏著一團白色的東西。',
   },
   // 不周山
+  // (3.0) the way west round the foot of 不周山, and what you see from its top (天傾: content/events/tianqing.js)
+  { id: 'dy_west', region: 'duanyun_cliffs', x: 250, y: 832, name: '山腳的裂口', verb: '往西走', text: '不周山的山腳下裂開一道口子，小路從裡面繞過去，往西。口子那一頭透進來的光，是紅的。' },
+  { id: 'bz_west', region: 'buzhou', x: 836, y: 470, name: '斷口西沿', verb: '往西看' },
   { id: 'bz_gate', region: 'buzhou', x: 900, y: 480, name: '天門', verb: '查看', text: '一道石門，孤零零地立在斷口上。門的這一邊是雪，那一邊也是雪。可是門裡，看不見那一邊。' },
   // 北原雪野: by the road from the pass to the fort, a man sitting against a rock (content/events/beiyuan.js by_frozen_miner)
   { id: 'frozen_man', region: 'beiyuan_wilds', x: 2760, y: 3960, name: '大石頭', verb: '查看', hidden: { r: 140 }, text: '路邊一塊大石頭，背風的那一面，雪壘得高高的。' },

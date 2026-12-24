@@ -71,6 +71,12 @@ export const CROSSINGS = {
   xu_up_crane: { from: 'gx_xudi', to: 'donghuang', at: [4440, 3800], hours: 12, by: 'boat', show: () => false },
   xu_up_hg: { from: 'gx_xudi', to: 'zhongzhou', at: [800, 3900], hours: 12, by: 'boat', show: () => false },
   xu_up_jk: { from: 'gx_xudi', to: 'wuhai', at: [1100, 2100], hours: 12, by: 'boat', show: () => false },
+  // (3.0) 天傾, west of 北原 (content/events/tianqing.js): on foot from 斷雲崖, round the foot of 不周山, half a day; or
+  // from the top of 不周山, west of its gate, flying down to 候門坡 at the foot of the stump — and back up along it
+  duanyun_cliffs: { to: 'tianqing', at: [5090, 4000], hours: 6 },
+  xilu: { to: 'beiyuan', at: [250, 836], hours: 6 },
+  buzhou: { to: 'tianqing', at: [4680, 3450], hours: 2, by: 'fly' },
+  houmen: { to: 'beiyuan', at: [900, 506], hours: 2, by: 'fly' },
 };
 
 /** (2.0) The region a way sets off from (its own key, unless it names one). */
@@ -86,9 +92,9 @@ export function mapId() {
   return current;
 }
 
-/** The season the map you are on looks like (the north is winter to look at, whatever the month). */
+/** The season the map you are on looks like (the north is winter to look at, whatever the month; 天傾 is autumn). */
 export function seasonLook(season) {
-  return MAPS[current]?.winter ? 'winter' : season;
+  return MAPS[current]?.winter ? 'winter' : MAPS[current]?.look || season;
 }
 
 /** Call fn(id) whenever another map is put in place (to drop what was built for the last one). */

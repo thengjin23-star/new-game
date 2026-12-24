@@ -4,7 +4,7 @@
 // of a sandstorm, a desert noon's glare, a blood moon's red, and the flash of
 // lightning.
 
-import { weatherNow, moonTonight, arid } from '../world/weather.js';
+import { weatherNow, moonTonight, arid, still } from '../world/weather.js';
 import { flashOf, liveOf } from '../world/explore.js';
 import { landTable } from '../world/maps/index.js';
 import { atSea } from '../world/page.js';
@@ -19,6 +19,8 @@ const SEASON_FALL = { spring: 'petal', summer: 'seed', autumn: 'leaf', winter: n
 export function fallOf(s, season) {
   if (underground(s)) return [null, 0];
   const w = weatherNow(s);
+  // (3.0) 天傾: nothing falls there but now and then a scrap of the sky (most of all where it has come down)
+  if (still(s.player?.loc)) return ['paper', s.player.loc === 'tianjiao' ? 26 : s.player.loc === 'duxue' ? 18 : 7];
   if (w.id === 'rain') return ['rain', 80];
   if (w.id === 'storm') return ['storm', 150];
   if (w.blizzard) return ['blizzard', 210];
@@ -56,6 +58,17 @@ export function drawSkyVeil(ctx, s, W, H, t) {
     return;
   }
   const w = weatherNow(s);
+  // (3.0) 燭陰's breath: a pale cold drawn over things of a morning, a red heat of an afternoon
+  if (w.breath) {
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    const pulse = 0.05 * Math.sin(t * 0.5);
+    const c = w.breath === 'cold' ? '206,222,240' : '255,150,84';
+    g.addColorStop(0, `rgba(${c},${0.2 + pulse})`);
+    g.addColorStop(0.7, `rgba(${c},${0.05 + pulse * 0.3})`);
+    g.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
   if (w.fog) {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, 'rgba(238,236,228,0.55)');

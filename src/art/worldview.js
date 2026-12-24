@@ -2,7 +2,9 @@
 // chunks, everything standing on it sorted by depth, clouds over what you
 // have not seen, and the light of the hour.
 
-import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER, DEEP, THREAD } from '../world/geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER, DEEP, THREAD, RIDGES, SKY, LAMP } from '../world/geo.js';
+import { fallenPillar, fallenSky, longShadows, nightHoles } from './tianqing.js';
+import { awayFrom } from '../world/candle.js';
 import { riverBackwards } from '../world/ferryman.js';
 import { riverDrift } from './riverdrift.js';
 import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
@@ -12,7 +14,7 @@ import { NODES, mapOf } from '../world/map.js';
 import { fogOf } from '../world/fog.js';
 import * as E from '../world/explore.js';
 import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite, PROP_LAMPS } from './sprites.js';
-import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, groundShadow } from './figures.js';
+import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, groundShadow, FIGURE } from './figures.js';
 import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
@@ -85,6 +87,8 @@ const GROUND = {
   [T.CLIFF]: { spring: [150, 146, 122], summer: [142, 142, 118], autumn: [166, 148, 114], winter: [204, 204, 200] },
   [T.WATER]: { spring: [140, 172, 178], summer: [128, 164, 172], autumn: [140, 160, 166], winter: [176, 194, 204] },
   [T.VOID]: { all: [244, 242, 236] },
+  // (天傾) the sky, lying on the ground
+  [T.PAPER]: { all: [228, 216, 186] },
 };
 
 /** A map's own colours for its ground (another map's: the desert's dark gravel, its dry grass), over the rest. */
@@ -159,7 +163,7 @@ function chunkOf(x, y) {
 // ── painting the ground ──
 
 
-export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = null) {
+export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = null, flat = true) {
   const g = world();
   // ((2.2) asSea: cells painted as the open sea whatever they are — 海市's stones, when the sea has them)
   const terrOf = asSea ? (k) => (asSea[k] ? T.WATER : g.terr[k]) : (k) => g.terr[k];
@@ -263,6 +267,14 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
   waterLayer(ctx, g, x0, y0, x1, y1, season, terrOf);
   // 6. roads, trails, bridges
   roadLayer(ctx, g, x0, y0, x1, y1, season);
+  // ((3.0) 天傾: the pillar where it fell, and the sky where it came down. flat: for the flat picture, which has only
+  // the paint to show how round the pillar is)
+  if (LAMP) {
+    if (detail) longShadows(ctx, x0, y0, x1, y1);
+    nightHoles(ctx, x0, y0, x1, y1);
+  }
+  if (RIDGES.length) fallenPillar(ctx, x0, y0, x1, y1, detail, flat);
+  if (SKY) fallenSky(ctx, x0, y0, x1, y1, detail);
   // 7. (2.3) 墟底 (geo.js THREAD's region): ground the ink ran down onto, black — and down it the silver thread of the
   // 天河's last water (the flat picture lays its own shimmer over this: drawThread; the 3D ground keeps this one)
   if (THREAD) inkFloor(ctx, g, i0, i1, j0, j1, x0, y0, x1, y1);
@@ -1003,6 +1015,11 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     }
     followCamera(dt, snap);
     updateFog();
+    // (3.0) under the eye in 天傾 everyone's shadow lies long, away from it
+    if (LAMP) {
+      const d = awayFrom(s.world.x, s.world.y);
+      FIGURE.cast = { x: d.x, y: d.y, a: 1 - E.darkOf(s) };
+    } else FIGURE.cast = null;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = PAPER_BG[season];
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1306,7 +1323,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     for (const p of POIS) {
       if (p.x < x0 - 120 || p.x > x1 + 120 || p.y < y0 - 40 || p.y > y1 + 160) continue;
       if (!E.poiVisible(s, p)) continue;
-      const sprite = p.spriteIf ? (p.spriteIf(s) ? p.sprite : null) : p.sprite;
+      const sprite = E.poiSprite(s, p);
       if (sprite) push(p.y - 1, 'prop', p, sprite);
       if (p.crowd?.(s)) for (let n = 0; n < 9; n++) push(p.y + 6 + hash2(n, 1, p.x) * 50, 'crowd', p, n);
       if (p.festive?.(s)) push(p.y + 2, 'festive', p);
@@ -1675,9 +1692,16 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
   }
 
   function drawLight() {
-    const dark = E.darkness(s.tod);
-    const dusk = s.tod >= 16 && s.tod < 19.5 ? Math.sin(((s.tod - 16) / 3.5) * Math.PI) : s.tod >= 4.5 && s.tod < 7 ? Math.sin(((s.tod - 4.5) / 2.5) * Math.PI) * 0.6 : 0;
+    const dark = E.darkOf(s);
+    // (3.0) 天傾 has no sun to rise and set: its light is the eye's, the red of a lamp, and comes and goes at once
+    const dusk = LAMP ? 0 : s.tod >= 16 && s.tod < 19.5 ? Math.sin(((s.tod - 16) / 3.5) * Math.PI) : s.tod >= 4.5 && s.tod < 7 ? Math.sin(((s.tod - 4.5) / 2.5) * Math.PI) * 0.6 : 0;
     const [x0, y0, x1, y1] = viewBox(20);
+    if (LAMP && dark < 0.99) {
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = `rgba(255,226,196,${0.72 * (1 - dark)})`;
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     if (dusk > 0.01) {
       ctx.globalCompositeOperation = 'multiply';
       ctx.fillStyle = `rgba(255,${Math.round(214 - 40 * dusk)},${Math.round(180 - 70 * dusk)},${0.55 * dusk})`;
@@ -1685,9 +1709,11 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     }
     if (dark > 0.01) {
       ctx.globalCompositeOperation = 'multiply';
-      const r = Math.round(255 - (255 - 104) * dark);
-      const g = Math.round(255 - (255 - 116) * dark);
-      const b = Math.round(255 - (255 - 160) * dark);
+      // (a night with neither moon nor stars is darker)
+      const [nr, ng, nb] = LAMP ? [74, 78, 112] : [104, 116, 160];
+      const r = Math.round(255 - (255 - nr) * dark);
+      const g = Math.round(255 - (255 - ng) * dark);
+      const b = Math.round(255 - (255 - nb) * dark);
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
       ctx.globalCompositeOperation = 'lighter';
@@ -1698,10 +1724,12 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       for (const st of STRUCTURES) {
         if (!st.sprite) continue;
         // windows and lanterns: small warm pools of light at the doors
-        const lit = { mansion: 2, teahouse: 2, auction: 3, shop: 1, house: 1, farmhouse: 1, hall: 1, bighall: 2, tower: 1, teashed: 1, hut: 1, pavilion: 1 }[st.sprite];
+        const lit = { mansion: 2, teahouse: 2, auction: 3, shop: 1, house: 1, farmhouse: 1, hall: 1, bighall: 2, tower: 1, teashed: 1, hut: 1, pavilion: 1, cabin: 1, smithy: 2, yurt: 1, stonehut: 1 }[st.sprite];
         if (lit) {
           const fy = st.y + st.h / 2;
-          if (lit > 1) for (const s2 of [-1, 1]) lamp(st.x + s2 * st.w * 0.3, fy - 14, [255, 160, 80], 22, 0.55);
+          // ((3.0) 候門坡's stone houses: their doors are at the east end)
+          if (st.sprite === 'stonehut') lamp(st.x + st.w / 2, fy - 8, [255, 168, 92], 34, 0.6);
+          else if (lit > 1) for (const s2 of [-1, 1]) lamp(st.x + s2 * st.w * 0.3, fy - 14, [255, 160, 80], 22, 0.55);
           lamp(st.x, fy - 6, [255, 176, 100], 18 + st.w * 0.12, 0.42);
         }
         if (st.sprite === 'tent') lamp(st.x - st.w / 2 - 12, st.y + st.h / 2, [255, 150, 70], 50, 0.5);
@@ -1717,12 +1745,12 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         if (!E.poiVisible(s, p)) continue;
         if (p.glow?.(s)) lamp(p.x, p.y - 14, p.region === 'fox_shrine' ? [110, 160, 255] : p.region === 'ancient_ruins' ? [150, 120, 255] : [240, 230, 190], 60, 0.55);
         // ((2.2) the lanterns a prop carries — 海市's: sprites.js PROP_LAMPS)
-        const lamps = PROP_LAMPS[p.spriteIf ? (p.spriteIf(s) ? p.sprite : null) : p.sprite];
+        const lamps = PROP_LAMPS[E.poiSprite(s, p)];
         if (lamps) for (const [dx, dy, k] of lamps) lamp(p.x + dx, p.y + dy, [255, 214, 150], 12 + 16 * k, 0.28 + 0.3 * k);
         if (p.camp?.(s)) lamp(p.x, p.y + 50, [255, 150, 70], 70, 0.55);
       }
       const w = s.world;
-      lamp(w.x, w.y - 12, [255, 220, 170], 110 + 20 * Math.min(4, s.player.realm), 0.2);
+      lamp(w.x, w.y - 12, [255, 220, 170], 110 + 20 * Math.min(4, s.player.realm), LAMP ? 0.42 : 0.2);
       // lamps carried at night: the watchman's, and whoever comes to the door
       for (const fk of E.folkInWorld(s)) if (fk.act === 'gong') lamp(fk.x + fk.face * 12, fk.y - 15, [255, 170, 90], 40, 0.6);
       for (const n of E.peopleInWorld(s)) if (n.inside && Math.hypot(n.x - w.x, n.y - w.y) <= E.DOOR) lamp(n.x + (n.x > w.x ? -12 : 12), n.y - 15, [255, 170, 90], 38, 0.55);
@@ -1789,7 +1817,13 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     fc.fillRect(x0 / 2.2 - 300, y0 / 2.2 - 300, (x1 - x0) / 2.2 + 600, (y1 - y0) / 2.2 + 600);
     fc.restore();
     // night darkens the clouds too
-    const dark = E.darkness(s.tod);
+    const dark = E.darkOf(s);
+    // ((3.0) 天傾's are the colour of old paper)
+    if (LAMP) {
+      fc.globalCompositeOperation = 'source-atop';
+      fc.fillStyle = 'rgba(232,206,156,0.4)';
+      fc.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
     if (dark > 0.01) {
       fc.globalCompositeOperation = 'source-atop';
       fc.fillStyle = `rgba(70,80,116,${0.42 * dark})`;

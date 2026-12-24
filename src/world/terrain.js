@@ -6,7 +6,7 @@
 import {
   WORLD_W, WORLD_H, CELL, COLS, ROWS, T, TERRAIN, REGION_SHAPES, PEAKS, CLIFF_LINES,
   VALLEY, SECT, RIVERS, LAKES, ROADS, BORDER, MARKET_WALL, AIRY, EDGE_RIVER, RIVER_REGION, EDGE_SIDE, HOME_REGION, REACH_FROM, SEA_REGION,
-  ISLES, DEEP, SUNK, POCKETS,
+  ISLES, DEEP, SUNK, POCKETS, RIDGES, SKY,
 } from './geo.js';
 import { STRUCTURES, POIS, GATHER, NPC_SPOTS } from './places.js';
 import { hash2, vnoise, fbm } from './noise.js';
@@ -76,7 +76,83 @@ function inShape(r, x, y) {
     const e = ellipseE(r.ring[0], r.ring[1], r.ring[2], r.ring[3], x, y);
     return e >= 1 && e < r.ring[4];
   }
+  // ((3.0) a band along a line, [ax, ay, bx, by, half its width]: 天傾's fallen pillar)
+  if (r.band) return segDist(x, y, ...r.band) <= r.band[4];
   return false;
+}
+
+// ── (3.0) 天傾: the fallen pillar, and the sky ──
+
+/** How each ridge lies (worked out once): its length, the way it runs, the way to its north side. */
+const LIES = new WeakMap();
+function lieOf(r) {
+  let L = LIES.get(r);
+  if (L) return L;
+  const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+  const ux = (r.b[0] - r.a[0]) / len;
+  const uy = (r.b[1] - r.a[1]) / len;
+  // (the side that is up the map)
+  const side = ux < 0 ? 1 : -1;
+  L = { len, ux, uy, nx: -uy * side, ny: ux * side };
+  LIES.set(r, L);
+  return L;
+}
+
+/**
+ * Where (x, y) is on a fallen pillar (geo.js RIDGES), if it is by one: { r, along: from its foot, across: + on its
+ * north side, piece, crown: how high its top stands there, 0–1 (less on the rubble at a broken end; 0 in a break) }.
+ */
+export function ridgeAt(x, y) {
+  for (const r of RIDGES) {
+    const L = lieOf(r);
+    const dx = x - r.a[0];
+    const dy = y - r.a[1];
+    const across = dx * L.nx + dy * L.ny;
+    if (Math.abs(across) > r.top + r.side + r.back + CELL) continue;
+    const along = dx * L.ux + dy * L.uy;
+    for (let n = 0; n < r.pieces.length; n++) {
+      const [s0, s1, r0, r1] = r.pieces[n];
+      if (along < s0 || along > s1) continue;
+      return { r, along, across, piece: n, crown: smooth(0, r0, along - s0) * smooth(0, r1, s1 - along) };
+    }
+  }
+  return null;
+}
+
+/** How much of its crown's height a pillar stands at, so far across it: round, like a pillar lying on its side. */
+export function ridgeRound(r, across) {
+  const flat = r.top * 0.5;
+  const a = Math.abs(across);
+  if (a <= flat) return 1;
+  const e = (a - flat) / (r.top + r.side - flat);
+  return e >= 1 ? 0 : Math.sqrt(1 - e * e);
+}
+
+/** Lower than this, a ridge's flank is a bank you walk up, not a wall. */
+const LOW = 15;
+
+/** What a cell is on a fallen pillar: 'top' (its crown, walked on), 'side' (sheer; the rubble behind it), or null. */
+function ridgeCell(x, y) {
+  const R = ridgeAt(x, y);
+  if (!R || R.crown <= 0) return null;
+  const a = Math.abs(R.across);
+  if (a < R.r.top) return 'top';
+  if (a >= R.r.top + R.r.side + (R.across > 0 ? R.r.back : 0)) return null;
+  return R.crown * R.r.height > LOW ? 'side' : null;
+}
+
+/** How far (x, y) is from the line where the sky touches the ground (geo.js SKY): + on the land's side, − under it. */
+export function skyLine(x, y) {
+  if (!SKY) return Infinity;
+  const [ax, ay] = SKY.a;
+  const [bx, by] = SKY.b;
+  const len = Math.hypot(bx - ax, by - ay);
+  return ((by - ay) * (ax - x) + (bx - ax) * (y - ay)) / len;
+}
+
+/** How high the sky is over (x, y) (Infinity where it is where it should be). */
+export function skyAt(x, y) {
+  return SKY ? SKY.low + Math.max(0, skyLine(x, y)) * SKY.rise : Infinity;
 }
 
 // ── the grid ──
@@ -246,6 +322,17 @@ function build() {
     });
   }
 
+  // (3.0) a pillar lying on the land: its crown to walk on, its flanks sheer
+  const ridge = RIDGES.length ? new Uint8Array(N) : null;
+  if (ridge) {
+    each((k, x, y) => {
+      const c = ridgeCell(x, y);
+      if (!c) return;
+      ridge[k] = c === 'top' ? 1 : 2;
+      terr[k] = c === 'top' ? T.WASTE : T.CLIFF;
+    });
+  }
+
   // lakes, with a sandy rim
   for (const [cx, cy, rx, ry] of LAKES) {
     each((k, x, y) => {
@@ -302,6 +389,11 @@ function build() {
     }
   }
 
+  // (3.0) and where the sky has come down on the ground, the ground is under it (its hem lies in and out a little)
+  if (SKY) each((k, x, y) => {
+    if (skyLine(x, y) < 26 * (fbm(x / 110, y / 110, 1401) - 0.5) * 2) terr[k] = T.PAPER;
+  });
+
   // 落霞坊市's walls
   if (MARKET_WALL) {
     const [wx0, wy0, wx1, wy1] = MARKET_WALL;
@@ -328,7 +420,7 @@ function build() {
       } else if (t === T.WATER) terr[k] = T.BRIDGE;
       else if (r.kind === 'pier') {
         if (t !== T.BRIDGE) terr[k] = t === T.VOID ? T.VOID : T.SAND;
-      } else if (t !== T.BRIDGE && t !== T.VOID) terr[k] = ROAD_T[r.kind];
+      } else if (t !== T.BRIDGE && t !== T.VOID && t !== T.PAPER) terr[k] = ROAD_T[r.kind];
     });
   }
 
@@ -397,7 +489,7 @@ function build() {
     }
   }
 
-  const g = { terr, reg, solids, solidCell, rivers, roads, sea, flat, sunk };
+  const g = { terr, reg, solids, solidCell, rivers, roads, sea, flat, sunk, ridge };
   g.reach = reachable(g);
   g.air = airborne(g);
   g.regionCells = countRegionCells(g);
@@ -938,6 +1030,8 @@ const TREE_MIX = {
 const ARID = landTable('arid');
 /** Regions where the grass grows trees thicker than wild ground does (another map's: an oasis), by region: the share of cells. */
 const GROVE = landTable('grove');
+/** (3.0) Country too poor for a bush (another map's), by region: camel-thorn grows where one would. */
+const BARREN = landTable('barren');
 /** Regions strewn with what is left of something (another map's: a buried city), by region: [prop, share of cells]. */
 const STREWN = landTable('strewn');
 
@@ -990,6 +1084,11 @@ function makeDecor(g) {
           continue;
         }
       }
+      // (3.0) the fallen pillar: its crown swept bare; the rubble that came off it, heaped along its foot
+      if (g.ridge?.[k]) {
+        if (g.ridge[k] === 2 && ridgeAt(cellX(i), cellY(j))?.across > 0 && hasNeighbor(g, i, j, (nt) => TERRAIN[nt].pass) && r0 < 0.6) place('rock', r0 < 0.2 ? 2 : 1, 271, 1.15);
+        continue;
+      }
       // up on a summit: wind-bent pines and bare rock
       if (summits.has(region) && (t === T.GRASS || t === T.HILL)) {
         if (r0 < 0.3) place(pickMix(mix, hash2(i, j, 220)), 1, 221, 0.9);
@@ -1013,13 +1112,13 @@ function makeDecor(g) {
           break;
         case T.GRASS:
           if (r0 < (GROVE[region] || 0.035)) place(pickMix(mix, hash2(i, j, 170)), 1, 171);
-          else if (r0 < 0.08) place('bush', 1, 172);
+          else if (r0 < 0.08) place(BARREN[region] ? 'thorn' : 'bush', 1, 172);
           else if (r0 < 0.26 && region !== 'qingshi_town') place('tuft', 1, 173);
           else if (r0 < 0.3 && nearWater) place('reed', 2, 174);
           break;
         case T.TALLGRASS:
           if (r0 < 0.55) place('reed', r0 < 0.2 ? 2 : 1, 180);
-          else if (r0 < 0.6) place('bush', 1, 181);
+          else if (r0 < 0.6) place(BARREN[region] ? 'thorn' : 'bush', 1, 181);
           else if (r0 < 0.63) place(pickMix(mix, hash2(i, j, 182)), 1, 183);
           break;
         case T.WASTE:
@@ -1156,7 +1255,7 @@ function makeMountains(g) {
   const onCliffLine = (x, y) => CLIFF_LINES.some(([[ax, ay], [bx, by], th]) => segDist(x, y, ax, ay, bx, by) < th + 30);
   for (let j = ROWS - 1; j >= 0; j--) {
     for (let i = 0; i < COLS; i++) {
-      if (!isCliff(i, j)) continue;
+      if (!isCliff(i, j) || g.ridge?.[idxOf(i, j)]) continue;
       const x = cellX(i);
       const y = cellY(j) + CELL * 0.3;
       if (onCliffLine(x, y)) continue;
@@ -1213,7 +1312,7 @@ export function asciiMap() {
     [T.VOID]: ' ', [T.GRASS]: '.', [T.ROAD]: '=', [T.FARM]: '"', [T.FOREST]: 'f', [T.DEEP]: 'F', [T.HILL]: ',',
     [T.PEAK]: '^', [T.CLIFF]: '#', [T.WATER]: '~', [T.SAND]: ':', [T.WASTE]: '_', [T.PAVED]: '+', [T.BRIDGE]: 'H',
     [T.WALL]: '|', [T.GATE]: 'G', [T.TRAIL]: '-', [T.TALLGRASS]: ';', [T.DUNE]: 'd', [T.QUICK]: 'q',
-    [T.SNOW]: '*', [T.ICE]: 'o', [T.THIN]: 'O',
+    [T.SNOW]: '*', [T.ICE]: 'o', [T.THIN]: 'O', [T.PAPER]: '%',
   };
   const lines = [];
   for (let j = 0; j < ROWS; j++) {

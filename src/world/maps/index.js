@@ -3,7 +3,7 @@
 // grows on it (land), its places (nodes), and what stands on it (places);
 // rock: how its stone is tinted in the 3D world (sandstone in the desert);
 // palette: its own ground colours, where they are not 東荒's; winter: its
-// pictures are winter's in every season (the north).
+// pictures are winter's in every season (the north); look: another season's.
 
 import { NANLING_GEO, NANLING_LAND, NANLING_NODES, NANLING_PLACES, NANLING_PEOPLE } from './nanling.js';
 import { XIMO_GEO, XIMO_LAND, XIMO_NODES, XIMO_PLACES, XIMO_PEOPLE, XIMO_PALETTE } from './ximo.js';
@@ -12,6 +12,7 @@ import { ZHONGZHOU_GEO, ZHONGZHOU_LAND, ZHONGZHOU_NODES, ZHONGZHOU_PLACES, ZHONG
 import { TIANYAN_GEO, TIANYAN_LAND, TIANYAN_NODES, TIANYAN_PLACES, TIANYAN_PEOPLE, TIANYAN_PALETTE, tianyanRegion } from './tianyan.js';
 import { WUHAI_GEO, WUHAI_LAND, WUHAI_NODES, WUHAI_PLACES, WUHAI_PEOPLE, WUHAI_PALETTE } from './wuhai.js';
 import { GUIXU_GEO, GUIXU_LAND, GUIXU_NODES, GUIXU_PLACES, GUIXU_PEOPLE, GUIXU_PALETTE } from './guixu.js';
+import { TIANQING_GEO, TIANQING_LAND, TIANQING_NODES, TIANQING_PLACES, TIANQING_PEOPLE, TIANQING_PALETTE } from './tianqing.js';
 
 export const LANDS = [
   { id: 'nanling', name: '南嶺', title: '南嶺・青竹一帶', realm: '煉氣中期～築基初期', home: 'qingzhu_village', geo: NANLING_GEO, land: NANLING_LAND, nodes: NANLING_NODES, places: NANLING_PLACES, people: NANLING_PEOPLE },
@@ -26,6 +27,9 @@ export const LANDS = [
   { id: 'wuhai', name: '無盡海', title: '無盡海・望潮一帶', realm: '金丹初期～後期', home: 'wangchao', rock: [0.96, 0.98, 1.0], palette: WUHAI_PALETTE, geo: WUHAI_GEO, land: WUHAI_LAND, nodes: WUHAI_NODES, places: WUHAI_PLACES, people: WUHAI_PEOPLE },
   // (2.2) 無盡海's far side: five days east by the bone ship, or two days flying, to where the sea goes down (its rock dark with the deep)
   { id: 'guixu', name: '無盡海', title: '無盡海・歸墟一帶', realm: '金丹後期～元嬰', home: 'jingluo', rock: [0.88, 0.92, 0.96], palette: GUIXU_PALETTE, geo: GUIXU_GEO, land: GUIXU_LAND, nodes: GUIXU_NODES, places: GUIXU_PLACES, people: GUIXU_PEOPLE },
+  // (3.0) 第四章: west of 北原, round the foot of 不周山, where the pillar fell and the sky came down (its rock black; look:
+  // its pictures are autumn's all year — dry grass, bare trees — nothing falls from that sky)
+  { id: 'tianqing', name: '天傾', title: '天傾・大荒之隅', realm: '元嬰初期～後期', home: 'houmen', rock: [0.56, 0.54, 0.6], look: 'autumn', palette: TIANQING_PALETTE, geo: TIANQING_GEO, land: TIANQING_LAND, nodes: TIANQING_NODES, places: TIANQING_PLACES, people: TIANQING_PEOPLE },
 ];
 
 /** One table from every map's entries of a kind (by region): e.g. landTable('trees'). */

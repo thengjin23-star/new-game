@@ -12,7 +12,8 @@ import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
 import { NODES, mapOf } from '../world/map.js';
 import { heightAt, waterAt, LEVEL } from '../world/height.js';
-import { SEA_REGION, EDGE_RIVER } from '../world/geo.js';
+import { SEA_REGION, EDGE_RIVER, LAMP } from '../world/geo.js';
+import { awayFrom, lightOf } from '../world/candle.js';
 import { riverBackwards } from '../world/ferryman.js';
 import { riverDrift } from './riverdrift.js';
 import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
@@ -100,7 +101,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   const cards = createCards(env, renderer, { size: 2048, rows: 8, slot: 128, res: 2, max: 128 });
   scene.add(cards.mesh, cards.ghost);
   const glows = createGlows();
-  scene.add(glows.lights.mesh, glows.mists.mesh, glows.shadows.mesh);
+  scene.add(glows.lights.mesh, glows.mists.mesh, glows.shadows.mesh, glows.pools.mesh);
   const mood = { tint: [0, 0, 0], amount: 0, dim: 1, sun: 1 };
 
   // when the phone takes the GPU away and gives it back, the cards are painted again
@@ -325,14 +326,25 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     cards.begin();
     const sh = glows.shadows;
     sh.begin();
-    const foot = (x, y, r, a = 0.3) => sh.add(x, heightAt(x, y) + 0.6, y, r, 0.1, 0.09, 0.08, a);
+    // ((3.0) under the eye in 天傾, everyone's shadow lies long, away from it)
+    const lid = LAMP ? 1 - E.darkOf(s) : 0;
+    const foot = (x, y, r, a = 0.3) => {
+      sh.add(x, heightAt(x, y) + 0.6, y, r, 0.1, 0.09, 0.08, a);
+      if (lid < 0.05) return;
+      const d = awayFrom(x, y);
+      for (let k = 1; k <= 5; k++) {
+        const px = x + d.x * k * r * 0.95;
+        const py = y + d.y * k * r * 0.95;
+        sh.add(px, heightAt(px, py) + 0.6, py, r * (0.92 - 0.08 * k), 0.15, 0.1, 0.12, a * 0.72 * lid * (1 - k * 0.15));
+      }
+    };
     const w = s.world;
     const near = (x, y, r = 900) => Math.abs(x - focus.x) < r && y > focus.y - 1500 && y < focus.y + 700;
     FIGURE.shadows = false;
     SPRITE.shadows = false;
     for (const p of POIS) {
       if (!near(p.x, p.y) || !E.poiVisible(s, p)) continue;
-      const kind = p.spriteIf ? (p.spriteIf(s) ? p.sprite : null) : p.sprite;
+      const kind = E.poiSprite(s, p);
       const sp = kind && propSprite(kind);
       // ((2.2) wider or taller than a card — 海市's stalls: cut into strips side by side, each drawn smaller into its
       // card and shown that much larger; the camera never turns, so the strips meet edge to edge)
@@ -502,14 +514,16 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   // ── light after dark, and the mists ──
 
   /** Doors whose lamps are lit at night: how many lights, by kind of building. */
-  const LIT = { mansion: 2, teahouse: 2, auction: 3, shop: 1, house: 1, farmhouse: 1, hall: 1, bighall: 2, tower: 1, teashed: 1, hut: 1, pavilion: 1, cabin: 1, smithy: 2, yurt: 1 };
+  const LIT = { mansion: 2, teahouse: 2, auction: 3, shop: 1, house: 1, farmhouse: 1, hall: 1, bighall: 2, tower: 1, teashed: 1, hut: 1, pavilion: 1, cabin: 1, smithy: 2, yurt: 1, stonehut: 1 };
 
   function lightsAndMists() {
-    const dark = E.darkness(s.tod);
+    const dark = E.darkOf(s);
     const L = glows.lights;
     const M = glows.mists;
+    const P = glows.pools;
     L.begin();
     M.begin();
+    P.begin();
     const bits = fogOf(s).bits;
     const near = (x, y, r = 1300) => Math.abs(x - focus.x) < r && y > focus.y - 1700 && y < focus.y + 800 && !!bits[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)];
     if (dark > 0.04) {
@@ -519,6 +533,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         const g = heightAt(st.x, st.y);
         const fz = st.y + st.h / 2 + 3;
         L.add(st.x, g + 9, fz, 18 + st.w * 0.12, 1, 0.62, 0.3, 0.5 * dark);
+        // ((3.0) 候門坡's stone houses: the light comes out at the east end, where the door is)
+        if (st.sprite === 'stonehut') P.add(st.x + st.w / 2 + 10, g + 1, st.y + 2, 46, 1, 0.66, 0.36, 0.75 * dark);
         if (lit > 1) for (const k of [-1, 1]) L.add(st.x + k * st.w * 0.28, g + 16, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark);
       }
       for (const st of STRUCTURES) if (st.sprite === 'tent' && near(st.x, st.y)) L.add(st.x - st.w / 2 - 14, heightAt(st.x, st.y) + 4, st.y + st.h / 2 + 4, 34, 1, 0.55, 0.25, 0.7 * dark);
@@ -532,7 +548,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
       // your own small light, warmer as your cultivation deepens
       const w = s.world;
-      L.add(w.x, heightAt(w.x, w.y) + 14, w.y, 70 + 10 * Math.min(4, s.player.realm), 1, 0.86, 0.66, 0.2 * dark);
+      // ((3.0) under the eye in 天傾 a night is dark, and so is a blink: about you, a ring of light on the ground)
+      if (LAMP) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 170, 1, 0.8, 0.52, 0.62 * dark);
+      else L.add(w.x, heightAt(w.x, w.y) + 14, w.y, 70 + 10 * Math.min(4, s.player.realm), 1, 0.86, 0.66, 0.2 * dark);
     }
     for (const p of POIS) {
       if (!near(p.x, p.y) || !E.poiVisible(s, p)) continue;
@@ -542,7 +560,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         L.add(p.x, g + 16 + Math.sin(t * 2 + p.x) * 2, p.y, 42, ...c, 0.2 + 0.45 * dark);
       }
       // ((2.2) the lanterns a prop carries — 海市's: sprites.js PROP_LAMPS)
-      const lamps = dark > 0.04 && PROP_LAMPS[p.spriteIf ? (p.spriteIf(s) ? p.sprite : null) : p.sprite];
+      const lamps = dark > 0.04 && PROP_LAMPS[E.poiSprite(s, p)];
       if (lamps) for (const [dx, dy, k] of lamps) L.add(p.x + dx, g - dy, p.y + 1, 14 + 22 * k, 1, 0.84, 0.56, (0.35 + 0.5 * k) * dark);
       if (p.camp?.(s) && dark > 0.04) L.add(p.x, g + 6, p.y + 50, 46, 1, 0.55, 0.25, 0.7 * dark);
       if (p.zone) {
@@ -624,6 +642,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     }
     L.end();
     M.end();
+    P.end();
   }
 
 
@@ -757,7 +776,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   function paperAndWeather(dt) {
     // weather and paper; a region's own motes over the season's
-    const dark = E.darkness(s.tod);
+    const dark = E.darkOf(s);
     const fireflies = dark > 0.6 && (season === 'summer' || season === 'spring') && !['qingshi_town', 'luoxia_market', 'qingyun_sect'].includes(s.player.loc) && !arid(s.player.loc);
     // what falls: rain or snow when the weather brings it; else the region's own motes, fireflies, the season's petals and leaves
     const [fall, count] = fallOf(s, season);
@@ -900,7 +919,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const nowSeason = seasonLook(seasonOf(s.day));
     if (nowSeason !== season) season = nowSeason;
     env.u.uTime.value = t;
-    env.setLight(s.tod, E.darkness(s.tod), season);
+    env.setLight(s.tod, E.darkOf(s), season, LAMP ? lightOf(s) : null);
     motes = regionMood(dt);
     weatherLight();
     renderer.setClearColor(env.u.uHaze.value, 1);
@@ -1026,6 +1045,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       glows.lights.dispose();
       glows.mists.dispose();
       glows.shadows.dispose();
+      glows.pools.dispose();
       env.dispose();
       renderer.dispose();
       // (the canvas goes with this world: let its drawing context go now, not whenever the browser gets round to it —

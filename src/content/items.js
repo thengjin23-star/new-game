@@ -291,6 +291,51 @@ export const ITEMS = {
     name: '墟墨', kind: 'material', sell: 150,
     desc: '洇墨打散以後，剩下的一小塊，黑得照不出光。拿在手裡是涼的，像一塊沒有化的冰。望潮城的符師收它，說拿它畫的符，什麼都畫不住——除了你自己。',
   },
+  // ── (3.0) 天傾 (docs/3.0天傾做法.md 八) ──
+  // what its beasts and its stones leave; what 雲娘 sews of it and 不鞘 grinds of it at 候門坡
+  wuseshi: {
+    name: '五色石', kind: 'material', sell: 260,
+    desc: '補天坑裡的石頭，青赤黃白黑五種。輕輕一捏就碎，粉末細得像麵粉，沾在手上洗不掉。煉器的拿它填裂縫，說是「什麼破的地方都補得上」。',
+  },
+  xingsha: {
+    name: '星砂', kind: 'material', sell: 140,
+    desc: '星星落下來的時候，邊上碎掉的那一點，裝在布袋裡，夜裡會自己發亮。湊近了聽，有很小很小的聲音，像有很多人在一起說話。',
+  },
+  dusi: {
+    name: '蠹絲', kind: 'material', sell: 120,
+    desc: '天蠹吃過天以後吐出來的絲，灰白色，一根一根，上面隱隱約約有墨跡。輕得沒有分量，拿刀割，割不斷。',
+  },
+  leisui: {
+    name: '雷髓', kind: 'material', sell: 380,
+    desc: '雷蟒背脊裡的一條東西，藍白色，軟的，捏在手裡一跳一跳。養本命的人說，拿它餵出來的本命，「出手以前，先有一聲響」。',
+  },
+  zhushi: {
+    name: '柱石', kind: 'material', sell: 160,
+    desc: '從倒下的天柱上掉下來的碎塊，黑的，很沉，摸上去是溫的。天冷的時候，不鞘拿它墊腳。',
+  },
+  // what 雲娘 makes for those who walk out into the dark: an umbrella's ribs, thin paper, a pinch of star
+  xingdeng: {
+    name: '星燈', kind: 'gear', slot: 'relic', sell: 480, stats: { mp: 40, sense: 0.15, starlight: 1 }, craft: { ls: 600, items: { xingsha: 4, dusi: 1 } },
+    desc: '傘骨紮的架子，糊上薄紙，裡面放一撮星砂，不用點火。提著它走，身邊那一圈是亮的，天黑下來也亮著，怕光的東西不敢近身。雲娘說：「別跑太快，它們會暈。」',
+  },
+  tianyi: {
+    name: '蠹絲天衣', kind: 'gear', slot: 'robe', sell: 900, stats: { hp: 0.16, def: 0.22, speed: 0.03 }, craft: { ls: 1200, items: { dusi: 6, wuseshi: 2 } },
+    desc: '雲娘拿蠹絲織的衣裳，灰白色，沒有一道縫。對著光看，布上有字，一行一行的，都不成句子。刀砍上去，會自己合上。',
+  },
+  buzhou_sword: {
+    name: '不周', kind: 'weapon', sell: 1400, power: 1.15, strike: 'qinggang_sword', stats: { speed: -0.03 }, craft: { ls: 1500, items: { zhushi: 6, leisui: 1 } },
+    desc: '不鞘拿一塊柱石替你磨的劍，黑的，沒有刃，也沒有鞘。很沉。他磨了三天，一句話也沒有說；交給你的時候說了一句：「它立過。」',
+  },
+  dinglei_pill: {
+    name: '定雷丹', kind: 'pill', price: 420, sell: 150, minRealm: 3,
+    use: { text: '丹藥入口，舌頭先麻了一下，然後全身都靜了下來，像打完雷以後的那一會兒。', effects: [['buff', 'dinglei', 3], ['mp', 0.3]] },
+    desc: '服下之後三天之內，雷打在身上，不麻。雷髓太烈，得拿五色石的粉壓著——雲娘說，這個方子，是一個等門的人留下來的。',
+  },
+  // 寒衣's beloved: a star with frost on it (content/events/luoxing.js)
+  xing_xuelian: {
+    name: '結霜的星', kind: 'token', sell: 0, keep: true,
+    desc: '落星原上的一顆星，涼得黏手。正面寫著：「天元二千九百六十九年冬，入北原，採雪蓮一朵。未歸。」背面還有一行小字。靈脈裂谷裡，有一個人在找他。',
+  },
   // 海市: a name, bought or taken off the 海市之主 — 燈叟's, three hundred years on the sea
   dengsou_name: {
     name: '一個名字', kind: 'token', sell: 0, keep: true,
@@ -933,6 +978,17 @@ export const SHOPS = {
     stock: ['jinggu', 'haitie', 'haizao', 'bishui_pill', 'heal_pill', 'juqi_pill'],
     share: (s) => seaShare(s),
     recipes: ['jinggu_armor'],
+  },
+  // (3.0) 候門坡: 雲娘's shelf under the eaves. Take what you want, leave what it is worth; what she sews, and what 不鞘 grinds
+  houmen: {
+    name: '雲娘的架子',
+    keeper: '雲娘',
+    stock: ['heal_pill', 'qingxin_pill', 'nuanshen_pill', 'bingxin_pill', 'peiying_pill', 'dinglei_pill', 'return_talisman'],
+    recipes: ['xingdeng', 'tianyi', 'buzhou_sword'],
+    refine: false,
+    made: (id) => (id === 'buzhou_sword'
+      ? '雲娘看了看那幾塊柱石，沒有收，往棋盤那邊努了努嘴。不鞘放下棋子，把石頭接了過去。\n\n他磨了三天。衍九看著棋盤，等了三天。\n\n第四天早上，一把黑色的石劍放在火邊。「它立過。」不鞘說。'
+      : '{keeper}收下東西，看了看，坐到爐子邊上，穿針引線。水開了三回，她把一件{item}放在你膝上：「試試。」'),
   },
   guyu: {
     name: '孤嶼的攤子',

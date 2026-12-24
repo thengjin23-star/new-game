@@ -17,7 +17,7 @@ import { papers, paperName, passHint } from './tianyan.js';
 import { seaRoute } from '../../world/searoute.js';
 import { inkOf, contestOn, contestRound, CONTEST_WINNER, boardRank, pageEnd, pageClosed } from '../../world/page.js';
 import { rivalOf } from '../../world/rival.js';
-import { rideFx, rideText, ASK, DOWN } from './ferryman.js';
+import { rideFx, rideText, ASK, DOWN, TILT } from './ferryman.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -202,6 +202,7 @@ export default [
       ASK,
       // (2.3) down into 歸墟 (content/events/xu.js)
       DOWN,
+      TILT,
       { text: '再待一陣。', out: {} },
     ],
   },

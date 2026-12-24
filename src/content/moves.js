@@ -221,6 +221,11 @@ export const PILL_CD = 8;
  * fire: it is fire (what you wear against fire keeps some of it off).
  * stain: (2.3) ink where it touches you — for this many seconds your 靈力 does not come back.
  * pool kind 'mo': (2.3) the black ink of 歸墟's bottom — it drags at your feet, as a whirlpool does.
+ * (3.0) numb: thunder in it — for this many seconds you cannot step aside (定雷丹 keeps it off);
+ *   gnaw: what it bites at of your 護體 goes this many times as fast;
+ *   rings: a zone about itself, not where you stand — [how far out, how many], one for each beat of its combo;
+ *   dark: it can do this while you stand in the light ('only': and only then) — 天蠹's (world/combat.js balked);
+ *   pool kind 'dark': it does not hurt; the light is gone from there a while.
  */
 export const BEAST_MOVES = {
   // 妖狼 — 撕咬: a short lunge with the jaws
@@ -438,6 +443,43 @@ export const BEAST_MOVES = {
   // come back, where it touches you)
   yinmo_touch: { shape: 'fan', reach: 46, arc: 1.5, windup: 0.5, recover: 0.55, cd: 1.6, mult: 1, lunge: 14, fx: 'grasp', stain: 4 },
   yinmo_leap: { shape: 'leap', min: 70, max: 190, windup: 0.62, speed: 520, width: 30, overshoot: 24, recover: 0.8, cd: 5.5, mult: 1.25, stain: 4 },
+  // ── 3.0 天傾 ──
+  // 不鞘's three strokes (content/events/houmen.js bq_swords; FOES.bu_qiao rt.script: one after another, once each):
+  // a thrust as long as the slope is wide (the one he learned at twenty: straight); a sweep that takes in half of what
+  // is before him (at four hundred); and the one he learned waiting — he does nothing at all, for a long time, and then
+  // there is nowhere within three hundred steps that it is not
+  bq_one: { shape: 'shot', min: 0, max: 460, range: 480, windup: 1.35, speed: 1500, width: 44, recover: 1.1, cd: 99, mult: 1.6, fx: 'foeqi' },
+  bq_two: { shape: 'fan', reach: 196, arc: 3.4, windup: 1.2, recover: 1.3, cd: 99, mult: 2.3, lunge: 0, fx: 'cut' },
+  bq_three: { shape: 'ring', radius: 290, windup: 2.7, recover: 1.2, cd: 99, mult: 3.7, push: 60, fx: 'swordring' },
+  // 天蠹: a bite (it eats 護體 twice as fast); a dart out of the dark
+  du_bite: { shape: 'fan', reach: 34, arc: 1.6, windup: 0.34, recover: 0.45, cd: 1.1, mult: 1, lunge: 12, fx: 'bite', gnaw: 2 },
+  du_dart: { shape: 'leap', min: 60, max: 170, windup: 0.5, speed: 620, width: 20, overshoot: 26, recover: 0.7, cd: 4.5, mult: 1.2, gnaw: 2 },
+  // 天蠹母: her jaws; the whole of her thrown down on you; her brood; and, when you stand in the light, she eats the
+  // light away from about you
+  dm_jaws: { shape: 'fan', reach: 74, arc: 1.5, windup: 0.62, recover: 0.7, cd: 2.2, mult: 1.4, lunge: 16, fx: 'bite', gnaw: 2 },
+  dm_crush: { shape: 'leap', min: 90, max: 260, windup: 0.85, speed: 600, width: 46, overshoot: 30, recover: 1.1, cd: 7, mult: 1.7 },
+  dm_brood: { shape: 'call', windup: 1, recover: 0.6, cd: 17, first: 4, fx: 'howl', dark: true, call: { kind: 'tian_du', n: 2, max: 4, share: 0.24, line: '天蠹母的肚子一鼓，縫裡爬出了幾隻小的。' } },
+  dm_eat: { shape: 'zone', min: 0, max: 520, radius: 30, windup: 1.2, recover: 0.6, cd: 7.5, first: 1.2, mult: 0.5, fx: 'darkbite', dark: 'only', pool: { secs: 6.5, r: 132, dps: 0, kind: 'dark' } },
+  dm_thrash: { shape: 'ring', radius: 104, windup: 0.8, recover: 0.8, cd: 8, mult: 1.2, push: 80, fx: 'ring' },
+  // 星骸: a fist of star-iron brought down; shards of light that fall where you stand
+  xh_fist: { shape: 'fan', reach: 62, arc: 1.7, windup: 0.85, recover: 0.9, cd: 2.2, mult: 1.6, lunge: 14, fx: 'punch' },
+  xh_shards: { shape: 'zone', min: 90, max: 280, radius: 38, windup: 1.05, recover: 0.8, cd: 6, mult: 1.1, count: 3, spread: 72, fx: 'starfall' },
+  // 雷蟒: up out of the mud at you, thunder in its teeth (numb: you cannot step aside a while); its tail; the water
+  // about it struck white
+  lm_bite: { shape: 'leap', min: 0, max: 170, windup: 0.5, speed: 700, width: 28, overshoot: 22, recover: 1, cd: 3.4, mult: 1.1, numb: 2.6 },
+  lm_tail: { shape: 'ring', radius: 78, windup: 0.75, recover: 0.8, cd: 5, mult: 1.2, push: 50, fx: 'ring' },
+  lm_bolt: { shape: 'zone', min: 40, max: 300, radius: 42, windup: 1.05, recover: 0.6, cd: 5.5, mult: 1.2, count: 2, spread: 76, fx: 'thunder' },
+  // 石儡: both arms brought down before it; its foot; a stone out of its own body, thrown
+  sl_arms: { shape: 'fan', reach: 66, arc: 1.5, windup: 0.8, recover: 0.95, cd: 2, mult: 1.8, lunge: 8, fx: 'punch' },
+  sl_stamp: { shape: 'ring', radius: 72, windup: 1, recover: 0.9, cd: 6.5, mult: 1.2, push: 60, fx: 'quake' },
+  sl_stone: { shape: 'shot', min: 120, max: 320, range: 340, windup: 0.9, speed: 380, width: 26, recover: 0.7, cd: 5, mult: 1.3, fx: 'stone' },
+  // 雷獸 (「龍身而人頭，鼓其腹」): it beats its belly — a ring of thunder, and a wider one, and a wider one after that
+  // (step into where the last one fell); its claws; its tail; thunder where you stand
+  ls_drum: { shape: 'zone', min: 0, max: 420, radius: 40, windup: 1.15, again: 0.72, combo: 3, recover: 1, cd: 9, first: 3, mult: 1.35, rings: [[104, 8], [182, 14], [260, 20]], fx: 'thunder', numb: 1.6 },
+  ls_claw: { shape: 'fan', reach: 78, arc: 1.7, windup: 0.6, recover: 0.7, cd: 2, mult: 1.4, lunge: 16, fx: 'claw' },
+  ls_tail: { shape: 'ring', radius: 100, windup: 0.85, recover: 0.8, cd: 7, mult: 1.2, push: 90, fx: 'ring' },
+  ls_bolt: { shape: 'zone', min: 60, max: 400, radius: 46, windup: 1.1, recover: 0.6, cd: 5.5, mult: 1.3, count: 3, spread: 88, fx: 'thunder' },
+  ls_drum2: { shape: 'zone', min: 0, max: 420, radius: 40, windup: 1, again: 0.6, combo: 4, recover: 1, cd: 8, first: 1, mult: 1.35, rings: [[104, 8], [182, 14], [260, 20], [338, 26]], fx: 'thunder', numb: 1.6 },
   // 劫雲: thunder all over the ground about you (scatter: anywhere within that far of where you are —
   // it cannot find you, so it strikes all round); thicker in the second 重; now and then one great pillar
   // of it right where you stand

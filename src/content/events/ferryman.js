@@ -77,6 +77,19 @@ export const DOWN = {
   },
 };
 
+/**
+ * (3.0) Where the water goes, and where the sky does: once you have been down to 歸墟 and come up again, or stood before
+ * the gate on 不周山 (「水往東南流，天往西北倒」, docs/3.0天傾做法.md 二).
+ */
+export const TILT = {
+  text: '「水都往東南流。天呢？」',
+  show: (s) => ferryTold(s) && !flag(s, 'ferry_tilt') && (s.vars?.xu?.up != null || flag(s, 'tianmen_seen')),
+  out: {
+    text: '老船夫把竿子插在船頭，抬起頭，看了看西北邊。\n\n「水往東南流，」他說，「天往西北倒。」\n\n「倒？」\n\n「撐天的柱子，斷了一根，在北原。這一邊，斷口朝天，人人都看得見。」他說，「倒下去的那一截，在山的那一邊。天，就跟著它一起，躺下去了。」\n\n「您去過？」\n\n「老頭子只走水路。」他把旱煙點上，「那邊沒有水。」',
+    effects: [['flag', 'ferry_tilt'], ['insight', 1], ['sysexp', 10], ['log', '擺渡人說：水往東南流，天往西北倒。撐天的柱子，倒在北原不周山的那一邊']],
+  },
+};
+
 /** What he says of the ones you have seen. */
 function seenLines(s) {
   const out = [];

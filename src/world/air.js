@@ -4,8 +4,8 @@
 
 import { TECHS } from '../content/techniques.js';
 import { ITEMS } from '../content/items.js';
-import { T, TERRAIN, WORLD_W, WORLD_H, BORDER, SECT, CELL, MIST_SAY, EDGE_SAY, DEEP, FAR } from './geo.js';
-import { world, collides, canStand, terrainAt, insidePoly, idxOf, colOf, rowOf, cellX, cellY, inDeep, isFlat, isSunk } from './terrain.js';
+import { T, TERRAIN, WORLD_W, WORLD_H, BORDER, SECT, CELL, MIST_SAY, EDGE_SAY, DEEP, FAR, SKY } from './geo.js';
+import { world, collides, canStand, terrainAt, insidePoly, idxOf, colOf, rowOf, cellX, cellY, inDeep, isFlat, isSunk, skyAt } from './terrain.js';
 import { heightAt } from './height.js';
 import { tideCovers, sunkCovers } from './tide.js';
 
@@ -182,6 +182,8 @@ export function flyBlocked(s, x, y, by) {
   if (terrainAt(x, y) === T.VOID) return MIST_SAY;
   if (!s.flags?.[SECT?.member || 'sect_member'] && sectAir(x, y)) return `一層看不見的光幕擋住了你：${SECT?.name || '宗門'}的${SECT?.ward || '護山大陣'}。`;
   if (heightAt(x, y) + F.clear > F.ceil) return '山太高了，飛不上去。';
+  // (3.0) 天傾: the sky comes down low there, lower the nearer to where it touches the ground
+  if (SKY && heightAt(x, y) + F.clear > skyAt(x, y)) return SKY.say;
   return null;
 }
 

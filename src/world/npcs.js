@@ -212,7 +212,7 @@ export function npcAge(s, npc) {
   return Math.floor((s.day - npc.born) / DAYS_PER_YEAR);
 }
 
-const REALM_NAMES = ['凡人', '煉氣', '築基', '金丹', '元嬰'];
+const REALM_NAMES = ['凡人', '煉氣', '築基', '金丹', '元嬰', '化神'];
 const LIANQI = ['一層', '二層', '三層', '四層', '五層', '六層', '七層', '八層', '九層'];
 const LATER = ['初期', '中期', '後期', '圓滿'];
 
@@ -300,13 +300,17 @@ export function simulateNpcs(s, report, rumor) {
     if (ageY >= lifespan - rand(s) * 5) {
       npc.alive = false;
       npc.diedDay = s.day;
+      npc.went = 'age';
       rumor(s, `${npc.title}${npc.name}壽元耗盡，坐化了。`, 'npc', npc.id);
       continue;
     }
     if (chance(s, R.danger)) {
       npc.alive = false;
       npc.diedDay = s.day;
-      const place = NODES[pick(s, ['black_forest', 'ancient_ruins', 'lingxi_valley', 'qingshi_hill'])].name;
+      // (3.0: how, and where, is kept: their star says it — world/tianqing.js)
+      npc.went = 'road';
+      npc.wentAt = pick(s, ['black_forest', 'ancient_ruins', 'lingxi_valley', 'qingshi_hill']);
+      const place = NODES[npc.wentAt].name;
       rumor(s, `聽說${npc.title}${npc.name}死在了${place}。你們曾在${NODES[npc.metAt]?.name || '路上'}見過。`, 'npc', npc.id);
       continue;
     }

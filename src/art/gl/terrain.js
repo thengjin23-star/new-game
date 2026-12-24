@@ -4,7 +4,7 @@
 // the whole world. Steep ground shows bare rock brushed in long strokes.
 
 import * as THREE from './three.js';
-import { WORLD_W, WORLD_H, T } from '../../world/geo.js';
+import { WORLD_W, WORLD_H, T, RIDGES, SKY } from '../../world/geo.js';
 import { heights, HS, HW, HH, sunkSamples, SUNK_FLOOR } from '../../world/height.js';
 import { world } from '../../world/terrain.js';
 import { STRUCTURES } from '../../world/places.js';
@@ -66,6 +66,11 @@ uniform sampler2D uMarks;
 uniform vec4 uMarkRect;
 uniform vec3 uRock;
 uniform float uFine;
+#ifdef TIANQING
+uniform vec4 uPillar;
+uniform vec2 uPillarSize;
+uniform vec3 uHem;
+#endif
 varying vec3 vPos;
 varying vec3 vNor;
 varying vec2 vUv;
@@ -96,6 +101,16 @@ void main() {
   // 皴: where the ground is steep, bare rock — long strokes down the face (斧劈皴), deeper at its foot
   float grain = vnoise(vPos.xz * 0.045 + vPos.y * 0.02);
   float r = smoothstep(0.14, 0.4, steep + (grain - 0.5) * 0.14);
+#ifdef TIANQING
+  // (3.0) the pillar that fell is worked stone, not bare rock: its own paint shows down its sides. And the sky lying on
+  // the ground is no stone at all, however steep its folds
+  vec2 fromFoot = vPos.xz - uPillar.xy;
+  float along = dot(fromFoot, uPillar.zw);
+  float aside = abs(dot(fromFoot, vec2(-uPillar.w, uPillar.z)));
+  float onPillar = (1.0 - smoothstep(uPillarSize.y - 2.0, uPillarSize.y + 12.0, aside)) * step(0.0, along) * step(along, uPillarSize.x);
+  float sheet = smoothstep(6.0, 26.0, -dot(vec3(vPos.xz, 1.0), uHem));
+  r *= (1.0 - 0.72 * onPillar) * (1.0 - sheet);
+#endif
   vec3 col = paint;
   // (only where there is rock to show: most of the ground is not steep, and skips all this)
   if (r > 0.0) {
@@ -125,6 +140,9 @@ void main() {
   float line = abs(fract(hz) - 0.5) / max(fwidth(hz), 1e-4);
   // (not on the sheer walls, where the strokes are: there they would only crosshatch it)
   float contour = (1.0 - smoothstep(0.0, 1.1, line)) * smoothstep(0.1, 0.32, steep) * (1.0 - smoothstep(0.42, 0.62, steep));
+#ifdef TIANQING
+  contour *= 1.0 - 0.7 * sheet;
+#endif
   col = mix(col, vec3(0.15, 0.14, 0.13), contour * 0.22);
   // the brow of a cliff inked in one line, where the ground breaks over into rock
   float edge = abs(r - 0.5) / max(fwidth(r), 1e-3);
@@ -245,6 +263,24 @@ function paintShadows(ctx, x0, y0, x1, y1) {
   }
 }
 
+/** (3.0) What 天傾's ground asks of the shader (geo.js RIDGES, SKY): where the pillar lies, and the line the sky came down on. */
+function tianqingLand() {
+  const r = RIDGES[0];
+  if (!r || !SKY) return { defines: {}, uniforms: {} };
+  const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+  const [ax, ay] = SKY.a;
+  const [bx, by] = SKY.b;
+  const L = Math.hypot(bx - ax, by - ay);
+  return {
+    defines: { TIANQING: 1 },
+    uniforms: {
+      uPillar: { value: new THREE.Vector4(r.a[0], r.a[1], (r.b[0] - r.a[0]) / len, (r.b[1] - r.a[1]) / len) },
+      uPillarSize: { value: new THREE.Vector2(len, r.top + r.side) },
+      uHem: { value: new THREE.Vector3((ay - by) / L, (bx - ax) / L, ((by - ay) * ax - (bx - ax) * ay) / L) },
+    },
+  };
+}
+
 export function createTerrain(renderer, env) {
   const H = heights();
   const group = new THREE.Group();
@@ -260,10 +296,12 @@ export function createTerrain(renderer, env) {
   let globalSeason = null;
 
   const vert = sunkSamples() ? VERT_SUNK : VERT;
+  const own = tianqingLand();
   const base = new THREE.ShaderMaterial({
     vertexShader: vert,
     fragmentShader: FRAG,
-    uniforms: { ...env.u, uPaint: { value: null }, uGlobal: { value: globalTex }, uPainted: { value: 0 }, uRock: { value: new THREE.Vector3(...(MAPS[mapId()]?.rock || [1, 1, 1])) } },
+    defines: own.defines,
+    uniforms: { ...env.u, uPaint: { value: null }, uGlobal: { value: globalTex }, uPainted: { value: 0 }, uRock: { value: new THREE.Vector3(...(MAPS[mapId()]?.rock || [1, 1, 1])) }, ...own.uniforms },
   });
   base.extensions = { derivatives: true };
 
@@ -275,7 +313,8 @@ export function createTerrain(renderer, env) {
       const mat = new THREE.ShaderMaterial({
         vertexShader: vert,
         fragmentShader: FRAG,
-        uniforms: { ...env.u, uGlobal: base.uniforms.uGlobal, uPaint: { value: null }, uPainted: { value: 0 }, uRock: base.uniforms.uRock },
+        defines: own.defines,
+        uniforms: { ...env.u, uGlobal: base.uniforms.uGlobal, uPaint: { value: null }, uPainted: { value: 0 }, uRock: base.uniforms.uRock, ...own.uniforms },
       });
       mat.extensions = { derivatives: true };
       const mesh = new THREE.Mesh(tileGeometry(tx, ty, H), mat);
@@ -291,7 +330,7 @@ export function createTerrain(renderer, env) {
     globalCanvas.height = Math.round(WORLD_H * GLOBAL_RES);
     const ctx = globalCanvas.getContext('2d');
     ctx.scale(GLOBAL_RES, GLOBAL_RES);
-    paintGround(ctx, 0, 0, WORLD_W, WORLD_H, season, 0);
+    paintGround(ctx, 0, 0, WORLD_W, WORLD_H, season, 0, null, false);
     globalTex.needsUpdate = true;
     globalSeason = season;
   }
@@ -307,7 +346,7 @@ export function createTerrain(renderer, env) {
     ctx.beginPath();
     ctx.rect(x0, y0, TILE, TILE);
     ctx.clip();
-    paintGround(ctx, x0, y0, x0 + TILE, y0 + TILE, season);
+    paintGround(ctx, x0, y0, x0 + TILE, y0 + TILE, season, 1, null, false);
     paintShadows(ctx, x0, y0, x0 + TILE, y0 + TILE);
     ctx.restore();
     if (!t.tex) {

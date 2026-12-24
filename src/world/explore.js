@@ -3,7 +3,7 @@
 // road itself. The UI feeds it input every frame; it changes the save and
 // starts events, and leaves notes (toasts, banners) for the UI to show.
 
-import { world, regionAt, collides, speedAt, findPath, nearestOpen, canStand, isSea, isFlat, isSunk, inDeep, terrainAt } from './terrain.js';
+import { world, regionAt, collides, speedAt, findPath, nearestOpen, canStand, isSea, isFlat, isSunk, inDeep, terrainAt, ridgeAt } from './terrain.js';
 import { RIVER_REGION, NO_FLY, RESCUE, RESCUE_SAY, DEEP, POCKETS, T, TERRAIN } from './geo.js';
 import { heightAt, LEVEL } from './height.js';
 import { tideCovers, hoursToCover, sunkCovers } from './tide.js';
@@ -24,6 +24,7 @@ import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, f
 import { weatherNow, frigid } from './weather.js';
 import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
 import { jiaziWants } from './ferryman.js';
+import { underEye, eyeDark, stepBlink } from './candle.js';
 import { TECHS } from '../content/techniques.js';
 import { inquire, visit } from '../core/actions.js';
 import { spendHours, newReport } from '../core/time.js';
@@ -55,6 +56,9 @@ export function darkness(tod) {
   if (tod >= 20 || tod < 4.5) return 1;
   return 1 - (tod - 4.5) / 2;
 }
+
+/** How dark it is now, where you are: by the hour — or ((3.0) 天傾) by whether the eye there is open (world/candle.js). */
+export const darkOf = (s) => (underEye() ? eyeDark(s) : darkness(s.tod));
 
 // ── the save's world part ──
 
@@ -217,11 +221,15 @@ export function coldRate(s, wx = weatherNow(s)) {
  * 'shelter' tables), not with what keeps it off; there, and once it lets up, it wears off again.
  */
 const EXPOSED = { heat: 1400, sandstorm: 700 };
+/** (3.0) So far in 燭陰's breath, and it is in your bones: hours your 靈力 and 氣血 are slow to come back. */
+const BREATH_NEED = 1500;
+const BREATH_HOURS = 5;
 const COLD_NEED = 1500;
 const SHELTER = { ...landTable('shade'), ...landTable('shelter') };
 function exposure(s, L, moved) {
   const w = s.world;
   const sky = weatherNow(s);
+  if (sky.breath) return breathOn(s, L, moved, sky.breath);
   const cold = frigid(w.region);
   const need = cold ? COLD_NEED : EXPOSED[sky.id];
   const rate = !need || SHELTER[w.region] ? 0 : cold ? coldRate(s, sky) : (sky.heat ? sunproof(s) : windproof(s)) ? 0 : s.player.realm < 2 ? 1.6 : 1;
@@ -246,6 +254,60 @@ function exposure(s, L, moved) {
   return true;
 }
 
+/** (3.0) Behind the pillar (its side away from the eye), its breath goes over you. */
+function inLee(x, y) {
+  const r = ridgeAt(x, y);
+  return !!r && r.across > 0 && r.across < 260;
+}
+
+/**
+ * (3.0) 燭陰's breath (天傾, world/candle.js): cold of a morning, hot of an afternoon. No heat or cold of the world's
+ * touches one past 金丹 — this does, but lightly: walked in long enough, 靈力 and 氣血 are slow to come back for some
+ * hours. It never lays you out. (One not yet 金丹 it hurts a little besides.) What keeps the north's cold off, or the
+ * desert's sun, keeps this off; so does the fire at 候門坡, the inside of the pillar, and the pillar's lee.
+ */
+function breathOn(s, L, moved, kind) {
+  const w = s.world;
+  const p = s.player;
+  const G = gearStats(s);
+  const kept = kind === 'cold' ? G.warm >= 1 || (p.buffs?.nuanshen || 0) > 0 : G.cool >= 1 || (p.buffs?.bingxin || 0) > 0;
+  if (SHELTER[w.region] || kept || inLee(w.x, w.y)) {
+    if (w.exposed) w.exposed = Math.max(0, w.exposed - moved * 2);
+    return false;
+  }
+  const was = w.exposed || 0;
+  w.exposed = was + moved;
+  if (was < BREATH_NEED * 0.6 && w.exposed >= BREATH_NEED * 0.6) {
+    L.feed.push({ kind: 'bad', text: kind === 'cold' ? '風從西邊來，冷得不像風。它不往皮膚上刮，直往經脈裡鑽。' : '風從西邊來，是熱的，又悶又重，像有人對著你呵氣。' });
+  }
+  if (w.exposed < BREATH_NEED) return false;
+  w.exposed = 0;
+  w.numb = { kind, till: s.day * 24 + s.tod + BREATH_HOURS };
+  let text = kind === 'cold' ? '寒氣進了經脈。你的靈力轉得慢了，得過幾個時辰才化得開。' : '熱氣悶在胸口。你的靈力提不太起來，得過幾個時辰才散得掉。';
+  if (p.realm < 3) {
+    const V = pools(s);
+    p.hp = Math.max(1, p.hp - V.cap * 0.15);
+    text += '你的修為還擋不住它，傷了一點氣血。';
+  }
+  L.feed.push({ kind: 'bad', text });
+  return false;
+}
+
+/** (3.0) The eye over its country: a blink begins (a sigh), it is dark, it is light again. The first one is told. */
+function eyeStep(s, L, dt, fight) {
+  const now = stepBlink(s, dt, { moving: L.moving, fight });
+  if (!now) return false;
+  if (now === 'sigh') L.feed.push({ kind: 'ambient', text: '西邊傳來一聲嘆息，很長，很慢。' });
+  if (now !== 'open') return false;
+  const T = (s.vars.tq ||= {});
+  if (T.blink || fight) return false;
+  T.blink = s.day;
+  stopWalking(L);
+  L.moving = false;
+  startEvent(s, 'tq_blink');
+  return true;
+}
+
 // ── the frame step ──
 
 /**
@@ -267,6 +329,12 @@ export function step(s, dt, input) {
     w.cross = null;
     crossTo(s, id);
     L.moving = false;
+    return;
+  }
+  // (3.0) 天傾: gone down out there, you were found, and carried home (world/combat.js fallen)
+  if (w.carried) {
+    delete w.carried;
+    carriedHome(s, L);
     return;
   }
   // (1.3) the night of the blood moon (world/night.js): at dusk on its day it opens, wherever you are; slept or
@@ -322,6 +390,8 @@ export function step(s, dt, input) {
       return;
     }
   }
+  // (3.0) 天傾: its eye, and now and then a blink
+  if (underEye() && eyeStep(s, L, dt, inFight)) return;
   // (2.0) in the sea, that is how you move now; and standing out on a flat when the tide comes in, you are in it
   // ((2.1) swimming up to whoever you went for, as you would walk up to them)
   if (w.swim) return swimStep(s, L, dt, fight.steer ? { x: fight.steer[0], y: fight.steer[1] } : input);
@@ -1137,6 +1207,15 @@ function ashore(s, L, x, y) {
   if (to && to === w.region) arrivals(s, L, to);
 }
 
+/** (3.0) 天傾: gone down out there on land, you were found, and carried home (geo.js CARRY_SAY says by whom): you wake at RESCUE's place. */
+function carriedHome(s, L) {
+  const home = (RESCUE || []).find((id) => NODES[id]?.at && mapOf(id) === s.world.map);
+  if (!home) return;
+  L.moving = false;
+  if (!s.flags.hm_met) s.flags.tq_carried = true;
+  placeAt(s, ...NODES[home].at);
+}
+
 /** Too long in the water, or too weak to swim on: a fishing boat pulls you out, and puts you ashore at the nearest landing. */
 function rescued(s, L) {
   const w = s.world;
@@ -1357,6 +1436,12 @@ export function poiName(s, p) {
   return p.rename?.(s) || p.name;
 }
 
+/** What a place is drawn as now (art/sprites.js PROPS; null: nothing of its own). */
+export function poiSprite(s, p) {
+  if (p.spriteIf && !p.spriteIf(s)) return null;
+  return (typeof p.sprite === 'function' ? p.sprite(s) : p.sprite) || null;
+}
+
 function hiddenRange(s, p) {
   return p.hidden.r * (1 + 0.12 * Math.min(4, s.player.realm));
 }
@@ -1509,13 +1594,15 @@ const AMBIENT = {
 };
 /** A region's own (another map's, world/maps/): before the lines kept by kind of place. */
 const REGION_AMBIENT = landTable('ambient');
+/** (3.0) And its own for the night, where the night is not like others'. */
+const REGION_NIGHT = landTable('nightAmbient');
 const NIGHT_AMBIENT = ['夜很靜。你聽得見自己的腳步聲。', '月亮被雲遮住了。', '遠處有一點燈火。', '貓頭鷹叫了兩聲。'];
 
 function ambient(s, L) {
   if (!chance(s, 0.5)) return;
   const region = s.world.region;
   const kind = NODES[region]?.kind;
-  const list = isNight(s) && chance(s, 0.5) ? NIGHT_AMBIENT : REGION_AMBIENT[region] || AMBIENT[kind];
+  const list = isNight(s) && chance(s, 0.5) ? REGION_NIGHT[region] || NIGHT_AMBIENT : REGION_AMBIENT[region] || AMBIENT[kind];
   if (list) L.feed.push({ kind: 'ambient', text: list[Math.floor(rand(s) * list.length)] });
 }
 
@@ -1826,7 +1913,8 @@ function usePoi(s, L, p) {
   if (id) {
     passHours(s, L, 0.5);
     if (s.dead) return;
-    startEvent(s, id);
+    // (which place it was: (3.0) one event may serve many — the stars on 落星原)
+    startEvent(s, id, { data: { poi: p.id } });
     return;
   }
   // the cave, once found: your 洞府 (or yours to make so)
