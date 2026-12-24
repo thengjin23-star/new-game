@@ -3,6 +3,10 @@
 // trees and people all cast, and all are fallen on. The cards (trees,
 // people) are turned to face the light for it, or a sun at the side would
 // find them edge-on and cast a line.
+//
+// It is taken of a little more than is in view, and kept: only when you have
+// walked out of it, or the sun has moved on, is it taken again. Whoever moves
+// casts a shadow of their own over it (gl/cards.js).
 
 import * as THREE from './three.js';
 
@@ -122,20 +126,28 @@ export function createShadow(renderer, env, size = 2048) {
   const v = new THREE.Vector3();
   env.u.uShadow.value = depth;
   env.u.uShadowTexel.value = 1 / size;
+  const MARGIN = 170;
+  const held = { on: false, sun: new THREE.Vector3(), box: [0, 0, 0, 0, 0, 0] };
 
   return {
     solid,
     card,
     add,
     scene,
+    /** What casts has changed: take it again. */
+    stale() {
+      held.on = false;
+    },
     /**
-     * Take the picture from the light. corners: points of the ground the eye takes in (and what stands over them);
-     * the picture is fitted about them, and moved only by whole points of itself (no crawling edges as you walk).
+     * Take the picture from the light, if the one held will not do. corners: points of the ground the eye takes in (and
+     * what stands over them); the picture is fitted about them, and moved only by whole points of itself (no crawling edges).
      */
     render(corners) {
       const sun = env.u.uSunDir.value;
+      // (the light it was taken by, while the sun is still nearly there)
+      if (held.on && held.sun.dot(sun) < 0.99997) held.on = false;
       // the light's own axes: across, up, toward the light. Across lies level, so an upright card stands upright in it
-      Z.copy(sun);
+      Z.copy(held.on ? held.sun : sun);
       X.set(Z.z, 0, -Z.x);
       if (X.lengthSq() < 1e-6) X.set(1, 0, 0);
       X.normalize();
@@ -159,6 +171,17 @@ export function createShadow(renderer, env, size = 2048) {
         z0 = Math.min(z0, pz);
         z1 = Math.max(z1, pz);
       }
+      const B = held.box;
+      if (held.on && x0 >= B[0] && x1 <= B[1] && y0 >= B[2] && y1 <= B[3] && z0 >= B[4] && z1 <= B[5] && (B[1] - B[0]) * (B[3] - B[2]) < 3 * (x1 - x0) * (y1 - y0)) return false;
+      if (!held.on) held.sun.copy(sun);
+      held.on = true;
+      x0 -= MARGIN;
+      x1 += MARGIN;
+      y0 -= MARGIN;
+      y1 += MARGIN;
+      z0 -= 260;
+      z1 += 260;
+      held.box = [x0, x1, y0, y1, z0, z1];
       // sizes in steps, places in whole points
       const STEP = 96;
       const w = Math.ceil((x1 - x0) / STEP + 0.5) * STEP;
@@ -188,6 +211,7 @@ export function createShadow(renderer, env, size = 2048) {
       renderer.setRenderTarget(rt);
       renderer.render(scene, cam);
       renderer.setRenderTarget(was);
+      return true;
     },
     dispose() {
       rt.dispose();

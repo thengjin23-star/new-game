@@ -269,6 +269,55 @@ export class Kit {
   }
 }
 
+/**
+ * (3.1) A mesh of loose triangles cut into pieces by where they stand (`size` steps square): each its own geometry over
+ * the same data, with its own bounds — so that the camera, and the light, draw only the pieces they see.
+ */
+export function pieces(geo, size) {
+  const pos = geo.getAttribute('position').array;
+  const n = pos.length / 9;
+  const key = new Int32Array(n);
+  const count = new Map();
+  for (let k = 0; k < n; k++) {
+    const x = (pos[k * 9] + pos[k * 9 + 3] + pos[k * 9 + 6]) / 3;
+    const z = (pos[k * 9 + 2] + pos[k * 9 + 5] + pos[k * 9 + 8]) / 3;
+    key[k] = Math.floor(z / size) * 4096 + Math.floor(x / size);
+    count.set(key[k], (count.get(key[k]) || 0) + 1);
+  }
+  const start = new Map();
+  let at = 0;
+  for (const k of [...count.keys()].sort((a, b) => b - a)) {
+    start.set(k, at);
+    at += count.get(k);
+  }
+  const next = new Map(start);
+  const to = new Int32Array(n);
+  for (let k = 0; k < n; k++) {
+    const q = next.get(key[k]);
+    to[k] = q;
+    next.set(key[k], q + 1);
+  }
+  const attrs = {};
+  for (const [name, a] of Object.entries(geo.attributes)) {
+    const w = a.itemSize * 3;
+    const out = new a.array.constructor(a.array.length);
+    for (let k = 0; k < n; k++) out.set(a.array.subarray(k * w, k * w + w), to[k] * w);
+    attrs[name] = new THREE.BufferAttribute(out, a.itemSize);
+  }
+  geo.dispose();
+  return [...start].map(([k, from]) => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(attrs)) g.setAttribute(name, a);
+    g.setDrawRange(from * 3, count.get(k) * 3);
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (let i = from * 3; i < (from + count.get(k)) * 3; i++) box.expandByPoint(v.fromBufferAttribute(attrs.position, i));
+    g.boundingBox = box;
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return g;
+  });
+}
+
 function normal(a, b, c) {
   const n = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
   const l = Math.hypot(...n) || 1;

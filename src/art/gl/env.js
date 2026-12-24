@@ -159,7 +159,10 @@ uniform vec4 uPeek;
 float inTheWay(vec3 p) {
   if (uPeek.z <= 0.0 || distance(uCam, p) > uPeek.w) return 0.0;
   float r = length((gl_FragCoord.xy - uPeek.xy) * vec2(1.0, 0.86)) / uPeek.z;
-  return 1.0 - smoothstep(0.5, 1.0, r);
+  float open = 1.0 - smoothstep(0.62, 1.0, r);
+  if (open <= 0.0) return 0.0;
+  // (open with a ragged edge, as if the paper there had been left unpainted)
+  return step(mix(vnoise((p.xz + p.y * vec2(0.7, 1.1)) * 0.2), scatter(), 0.16) * 0.84 + 0.08, open);
 }
 `;
 
@@ -172,7 +175,7 @@ const NIGHT = { sun: [0.12, 0.14, 0.22], amb: [0.2, 0.23, 0.34], haze: [0.13, 0.
 // ground onto what faces down; hazeSun: the haze on the side the light comes from
 const FX = {
   DAY: { sun: [0.62, 0.55, 0.42], amb: [0.5, 0.55, 0.65], bounce: [0.46, 0.44, 0.38], haze: [0.84, 0.87, 0.85], hazeSun: [0.95, 0.91, 0.79] },
-  DUSK: { sun: [1.12, 0.52, 0.2], amb: [0.43, 0.38, 0.51], bounce: [0.44, 0.32, 0.27], haze: [0.72, 0.57, 0.62], hazeSun: [1.08, 0.73, 0.45] },
+  DUSK: { sun: [0.88, 0.45, 0.2], amb: [0.42, 0.385, 0.52], bounce: [0.42, 0.32, 0.29], haze: [0.7, 0.57, 0.63], hazeSun: [1.0, 0.71, 0.47] },
   NIGHT: { sun: [0.17, 0.25, 0.42], amb: [0.115, 0.15, 0.27], bounce: [0.08, 0.1, 0.16], haze: [0.085, 0.115, 0.19], hazeSun: [0.12, 0.16, 0.25] },
   EYE: { sun: [0.86, 0.5, 0.25], amb: [0.47, 0.44, 0.45], bounce: [0.42, 0.34, 0.27], haze: [0.86, 0.79, 0.65], hazeSun: [1.0, 0.78, 0.52] },
   EYE_SHUT: { sun: [0.03, 0.03, 0.06], amb: [0.115, 0.12, 0.2], bounce: [0.08, 0.08, 0.13], haze: [0.06, 0.06, 0.1], hazeSun: [0.07, 0.07, 0.11] },
@@ -243,6 +246,7 @@ export function createEnv() {
     uPeek: { value: new THREE.Vector4(0, 0, 0, 0) },
     uPart: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
     uMeadow: { value: null },
+    uKinds: { value: null },
     uNoise: { value: noiseTexture() },
     // what the water shows (gl/mirror.js): the picture; at what level, whether there is one, and one point of the scene's
     uMirror: { value: null },
@@ -321,12 +325,13 @@ export function createEnv() {
      * picture and uSink), and the open sea closes over it as over any other deep water.
      */
     sink(down) {
-      if (!sunkAt || down === sunkNow) return;
+      if (!sunkAt || down === sunkNow) return false;
       sunkNow = down;
       u.uSink.value = down ? 1 : 0;
       const floor = THREE.DataUtils.toHalfFloat(SUNK_FLOOR);
       for (let k = 0; k < hdata.length; k++) if (sunkAt[k]) hdata[k] = down ? floor : THREE.DataUtils.toHalfFloat(H.h[k]);
       heightTex.needsUpdate = true;
+      return true;
     },
     /** Let go of the textures (the world is being taken down: another map, or the flat picture). */
     dispose() {

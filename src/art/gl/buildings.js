@@ -10,7 +10,7 @@ import { world, idxOf, colOf, rowOf, hash2 } from '../../world/terrain.js';
 import { STRUCTURES } from '../../world/places.js';
 import { heights, heightAt, waterAt } from '../../world/height.js';
 import { stream } from '../../core/rng.js';
-import { Kit, K, roof } from './kit.js';
+import { Kit, K, roof, pieces } from './kit.js';
 import { createDecals } from './decals.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
 import { IN_WATER } from './mirror.js';
@@ -120,8 +120,7 @@ void main() {
   // snow settles on whatever faces the sky
   col = mix(col, vec3(0.95, 0.95, 0.97), uSnow * smoothstep(0.5, 0.85, n.y) * (k == 2 || k == 3 ? 0.92 : 0.7));
   col = paintLight(col, n, vPos, vPos.y - groundAt(vPos.xz));
-  float way = inTheWay(vPos);
-  if (way > 0.0 && scatter() < way * 0.82) discard;
+  if (inTheWay(vPos) > 0.5) discard;
   float seen = seenAt(vPos.xz);
   col = mix(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.3) * 0.95 + 0.04, col, seen);
   gl_FragColor = vec4(haze(col, vPos), 1.0);
@@ -141,8 +140,7 @@ ${GLSL_COMMON}
 ${GLSL_LIGHT}
 varying vec3 vPos;
 void main() {
-  float way = inTheWay(vPos);
-  if (way > 0.0 && scatter() < way * 0.82) discard;
+  if (inTheWay(vPos) > 0.5) discard;
   float seen = seenAt(vPos.xz);
   vec3 ink = mix(vec3(0.55, 0.54, 0.52), vec3(0.14, 0.13, 0.12), seen);
 #ifdef FX
@@ -178,8 +176,7 @@ void main() {
   if (vPos.y < uClipY) discard;
   vec4 c = texture2D(uDecals, vUv);
   if (c.a < 0.5) discard;
-  float way = inTheWay(vPos);
-  if (way > 0.0 && scatter() < way * 0.82) discard;
+  if (inTheWay(vPos) > 0.5) discard;
 #ifdef FX
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
   if (dot(n, uCam - vPos) < 0.0) n = -n;
@@ -995,17 +992,18 @@ function buildAll(env) {
   });
   const group = new THREE.Group();
   group.name = 'buildings';
-  const meshes = [new THREE.Mesh(main, mat), new THREE.Mesh(hull, hullMat), new THREE.Mesh(decals, decalMat)];
+  const SPAN = 620;
+  const solid = pieces(main, SPAN);
+  const meshes = [...solid.map((g) => new THREE.Mesh(g, mat)), ...pieces(hull, SPAN).map((g) => new THREE.Mesh(g, hullMat)), ...pieces(decals, SPAN).map((g) => new THREE.Mesh(g, decalMat))];
   for (const m of meshes) {
     m.matrixAutoUpdate = false;
-    m.frustumCulled = false;
     // (seen in the water as well, all but their ink outline: gl/mirror.js)
     if (m.material !== hullMat) m.layers.enable(IN_WATER);
     group.add(m);
   }
   return {
     group,
-    solid: main,
+    solid,
     /** What each building takes up: [x0, y0, z0, x1, y1, z1]. */
     boxes,
     dispose() {

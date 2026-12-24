@@ -5,7 +5,7 @@
 // up for the camera looking down on them.
 
 import * as THREE from './three.js';
-import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
+import { GLSL_COMMON, GLSL_LIGHT, GLSL_LIGHT_VERT } from './env.js';
 
 const VERT = /* glsl */ `
 ${GLSL_COMMON}
@@ -117,6 +117,60 @@ void main() {
 }
 `;
 
+// (3.1) the shadow a card throws: the same picture laid down on the ground away from the light, drawn out as the light is
+// low, soft toward its head. It only takes from the ground what the sun gave it: what is in the shade already gets none
+const CAST_VERT = /* glsl */ `
+${GLSL_COMMON}
+${GLSL_LIGHT_VERT}
+attribute vec3 aPos;
+attribute vec4 aSize;
+attribute vec4 aRect;
+attribute float aAlpha;
+varying vec2 vUv;
+varying float vDark;
+varying vec3 vLeft;
+varying vec2 vUnit;
+varying float vSoft;
+varying vec3 vAt;
+void main() {
+  vec2 c = position.xy;
+  float flat_ = max(uSunDir.y, 0.24);
+  vec2 away = -uSunDir.xz / flat_;
+  vec2 across = normalize(vec2(uSunDir.z, -uSunDir.x) + vec2(1e-5, 0.0));
+  float up = (c.y - aSize.w) * aSize.y * 1.1;
+  float lift = max(0.0, aPos.y - groundAt(aPos.xz));
+  vec2 g = aPos.xz + across * (c.x - aSize.z) * aSize.x + away * (up + lift);
+  vec3 p = vec3(g.x, groundAt(g) + 0.9, g.y);
+  vUv = vec2(mix(aRect.x, aRect.z, c.x), mix(aRect.y, aRect.w, c.y));
+  vUnit = vec2((aRect.z - aRect.x) / aSize.x, (aRect.w - aRect.y) / aSize.y);
+  vSoft = 0.35 + max(0.0, up + lift) * 0.03;
+  vec3 foot = vec3(aPos.x, aPos.y + 10.0, aPos.z);
+  vDark = aAlpha * uShadowOn * sunOnce(foot + uSunDir * 8.0) * cloudShade(aPos) * (1.0 - smoothstep(60.0, 260.0, lift)) * step(0.3, seenAt(aPos.xz));
+  vec3 full = uAmbient + uSunColor * smoothstep(-0.12, 0.72, uSunDir.y);
+  vLeft = uAmbient / full;
+  vAt = p;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}
+`;
+const CAST_FRAG = /* glsl */ `
+${GLSL_LIGHT}
+uniform sampler2D uAtlas;
+varying vec2 vUv;
+varying float vDark;
+varying vec3 vLeft;
+varying vec2 vUnit;
+varying float vSoft;
+varying vec3 vAt;
+void main() {
+  if (vDark < 0.02) discard;
+  vec2 r = vUnit * vSoft * 1.6;
+  float a = texture2D(uAtlas, vUv).a * 0.28 + (texture2D(uAtlas, vUv + r * vec2(1.0, 0.4)).a + texture2D(uAtlas, vUv + r * vec2(-1.0, -0.4)).a + texture2D(uAtlas, vUv + r * vec2(-0.4, 1.0)).a + texture2D(uAtlas, vUv + r * vec2(0.4, -1.0)).a) * 0.18;
+  a *= vDark;
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(mix(vec3(1.0), vLeft, a), 1.0);
+}
+`;
+
 /**
  * A layer of cards drawn from one atlas. Slots are slot×slot pixels; at
  * `res` pixels per world unit a slot holds (slot/res)² world units.
@@ -178,6 +232,40 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
     depthTest: false,
     depthWrite: false,
   });
+  // what they cast: the same cards, on strips that follow the lie of the ground
+  const castGeo = new THREE.InstancedBufferGeometry();
+  {
+    const N = 6;
+    const pos = [];
+    const idx = [];
+    for (let k = 0; k <= N; k++) pos.push(0, k / N, 0, 1, k / N, 0);
+    for (let k = 0; k < N; k++) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 2, k * 2 + 1, k * 2 + 3);
+    castGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    castGeo.setIndex(idx);
+  }
+  for (const [name, a] of [['aPos', aPos], ['aSize', aSize], ['aRect', aRect], ['aAlpha', aAlpha]]) castGeo.setAttribute(name, a);
+  castGeo.instanceCount = 0;
+  const castMat = env.mat({
+    vertexShader: CAST_VERT,
+    fragmentShader: CAST_FRAG,
+    uniforms: { uAtlas: material.uniforms.uAtlas },
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -8,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.ZeroFactor,
+    blendDst: THREE.SrcColorFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+  const cast = new THREE.Mesh(castGeo, castMat);
+  cast.frustumCulled = false;
+  cast.renderOrder = 0.3;
+  cast.visible = false;
+
   // (its own copy of the see-through few: the main draw goes far to near, whoever they are)
   const ghostGeo = new THREE.InstancedBufferGeometry();
   ghostGeo.index = quad.index;
@@ -237,6 +325,8 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   return {
     mesh,
     ghost,
+    /** What they cast on the ground (精細 only: shown by the view). */
+    cast,
     unit,
     geo: quad,
     atlas: material.uniforms.uAtlas,
@@ -318,11 +408,14 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
       }
       for (const a of [aPos, aSize, aRect, aAlpha, gPos, gSize, gRect, gAlpha]) a.needsUpdate = true;
       quad.instanceCount = n;
+      castGeo.instanceCount = n;
       ghostGeo.instanceCount = ghosts;
     },
     dispose() {
       quad.dispose();
       ghostGeo.dispose();
+      castGeo.dispose();
+      castMat.dispose();
       material.dispose();
       ghostMat.dispose();
       tex.dispose();

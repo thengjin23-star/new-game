@@ -242,8 +242,8 @@ export function meadowMap() {
   const g = world();
   const GROWS = {
     [T.GRASS]: [0.62, 0.42, 0.03, 0], [T.TALLGRASS]: [0.98, 1, 0.02, 0.02], [T.FOREST]: [0.6, 0.55, 0.05, 0.22], [T.DEEP]: [0.62, 0.72, 0.05, 0.42],
-    [T.FARM]: [0.5, 0.3, 0.02, 0], [T.HILL]: [0.36, 0.32, 0.12, 0.03], [T.WASTE]: [0.12, 0.3, 0.12, 0], [T.SAND]: [0.05, 0.3, 0.09, 0], [T.DUNE]: [0.015, 0.4, 0.03, 0],
-    [T.SNOW]: [0.05, 0.4, 0.05, 0], [T.ROAD]: [0.02, 0.1, 0.07, 0], [T.TRAIL]: [0.1, 0.2, 0.08, 0], [T.CLIFF]: [0.05, 0.3, 0.05, 0],
+    [T.FARM]: [0.5, 0.3, 0.02, 0], [T.HILL]: [0.36, 0.32, 0.12, 0.03], [T.WASTE]: [0.12, 0.3, 0.1, 0], [T.SAND]: [0.05, 0.3, 0.035, 0], [T.DUNE]: [0.012, 0.4, 0.01, 0],
+    [T.SNOW]: [0.035, 0.4, 0.02, 0], [T.ROAD]: [0.02, 0.1, 0.045, 0], [T.TRAIL]: [0.1, 0.2, 0.05, 0], [T.CLIFF]: [0.05, 0.3, 0.05, 0],
   };
   const d = new Uint8Array(COLS * ROWS * 4);
   const byte = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -275,6 +275,21 @@ export function meadowMap() {
         if (out < CELL * 0.6) d[k + 2] = 0;
       }
     }
+  }
+  const tex = new THREE.DataTexture(d, COLS, ROWS, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** What the ground is made of, one point to a cell. r: dressed stone; g: sand; b: snow; a: trodden earth. */
+export function groundKinds() {
+  const { terr } = world();
+  const IS = { [T.PAVED]: 0, [T.SAND]: 1, [T.DUNE]: 1, [T.SNOW]: 2, [T.ICE]: 2, [T.ROAD]: 3, [T.TRAIL]: 3, [T.FARM]: 3 };
+  const d = new Uint8Array(COLS * ROWS * 4);
+  for (let k = 0; k < COLS * ROWS; k++) {
+    const c = IS[terr[k]];
+    if (c !== undefined) d[k * 4 + c] = 255;
   }
   const tex = new THREE.DataTexture(d, COLS, ROWS, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;

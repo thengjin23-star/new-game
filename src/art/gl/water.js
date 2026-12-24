@@ -93,8 +93,8 @@ void main() {
   vec3 light = uAmbient * 0.95 + uSunColor * mix(0.55, 1.0, shine) * smoothstep(-0.12, 0.72, uSunDir.y) + lampAt(vPos.xz) * 0.45;
   vec3 body = col * light * (0.93 + 0.12 * (lean.x + lean.y));
   // the net of light on the bed where it is shallow
-  float net = 1.0 - abs(2.0 * vnoise(p * 0.105 + lean * 0.55) - 1.0);
-  body += uSunColor * pow(net, 7.0) * 0.3 * shine * (1.0 - smoothstep(2.0, 13.0, depth)) * smoothstep(0.3, 2.0, depth) * calm;
+  float net = (1.0 - abs(2.0 * vnoise(p * 0.13 + lean * 0.5) - 1.0)) * (1.0 - abs(2.0 * vnoise(p.yx * 0.1 + 9.0 - lean * 0.6 + uTime * 0.06) - 1.0));
+  body += uSunColor * smoothstep(0.5, 0.95, net) * 0.17 * shine * (1.0 - smoothstep(2.0, 9.0, depth)) * smoothstep(0.3, 1.6, depth) * calm;
   // what it shows: the sky (paler toward the far side), and what stands about it, broken by the waves
   float graze = 1.0 - max(v.y + (tilt.y * v.z + tilt.x * v.x) * 0.35, 0.0);
   float fres = 0.16 + 0.84 * graze * graze * graze;
@@ -105,9 +105,10 @@ void main() {
   col = mix(body, sky, clamp(fres * 1.05, 0.0, 0.85) * (1.0 - 0.35 * uRunning));
   col = mix(col, m.rgb / max(m.a, 0.02), m.a * (0.4 + 0.45 * fres) * (1.0 - 0.45 * uIce));
   // the sun caught on a thousand slopes
-  vec3 h = normalize(normalize(v + uSunDir) * vec3(0.4, 1.0, 0.4) + vec3(tilt.x + fine.x * 0.5, 0.0, tilt.y + fine.y * 0.5) * 0.42);
-  float glint = pow(max(h.y, 0.0), 240.0) * shine * smoothstep(0.5, 4.0, depth);
-  col += uSunColor * glint * (1.6 + 1.4 * uSea) * calm;
+  // (here thick, there none, as the breeze goes over)
+  vec3 h = normalize(normalize(v + uSunDir) * vec3(0.4, 1.0, 0.4) + vec3(tilt.x + fine.x * 0.5, 0.0, tilt.y + fine.y * 0.5) * 0.36);
+  float glint = pow(max(h.y, 0.0), 420.0) * shine * smoothstep(0.5, 4.0, depth) * smoothstep(0.42, 0.78, vnoise(vPos.xz * 0.0085 + vec2(uTime * 0.03, uTime * 0.02)));
+  col += uSunColor * glint * (1.5 + 1.2 * uSea) * calm;
   // short strokes of ink on it, fainter than on the flat map: the light does the rest
   col *= 1.0 - ripples(p, uTime) * 0.16 * (1.0 - uIce);
   // white water where the stream runs steep

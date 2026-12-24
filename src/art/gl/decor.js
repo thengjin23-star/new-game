@@ -112,8 +112,7 @@ void main() {
   // on a fight's ground, or in front of you, only a ghost of the tree stays (thinned in a fine scatter:
   // what is left of it does not hide you, as a faded wash with depth would)
   if (vClear > 0.02 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vClear * 0.78) discard;
-  float way = inTheWay(vWorld);
-  if (way > 0.0 && scatter() < way * 0.86) discard;
+  if (inTheWay(vWorld) > 0.5) discard;
 #ifdef FX
   // (3.1) and about you the leaves part (a trunk less than the crown over it, what is low hardly at all)
   float upTo = vC.y / max(vTall, 1.0);
@@ -192,19 +191,47 @@ export function createDecor(env) {
   quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3));
   quad.setIndex([0, 1, 2, 0, 2, 3]);
   const n = items.length;
-  const aPos = new Float32Array(n * 3);
-  const aSway = new Float32Array(n * 2);
+  // every one of them, as laid out; and what of it goes to the GPU: only those about the view (update)
+  const WIDE = { aPos: 3, aSway: 2, aSize: 4, aRect: 4 };
+  const all = {};
+  const sent = {};
+  for (const [name, w] of Object.entries(WIDE)) {
+    all[name] = new Float32Array(n * w);
+    sent[name] = new THREE.InstancedBufferAttribute(new Float32Array(n * w), w);
+    sent[name].setUsage(THREE.DynamicDrawUsage);
+    quad.setAttribute(name, sent[name]);
+  }
   items.forEach((d, k) => {
-    aPos.set([d.x, heightAt(d.x, d.y), d.y], k * 3);
-    aSway.set([(d.x * 0.013 + d.y * 0.007) % 6.283, SWAY[d.kind] || 0], k * 2);
+    all.aPos.set([d.x, heightAt(d.x, d.y), d.y], k * 3);
+    all.aSway.set([(d.x * 0.013 + d.y * 0.007) % 6.283, SWAY[d.kind] || 0], k * 2);
   });
-  quad.setAttribute('aPos', new THREE.InstancedBufferAttribute(aPos, 3));
-  quad.setAttribute('aSway', new THREE.InstancedBufferAttribute(aSway, 2));
-  const aSize = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
-  const aRect = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
-  quad.setAttribute('aSize', aSize);
-  quad.setAttribute('aRect', aRect);
-  quad.instanceCount = n;
+  quad.instanceCount = 0;
+  let has = null; // the ground whose trees were last sent: [x0, z0, x1, z1]
+
+  function send(x0, z0, x1, z1) {
+    let m = 0;
+    for (let k = 0; k < n; k++) {
+      const x = all.aPos[k * 3];
+      const z = all.aPos[k * 3 + 2];
+      if (z > z1) continue;
+      if (z < z0) break; // (laid out from the south up)
+      if (x < x0 || x > x1) continue;
+      for (const name in WIDE) {
+        const w = WIDE[name];
+        const to = sent[name].array;
+        const from = all[name];
+        for (let c = 0; c < w; c++) to[m * w + c] = from[k * w + c];
+      }
+      m++;
+    }
+    for (const name in WIDE) {
+      sent[name].clearUpdateRanges();
+      sent[name].addUpdateRange(0, m * WIDE[name]);
+      sent[name].needsUpdate = true;
+    }
+    quad.instanceCount = m;
+    has = [x0, z0, x1, z1];
+  }
 
   const material = env.mat({
     vertexShader: VERT,
@@ -248,19 +275,23 @@ export function createDecor(env) {
       const i = index.get(keyOf(d));
       const sp = sprites[i];
       const { x, y } = at[i];
-      aSize.setXYZW(k, sp.w * d.s, sp.h * d.s, sp.fx / sp.w, 1 - sp.fy / sp.h);
-      aRect.setXYZW(k, x / W, 1 - (y + sp.c.height) / H, (x + sp.c.width) / W, 1 - y / H);
+      all.aSize.set([sp.w * d.s, sp.h * d.s, sp.fx / sp.w, 1 - sp.fy / sp.h], k * 4);
+      all.aRect.set([x / W, 1 - (y + sp.c.height) / H, (x + sp.c.width) / W, 1 - y / H], k * 4);
     });
-    aSize.needsUpdate = true;
-    aRect.needsUpdate = true;
+    has = null;
   }
 
   return {
     mesh,
     geo: quad,
     atlas: material.uniforms.uAtlas,
-    update(next) {
+    /** x0…z1: the ground whose trees may be seen (or cast a shadow into view). True when what is drawn has changed. */
+    update(next, x0, z0, x1, z1) {
       if (next !== season) build(next);
+      if (has && has[0] <= x0 && has[1] <= z0 && has[2] >= x1 && has[3] >= z1 && (has[2] - has[0]) * (has[3] - has[1]) < 3.2 * (x1 - x0) * (z1 - z0)) return false;
+      const M = 260;
+      send(x0 - M, z0 - M, x1 + M, z1 + M);
+      return true;
     },
     dispose() {
       quad.dispose();

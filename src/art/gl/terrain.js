@@ -68,6 +68,7 @@ uniform vec3 uRock;
 uniform float uFine;
 #ifdef FX
 uniform sampler2D uMeadow;
+uniform sampler2D uKinds;
 #endif
 #ifdef TIANQING
 uniform vec4 uPillar;
@@ -104,6 +105,44 @@ void main() {
     float g = vnoise(vPos.xz * 0.42) * 0.6 + vnoise(vPos.xz * 1.13 + 7.1) * 0.4;
     paint *= 1.0 + (g - 0.5) * 0.1 * fine;
   }
+#ifdef FX
+  // (3.1) near you the ground shows what it is made of: slabs of dressed stone, the wind's marks in sand, grit on a road
+  vec4 made = texture2D(uKinds, wuv);
+  float close = 1.0 - smoothstep(0.55, 1.7, px);
+  float sparkle = 0.0;
+  if (made.r > 0.45 && close > 0.0) {
+    // laid in rows, each row set over by half: a joint between, one edge of each catching the light
+    vec2 b = vPos.xz / vec2(25.0, 15.0);
+    float row = floor(b.y);
+    b.x += 0.5 * mod(row, 2.0) + (hash12(vec2(row, 3.0)) - 0.5) * 0.3;
+    vec2 f = fract(b);
+    vec2 slab = vec2(floor(b.x), row);
+    vec2 e = min(f, 1.0 - f) * vec2(25.0, 15.0) + (vnoise(vPos.xz * 0.16) - 0.5) * 0.5;
+    float joint = 1.0 - smoothstep(0.1, 0.1 + max(px * 1.3, 0.6), min(e.x, e.y));
+    float lip = (1.0 - smoothstep(0.5, 2.0, f.x * 25.0)) * step(0.0, uSunDir.x) + (1.0 - smoothstep(0.5, 2.0, (1.0 - f.x) * 25.0)) * step(uSunDir.x, 0.0) + (1.0 - smoothstep(0.5, 2.0, f.y * 15.0));
+    float on = smoothstep(0.45, 0.6, made.r) * close;
+    float worn = vnoise(vPos.xz * 0.06 + slab * 3.7);
+    // (some joints filled and worn away)
+    joint *= 0.35 + 0.65 * smoothstep(0.3, 0.62, vnoise(vPos.xz * 0.021 + 13.0));
+    paint *= mix(vec3(1.0), vec3(0.93, 0.935, 0.95), on) * (1.0 + on * ((hash12(slab) - 0.5) * 0.12 + (worn - 0.5) * 0.12 - joint * 0.2 - lip * 0.045 * (1.0 - joint)));
+  }
+  if (made.g > 0.3 && close > 0.0) {
+    float warp = vnoise(vPos.xz * 0.018) * 7.0 + vnoise(vPos.xz * 0.06) * 1.6;
+    float rib = sin(vPos.z * 0.62 + vPos.x * 0.16 + warp);
+    paint *= 1.0 + smoothstep(0.3, 0.75, made.g) * close * (rib * 0.045 - 0.05 * smoothstep(0.5, 1.0, -rib)) * smoothstep(0.25, 0.6, vnoise(vPos.xz * 0.013 + 5.0));
+  }
+  if (made.b > 0.3) {
+    // snow: blue in its hollows, and here and there a grain that flashes as you move
+    float drift = fbm2(vPos.xz * 0.02);
+    paint *= mix(vec3(1.0), mix(vec3(0.9, 0.95, 1.03), vec3(1.03, 1.025, 1.01), drift), made.b);
+    vec2 g = floor(vPos.xz * 0.9);
+    sparkle = step(0.985, hash12(g + floor(uCam.xz * 0.05))) * made.b * close;
+  }
+  if (made.a > 0.4 && close > 0.0) {
+    float grit = vnoise(vPos.xz * 0.55) * vnoise(vPos.xz * 0.21 + 3.0);
+    paint *= 1.0 + smoothstep(0.4, 0.8, made.a) * close * (0.1 * smoothstep(0.42, 0.62, grit) - 0.09 * smoothstep(0.2, 0.06, grit));
+  }
+#endif
   // ink gathers in the hollows and at the foot of a slope; ridges and brows are paler
   paint *= 1.0 - 0.13 * smoothstep(0.04, 0.7, vCav);
   paint = mix(paint, min(paint * 1.06 + 0.02, vec3(1.0)), 0.6 * smoothstep(0.06, 0.6, -vCav));
@@ -144,6 +183,9 @@ void main() {
   float snow = uSnow * smoothstep(170.0, 250.0, vPos.y + grain * 50.0) * (1.0 - smoothstep(0.4, 0.65, steep));
   col = mix(col, vec3(0.95, 0.95, 0.96), snow);
   col = paintLight(col, n, vPos, 0.0);
+#ifdef FX
+  col += uSunColor * sparkle * 0.9 * (1.0 - r);
+#endif
   // ink contours on the slopes, every so high
   float hz = vPos.y / 22.0;
   float line = abs(fract(hz) - 0.5) / max(fwidth(hz), 1e-4);

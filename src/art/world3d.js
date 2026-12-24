@@ -36,7 +36,7 @@ import { createGlows } from './gl/glows.js';
 import { createPipeline, canPipe } from './gl/pipeline.js';
 import { createShadow } from './gl/shadow.js';
 import { createLamps } from './gl/lamps.js';
-import { createGrass, meadowMap } from './gl/grass.js';
+import { createGrass, meadowMap, groundKinds } from './gl/grass.js';
 import { createMirror, IN_WATER } from './gl/mirror.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
@@ -116,7 +116,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   scene.add(clouds.group);
   if (quality === 'low') clouds.group.children.forEach((m, n) => (m.visible = n === 0));
   const cards = createCards(env, renderer, { size: 2048, rows: 8, slot: 128, res: 2, max: 128 });
-  scene.add(cards.mesh, cards.ghost);
+  scene.add(cards.mesh, cards.ghost, cards.cast);
   const glows = createGlows();
   scene.add(glows.lights.mesh, glows.mists.mesh, glows.shadows.mesh, glows.pools.mesh);
   const mood = { tint: [0, 0, 0], amount: 0, dim: 1, sun: 1 };
@@ -134,13 +134,15 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     shadow = createShadow(renderer, env, 2048);
     const land = shadow.solid(sunkSamples() ? { SUNK: SUNK_FLOOR.toFixed(1) } : {});
     for (const tl of terrain.tiles) shadow.add(tl.mesh.geometry, land, true);
-    shadow.add(buildings.solid, shadow.solid());
+    const wall = shadow.solid();
+    for (const g of buildings.solid) shadow.add(g, wall, true);
     shadow.add(decor.geo, shadow.card(decor.atlas, { leaves: true }));
-    shadow.add(cards.geo, shadow.card(cards.atlas, { fades: true }));
     env.u.uMeadow.value = meadowMap();
+    env.u.uKinds.value = groundKinds();
     grass = createGrass(env, terrain.whole, env.u.uMeadow.value);
     scene.add(grass.mesh);
     mirror = createMirror(renderer, env);
+    cards.cast.visible = true;
     decor.mesh.layers.enable(IN_WATER);
     cards.mesh.layers.enable(IN_WATER);
   }
@@ -1114,13 +1116,22 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.u.uHazeRange.value.multiplyScalar(sky.reach);
     updateFog();
     terrain.update(focus.x, focus.y, season, dt, snap ? 12 : 1);
-    decor.update(season);
+    // (3.1) what the eye takes in, with room for what reaches or casts into it: only the trees of that go to the GPU
+    const v = inView();
+    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, , z] of v) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+    if (decor.update(season, x0 - 240, z0 - 320, x1 + 240, z1 + 240)) shadow?.stale();
     // ((2.2) on the night of 甲子七夕, a map the great river runs through: running backwards)
     water.update(season, !!EDGE_RIVER && riverBackwards(s));
     // (2.0) on the sea, the tide: up over the flats at high water (as high as they stand when they go under), down at low
     if (SEA_REGION) water.tide(TIDE_SWING * (tideAt(s.tod) - COVERS) + 1);
     // (2.2) and 海市's stones down under the sea, but on the night of the full moon
-    env.sink(sunkCovers(s));
+    if (env.sink(sunkCovers(s))) shadow?.stale();
     standing();
     lightsAndMists();
     // ((3.0) inside the pillar there is no cloud over what you have not walked: only the rock, and the dark)
@@ -1157,8 +1168,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const c = camera.position;
     const d = [c.x - x, c.y - y, c.z - z];
     const from = [x, y, z];
-    for (const b of buildings.boxes) {
-      if (b[5] < z - 4 || b[2] > z + 700 || b[3] < x - 300 || b[0] > x + 300) continue;
+    const through = (b) => {
       let t0 = 0.004;
       let t1 = 1;
       for (let k = 0; k < 3 && t0 < t1; k++) {
@@ -1168,7 +1178,16 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         t0 = Math.max(t0, Math.min(a, e));
         t1 = Math.min(t1, Math.max(a, e));
       }
-      if (t0 < t1) return true;
+      return t0 < t1;
+    };
+    for (const b of buildings.boxes) {
+      if (b[5] < z - 4 || b[2] > z + 700 || b[3] < x - 300 || b[0] > x + 300) continue;
+      // (its walls, up to the eaves; its roof, narrower: behind the ridge with your head over it you are not hidden)
+      const w = (b[3] - b[0]) * 0.06;
+      const wd = b[5] - b[2];
+      const h = b[4] - b[1];
+      if (through([b[0] + w, b[1], b[2] + wd * 0.06, b[3] - w, b[1] + h * 0.52, b[5] - wd * 0.06])) return true;
+      if (through([b[0] + w * 2, b[1] + h * 0.52, b[2] + wd * 0.28, b[3] - w * 2, b[1] + h * 0.86, b[5] - wd * 0.28])) return true;
     }
     return false;
   }
@@ -1206,7 +1225,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const [pw, ph] = pipe.size;
     if (!pipe.target) resize();
     grass.update(focus.x, focus.y - 110 / zoom, season);
-    if (env.u.uShadowOn.value > 0.01) shadow.render(inView());
+    if (env.u.uShadowOn.value > 0.01) shadow.render(corners);
     // where you stand on the screen: what is between is thinned about it
     const w = s.world;
     const g = heightAt(w.x, w.y) + E.liftOf(s).z;
@@ -1222,8 +1241,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       else part[k].w = 0;
     }
     v3.project(camera);
-    hid += ((hidden(w.x, g + 20, w.y) ? 1 : 0) - hid) * Math.min(1, dt * 7 + (dt ? 0 : 1));
-    env.u.uPeek.value.set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, hid < 0.02 ? 0 : 66 * hid * zoom * (ph / H), off - 14);
+    hid += ((hidden(w.x, g + 26, w.y) ? 1 : 0) - hid) * Math.min(1, dt * 7 + (dt ? 0 : 1));
+    env.u.uPeek.value.set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, hid < 0.02 ? 0 : 58 * hid * zoom * (ph / H), off - 14);
     const level = waterInView(dt);
     if (level === null) mirror.off();
     else mirror.render(scene, camera, level);
@@ -1253,6 +1272,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.setFx(rich());
     enrich();
     if (grass) grass.mesh.visible = rich();
+    cards.cast.visible = rich();
     resize();
   }
 
@@ -1353,6 +1373,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       grass?.dispose();
       mirror?.dispose();
       env.u.uMeadow.value?.dispose();
+      env.u.uKinds.value?.dispose();
       env.dispose();
       renderer.dispose();
       // (the canvas goes with this world: let its drawing context go now, not whenever the browser gets round to it —
