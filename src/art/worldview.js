@@ -174,7 +174,7 @@ function chunkOf(x, y) {
 
 
 /** (3.1) The marks that real grass, stones and slabs stand in for in the rich 3D picture (gl/grass.js, gl/terrain.js): not painted there. */
-const STOOD_IN = new Set([T.GRASS, T.TALLGRASS, T.HILL, T.FOREST, T.DEEP, T.SAND, T.DUNE, T.SNOW]);
+const STOOD_IN = new Set([T.GRASS, T.TALLGRASS, T.HILL, T.FOREST, T.DEEP, T.SAND, T.DUNE, T.SNOW, T.PEAK, T.CLIFF]);
 
 export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = null, flat = true, rich = false) {
   const g = world();

@@ -5,7 +5,7 @@
 // piers. All of it is one still mesh with an ink outline.
 
 import * as THREE from './three.js';
-import { CELL, T, MARKET_WALL, WALL_LOOK, BUILD_PALETTE } from '../../world/geo.js';
+import { CELL, T, MARKET_WALL, WALL_LOOK, BUILD_PALETTE, SECT } from '../../world/geo.js';
 import { world, idxOf, colOf, rowOf, hash2 } from '../../world/terrain.js';
 import { STRUCTURES } from '../../world/places.js';
 import { heights, heightAt, waterAt } from '../../world/height.js';
@@ -900,29 +900,73 @@ function bridges(kit) {
   }
 }
 
-/** The stone stair up to 青雲宗: steps the whole way, posts along both sides. */
+/**
+ * The stone stair up to 青雲宗 ((3.1) and 天衍城's 御階): a step every six paces, each with its riser standing clear of
+ * the hill, a sloping stone down either side (垂帶), a post on it every so often.
+ */
 function stair(kit) {
-  const road = world().roads.find((r) => r.pts[r.pts.length - 1][1] === 1330);
+  const to = SECT?.stair || { endY: 1330, footY: 1800 };
+  const road = SECT && world().roads.find((r) => r.pts[r.pts.length - 1][1] === to.endY);
   if (!road) return;
-  const path = road.path;
+  const PITCH = 6;
+  const HALF = 22;
+  // (where each step lies, and how high the ground is under all of it)
+  const at = [];
   let carried = 0;
-  let n = 0;
-  for (let k = 1; k < path.length; k++) {
-    const [ax, ay] = path[k - 1];
-    const [bx, by] = path[k];
+  for (let k = 1; k < road.path.length; k++) {
+    const [ax, ay] = road.path[k - 1];
+    const [bx, by] = road.path[k];
     const len = Math.hypot(bx - ax, by - ay);
-    const deg = (Math.atan2(-(bx - ax) / len, -(by - ay) / len) * 180) / Math.PI;
-    for (let d = carried; d < len; d += 7) {
-      const x = ax + ((bx - ax) * d) / len;
-      const y = ay + ((by - ay) * d) / len;
-      if (y > 1790) continue;
-      const z = heightAt(x, y);
-      kit.at(x, z - 5, y, deg);
-      kit.box(0, 0, 0, 44, 5.6, 7.4, COL.stone, K.STONE, { hull: n % 3 === 0 });
-      if (n % 4 === 0) for (const s of [-1, 1]) kit.box(s * 24, 4, 0, 4, 8, 4, COL.stoneDark, K.STONE);
-      n++;
+    const ux = (bx - ax) / len;
+    const uy = (by - ay) / len;
+    let d = carried;
+    for (; d < len; d += PITCH) {
+      const x = ax + ux * d;
+      const y = ay + uy * d;
+      if (y > to.footY - 10) continue;
+      const ground = (s, f) => heightAt(x - uy * s + ux * f, y + ux * s + uy * f);
+      let high = -Infinity;
+      for (const s of [-1, -0.5, 0, 0.5, 1]) high = Math.max(high, ground(s * HALF, PITCH / 2), ground(s * HALF, -PITCH / 2));
+      at.push({ x, y, ux, uy, high });
     }
-    carried = ((carried - len) % 7 + 7) % 7;
+    carried = d - len;
+  }
+  if (at.length < 3) return;
+  // (an even climb: no step lower than the one before it)
+  for (let k = 1; k < at.length; k++) at[k].high = Math.max(at[k].high, at[k - 1].high);
+  const tread = COL.stone.map((v) => Math.min(1, v * 1.1));
+  const riser = COL.stoneDark.map((v) => v * 0.8);
+  const curb = COL.stone.map((v) => v * 0.93);
+  at.forEach((p, n) => {
+    const top = p.high + 0.5;
+    const below = n ? at[n - 1].high + 0.5 : top - 4;
+    kit.at(p.x, 0, p.y, (Math.atan2(-p.ux, -p.uy) * 180) / Math.PI);
+    kit.box(0, below - 1.5, 0, HALF * 2, top - below + 1.5, PITCH + 0.5, riser, K.PLAIN, { hull: false, top: false });
+    // (the slab laid on it, its lip out over the riser)
+    kit.box(0, top - 1.1, 0.35, HALF * 2, 1.1, PITCH + 0.9, tread, K.STONE, { hull: false });
+    if (n % 7 === 0) {
+      for (const s of [-1, 1]) {
+        kit.box(s * (HALF + 3), top - 2, 0, 5.4, 11, 5.4, curb, K.STONE);
+        kit.box(s * (HALF + 3), top + 9, 0, 6.8, 1.6, 6.8, curb, K.STONE, { hull: false });
+        kit.box(s * (HALF + 3), top + 10.6, 0, 3.6, 2.6, 3.6, curb, K.STONE);
+      }
+    }
+  });
+  // the stones down its sides, sloping with it
+  kit.at(0, 0, 0, 0);
+  const side = (p, s, h) => [p.x - p.uy * s, p.high + h, p.y + p.ux * s];
+  for (let k = 0; k < at.length - 1; k++) {
+    const p = at[k];
+    const q = at[k + 1];
+    for (const s of [-1, 1]) {
+      const [i, o] = [s * HALF, s * (HALF + 5)];
+      const uv = [[0, k * PITCH], [0, (k + 1) * PITCH], [5, (k + 1) * PITCH], [5, k * PITCH]];
+      const top = [side(p, i, 3), side(q, i, 3), side(q, o, 3), side(p, o, 3)];
+      kit.quad(...(s > 0 ? top : [top[3], top[2], top[1], top[0]]), curb, K.STONE, uv);
+      kit.quad(side(p, o, -14), side(q, o, -14), side(q, o, 3), side(p, o, 3), curb, K.STONE);
+      kit.quad(side(p, i, -4), side(q, i, -4), side(q, i, 3), side(p, i, 3), curb, K.STONE);
+      kit.hullQuad(side(p, o + s * 0.8, -14), side(q, o + s * 0.8, -14), side(q, o + s * 0.8, 3.8), side(p, o + s * 0.8, 3.8));
+    }
   }
 }
 

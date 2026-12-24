@@ -190,7 +190,9 @@ void main() {
     float layers = abs(fract(vPos.y / 13.0 + vnoise(vPos.xz * 0.012) * 1.6) - 0.5);
     rock *= 1.0 - (1.0 - smoothstep(0.02, 0.09, layers)) * (0.04 + 0.16 * smoothstep(1.05, 1.2, uRock.x)) * turn;
     // (moss and grass hold on where it is not so steep)
-    rock = mix(rock, paint * vec3(0.8, 0.86, 0.78), smoothstep(0.52, 0.8, n.y + (s2 - 0.5) * 0.5) * 0.55);
+    rock = mix(rock, paint * vec3(0.74, 0.8, 0.72), smoothstep(0.52, 0.8, n.y + (s2 - 0.5) * 0.5) * 0.45);
+    // (a sheer face takes less of the sky than the ground does: it stands out dark, however the sun falls on it)
+    rock *= 1.0 - 0.2 * smoothstep(0.3, 0.75, steep);
     n = normalize(n + vec3(-n.z, 0.0, n.x) * ((s1 - 0.5) * 1.15 + (s2 - 0.5) * 0.5) * r * turn);
     rock *= 0.82 + 0.18 * smoothstep(0.6, -0.4, vCav);
     rock *= uRock;
@@ -245,8 +247,14 @@ void main() {
   col = mix(col, vec3(0.15, 0.14, 0.13), contour * 0.22);
   // the brow of a cliff inked in one line, where the ground breaks over into rock
   float edge = abs(r - 0.5) / max(fwidth(r), 1e-3);
+#ifdef FX
+  // (3.1) (a brush gone soft and dry in places: the light already shows where it breaks)
+  float brow = (1.0 - smoothstep(0.4, 3.4, edge)) * smoothstep(0.05, 0.3, -vCav) * (1.0 - smoothstep(1600.0, 3000.0, camD)) * smoothstep(0.34, 0.66, vnoise(vPos.xz * 0.035));
+  col = mix(col, vec3(0.15, 0.14, 0.13), brow * 0.24);
+#else
   float brow = (1.0 - smoothstep(0.5, 1.6, edge)) * smoothstep(0.02, 0.22, -vCav) * (1.0 - smoothstep(1600.0, 3000.0, camD));
   col = mix(col, vec3(0.15, 0.14, 0.13), brow * 0.6);
+#endif
   // marks on the ground near you: a beast's coming blow, where your spell will go
   if (uMarkRect.w > 0.5) {
     vec2 muv = (vPos.xz - uMarkRect.xy) / uMarkRect.z;
@@ -506,7 +514,7 @@ export function createTerrain(renderer, env) {
       }
       for (const t of tiles) {
         if (!keep.has(t) && t.tex && tiles.filter((o) => o.tex).length > MAX_PAINTED) unpaint(t);
-        const target = t.season === season && t.tex ? 1 : 0;
+        const target = t.season === keyOf(season) && t.tex ? 1 : 0;
         t.fade += (target - t.fade) * Math.min(1, dt * 4);
         if (target === 0) t.fade = 0;
         t.mat.uniforms.uPainted.value = t.fade;

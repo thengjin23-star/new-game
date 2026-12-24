@@ -8,8 +8,8 @@
 // ones without moving the old.
 
 import * as THREE from './three.js';
-import { T, CELL, COLS, ROWS } from '../../world/geo.js';
-import { world, hash2, REGION_IDS } from '../../world/terrain.js';
+import { T, CELL, COLS, ROWS, SECT } from '../../world/geo.js';
+import { world, hash2, REGION_IDS, rowOf, colOf } from '../../world/terrain.js';
 import { underMountain } from '../worldview.js';
 import { STRUCTURES } from '../../world/places.js';
 import { stream, hashStr } from '../../core/rng.js';
@@ -50,6 +50,10 @@ void main() {
   vec2 root = (cell + 0.5 + (vec2(h1, h2) - 0.5) * 1.1) * ${GAP.toFixed(1)};
   vec4 m = texture2D(uMeadow, root / uWorld);
   m.r *= uThick;
+  // (under snow: little of it stands out, and that is straw, white at the tips)
+  vec3 ground = texture2D(uGlobal, vec2(root.x / uWorld.x, 1.0 - root.y / uWorld.y)).rgb;
+  float frost = smoothstep(0.78, 0.89, dot(ground, vec3(0.299, 0.587, 0.114)));
+  m.r *= 1.0 - 0.7 * frost;
   float h3 = hash12(cell * 0.7 + 29.0);
   float fade = 1.0 - smoothstep(uReach * 0.72, uReach, length((root - uMid) * vec2(0.78, 1.0)));
   // (nothing grows here, or it is too far off, or never seen: no more work)
@@ -92,10 +96,11 @@ void main() {
   p.y += c.y * tall;
   vUv = vec2((pick + 0.5 + c.x * 0.94) / ${PER.toFixed(1)}, 1.0 - (row + 1.0 - c.y * 0.97 - 0.015) / ${ROWS_OF.toFixed(1)});
   // its colours: the ground's own, deep at the root, paler at the tip
-  vec3 ground = texture2D(uGlobal, vec2(root.x / uWorld.x, 1.0 - root.y / uWorld.y)).rgb;
   float dry = h1 * 0.7 + 0.3 * wave;
   vDeep = ground * mix(vec3(0.6, 0.72, 0.6), vec3(0.66, 0.7, 0.54), dry);
   vTip = ground * mix(vec3(1.0, 1.1, 0.8), vec3(1.2, 1.12, 0.78), dry) + 0.015;
+  vDeep = mix(vDeep, mix(vec3(0.42, 0.36, 0.27), vec3(0.52, 0.45, 0.34), dry), frost * 0.9);
+  vTip = mix(vTip, mix(vec3(0.76, 0.68, 0.53), vec3(0.88, 0.85, 0.8), h2), frost * 0.9);
   if (fern) { vDeep *= vec3(0.72, 0.88, 0.78); vTip *= vec3(0.78, 1.0, 0.8); }
   if (stone) { vDeep = mix(ground, vec3(0.5, 0.49, 0.46), 0.6) * 0.62; vTip = mix(ground, vec3(0.8, 0.78, 0.73), 0.65) * 1.08; }
   vTip = mix(vTip, vec3(1.0, 1.0, 1.02), uSnow * 0.5);
@@ -286,6 +291,15 @@ export function meadowMap() {
         d[k] = out < CELL * 0.6 ? 0 : Math.min(d[k], byte(0.2 + 0.4 * (out / R)));
         if (out < CELL * 0.6) d[k + 2] = 0;
       }
+    }
+  }
+  // nor on a stair people climb (buildings.js stair)
+  const to = SECT?.stair || { endY: 1330, footY: 1800 };
+  for (const r of SECT ? g.roads : []) {
+    if (r.pts[r.pts.length - 1][1] !== to.endY) continue;
+    for (const [x, y] of r.path) {
+      if (y > to.footY + CELL) continue;
+      for (let j = rowOf(y - 34); j <= rowOf(y + 34); j++) for (let i = colOf(x - 34); i <= colOf(x + 34); i++) d.fill(0, (j * COLS + i) * 4, (j * COLS + i) * 4 + 3);
     }
   }
   const tex = new THREE.DataTexture(d, COLS, ROWS, THREE.RGBAFormat, THREE.UnsignedByteType);
