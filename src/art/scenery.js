@@ -4,6 +4,7 @@
 
 import { INK, rgba } from './ink.js';
 import { drawPerson, drawMob, groundShadow, FOLK_LOOKS, LOOKS, FIGURE } from './figures.js';
+import { skyMoth, mothMother, starHusk, stoneMan, stoneHeap, thunderBeast, sparks } from './skybeasts.js';
 
 const SKIN = [230, 210, 182];
 const WOOD = [96, 64, 42];
@@ -1752,6 +1753,8 @@ const BONE_HIDE = recolor((r, g, b) => {
   if (r > 240) return null;
   return L < 40 ? [L * 0.6 + 70, L * 0.6 + 68, L * 0.5 + 60] : [L * 0.35 + 190, L * 0.35 + 184, L * 0.3 + 166];
 });
+// (3.0) 雷澤's python: blue-black, its belly the white of a bolt
+const STORM_HIDE = recolor((r, g, b) => (r > 200 && b < 100 ? [214, 230, 255] : r > 150 && g > 150 ? [170, 196, 246] : r > g * 2 ? null : [r * 0.5 + 14, g * 0.62 + 16, b * 1.1 + 44]));
 const PEARL_HIDE = recolor((r, g, b) => (r > 230 && b < 100 ? null : [(r + g + b) / 3 * 0.4 + 150, (r + g + b) / 3 * 0.4 + 156, (r + g + b) / 3 * 0.4 + 168]));
 // (1.3) 獬豸: a hide the black-blue of ink gone dry, its horn and its eyes the white of the peak's jade
 const XIEZHI_HIDE = recolor((r, g, b) => {
@@ -2171,9 +2174,12 @@ function kuiBeast(ctx, t, moving, rush = false) {
 /** (2.1) Those of the sea's own, drawn at the water (no shadow on the ground under them). */
 export const SEA_BEASTS = new Set(['shark', 'bone_fish']);
 
-export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush = false } = {}) {
+/**
+ * pose ((3.0) 天傾's, by what each is doing: see skybeasts.js): lift, gape, open, stamp, toss, drum, claw, rage, heap.
+ */
+export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush = false, pose = {} } = {}) {
   ctx.save();
-  if (!SEA_BEASTS.has(kind)) groundShadow(ctx, 0, 0, { demon_wolf: 15, wolf_king: 22, python: 24, bear: 22, skeleton: 12, fire_tiger: 25, shanxiao: 12, mumei: 12, xuan_turtle: 27, spider: 14, toad: 16, toad_king: 25, swarm: 12, gu_mother: 30, scorpion: 15, sand_wolf: 16, mummy: 8, kuchan: 13, sand_jiao: 30, stone_puppet: 11, stone_general: 19, ice_wolf: 16, bailang_king: 25, snow_leopard: 16, ice_silkworm: 13, silk_queen: 26, snow_ape: 15, ape_king: 21, snow_wraith: 8, ice_qilin: 24, reed_python: 20, wood_spirit: 16, cangwu_ape: 14, star_beast: 25, yunmeng_jiao: 35, vein_crawler: 16, jianling: 12, xiezhi: 30, sea_snake: 18, reef_crab: 18, drowned: 8, ghost_captain: 18, shen: 36, shen_ghost: 34, kui: 28, walk_tree: 22, sunk_armor: 12 }[kind] || 14, 3);
+  if (!SEA_BEASTS.has(kind)) groundShadow(ctx, 0, 0, { demon_wolf: 15, wolf_king: 22, python: 24, bear: 22, skeleton: 12, fire_tiger: 25, shanxiao: 12, mumei: 12, xuan_turtle: 27, spider: 14, toad: 16, toad_king: 25, swarm: 12, gu_mother: 30, scorpion: 15, sand_wolf: 16, mummy: 8, kuchan: 13, sand_jiao: 30, stone_puppet: 11, stone_general: 19, ice_wolf: 16, bailang_king: 25, snow_leopard: 16, ice_silkworm: 13, silk_queen: 26, snow_ape: 15, ape_king: 21, snow_wraith: 8, ice_qilin: 24, reed_python: 20, wood_spirit: 16, cangwu_ape: 14, star_beast: 25, yunmeng_jiao: 35, vein_crawler: 16, jianling: 12, xiezhi: 30, sea_snake: 18, reef_crab: 18, drowned: 8, ghost_captain: 18, shen: 36, shen_ghost: 34, kui: 28, walk_tree: 22, sunk_armor: 12, tian_du: 15, du_mu: 58, xing_hai: 19, lei_mang: 27, shi_lei: 20, lei_shou: 34 }[kind] || 14, 3);
   ctx.scale(face, 1);
   switch (kind) {
     case 'demon_wolf':
@@ -2383,6 +2389,29 @@ export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush 
       ctx.fill();
       ctx.stroke();
       break;
+    // (3.0) under the leaning sky: 天蠹 and their mother, the stars that get up, the pillar's stones, 雷澤's two
+    case 'tian_du':
+      ctx.scale(1.12, 1.12);
+      skyMoth(ctx, t, moving, rush);
+      break;
+    case 'du_mu':
+      mothMother(ctx, t, moving, pose);
+      break;
+    case 'xing_hai':
+      starHusk(ctx, t, moving, pose);
+      break;
+    case 'shi_lei':
+      if (pose.heap != null) stoneHeap(ctx);
+      else stoneMan(ctx, t, moving, pose);
+      break;
+    case 'lei_mang':
+      ctx.scale(1.12, 1.12);
+      tinted(ctx, STORM_HIDE, () => python(ctx, t));
+      sparks(ctx, t, 0, -14, 44, 30, 4);
+      break;
+    case 'lei_shou':
+      thunderBeast(ctx, t, moving, pose);
+      break;
     // 1.1: the mine's crystal centipedes (the 蠱母's shape, small, its shell gone to blue glass)
     case 'vein_crawler':
       ctx.scale(0.62, 0.62);
@@ -2394,7 +2423,7 @@ export function drawBigBeast(ctx, kind, { t = 0, face = 1, moving = false, rush 
   ctx.restore();
 }
 
-export const BIG_BEASTS = new Set(['demon_wolf', 'wolf_king', 'python', 'bear', 'skeleton', 'fire_tiger', 'shanxiao', 'mumei', 'xuan_turtle', 'spider', 'toad', 'toad_king', 'swarm', 'gu_mother', 'scorpion', 'sand_wolf', 'mummy', 'kuchan', 'sand_jiao', 'stone_puppet', 'stone_general', 'ice_wolf', 'bailang_king', 'snow_leopard', 'ice_silkworm', 'silk_queen', 'snow_ape', 'ape_king', 'snow_wraith', 'ice_qilin', 'reed_python', 'wood_spirit', 'cangwu_ape', 'star_beast', 'yunmeng_jiao', 'vein_crawler', 'jianling', 'bixi', 'shiyong', 'jy_leopard', 'baize', 'xiezhi', 'sea_snake', 'reef_crab', 'drowned', 'ghost_captain', 'shen', 'shen_ghost', 'shark', 'kui', 'walk_tree', 'bone_fish', 'sunk_armor']);
+export const BIG_BEASTS = new Set(['demon_wolf', 'wolf_king', 'python', 'bear', 'skeleton', 'fire_tiger', 'shanxiao', 'mumei', 'xuan_turtle', 'spider', 'toad', 'toad_king', 'swarm', 'gu_mother', 'scorpion', 'sand_wolf', 'mummy', 'kuchan', 'sand_jiao', 'stone_puppet', 'stone_general', 'ice_wolf', 'bailang_king', 'snow_leopard', 'ice_silkworm', 'silk_queen', 'snow_ape', 'ape_king', 'snow_wraith', 'ice_qilin', 'reed_python', 'wood_spirit', 'cangwu_ape', 'star_beast', 'yunmeng_jiao', 'vein_crawler', 'jianling', 'bixi', 'shiyong', 'jy_leopard', 'baize', 'xiezhi', 'sea_snake', 'reef_crab', 'drowned', 'ghost_captain', 'shen', 'shen_ghost', 'shark', 'kui', 'walk_tree', 'bone_fish', 'sunk_armor', 'tian_du', 'du_mu', 'xing_hai', 'shi_lei', 'lei_mang', 'lei_shou']);
 
 /** Props that flicker or sway (repainted as they go); the rest are still. */
 export const LIVE_PROPS = new Set(['campfire', 'ginseng', 'wisp']);

@@ -40,6 +40,7 @@ import { shenOf, knowsShen } from './shentong.js';
 import { inkOf, luckOf, pageClosed } from './page.js';
 import { GAP, SHARE, ALLY_SHARE, ALLY_LIFT, BOSS_HP, biteOver, takenOver } from './odds.js';
 import { darkAt } from './dark.js';
+import { hash2 } from './noise.js';
 
 /** A beast of your own strength falls to about this many plain blows… */
 const HITS = 18;
@@ -320,6 +321,8 @@ function away(s, key, days) {
 const alive = (b) => !DOWN.has(b.state) && b.state !== 'vanished';
 /** One of the map's own: not a likeness, nor one of a story's, nor one called into a fight. */
 const wild = (b) => !b.phantom && !b.story && !b.summon && !b.stay;
+/** One that has no place of its own to come back to (a story's, one called in, (3.0) one that came upon you out of the dark): once gone, gone for good. */
+const passing = (b) => b.story || b.summon || !!b.def.loose;
 /** Alive, and not hidden: something you can see to go for. */
 // (the 劫雲 is the sky: never seen, never aimed at)
 const seen = (b) => alive(b) && b.state !== 'hide' && !b.def?.cloud;
@@ -1054,7 +1057,7 @@ function fell(s, C, b, io) {
       return;
     }
     away(s, spent, b.def.respawn ?? 10);
-  } else if (!b.story) away(s, b.uid, b.def.respawn ?? 10);
+  } else if (!passing(b)) away(s, b.uid, b.def.respawn ?? 10);
   // (2.1) one who lived by robbing others, dead here: a body, for a while, that a 元嬰 could take (奪舍)
   if (DUOSHE_KINDS.has(b.kind || b.def.kind)) C.down = { name: b.name, kind: b.kind || b.def.kind, t: C.t };
   const report = newReport();
@@ -1385,6 +1388,8 @@ function engage(s, C, b, io, line = null) {
 
 /** It gives up on you and goes home (and its wounds close as it goes). */
 function calmDown(b, heal = false) {
+  // ((3.0) come upon you out of the dark: it has no ground of its own to go back to — back into the dark)
+  if (b.def.loose) return scurry(b);
   Object.assign(b, { state: 'return', st: 0, aggro: false, calm: 4, move: null, burn: null, enraged: false, howled: false, lostT: 0, token: false, pause: 0, phase: 0, moves: null, combo: 0, zones: null, holding: false, lowDone: false, wary: false });
   // ((2.3) 洇墨 that came apart: what is left of it runs back together, whole again in size (sized afresh next time))
   if (b.gen) Object.assign(b, { gen: 0, armed: false });
@@ -1646,14 +1651,15 @@ export function updateCombat(s, dt, io) {
     // ((3.0) its hours over — the eye open again: it does not go out like a lamp)
     if (b.R.dawn && !present(s, b)) dawnOn(s, C, b, io);
     if (!present(s, b)) {
-      b.state = 'gone';
+      b.state = b.def.loose ? 'vanished' : 'gone';
       continue;
     }
     if (b.state === 'gone') reset(b);
     // the matter settled (you paid, they spoke, the fight is over): on their way
     if ((b.stay || b.story) && (b.state === 'talk' || b.state === 'yield') && !s.rtFight && !C.rt) leave(b);
     if (!b.phantom && !b.stay && !b.story && !b.summon && !hunting(b) && Math.hypot(b.x - w.x, b.y - w.y) > AWAKE) {
-      if (b.state !== homeState(b) || b.x !== b.home[0]) reset(b);
+      if (b.def.loose) b.state = 'vanished';
+      else if (b.state !== homeState(b) || b.x !== b.home[0]) reset(b);
       continue;
     }
     if (!heard.has(b.def) && (b.state === 'idle' || b.state === 'hide')) {
@@ -1796,7 +1802,10 @@ function think(s, C, b, dt, io) {
     case 'idle':
     case 'hide': {
       // (a snake lies still in the grass: you see it only when it moves)
-      if (b.state === 'idle') wander(s, b, dt);
+      if (b.state === 'idle') {
+        if (!b.def.loose) wander(s, b, dt);
+        else if (!stalk(s, C, b, dt, d, ux, uy)) break;
+      }
       if (b.calm > 0) {
         b.calm -= dt;
         break;
@@ -2046,9 +2055,9 @@ function think(s, C, b, dt, io) {
       if (b.fade >= 1) {
         // gone for the day (one from a story, or called in, for good)
         // ((3.0) one that only ran from the light: back when it is dark again)
-        if (!b.story && !b.summon && !b.shy) away(s, b.def.id, 1);
+        if (!passing(b) && !b.shy) away(s, b.def.id, 1);
         b.stay = false;
-        b.state = b.story || b.summon ? 'vanished' : 'gone';
+        b.state = passing(b) ? 'vanished' : 'gone';
       }
       break;
     }
@@ -2057,7 +2066,7 @@ function think(s, C, b, dt, io) {
       if (b.st > 1.2) b.fade = Math.min(1, b.fade + dt * 1.2);
       if (b.fade >= 1) {
         b.stay = false;
-        b.state = b.story || b.summon ? 'vanished' : 'gone';
+        b.state = passing(b) ? 'vanished' : 'gone';
       }
       break;
     }
@@ -2071,7 +2080,7 @@ function think(s, C, b, dt, io) {
       if (b.st > 0.9) b.fade = Math.min(1, b.fade + dt * 1.2);
       if (b.fade >= 1) {
         b.stay = false;
-        b.state = b.phantom || b.story || b.summon ? 'vanished' : 'gone';
+        b.state = b.phantom || passing(b) ? 'vanished' : 'gone';
       }
       break;
     }
@@ -2084,6 +2093,47 @@ function think(s, C, b, dt, io) {
     default:
       break;
   }
+}
+
+// ── (3.0) out of the dark ──
+
+/** How long one that has come after you out of the dark keeps at it before it loses heart (seconds), and at what pace. */
+const STALK = 14;
+const STALK_PACE = 0.62;
+
+/**
+ * (3.0) A few of a kind, from somewhere round about in the dark, coming for you: in 天傾, 天蠹 (world/explore.js duStep
+ * says when). n of them, as strong as power, there as long as cond holds; far: how far off. Was there anywhere for
+ * them to come from?
+ */
+export function comeUpon(s, { kind, n = 3, power: D, cond = null, far = [260, 340] }) {
+  const C = combatOf(s);
+  const w = s.world;
+  const id = `loose_${++C.uid}`;
+  const a0 = hash2(Math.floor(C.t * 10), C.uid, 3101) * Math.PI * 2;
+  for (let k = 0; k < 12; k++) {
+    const a = a0 + k * 2.4;
+    const r = far[0] + (far[1] - far[0]) * hash2(k, C.uid, 3102);
+    const x = w.x + Math.cos(a) * r;
+    const y = w.y + Math.sin(a) * r;
+    if (collides(s, x, y, 14) || !isReachable(x, y) || refuge(s, x, y) || !darkAt(s, x, y)) continue;
+    const def = { id, kind, n, x, y, r: 70, power: D, loose: true, cond };
+    beastsOf(s, C).push(...Array.from({ length: n }, (_, j) => spawn(s, def, j)));
+    return true;
+  }
+  return false;
+}
+
+/** On its way to you through the dark, quietly (it will not step into a light): is it still coming? */
+function stalk(s, C, b, dt, d, ux, uy) {
+  if (b.st > STALK || !darkAt(s, b.x, b.y)) {
+    scurry(b);
+    return false;
+  }
+  const [gx, gy] = route(s, C, b, d, ux, uy);
+  b.moving = beastStep(s, b, gx, gy, b.R.speed * STALK_PACE * dt) > 0.01;
+  look(b, ux, uy);
+  return true;
 }
 
 /** It has seen you (and its group with it) — or, far too strong for it, it runs; or, lying in wait, it strikes. */

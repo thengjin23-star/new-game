@@ -19,12 +19,14 @@ import { updateWild, wildNow, spawnCritter } from './wildlife.js';
 import { sysGain } from './system.js';
 import { ITEMS, displayItem } from '../content/items.js';
 import { pickEvent, startEvent, takeDue, notice } from '../core/events.js';
-import { updateCombat, beastTargets, strikeAt, FIGHT_HOURS, combatOf, inCombat, leaveMap, nightFight } from './combat.js';
+import { updateCombat, beastTargets, beastsInWorld, comeUpon, strikeAt, FIGHT_HOURS, combatOf, inCombat, leaveMap, nightFight } from './combat.js';
 import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, flyBlocked, farEdge, landingNear, flyCost } from './air.js';
 import { weatherNow, frigid } from './weather.js';
 import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
 import { jiaziWants } from './ferryman.js';
-import { underEye, eyeDark, stepBlink } from './candle.js';
+import { underEye, eyeDark, stepBlink, blinkOf, lidAt, isDark } from './candle.js';
+import { darkAt } from './dark.js';
+import { power } from '../core/cultivation.js';
 import { TECHS } from '../content/techniques.js';
 import { inquire, visit } from '../core/actions.js';
 import { spendHours, newReport } from '../core/time.js';
@@ -293,9 +295,43 @@ function breathOn(s, L, moved, kind) {
   return false;
 }
 
+/**
+ * (3.0) 天蠹 out in the open: where a pack of them may find you (not by the fire at 候門坡, nor in the eye's canyon;
+ * inside the pillar and under the holes they have their own ground: maps/tianqing.js BEASTS), how many, how strong.
+ * As a rule (chance) one comes just after it blinks; by night, one after so many seconds of walking (every).
+ */
+const DU_LAND = new Set(['luoxing', 'dahuang', 'duxue', 'daozhu', 'leize', 'butian', 'tianjiao']);
+const DU = { n: 3, power: 1700, chance: 0.7, soon: 0.9, first: 22, every: [50, 90], crowd: 4, fear: 2.2 };
+
+/**
+ * (3.0) In the dark, with no light by you, 天蠹 come for you. One who stands by a fire or a star with some light left
+ * in it, or carries a 星燈, or is up in the air, is let be; so is one far too strong for them.
+ */
+function duStep(s, L, dt, now, fight) {
+  const w = s.world;
+  const D = (L.du ||= { wait: DU.first, soon: 0, n: 0 });
+  // (not in the very first blink: that one is only dark)
+  if (now === 'shut' && s.vars.tq?.blink && hash2((s.seed | 0) & 0xffff, blinkOf(s).n, 3201) < DU.chance) D.soon = DU.soon;
+  if (now === 'open') D.soon = 0;
+  if (fight || w.fly || !DU_LAND.has(w.region) || !darkAt(s, w.x, w.y)) return;
+  if (D.soon > 0) D.soon -= dt;
+  else if (lidAt(s.tod) < 0.4 && L.moving) D.wait -= dt;
+  else return;
+  if (D.soon > 0 || (D.wait > 0 && lidAt(s.tod) < 0.4)) return;
+  D.soon = 0;
+  D.wait = DU.every[0] + (DU.every[1] - DU.every[0]) * hash2((s.seed | 0) & 0xffff, ++D.n, 3202);
+  if (power(s) >= DU.power * DU.fear) return;
+  // (hurt already: not now)
+  const me = combatOf(s).me;
+  if (me && me.hp < me.cap * 0.4) return;
+  if (beastsInWorld(s, 420).filter((b) => b.kind === 'tian_du').length >= DU.crowd) return;
+  comeUpon(s, { kind: 'tian_du', n: DU.n, power: DU.power, cond: isDark });
+}
+
 /** (3.0) The eye over its country: a blink begins (a sigh), it is dark, it is light again. The first one is told. */
 function eyeStep(s, L, dt, fight) {
   const now = stepBlink(s, dt, { moving: L.moving, fight });
+  duStep(s, L, dt, now, fight);
   if (!now) return false;
   if (now === 'sigh') L.feed.push({ kind: 'ambient', text: '西邊傳來一聲嘆息，很長，很慢。' });
   if (now !== 'open') return false;

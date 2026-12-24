@@ -31,6 +31,28 @@ export const LOOKS = {
   yue_niang: { robe: [168, 70, 56], trim: [222, 190, 120], hair: 'long', pin: true, skin: [214, 178, 140] },
   song_fuzi: { robe: [86, 94, 104], trim: [56, 60, 66], hair: 'topknot', beard: true },
   liao_kong: { robe: [184, 140, 72], trim: [140, 64, 40], hair: 'bald', skin: [200, 164, 124] },
+  // (3.0) those of 北原, 中州 and the sea, who until now had all been drawn as one stranger
+  // 北原: leather and wolf fur; a 道姑 whose hair went white in a night
+  huo_bao: { robe: [92, 68, 50], trim: [186, 168, 140], hair: 'cap', beard: true, big: true, skin: [206, 170, 138] },
+  a_lan: { robe: [156, 134, 106], trim: [238, 234, 224], hair: 'long', short: true, bow: true, skin: [214, 180, 148] },
+  bing_sou: { robe: [108, 104, 98], trim: [214, 218, 220], hair: 'cap', beard: true, white: true },
+  han_yi: { robe: [142, 156, 172], trim: [84, 98, 118], hair: 'long', hairCol: [240, 240, 238], pin: true },
+  gu_yuan: { robe: [212, 222, 230], trim: [60, 100, 150], hair: 'bun', sword: true },
+  // 中州
+  ye_guhan: { robe: [236, 238, 240], trim: [96, 120, 150], hair: 'bun', sword: true },
+  xiao_qi: { robe: [86, 80, 72], trim: [50, 46, 42], hair: 'bun', hairCol: [138, 134, 128], empty: true },
+  shangguan_jin: { robe: [40, 92, 96], trim: [218, 190, 112], hair: 'long', pin: true },
+  ge_yunheng: { robe: [96, 122, 88], trim: [206, 214, 178], hair: 'long', hairCol: [240, 240, 236] },
+  xie_xuanlang: { robe: [132, 44, 70], trim: [230, 194, 108], hair: 'bun', fan: true },
+  // 無盡海: the one with no writing on her has a tail
+  deng_sou: { robe: [98, 86, 68], trim: [58, 50, 42], hair: 'topknot', hairCol: [232, 232, 226], beard: true, lamp: true },
+  chao_niang: { robe: [146, 148, 148], trim: [84, 98, 114], hair: 'long' },
+  a_lian: { robe: [70, 132, 142], trim: [186, 226, 216], hair: 'long', hairCol: [26, 56, 64], skin: [218, 228, 220], fish: true },
+  shigu: { robe: [124, 116, 100], trim: [82, 72, 58], hair: 'straw', beard: true, white: true, short: true },
+  // (3.0) 候門坡: an emperor's robe gone the colour of dust; a sword with no scabbard; the one who boils the water
+  yan_jiu: { robe: [146, 130, 98], trim: [206, 172, 88], hair: 'topknot', hairCol: [138, 134, 126], beard: true },
+  bu_qiao: { robe: [84, 88, 96], trim: [44, 46, 52], hair: 'long', hairCol: [196, 196, 194], beard: true, white: true, bare: true },
+  yun_niang: { robe: [118, 138, 150], trim: [222, 212, 190], hair: 'long', pin: true },
 };
 
 /** Townsfolk: farmer, woman, elder, child, cultivator, disciple. */
@@ -90,6 +112,7 @@ export function drawPerson(ctx, x, y, look, opts = {}) {
   const bob = moving ? Math.abs(Math.sin(t * 11)) * 1.2 : Math.sin(t * 1.6) * 0.25;
   groundShadow(ctx, 0, 0, sit ? 10 : 7.5, 2.6);
   if (sit) return seated(ctx, look, t), ctx.restore();
+  if (look.fish) return merfolk(ctx, look, t, face, moving), ctx.restore();
   ctx.translate(0, -bob);
   const hurt = opts.hurt || 0;
   if (hurt) ctx.rotate(-face * 0.34 * hurt);
@@ -114,6 +137,23 @@ export function drawPerson(ctx, x, y, look, opts = {}) {
     ctx.lineWidth = 0.6;
     ctx.stroke();
   }
+  // a hunter's bow slung on the back, taller than she is
+  if (look.bow) {
+    ctx.strokeStyle = 'rgba(92,60,38,1)';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(-face * 9, -3);
+    ctx.quadraticCurveTo(-face * 13, -24, 0, -43);
+    ctx.stroke();
+    ctx.strokeStyle = rgba(INK, 0.5);
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(-face * 9, -3);
+    ctx.lineTo(0, -43);
+    ctx.stroke();
+  }
+  // (3.0) a sword on the back with nothing over it: the steel itself
+  if (look.bare) blade(ctx, -face * 7, -5, face * 6, -40);
   // sword on the back
   if (look.sword) {
     ctx.strokeStyle = rgba(INK, 0.9);
@@ -153,11 +193,19 @@ export function drawPerson(ctx, x, y, look, opts = {}) {
     ctx.translate(s * 4.5, -23);
     ctx.rotate(s * 0.15 + (moving ? -s * ph * 0.35 : 0) - s * 1.25 * hurt);
     ctx.beginPath();
-    ctx.ellipse(0, 6, 2.6, 6.5, 0, 0, Math.PI * 2);
+    // (one arm gone: that sleeve flat, tied in a knot at its end)
+    if (look.empty && s === -face) ctx.ellipse(0, 3.6, 1.5, 4, 0, 0, Math.PI * 2);
+    else ctx.ellipse(0, 6, 2.6, 6.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(INK, 0.6);
     ctx.lineWidth = 0.6;
     ctx.stroke();
+    if (look.empty && s === -face) {
+      ctx.fillStyle = rgba(look.trim, 1);
+      ctx.beginPath();
+      ctx.arc(0, 7.6, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
   if (look.cane) {
@@ -166,6 +214,23 @@ export function drawPerson(ctx, x, y, look, opts = {}) {
     ctx.beginPath();
     ctx.moveTo(face * 7, -16);
     ctx.lineTo(face * 8, 0);
+    ctx.stroke();
+  }
+  // the glass of the lighthouse's lamp, which he is always wiping
+  if (look.lamp) {
+    const g = ctx.createRadialGradient(face * 8, -15, 0, face * 8, -15, 8);
+    g.addColorStop(0, 'rgba(255,224,150,0.75)');
+    g.addColorStop(1, 'rgba(255,214,130,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(face * 8, -15, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(250,240,206,0.95)';
+    ctx.strokeStyle = rgba(INK, 0.7);
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.ellipse(face * 8, -15, 2.4, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   }
   if (look.fan) {
@@ -198,7 +263,7 @@ function head(ctx, look, face, t, y0 = -29) {
   ctx.strokeStyle = rgba(INK, 0.55);
   ctx.lineWidth = 0.6;
   ctx.stroke();
-  ctx.fillStyle = rgba(INK, 0.95);
+  ctx.fillStyle = look.hairCol ? rgba(look.hairCol, 1) : rgba(INK, 0.95);
   switch (look.hair) {
     case 'straw':
       ctx.fillStyle = 'rgba(182,154,100,1)';
@@ -351,7 +416,107 @@ function seated(ctx, look, t) {
   ctx.moveTo(-4, -16);
   ctx.lineTo(0, -10);
   ctx.stroke();
+  // (the sword that has no scabbard, laid across his knees)
+  if (look.bare) blade(ctx, -19, -5.5 - breath * 0.4, 21, -8 - breath * 0.4);
   head(ctx, look, 1, t, -20 - breath);
+}
+
+/** (3.0) A long bare blade, hilt at (x0, y0), point at (x1, y1). */
+function blade(ctx, x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0);
+  const [ux, uy] = [(x1 - x0) / d, (y1 - y0) / d];
+  const at = (k) => [x0 + ux * d * k, y0 + uy * d * k];
+  const seg = (a, b, w, c) => {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(...at(a));
+    ctx.lineTo(...at(b));
+    ctx.stroke();
+  };
+  seg(0.2, 1, 2.3, 'rgba(60,66,74,0.95)');
+  seg(0.2, 0.985, 1.4, 'rgba(222,232,240,1)');
+  seg(0, 0.2, 2, 'rgba(58,40,30,1)');
+  ctx.strokeStyle = 'rgba(120,116,104,1)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  const [gx, gy] = at(0.2);
+  ctx.moveTo(gx - uy * 2.6, gy + ux * 2.6);
+  ctx.lineTo(gx + uy * 2.6, gy - ux * 2.6);
+  ctx.stroke();
+}
+
+/** (3.0) 鮫人: sitting up on the rock, scales down her back, the tail curled round before her, its fin stirring. */
+function merfolk(ctx, look, t, face, moving) {
+  const wag = Math.sin(t * (moving ? 6 : 1.7)) * 2.2;
+  ctx.lineJoin = 'round';
+  // the tail: thick at the hip, round to the front, tapering to the fin
+  const pts = [[-3 * face, -9], [7 * face, -7.5], [14 * face, -3.4], [20 * face, -4.4 + wag * 0.5]];
+  for (const [extra, col] of [[1.5, rgba(INK, 0.75)], [0, rgba(look.robe, 1)]]) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i <= 22; i++) {
+      const q = i / 22;
+      const m = 1 - q;
+      const x = m * m * m * pts[0][0] + 3 * m * m * q * pts[1][0] + 3 * m * q * q * pts[2][0] + q * q * q * pts[3][0];
+      const y = m * m * m * pts[0][1] + 3 * m * m * q * pts[1][1] + 3 * m * q * q * pts[2][1] + q * q * q * pts[3][1];
+      ctx.moveTo(x + 6, y);
+      ctx.arc(x, y, 5.6 * (1 - q) + 1.3 + extra * 0.5, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+  // the fin
+  ctx.save();
+  ctx.translate(20 * face, -4.4 + wag * 0.5);
+  ctx.rotate(face * (-0.35 + wag * 0.08));
+  ctx.fillStyle = rgba(look.trim, 0.9);
+  ctx.strokeStyle = rgba(INK, 0.6);
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(face * 6, -7, face * 10, -7);
+  ctx.quadraticCurveTo(face * 7, -1, face * 10, 4);
+  ctx.quadraticCurveTo(face * 5, 3.4, 0, 0);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  // the scales' shine along it
+  ctx.strokeStyle = rgba(look.trim, 0.85);
+  ctx.lineWidth = 0.7;
+  for (const [x, y] of [[0, -11], [4, -10], [8, -8.4], [2, -7.4], [6.4, -5.8], [11, -6]]) {
+    ctx.beginPath();
+    ctx.arc(x * face, y, 1.5, face > 0 ? -0.6 : Math.PI - 0.9, face > 0 ? 0.9 : Math.PI + 0.6);
+    ctx.stroke();
+  }
+  // above the hip, as anyone: a shift the colour of deep water, the arms
+  ctx.fillStyle = rgba(look.robe, 1);
+  ctx.beginPath();
+  ctx.moveTo(-3.6, -25);
+  ctx.lineTo(3.6, -25);
+  ctx.quadraticCurveTo(4.6, -17, 5.2, -9);
+  ctx.lineTo(-6.2, -9);
+  ctx.quadraticCurveTo(-5, -17, -3.6, -25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(INK, 0.7);
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.strokeStyle = rgba(look.trim, 0.95);
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-3, -25);
+  ctx.lineTo(face * 1.4, -20);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(look.skin, 1);
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-face * 4, -23);
+  ctx.lineTo(-face * 8, -8);
+  ctx.moveTo(face * 4, -23);
+  ctx.lineTo(face * 6.5, -14);
+  ctx.stroke();
+  head(ctx, look, face, t);
 }
 
 /** The faint glow of qi around a cultivator who sits. */

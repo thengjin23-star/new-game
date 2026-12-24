@@ -6,6 +6,7 @@
 import { stream, hashStr } from '../core/rng.js';
 import { INK, RED, PAPER, rgba } from './ink.js';
 import { mapId } from '../world/atlas.js';
+import { skyProps } from './skyprops.js';
 
 const RES = 2; // canvas pixels per world unit
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
@@ -2210,6 +2211,8 @@ function xuanweiOnReef(ctx, rnd, page) {
 }
 
 const PROPS = {
+  // (3.0) 天傾's
+  ...skyProps({ dab, shadow, line }),
   crane_hurt: { w: 44, h: 30, fx: 22, fy: 27, draw(ctx) {
     ctx.fillStyle = rgba([248, 248, 246], 1);
     ctx.beginPath();

@@ -124,6 +124,8 @@ export const BUFFS = {
   bingxin: { name: '冰心', mult: 1 },
   // 暖身丹 (北原): the cold does not touch you while it lasts
   nuanshen: { name: '暖身', mult: 1 },
+  // 定雷丹 (天傾, 3.0): the thunder in what bites you there does not numb you while it lasts
+  dinglei: { name: '定雷', mult: 1 },
   // (0.26) 元嬰出竅: the body you are growing back is not yet a vessel for much
   reborn: { name: '肉身重塑', mult: 0.6 },
 };

@@ -3705,6 +3705,12 @@ canvas.fu-canvas {
   color: #f7efe1;
 }
 
+/* (3.0) numbed by thunder: no stepping aside */
+.cbt-btn.dash.numb {
+  background: rgba(70, 70, 96, 0.94);
+  border-color: rgba(120, 130, 190, 0.95);
+}
+
 .cbt-btn.s1 {
   right: calc(var(--pr) + var(--ring));
   bottom: var(--pb);

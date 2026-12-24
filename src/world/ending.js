@@ -350,6 +350,8 @@ export function chapter3Next(s) {
   const lines = [LAST3[key] || '命簿上，你那一頁，還沒有了結。'];
   if (f(s, 'finger_thrown')) lines.push('那根手指，沉進了歸墟。天外，那隻手再也拿不回它了。');
   else if (f(s, 'finger_taken')) lines.push('你手腕上那一點紅，還在。天外，那隻手還在找它。');
+  // ((3.0) where the next chapter lies: west of 北原)
+  lines.push('水往東南流，天往西北倒。北原的斷雲崖再往西，天一直低下去。');
   return lines;
 }
 

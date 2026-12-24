@@ -206,7 +206,9 @@ test('the ending: you — years on the sea, how your page ended; the last lines 
   Object.assign(t.flags, { page_first: true, finger_destroyed: true });
   t.vars.page = { ink: 2, lines: [], wake: false, marks: {} };
   settle(t, 'wash');
-  assert.equal(END.chapter3Next(t).length, 1);
+  assert.equal(END.chapter3Next(t).length, 2);
+  // ((3.0) the last line of all, whichever way it went: where the next chapter lies)
+  assert.match(END.chapter3Next(t)[1], /天往西北倒。北原的斷雲崖再往西/);
 });
 
 test('those you came to know, and only those: 蘇清瑤, 林塵, 葉孤寒 (玉指峰那一夜, the third fight), 衛長庚 (the finger), 王二 and 阿土, 錢半仙, 趙虎, 燈叟, 潮娘 (and her city\'s night), 阿漣, 上官瑾, 蕭七, the ferryman', () => {

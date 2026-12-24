@@ -10,6 +10,7 @@ import { resolveDuel, duel2As, duel2Due, resolveDuel2 } from './duel.js';
 import { seaRoute } from './searoute.js';
 import { firstStrokeDay, pageDays } from './page.js';
 import { doubleDays, askDays } from './xu.js';
+import { callDays } from './tianqing.js';
 import { isScheduled } from '../core/schedule.js';
 import { addRep, seaShuns } from './factions.js';
 import { runBeats3 } from './beats3.js';
@@ -285,6 +286,8 @@ function seaYears(s) {
   doubleDays(s);
   // (2.3) all of it remembered, and you have been up on the reef beside him: 「你恨我嗎？」, wherever you are
   askDays(s);
+  // (3.0) and the gate on 不周山: he would like to go back, and knock once more
+  callDays(s);
   // (2.2) 海上的血月 (world/night.js SEA; content/events/seanight.js): to 欽天監's 客卿, 欽天監's letter; three days
   // before the night, the warning; and a year after the ring was drawn, the sea has washed it off
   if (f.finger_court && !f.sn_letter && s.vars.seaNightDay == null && !isScheduled(s, 'sn_letter') && s.pending?.id !== 'sn_letter') schedule(s, 'sn_letter', SEA_LETTER_AFTER);

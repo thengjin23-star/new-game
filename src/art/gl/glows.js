@@ -64,6 +64,7 @@ function layer(max, additive, flat = false) {
     vertexShader: flat ? FLAT_VERT : VERT,
     fragmentShader: FRAG,
     uniforms: { uSoft: { value: additive ? 1.8 : flat ? 0.9 : 1.3 } },
+    side: flat ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: flat,
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
@@ -108,7 +109,7 @@ export function createGlows() {
   const shadows = layer(260, false, true);
   // (3.0) light lying on the ground (about you in the dark, about a fire, a fallen star): it is not cut off where a
   // standing card of light goes into the ground
-  const pools = layer(48, true, true);
+  const pools = layer(120, true, true);
   pools.mesh.renderOrder = 2;
   lights.mesh.renderOrder = 30;
   mists.mesh.renderOrder = 9;

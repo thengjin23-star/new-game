@@ -383,9 +383,11 @@ function readEnding(s) {
   const sys = chapter3System(s);
   assert.ok(sys.line && sys.truth, 'the system');
   const next = chapter3Next(s);
-  if (s.flags.finger_thrown) assert.match(next.at(-1), /沉進了歸墟/);
-  else if (s.flags.finger_taken) assert.match(next.at(-1), /手腕上那一點紅，還在/);
-  else assert.equal(next.length, 1);
+  if (s.flags.finger_thrown) assert.match(next[1], /沉進了歸墟/);
+  else if (s.flags.finger_taken) assert.match(next[1], /手腕上那一點紅，還在/);
+  else assert.equal(next.length, 2);
+  // (3.0) and where the next chapter lies
+  assert.match(next.at(-1), /天往西北倒/);
   const main3 = storiesOf(s).find((x) => x.id === 'main3');
   assert.ok(main3?.done, 'the story of the third chapter, done');
 }

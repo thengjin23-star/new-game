@@ -13,7 +13,7 @@ import { flyMeans } from '../../world/air.js';
 import { eyeLid } from '../../world/candle.js';
 import { realmLabel } from '../../core/cultivation.js';
 import { CORE_IN, CORE_OUT } from '../../world/maps/tianqing.js';
-import { tqOf, tqState, skyTouched, knocks, ownPit, yearNow, yearWords, cnWhole } from '../../world/tianqing.js';
+import { tqOf, tqState, skyTouched, knocks, ownPit, yearNow, yearWords, cnWhole, callDue } from '../../world/tianqing.js';
 
 /** The system knows its name, and speaks as 玄微 (content/events/chapter.js sys_awaken). */
 const awake = (s) => flag(s, 'sys_awakened');
@@ -38,7 +38,52 @@ const strong = (s) => s.player.realm < 4;
 /** Is the eye shut (its night; not a blink)? */
 const shut = (s) => night(s) || eyeLid(s) < 0.4;
 
+/** He has asked (tq_call), whatever you said. */
+const called = [['flag', 'tq_called'], ['sysexp', 10], ['log', (s) => (awake(s) ? '玄微想回不周山頂，再敲一次天門' : '系統生成了一項任務：到不周山頂，敲門。查不到是誰下的')]];
+
 export default [
+  // ── he asks (world/tianqing.js callDue): wherever you are, when nothing else is going on ──
+  {
+    id: 'tq_call',
+    trigger: 'scheduled',
+    cond: callDue,
+    title: (s) => (awake(s) ? '玄微' : '一項任務'),
+    text: (s) =>
+      voice(
+        s,
+        '叮——本系統生成了一項任務。\n\n任務：到北原不周山頂，敲門。\n\n獎勵：……未設定。\n\n叮——本系統查了三次，查不到這項任務，是誰下的。',
+        '「我想求你一件事。」玄微忽然說。\n\n他從來沒有用過「求」這個字。\n\n「不周山頂上那道門，」他說，「我想回去，再敲一次。」\n\n「那時候我有手。敲了七天，裡面的人只跟我說了一句話。現在我沒有手了。」他停了停，「得借你的。」',
+      ),
+    choices: [
+      {
+        text: '「好。」',
+        out: {
+          text: (s) => voice(s, '叮——任務已接受。\n\n……\n\n叮——本系統好像，有一點高興。本系統不應該會高興。', '「……嗯。」他說。\n\n過了很久，他又說：「不急。門在那裡三千年了，不差這幾年。」'),
+          effects: [...called, ['mind', 2]],
+        },
+      },
+      {
+        text: (s) => (awake(s) ? '「敲開了，你想做什麼？」' : '「敲門做什麼？」'),
+        out: {
+          text: (s) =>
+            voice(
+              s,
+              '叮——不詳。\n\n叮——補充：門的西邊，任務附有一行小字：「替我看一眼背後。」\n\n……叮——本系統也不知道，是替誰看。',
+              '「敲不開的。」他說，「我就是想知道，他還在不在。」\n\n過了一會兒，他又說：「還有。那時候我跪在門前，臉一直朝著東。背後那一邊是什麼樣子，我沒有回過頭。」\n\n「這一回，你替我看一眼。」',
+            ),
+          effects: [...called, ['mind', 2], ['insight', 1]],
+        },
+      },
+      {
+        text: '「不去。」',
+        out: {
+          text: (s) => voice(s, '叮——任務已擱置。\n\n它沒有再響。可是那一項任務，一直掛在最底下，沒有消失。', '「嗯。」他說。\n\n他沒有生氣。可是那一整天，他比平常安靜。'),
+          effects: called,
+        },
+      },
+    ],
+  },
+
   // ── the ways ──
   {
     id: 'dy_west_way',

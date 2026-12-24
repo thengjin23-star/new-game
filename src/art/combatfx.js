@@ -134,6 +134,9 @@ const PEOPLE = {
   jiaoren_wei: { look: { robe: [38, 66, 74], trim: [150, 196, 190], hair: 'long', skin: [184, 212, 208] }, weapon: 'trident' },
 };
 
+/** (3.0) One whose sword is on his back with nothing over it has it in his hand when he fights. */
+const IN_HAND = { bu_qiao: { ...LOOKS.bu_qiao, bare: false } };
+
 /** (0.26) The 心魔 and its shadows: you, as you are drawn, holding what you hold — washed in ink. */
 // ((2.3) and 墨色的你 at 歸墟's bottom, and its shadows: you, in ink, the same)
 // ((2.3) and the other you, at night on land at 墨 9)
@@ -144,7 +147,7 @@ function personLook(b) {
   const P = PEOPLE[b.kind];
   if (P?.unveil && b.enraged) return { ...P, look: { ...P.look, veil: false } };
   if (P) return P;
-  return { look: (b.npcId && LOOKS[b.npcId]) || lookOf(b.R.look || 'foe'), weapon: b.R.weapon || 'qinggang_sword', mask: b.kind === 'masked' };
+  return { look: (b.npcId && (IN_HAND[b.npcId] || LOOKS[b.npcId])) || lookOf(b.R.look || 'foe'), weapon: b.R.weapon || 'qinggang_sword', mask: b.kind === 'masked' };
 }
 
 /**
@@ -170,7 +173,7 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
     if (spirit) {
       ctx.translate(0, -b.st * 16);
       ctx.scale(1 + b.st * 0.35, 1 - Math.min(0.5, b.st * 0.25));
-    } else if (!person && b.kind !== 'sunk_armor' && b.kind !== 'yinmo') ctx.rotate(-b.face * 0.9 * k);
+    } else if (!person && !HEAPS.has(b.kind)) ctx.rotate(-b.face * 0.9 * k);
   } else if (st === 'windup') {
     // gathering itself: low and tense, a tremor running through it (a snake rears; a man sets his feet)
     if (b.kind === 'snake') ctx.scale(1 - 0.12 * p, 1 + 0.3 * p);
@@ -278,8 +281,22 @@ function figure(ctx, b, t, now, p) {
     if (st === 'windup') orb(ctx, face * (M?.shape === 'shot' ? 9 : 11), -22, p, now, SOUL);
     return;
   }
-  drawBigBeast(ctx, b.kind, { t: tt, face, moving, rush: st === 'leap' || (st === 'windup' && M?.shape === 'leap') });
+  drawBigBeast(ctx, b.kind, { t: tt, face, moving, rush: st === 'leap' || (st === 'windup' && M?.shape === 'leap'), pose: SKY_POSE[b.kind]?.(b, st, M, p) });
 }
+
+/** (3.0) 天傾's creatures: how each holds itself in what it is doing (skybeasts.js). after: just past its blow, coming back. */
+const after = (b, st, secs = 0.22) => (st === 'recover' ? Math.max(0, 1 - b.st / secs) : 0);
+const SKY_POSE = {
+  du_mu: (b, st, M, p) => ({
+    open: b.phase > 0 && st !== 'dead' ? (st === 'roar' && b.phase === 1 ? Math.min(1, b.st / 0.5) : 1) : 0,
+    gape: M?.shape === 'fan' ? p : M?.dark === 'only' ? p : 0,
+  }),
+  xing_hai: (b, st, M, p) => (st === 'dead' ? { heap: b.bare ? 0 : Math.min(1, b.st / (b.R.burst?.after || 1.1)) } : { lift: M?.shape === 'fan' ? p : M?.shape === 'zone' ? p * 0.55 : 0 }),
+  shi_lei: (b, st, M, p) => (st === 'dead' || st === 'hide' ? { heap: 1 } : { lift: M?.shape === 'fan' ? p : 0, stamp: M?.shape === 'ring' ? p : 0, toss: M?.shape === 'shot' ? p : 0 }),
+  lei_shou: (b, st, M, p) => ({ drum: M?.rings ? Math.max(p, after(b, st, 0.4)) : 0, claw: M?.shape === 'fan' ? p : 0, rage: b.enraged }),
+};
+/** Those that come apart where they stand when they go down, not keel over. */
+const HEAPS = new Set(['sunk_armor', 'yinmo', 'shi_lei', 'xing_hai']);
 
 /**
  * (2.3) 洇墨, foot at (0, 0): a heaving lump of black ink, a sheen of the silver water along its back (gen: how many
@@ -527,9 +544,10 @@ function swing(ctx, weapon, face, p, after, blade = null) {
   const ang = p < 1 ? -2.3 + p * 2.9 : 0.6 - after * 0.9;
   const hx = face * 5;
   const hy = -18;
-  const len = blade || (weapon === 'qinggang_sword' ? 19 : weapon === 'sabre' ? 16 : 14);
-  ctx.strokeStyle = weapon === 'qinggang_sword' ? 'rgba(214,224,232,1)' : weapon === 'sabre' ? 'rgba(206,202,190,1)' : 'rgba(190,190,182,1)';
-  ctx.lineWidth = weapon === 'qinggang_sword' ? 1.4 : weapon === 'sabre' ? 2 : 2.4;
+  const fine = weapon === 'qinggang_sword' || weapon === 'long_sword';
+  const len = blade || (weapon === 'long_sword' ? 27 : fine ? 19 : weapon === 'sabre' ? 16 : 14);
+  ctx.strokeStyle = fine ? 'rgba(214,224,232,1)' : weapon === 'sabre' ? 'rgba(206,202,190,1)' : 'rgba(190,190,182,1)';
+  ctx.lineWidth = weapon === 'long_sword' ? 1.7 : fine ? 1.4 : weapon === 'sabre' ? 2 : 2.4;
   ctx.beginPath();
   ctx.moveTo(hx, hy);
   const ex = hx + face * Math.cos(ang) * len;
@@ -761,8 +779,53 @@ export function drawGroundMarks(g, s, C, kit, u = 1) {
       g.fill();
     }
   }
+  // (3.0) a star going out (星骸 brought down): where it will burst, filling as it comes to it
+  for (const q of C.bursts || []) {
+    const p = Math.max(0, Math.min(1, (now - q.t0) / Math.max(0.1, q.at - q.t0)));
+    g.fillStyle = rgba(STAR, 0.16 + 0.12 * p);
+    ring(g, q.x, q.y, q.r);
+    g.fill();
+    g.fillStyle = rgba(RED, 0.26);
+    ring(g, q.x, q.y, q.r * p);
+    g.fill();
+    g.strokeStyle = rgba(RED, 0.8);
+    g.lineWidth = lw(2);
+    g.setLineDash([lw(7), lw(4)]);
+    ring(g, q.x, q.y, q.r);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  // (3.0) one that is all stone before and nothing behind (石儡): which way it has its front — a slab's edge; its back, open
+  for (const b of C.beasts || []) {
+    if (!b.R?.armor || !b.armed || !b.dir || ['dead', 'gone', 'vanished', 'hide', 'flee'].includes(b.state)) continue;
+    if (Math.hypot(b.x - w.x, b.y - w.y) > 420) continue;
+    const a = Math.atan2(b.dir[1], b.dir[0]);
+    const r = b.R.body + 13;
+    g.strokeStyle = 'rgba(52,48,56,0.85)';
+    g.lineWidth = lw(5);
+    g.beginPath();
+    g.arc(b.x, b.y, r, a - 1.02, a + 1.02);
+    g.stroke();
+    g.strokeStyle = 'rgba(178,174,182,0.95)';
+    g.lineWidth = lw(2);
+    g.beginPath();
+    g.arc(b.x, b.y, r, a - 0.98, a + 0.98);
+    g.stroke();
+    g.strokeStyle = rgba(JADE, 0.9);
+    g.lineWidth = lw(2);
+    g.setLineDash([lw(3), lw(4)]);
+    g.beginPath();
+    g.arc(b.x, b.y, r, a + Math.PI - 0.8, a + Math.PI + 0.8);
+    g.stroke();
+    g.setLineDash([]);
+  }
   // ground that hurts: venom spat, fire, blood (fading in, and out as it ends)
   for (const pl of C.pools || []) {
+    // ((3.0) a piece of the light eaten away, 天蠹母's: it hurts nobody. Black, its edge gnawed, the paper showing at it)
+    if (pl.kind === 'dark') {
+      bitten(g, pl.x, pl.y, pl.r * Math.min(1, (now - pl.t0) / 0.35), Math.max(0, Math.min(1, (pl.until - now) / 0.9)), lw);
+      continue;
+    }
     const a = Math.min(1, (now - pl.t0) / 0.25) * Math.max(0, Math.min(1, (pl.until - now) / 0.6));
     const col = pl.kind === 'venom' ? VENOM : pl.kind === 'blood' ? BLOOD : pl.kind === 'water' ? WATER : pl.kind === 'sand' ? SAND : pl.kind === 'ice' ? ICE : pl.kind === 'ink' ? VERMILION : pl.kind === 'mo' ? MO : FIRE;
     const fl = pl.kind === 'fire' ? 0.06 * Math.sin(now * 13 + pl.x * 0.3) : 0.03 * Math.sin(now * 4 + pl.y);
@@ -983,6 +1046,38 @@ export function drawGroundMarks(g, s, C, kit, u = 1) {
       ring(g, f.x, f.y, (f.boss ? 30 : 16) * Math.min(1, 0.4 + p * 1.6));
       g.fill();
     }
+    // (3.0) 不鞘's third stroke: a circle of white running out over the ground as far as it goes, cut across by the sword
+    if (f.kind === 'swordring') {
+      const q = Math.min(1, p * 2.2);
+      g.fillStyle = `rgba(244,248,255,${0.3 * (1 - p)})`;
+      ring(g, f.x, f.y, f.r * q);
+      g.fill();
+      g.strokeStyle = `rgba(250,252,255,${0.95 * (1 - p)})`;
+      g.lineWidth = lw(4.5 * (1 - p) + 1);
+      ring(g, f.x, f.y, f.r * q);
+      g.stroke();
+      g.lineWidth = lw(1.5);
+      g.beginPath();
+      for (let n = 0; n < 9; n++) {
+        const an = n * 2.399 + f.t0;
+        const d = f.r * (0.12 + 0.1 * (n % 4)) * q;
+        const L = f.r * 0.62 * q;
+        const [cx, cy] = [f.x + Math.cos(an) * d, f.y + Math.sin(an) * d];
+        g.moveTo(cx - Math.cos(an + 1.2) * L, cy - Math.sin(an + 1.2) * L);
+        g.lineTo(cx + Math.cos(an + 1.2) * L, cy + Math.sin(an + 1.2) * L);
+      }
+      g.stroke();
+    }
+    // (3.0) a star gone out: the ground white with it, then bare
+    if (f.kind === 'starburst') {
+      g.fillStyle = `rgba(236,242,255,${0.7 * (1 - p) * (1 - p)})`;
+      ring(g, f.x, f.y, f.r * Math.min(1, 0.4 + p * 2.4));
+      g.fill();
+      g.strokeStyle = rgba(STAR, 0.9 * (1 - p));
+      g.lineWidth = lw(3);
+      ring(g, f.x, f.y, f.r * Math.min(1.1, 0.3 + p * 1.6));
+      g.stroke();
+    }
     if (f.kind === 'thunder') {
       // 掌心雷: the ground lit white where it struck, then a scorch going grey
       g.fillStyle = rgba(p < 0.25 ? BOLT : [50, 50, 60], (p < 0.25 ? 0.55 : 0.28) * (1 - p));
@@ -1183,6 +1278,34 @@ export function drawGroundMarks(g, s, C, kit, u = 1) {
       g.fill();
     }
   }
+}
+
+/** (3.0) A round of the light with its edge gnawed: dark within, a torn edge of paper about it. */
+function bitten(g, x, y, r, a, lw) {
+  if (r <= 1 || a <= 0) return;
+  const edge = (k) => {
+    g.beginPath();
+    const n = 26;
+    for (let i = 0; i <= n; i++) {
+      const an = (i / n) * Math.PI * 2;
+      const q = r * k * (0.93 + 0.075 * Math.sin(i * 2.399 + x * 0.05) + 0.045 * Math.sin(i * 5.1 + y * 0.07));
+      const px = x + Math.cos(an) * q;
+      const py = y + Math.sin(an) * q;
+      if (i) g.lineTo(px, py);
+      else g.moveTo(px, py);
+    }
+    g.closePath();
+  };
+  g.fillStyle = `rgba(14,10,14,${0.6 * a})`;
+  edge(1);
+  g.fill();
+  g.fillStyle = `rgba(14,10,14,${0.3 * a})`;
+  edge(0.8);
+  g.fill();
+  g.strokeStyle = `rgba(226,214,184,${0.85 * a})`;
+  g.lineWidth = lw(2.4);
+  edge(1);
+  g.stroke();
 }
 
 // ── in the air ──
@@ -1695,6 +1818,21 @@ function reel(ctx, x, y, px, now) {
 /** Grass stirring where something lies hidden: faster, the closer you come. */
 function rustle(ctx, proj, px, b, now, near) {
   const k = unitAt(proj, b.x, b.y);
+  // ((3.0) stones by the road: they are there to be seen — art/scenery.js draws them; the one thing: dust, as you come near)
+  if (b.R.lair === 'rubble') return;
+  // ((3.0) under the mud: rings on the water)
+  if (b.R.lair === 'water') {
+    for (let n = 0; n < 3; n++) {
+      const q = (now * (near < 170 ? 0.9 : 0.5) + n / 3) % 1;
+      const [x, y] = proj(b.x, b.y, 0);
+      ctx.strokeStyle = `rgba(196,212,236,${(0.75 - near / 480) * (1 - q)})`;
+      ctx.lineWidth = 1.6 * px;
+      ctx.beginPath();
+      ctx.ellipse(x, y, (5 + q * 24) * k, (2.4 + q * 11) * k, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    return;
+  }
   const fast = near < 140 ? 9 : 4;
   ctx.strokeStyle = `rgba(62,88,56,${0.75 - near / 520})`;
   ctx.lineWidth = 1.3 * px;
@@ -1769,12 +1907,14 @@ function drawShot(ctx, proj, px, sh, now) {
     ctx.fill();
     return;
   }
-  if (sh.kind === 'rock') {
-    // a stone the size of a fist, tumbling
+  if (sh.kind === 'rock' || sh.kind === 'stone') {
+    // a stone the size of a fist, tumbling ((3.0) or as big as a jar: one of 石儡's own)
+    const big = sh.kind === 'stone' ? 2.1 : 1;
     ctx.save();
     ctx.translate(x, y - 4 * k);
-    ctx.rotate(now * 9 + sh.x * 0.05);
-    ctx.fillStyle = 'rgba(120,112,100,1)';
+    ctx.rotate((now * 9) / big + sh.x * 0.05);
+    ctx.scale(big, big);
+    ctx.fillStyle = big > 1 ? 'rgba(112,110,118,1)' : 'rgba(120,112,100,1)';
     ctx.strokeStyle = rgba(INK, 0.85);
     ctx.lineWidth = 0.9 * px;
     ctx.beginPath();
@@ -2114,6 +2254,93 @@ function drawFx(ctx, proj, px, f, now) {
   const p = Math.min(1, (now - f.t0) / f.dur);
   const k = unitAt(proj, f.x, f.y);
   switch (f.kind) {
+    case 'swordring': {
+      // (3.0) 不鞘's third: the light of one sword standing everywhere at once — thin white lines, straight up, all over the ground
+      const fade = p < 0.18 ? p / 0.18 : 1 - (p - 0.18) / 0.82;
+      ctx.lineCap = 'round';
+      for (let n = 0; n < 30; n++) {
+        const an = n * 2.399;
+        const d = f.r * Math.sqrt((n + 0.5) / 30);
+        const [bx, by] = proj(f.x + Math.cos(an) * d, f.y + Math.sin(an) * d, 0);
+        const [tx, ty] = proj(f.x + Math.cos(an) * d, f.y + Math.sin(an) * d, 40 + (n % 5) * 13);
+        for (const [wd, a] of [[4.5, 0.22], [1.3, 0.95]]) {
+          ctx.strokeStyle = `rgba(246,250,255,${a * fade})`;
+          ctx.lineWidth = wd * px * Math.max(1, k);
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.lineTo(bx + (tx - bx) * Math.min(1, p * 5), by + (ty - by) * Math.min(1, p * 5));
+          ctx.stroke();
+        }
+      }
+      break;
+    }
+    case 'darkbite': {
+      // (3.0) 天蠹母 eats the light: two rows of teeth shut on the ground, and the dark is there where they met
+      const [cx, cy] = proj(f.x, f.y, 0);
+      const r = f.r * 2.6 * k;
+      const shut = Math.min(1, p * 2.6);
+      ctx.fillStyle = `rgba(14,10,14,${0.8 * (1 - p)})`;
+      for (const side of [-1, 1]) {
+        const y0 = cy + side * r * 0.62 * (1 - shut);
+        ctx.beginPath();
+        ctx.moveTo(cx - r, y0);
+        for (let i = 0; i <= 8; i++) ctx.lineTo(cx - r + (i / 8) * 2 * r, y0 - side * (i % 2 ? r * 0.26 : 0));
+        ctx.quadraticCurveTo(cx, y0 + side * r * 0.9, cx - r, y0);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    }
+    case 'glare': {
+      // (3.0) the light come down on her: a shaft of it, pale gold, that she cannot move in
+      const [gx, gy] = proj(f.x, f.y, 0);
+      const [, ty] = proj(f.x, f.y, 190);
+      const a = p < 0.12 ? p / 0.12 : 1 - (p - 0.12) / 0.88;
+      const wd = 46 * k;
+      const g = ctx.createLinearGradient(0, ty, 0, gy);
+      g.addColorStop(0, 'rgba(255,240,196,0)');
+      g.addColorStop(1, `rgba(255,240,196,${0.75 * a})`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(gx - wd * 0.6, ty);
+      ctx.lineTo(gx + wd * 0.6, ty);
+      ctx.lineTo(gx + wd, gy);
+      ctx.quadraticCurveTo(gx, gy + wd * 0.8, gx - wd, gy);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'starburst': {
+      // (3.0) a star going out all at once: white, then splinters of it flying
+      const [cx, cy] = proj(f.x, f.y, 14);
+      const r = f.r * k;
+      const flash = Math.max(0, 1 - p * 2.4);
+      if (flash > 0) {
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * (0.6 + p));
+        g.addColorStop(0, `rgba(255,255,255,${0.95 * flash})`);
+        g.addColorStop(0.5, `rgba(206,220,255,${0.6 * flash})`);
+        g.addColorStop(1, 'rgba(160,190,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * (0.6 + p), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.lineCap = 'round';
+      for (let n = 0; n < 14; n++) {
+        const an = n * 2.399 + f.t0;
+        const d = f.r * (0.2 + p * (0.7 + 0.3 * ((n * 37) % 10) / 10));
+        const up = 14 + Math.sin(p * Math.PI) * (16 + (n % 4) * 9);
+        const [ax, ay] = proj(f.x + Math.cos(an) * d, f.y + Math.sin(an) * d, up);
+        const [ox, oy] = proj(f.x + Math.cos(an) * d * 0.82, f.y + Math.sin(an) * d * 0.82, up);
+        ctx.strokeStyle = `rgba(232,240,255,${0.95 * (1 - p)})`;
+        ctx.lineWidth = 1.9 * px * Math.max(1, k);
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ax, ay);
+        ctx.stroke();
+      }
+      break;
+    }
     case 'faxiang': {
       // (2.1) 法相 called up: a ring of gold bursting out along the ground, and light going up where it will stand
       const [gx, gy] = proj(f.x, f.y, 0);

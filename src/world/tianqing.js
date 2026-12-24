@@ -10,6 +10,7 @@ import { yearsLeft } from '../core/cultivation.js';
 import { NODES } from './map.js';
 import { pageEnd, pageOf } from './page.js';
 import { hash2 } from './noise.js';
+import { schedule, isScheduled } from '../core/schedule.js';
 
 /** What is kept of 天傾 in this life (null: nothing yet). */
 export const tqOf = (s) => s.vars?.tq || null;
@@ -80,6 +81,18 @@ export function knocked(s) {
   const t = tqState(s);
   t.knock = { n: (t.knock?.n || 0) + 1, first: t.knock?.first ?? s.day, last: s.day };
   return t.knock.n;
+}
+
+/**
+ * He would like to go back and knock once more (content/events/tianqing.js tq_call): the page he left there read, the
+ * gate not knocked at yet, and chapter 3 behind you (your page settled) or its years gone by. Once in a life.
+ */
+export const CALL_YEAR = 3060;
+export const callDue = (s) =>
+  !!s.sys?.bound && (s.sys.frags || []).includes('frag_snow') && !knocks(s) && !s.flags?.tq_called && (!!pageEnd(s) || yearNow(s) >= CALL_YEAR);
+/** (daily: world/arcs.js) */
+export function callDays(s) {
+  if (callDue(s) && !isScheduled(s, 'tq_call') && s.pending?.id !== 'tq_call') schedule(s, 'tq_call', 1, 6, { expire: 3600 });
 }
 
 // ── 落星原: the people you knew, who are gone ──

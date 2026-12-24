@@ -3,7 +3,10 @@
 // have not seen, and the light of the hour.
 
 import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T, AIRY, WALL_LOOK, SEA_REGION, EDGE_RIVER, DEEP, THREAD, RIDGES, SKY, LAMP } from '../world/geo.js';
-import { fallenPillar, fallenSky, longShadows, nightHoles } from './tianqing.js';
+import { fallenPillar, fallenSky, longShadows, nightHoles, strewnStars } from './tianqing.js';
+import { liveProp, isLive } from './skyprops.js';
+import { drawEye, eyeSpot, eyeGlow, skyLamps, bolts, drawBolt, hemHaze, EYE_W, EYE_H } from './skylive.js';
+import { eyeLid } from '../world/candle.js';
 import { awayFrom } from '../world/candle.js';
 import { riverBackwards } from '../world/ferryman.js';
 import { riverDrift } from './riverdrift.js';
@@ -272,6 +275,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
   if (LAMP) {
     if (detail) longShadows(ctx, x0, y0, x1, y1);
     nightHoles(ctx, x0, y0, x1, y1);
+    strewnStars(ctx, x0, y0, x1, y1);
   }
   if (RIDGES.length) fallenPillar(ctx, x0, y0, x1, y1, detail, flat);
   if (SKY) fallenSky(ctx, x0, y0, x1, y1, detail);
@@ -1075,6 +1079,20 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     drawGroundFx();
     const above = drawStanding(x0, y0, x1, y1);
     drawLight();
+    // (3.0) the haze along the foot of the sky; the lightning over 雷澤 (over the dark: it is its own light)
+    if (SKY) {
+      const mx = (x0 + x1) / 2;
+      const my = (y0 + y1) / 2;
+      const dim = 1 - 0.7 * E.darkOf(s);
+      for (const m of hemHaze(mx, my, (x1 - x0) / 2 + 160, t)) {
+        const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r);
+        g.addColorStop(0, `rgba(240,230,204,${m.a * dim})`);
+        g.addColorStop(1, 'rgba(240,230,204,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(m.x - m.r, m.y - m.r, m.r * 2, m.r * 2);
+      }
+      for (const b of bolts(t, s.world.x, s.world.y, 1000)) drawBolt(ctx, (x, y, up) => [x, y - up], 1 / zoom, b, 300);
+    }
     drawFog(x0, y0, x1, y1, above);
     drawScreenFx(dt);
   }
@@ -1356,9 +1374,12 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       push(c.y, 'wild', c);
     }
     for (const b of CB.beastsInWorld(s)) {
-      if (b.x < x0 - 40 || b.x > x1 + 40 || b.y < y0 || b.y > y1 + 60 || (b.state === 'hide' && !CB.sensed(s, b))) continue;
+      if (b.x < x0 - 40 || b.x > x1 + 40 || b.y < y0 || b.y > y1 + 60 || (b.state === 'hide' && b.R.lair !== 'rubble' && !CB.sensed(s, b))) continue;
       push(b.y, 'beast', b);
     }
+    // (3.0) 燭陰's eye, in its rock
+    const eye = eyeSpot();
+    if (eye && eye.x + EYE_W / 2 > x0 && eye.x - EYE_W / 2 < x1 && eye.y > y0 && eye.y - EYE_H < y1) push(eye.y, 'eye', eye);
     const w = s.world;
     push(w.y, 'player', w);
     list.sort((a, b) => a.y - b.y);
@@ -1387,6 +1408,12 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         drawSprite(sp, d.x, d.y, sp.w * d.s, sp.h * d.s);
         break;
       }
+      case 'eye':
+        ctx.save();
+        ctx.translate(it.a.x, it.a.y);
+        drawEye(ctx, t, eyeLid(s));
+        ctx.restore();
+        break;
       case 'mount': {
         const m = it.a;
         drawSprite(mountainSprite(m.kind, m.v, season), m.x, m.y, m.w, m.h);
@@ -1404,6 +1431,12 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const p = it.a;
         const sp = propSprite(it.b);
         drawSprite(sp, p.x, p.y);
+        if (isLive(it.b)) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          liveProp(ctx, it.b, t + p.x * 0.01);
+          ctx.restore();
+        }
         if (it.b === 'sword_glint') sparkle(p.x + 1, p.y - 22, 1);
         if (it.b === 'lightning_tree' && Math.sin(t * 3 + p.x) > 0.7) {
           ctx.strokeStyle = 'rgba(150,190,255,0.9)';
@@ -1702,6 +1735,12 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
       ctx.globalCompositeOperation = 'source-over';
     }
+    // ((3.0) before the eye itself: warm, a long way out)
+    if (LAMP) {
+      ctx.globalCompositeOperation = 'lighter';
+      eyeGlow(ctx, s);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     if (dusk > 0.01) {
       ctx.globalCompositeOperation = 'multiply';
       ctx.fillStyle = `rgba(255,${Math.round(214 - 40 * dusk)},${Math.round(180 - 70 * dusk)},${0.55 * dusk})`;
@@ -1741,9 +1780,18 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
           for (let k = 1; k <= 10; k++) lamp(st.x + Math.cos(a) * k * 28, ly + Math.sin(a) * k * 14, [255, 226, 160], 22 + k * 3, 0.75 - k * 0.06);
         }
       }
+      // (3.0) what shines in 天傾 with the eye shut: the fire, the stars that have light in them yet
+      if (LAMP) {
+        const far = Math.max(x1 - x0, y1 - y0) / 2 + 200;
+        for (const l of skyLamps(s, (x0 + x1) / 2, (y0 + y1) / 2, far, t)) {
+          lamp(l.x, l.y - 4, l.c, l.r, 0.5 * l.a);
+          lamp(l.x, l.y - l.up, l.c, 12 + l.r * 0.12, 0.6 * l.a);
+        }
+      }
       for (const p of POIS) {
         if (!E.poiVisible(s, p)) continue;
-        if (p.glow?.(s)) lamp(p.x, p.y - 14, p.region === 'fox_shrine' ? [110, 160, 255] : p.region === 'ancient_ruins' ? [150, 120, 255] : [240, 230, 190], 60, 0.55);
+        // ((3.0) the fire, the holes in the pillar: lit just above)
+        if (p.glow?.(s) && !p.fire && !p.lit) lamp(p.x, p.y - 14, p.region === 'fox_shrine' ? [110, 160, 255] : p.region === 'ancient_ruins' ? [150, 120, 255] : [240, 230, 190], 60, 0.55);
         // ((2.2) the lanterns a prop carries — 海市's: sprites.js PROP_LAMPS)
         const lamps = PROP_LAMPS[E.poiSprite(s, p)];
         if (lamps) for (const [dx, dy, k] of lamps) lamp(p.x + dx, p.y + dy, [255, 214, 150], 12 + 16 * k, 0.28 + 0.3 * k);

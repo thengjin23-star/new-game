@@ -7,6 +7,7 @@ import { SKY, RIDGES, LAMP, T } from '../world/geo.js';
 import { skyLine, world } from '../world/terrain.js';
 import { STRUCTURES } from '../world/places.js';
 import { awayFrom } from '../world/candle.js';
+import { fallenStars } from '../world/fallen.js';
 import { hash2, vnoise, fbm } from '../world/noise.js';
 
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
@@ -380,6 +381,93 @@ export function longShadows(ctx, x0, y0, x1, y1) {
   for (const st of STRUCTURES) {
     if (!st.sprite || st.paint === T.BRIDGE || !near(st.x, st.y)) continue;
     cast(ctx, st.x, st.y, Math.min(st.w, st.h + 14) * 0.5, 70 + st.w * 1.1, 0.3);
+  }
+}
+
+/**
+ * 落星原's nameless stars (world/fallen.js): each in the shallow hole it made — some with light in their seams yet, most
+ * only stones, and here and there the hole with nothing in it, its edge furred. No writing on any that can be read.
+ */
+export function strewnStars(ctx, x0, y0, x1, y1) {
+  for (const st of fallenStars()) {
+    const { x, y, r } = st;
+    if (x < x0 - 40 || x > x1 + 40 || y < y0 - 40 || y > y1 + 40) continue;
+    const h = (n) => hash2(st.seed & 0xffff, n, 1491);
+    const rx = r * 1.7 + 4;
+    const ry = rx * 0.62;
+    // the earth it threw up, then the hole
+    ctx.fillStyle = css([152, 138, 118], 0.8);
+    ctx.beginPath();
+    for (let i = 0; i <= 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const q = 1.14 + 0.16 * h(i % 18);
+      if (i) ctx.lineTo(x + Math.cos(a) * rx * q, y + Math.sin(a) * ry * q);
+      else ctx.moveTo(x + Math.cos(a) * rx * q, y + Math.sin(a) * ry * q);
+    }
+    ctx.fill();
+    const g = ctx.createLinearGradient(x, y - ry, x, y + ry);
+    g.addColorStop(0, css([66, 56, 50], 1));
+    g.addColorStop(1, css([120, 106, 92], 1));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = css([30, 24, 24], 0.5);
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    if (st.kind === 'pit') {
+      ctx.strokeStyle = css([236, 228, 204], 0.9);
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + h(40 + i) * 0.12;
+        const out = 2 + 3 * h(70 + i);
+        ctx.moveTo(x + Math.cos(a) * rx, y + Math.sin(a) * ry);
+        ctx.lineTo(x + Math.cos(a) * (rx + out), y + Math.sin(a) * (ry + out) - out * 0.6);
+      }
+      ctx.stroke();
+      continue;
+    }
+    // the stone: a few faces, one of them away from the light
+    const lit = st.kind === 'bright';
+    const n = 6;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = st.turn + (i / n) * Math.PI * 2;
+      const q = r * (0.8 + 0.36 * h(10 + i));
+      pts.push([x + Math.cos(a) * q, y - r * 0.22 + Math.sin(a) * q * 0.78]);
+    }
+    const trace = (list) => {
+      ctx.beginPath();
+      list.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
+      ctx.closePath();
+    };
+    if (lit) {
+      const halo = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+      halo.addColorStop(0, css([226, 236, 255], 0.7));
+      halo.addColorStop(1, css([226, 236, 255], 0));
+      ctx.fillStyle = halo;
+      ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+    }
+    ctx.fillStyle = lit ? css([198, 206, 224], 1) : css([142, 138, 138], 1);
+    trace(pts);
+    ctx.fill();
+    const c = [x + (h(30) - 0.5) * r * 0.5, y - r * 0.3];
+    ctx.fillStyle = lit ? css([146, 156, 182], 1) : css([100, 96, 98], 1);
+    trace([pts[0], pts[1], pts[2], c]);
+    ctx.fill();
+    ctx.strokeStyle = css([26, 22, 24], 0.75);
+    ctx.lineWidth = 0.8;
+    trace(pts);
+    ctx.stroke();
+    ctx.strokeStyle = lit ? css([246, 250, 255], 0.95) : css([40, 36, 38], 0.45);
+    ctx.lineWidth = lit ? 1 : 0.6;
+    ctx.beginPath();
+    for (const p of [pts[0], pts[2], pts[4]]) {
+      ctx.moveTo(...c);
+      ctx.lineTo(...p);
+    }
+    ctx.stroke();
   }
 }
 

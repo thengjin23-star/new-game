@@ -296,7 +296,7 @@ test('a 2.2 save (an 元嬰 six years past the night, the finger taken, 墨 9, t
     finish(s);
     assert.ok(s.flags.chapter3_done && s.flags.chapter3_ending, 'the third chapter\'s end, up on the screen');
     assert.match(chapter3Self(s).page, /一介散修/);
-    assert.match(chapter3Next(s).at(-1), /沉進了歸墟/);
+    assert.match(chapter3Next(s).at(-2), /沉進了歸墟/);
     assert.ok(storiesOf(s).find((x) => x.id === 'main3')?.done);
     delete s.flags.chapter3_ending;
     E.step(s, 0.05, null);

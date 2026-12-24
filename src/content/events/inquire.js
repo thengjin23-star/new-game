@@ -3,6 +3,7 @@ import { flag, known, variant } from '../helpers.js';
 
 const TOWN = ['qingshi_town'];
 const MARKET = ['luoxia_market'];
+const FORT = ['hantie_fort'];
 
 export default [
   {
@@ -90,6 +91,17 @@ export default [
     title: '白衣女修',
     text: '「最近坊市裡有個白衣女修，到處收購古戰場的地圖。」茶客說，「真的假的都要，價錢給得還高。怪得很，那地方有什麼好的？」',
     choices: [{ text: '記下了。', out: { effects: [['rumor', '坊市裡有個白衣女修，在高價收購古戰場的地圖。', 'hint']] } }],
+  },
+  // (3.0) the way west, round the foot of 不周山 (world/atlas.js)
+  {
+    id: 'inq_tianqing',
+    trigger: 'inquire',
+    nodes: FORT,
+    once: true,
+    cond: (s) => !s.nodes.xilu?.visited && !s.nodes.houmen?.visited,
+    title: '斷雲崖西邊',
+    text: '酒館裡，一個獵戶把腳架在火盆邊上烤，鞋底都快烤焦了。\n\n「斷雲崖往西，山腳裂了一道口子，裡頭有路。」他說，「我追一頭雪鹿，追過去的。」\n\n「過去是哪裡？」\n\n他沒有回答，抬起手，從頭頂上斜斜地劃下來，一直劃到桌面。\n\n「天是這樣的。」他說。\n\n沒有人接話。\n\n「我的影子，」他說，「有三里長。」\n\n「鹿呢？」有人問。\n\n他想了很久。\n\n「鹿走路的時候，」他說，「低著頭。」',
+    choices: [{ text: '記下了。', out: { effects: [['discover', 'duanyun_cliffs'], ['discover', 'xilu'], ['log', '寒鐵堡的獵戶說，斷雲崖往西的山腳有一條路，那邊的天是斜的']] } }],
   },
   {
     id: 'inq_sect_news',

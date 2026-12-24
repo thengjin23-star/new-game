@@ -8,6 +8,7 @@ import { weatherNow, moonTonight, arid, still } from '../world/weather.js';
 import { flashOf, liveOf } from '../world/explore.js';
 import { landTable } from '../world/maps/index.js';
 import { atSea } from '../world/page.js';
+import { bolts } from './skylive.js';
 
 /** Under the ground (a region whose air lets in little of the sun: 西漠's 地宮, 北原's mine): no sky over you, nothing falls. */
 const UNDER = new Set(Object.entries(landTable('moods')).filter(([, m]) => (m.sun ?? 1) < 0.5).map(([id]) => id));
@@ -143,7 +144,10 @@ export function drawSkyVeil(ctx, s, W, H, t) {
   if (four > 0) drawFourFingers(ctx, s, W, H, four, t);
   // lightning: now and then in a storm, and when it strikes near you
   let flash = 0;
-  if (w.thunder) {
+  if (w.id === 'dianguang') {
+    // ((3.0) over 雷澤 it never stops: with each stroke you see come down, a faint light over all of it)
+    for (const b of bolts(t, s.world.x, s.world.y, 1000)) flash = Math.max(flash, 0.13 * (1 - b.p) * (1 - b.d / 1400));
+  } else if (w.thunder) {
     const ph = (t * 0.13 + (s.seed % 97) / 97) % 1;
     if (ph < 0.025) flash = 0.35 * (1 - ph / 0.025);
   }
@@ -183,7 +187,8 @@ export function handInCrack(s) {
 
 /** Tonight, a night your page has writing on it and you are off the sea: the shadow of four fingers over the sky (about one night in five), 0..1. */
 export function fourFingers(s) {
-  if (!s.flags?.page_first || atSea(s)) return 0;
+  // ((3.0) nor out in 天傾: what is over your head there is the sheet itself, and this is its back)
+  if (!s.flags?.page_first || atSea(s) || still(s.player?.loc)) return 0;
   const f = deepNight(s.tod ?? 8);
   return f > 0 && nightHash(s, 2) < 0.2 ? f : 0;
 }

@@ -90,9 +90,11 @@ test('the old voice refused all three times: it goes, and the system is proud of
   s.sys.lv = 5;
   writeLine(s, 'manual', 1);
   settle(s, 'manual', 'refuse');
-  const mind = s.player.mind;
+  let mind;
   for (let k = 0; k < 3; k++) {
     voiceNight(s);
+    // (resting while you wait settles it a little too: so it is measured right here)
+    mind = s.player.mind;
     pickText(s, '「不要。」');
     if (k === 2) assert.match(s.pending.result.text, /以宿主為榮/);
     finish(s);

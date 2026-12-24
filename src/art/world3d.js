@@ -12,8 +12,9 @@ import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
 import { NODES, mapOf } from '../world/map.js';
 import { heightAt, waterAt, LEVEL } from '../world/height.js';
-import { SEA_REGION, EDGE_RIVER, LAMP } from '../world/geo.js';
-import { awayFrom, lightOf } from '../world/candle.js';
+import { SEA_REGION, EDGE_RIVER, LAMP, SKY } from '../world/geo.js';
+import { awayFrom, lightOf, eyeLid } from '../world/candle.js';
+import { hasLamp } from '../world/dark.js';
 import { riverBackwards } from '../world/ferryman.js';
 import { riverDrift } from './riverdrift.js';
 import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
@@ -34,6 +35,8 @@ import { createBuildings } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
 import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
+import { liveProp, isLive } from './skyprops.js';
+import { drawEye, eyeSpot, skyLamps, bolts, drawBolt, hemHaze, EYE_W, EYE_H } from './skylive.js';
 import { makeParticles, drawParticles } from './ink.js';
 import { seasonOf } from '../core/calendar.js';
 import { asset } from './assets.js';
@@ -55,6 +58,8 @@ const CARD_FIT = {
   wolf_king: 0.9, skeleton: 0.8, fire_tiger: 0.7, xuan_turtle: 0.65, gu_mother: 0.6, sand_jiao: 0.65, stone_general: 0.55,
   bailang_king: 0.8, ice_qilin: 0.9, star_beast: 0.8, yunmeng_jiao: 0.55, bixi: 0.45, baize: 0.85, xiezhi: 0.7,
   ghost_captain: 0.6, shen: 0.55, shen_ghost: 0.55, shark: 0.8, kui: 0.65, zhumo_big: 0.6, walk_tree: 0.6,
+  // (3.0) 天傾's
+  du_mu: 0.48, xing_hai: 0.72, shi_lei: 0.72, lei_mang: 0.85, lei_shou: 0.62,
 };
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
 const ZMIN = 0.45;
@@ -328,14 +333,15 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     sh.begin();
     // ((3.0) under the eye in 天傾, everyone's shadow lies long, away from it)
     const lid = LAMP ? 1 - E.darkOf(s) : 0;
+    // (a soft round fades out well inside its edge: so it is laid a little larger and deeper than the foot it is under)
     const foot = (x, y, r, a = 0.3) => {
-      sh.add(x, heightAt(x, y) + 0.6, y, r, 0.1, 0.09, 0.08, a);
+      sh.add(x, heightAt(x, y) + 0.8, y, r * 1.35, 0.1, 0.09, 0.08, Math.min(0.62, a * 1.6));
       if (lid < 0.05) return;
       const d = awayFrom(x, y);
-      for (let k = 1; k <= 5; k++) {
+      for (let k = 1; k <= 6; k++) {
         const px = x + d.x * k * r * 0.95;
         const py = y + d.y * k * r * 0.95;
-        sh.add(px, heightAt(px, py) + 0.6, py, r * (0.92 - 0.08 * k), 0.15, 0.1, 0.12, a * 0.72 * lid * (1 - k * 0.15));
+        sh.add(px, heightAt(px, py) + 0.8, py, r * (1.2 - 0.07 * k), 0.15, 0.1, 0.12, Math.min(0.5, a * 1.25) * lid * (1 - k * 0.14));
       }
     };
     const w = s.world;
@@ -352,8 +358,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const strip = (cards.unit - 4) * fit;
       const strips = sp ? Math.max(1, Math.ceil((sp.w - 2) / strip)) : 1;
       // a few things in the world move: a glint on a sword, lightning in a split tree, a girl's tears
-      const moving = kind === 'sword_glint' || kind === 'lightning_tree' || kind === 'girl';
+      // ((3.0) a flame on nothing, steam off a kettle, a star that breathes: skyprops.js)
+      const moving = kind === 'sword_glint' || kind === 'lightning_tree' || kind === 'girl' || isLive(kind);
       const astir = (c) => {
+        if (isLive(kind)) liveProp(c, kind, t);
         if (kind === 'sword_glint') sparkle(c, 1, -22, 1);
         if (kind === 'lightning_tree' && Math.sin(t * 3 + p.x) > 0.7) {
           c.strokeStyle = 'rgba(150,190,255,0.9)';
@@ -416,6 +424,26 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         }
       }
     }
+    // (3.0) 燭陰's eye in its rock: wider than any card, so in strips side by side (as the stalls of 海市 are)
+    const eye = eyeSpot();
+    if (eye && near(eye.x, eye.y, 1100)) {
+      const fit = (EYE_H + 4) / (cards.unit - 8);
+      const strip = (cards.unit - 4) * fit;
+      const strips = Math.ceil(EYE_W / strip);
+      const g = heightAt(eye.x, eye.y + 6);
+      const open = eyeLid(s);
+      for (let k = 0; k < strips; k++) {
+        const off = (k - (strips - 1) / 2) * strip;
+        cards.add(`eye:${k}`, eye.x + off, g, eye.y, (c) => {
+          c.scale(1 / fit, 1 / fit);
+          c.beginPath();
+          c.rect(-strip / 2, -EYE_H - 10, strip, EYE_H + 20);
+          c.clip();
+          c.translate(-off, 0);
+          drawEye(c, t, open);
+        }, { scale: fit, animated: true, fps: 14 });
+      }
+    }
     for (const h of world().herbs) {
       if (!near(h.x, h.y, 600) || !E.herbReady(s, h)) continue;
       const sp = propSprite('herb');
@@ -475,7 +503,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const C = CB.combatOf(s);
     for (const b of CB.beastsInWorld(s)) {
       // a snake in the grass is not seen until it moves (or your 神識 passes over it)
-      if (!near(b.x, b.y) || (b.state === 'hide' && !CB.sensed(s, b))) continue;
+      // ((3.0) one that lies as a heap of stones is a heap of stones to see)
+      if (!near(b.x, b.y) || (b.state === 'hide' && b.R.lair !== 'rubble' && !CB.sensed(s, b))) continue;
       const pic = picture(`mob:${b.kind}`, b.R.tall + 6) || picture(`mob:${b.def.kind}`, b.R.tall + 6);
       const busy = b.moving || b.aggro || b.state === 'dead' || b.state === 'yield' || (b.fade || 0) > 0;
       // ((2.1) one of the sea's own: at the face of the water, not down on the sea floor; nothing under it but the sea)
@@ -549,13 +578,36 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // your own small light, warmer as your cultivation deepens
       const w = s.world;
       // ((3.0) under the eye in 天傾 a night is dark, and so is a blink: about you, a ring of light on the ground)
-      if (LAMP) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 170, 1, 0.8, 0.52, 0.62 * dark);
+      // (with a 星燈: whiter, and as wide as it keeps them off — world/dark.js)
+      if (LAMP && hasLamp(s)) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 176, 0.82, 0.9, 1, 0.85 * dark);
+      else if (LAMP) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 170, 1, 0.8, 0.52, 0.5 * dark);
       else L.add(w.x, heightAt(w.x, w.y) + 14, w.y, 70 + 10 * Math.min(4, s.player.realm), 1, 0.86, 0.66, 0.2 * dark);
+    }
+    // (3.0) 天傾: with the eye shut, the fire and the stars that have light in them yet, each a round of light on the
+    // ground (as far as it keeps off what comes in the dark); by day a glint in each; the light before the eye; the haze
+    // along the foot of the sky
+    if (LAMP) {
+      const w = s.world;
+      for (const l of skyLamps(s, focus.x, focus.y - 300, 1100, t)) {
+        if (!near(l.x, l.y, 1100)) continue;
+        const g = heightAt(l.x, l.y);
+        const [r, gg, b] = l.c.map((q) => q / 255);
+        if (dark > 0.04 && Math.hypot(l.x - w.x, l.y - w.y) < 900) P.add(l.x, g + 1, l.y, l.r * 1.35, r, gg, b, 0.8 * l.a * dark);
+        L.add(l.x, g + l.up, l.y, (l.fire ? 26 : 12) + l.r * 0.1, r, gg, b, l.a * (0.22 + 0.6 * dark));
+      }
+      const eye = eyeSpot();
+      const open = eyeLid(s);
+      if (eye && open > 0.03 && near(eye.x, eye.y, 1500)) {
+        const g = heightAt(eye.x, eye.y + 6);
+        L.add(eye.x, g + 66, eye.y + 10, 250, 1, 0.62, 0.28, 0.42 * open);
+        P.add(eye.x + 40, g + 1.5, eye.y + 150, 330, 1, 0.66, 0.34, 0.4 * open);
+      }
+      if (SKY) for (const m of hemHaze(focus.x, focus.y - 200, 1200, t)) if (near(m.x, m.y, 1200)) M.add(m.x, heightAt(m.x, m.y) + m.up, m.y, m.r, 0.93, 0.88, 0.76, m.a * (1 - 0.7 * dark));
     }
     for (const p of POIS) {
       if (!near(p.x, p.y) || !E.poiVisible(s, p)) continue;
       const g = heightAt(p.x, p.y);
-      if (p.glow?.(s)) {
+      if (p.glow?.(s) && !p.fire && !p.lit) {
         const c = p.region === 'fox_shrine' ? [0.45, 0.65, 1] : p.region === 'ancient_ruins' ? [0.62, 0.5, 1] : [0.95, 0.92, 0.75];
         L.add(p.x, g + 16 + Math.sin(t * 2 + p.x) * 2, p.y, 42, ...c, 0.2 + 0.45 * dark);
       }
@@ -771,6 +823,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     drawPlaceNames();
     const C = CB.combatOf(s);
     if (C.beasts?.length || C.shots.length || C.fx.length || C.pops.length) drawCombatOverlay(octx, worldToScreen, 1, s, C, LOOKS.player, t, FONT);
+    // (3.0) the lightning over 雷澤
+    if (SKY) for (const b of bolts(t, w.x, w.y, 1000)) drawBolt(octx, worldToScreen, 1, b, 300);
     paperAndWeather(dt);
   }
 
@@ -930,7 +984,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.u.uRim.value = season === 'winter' ? 0.75 : 0;
     const C = CB.combatOf(s);
     const me = C.me;
-    const marks = C.on || C.preview || C.fx.length || C.pools.length || (me && (me.shield > 0 || me.target || me.ward || me.regen)) || (C.beasts || []).some((b) => b.state === 'windup' || b.state === 'leap');
+    const marks = C.on || C.preview || C.fx.length || C.pools.length || C.bursts?.length || (me && (me.shield > 0 || me.target || me.ward || me.regen)) || (C.beasts || []).some((b) => b.state === 'windup' || b.state === 'leap');
     env.groundMarks(s.world.x, s.world.y, marks ? (g, k) => drawGroundMarks(g, s, C, CB.kitOf(s), k) : null);
     followCamera(dt, snap);
     // in fog (and a little in rain) the haze comes closer

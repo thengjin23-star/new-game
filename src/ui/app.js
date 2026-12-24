@@ -11,7 +11,8 @@ import { startEvent, takeChoice, continueEvent, notice } from '../core/events.js
 import * as A from '../core/actions.js';
 import * as E from '../world/explore.js';
 import { flyMeans } from '../world/air.js';
-import { weatherNow, skySigns, hoursToClear, SIGNS } from '../world/weather.js';
+import { weatherNow, skySigns, hoursToClear, still, SIGNS } from '../world/weather.js';
+import { BLINK_MODES, blinkMode, setBlinkMode } from '../world/candle.js';
 import { FACTIONS, standing } from '../world/factions.js';
 import * as Q from '../world/quests.js';
 import * as SECT from '../world/sect.js';
@@ -625,6 +626,21 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     }
     ui.view?.setQuality?.(q);
     renderLayer();
+  }
+
+  /** (3.0) How dark it gets when 天傾's eye blinks (world/candle.js), kept on this device. */
+  function chooseBlink(m) {
+    setBlinkMode(m);
+    try {
+      localStorage.setItem('yijie-blink', m);
+    } catch {
+      /* private mode: it holds for this visit */
+    }
+  }
+  try {
+    setBlinkMode(localStorage.getItem('yijie-blink'));
+  } catch {
+    /* private mode */
   }
 
   function viewMode() {
@@ -1289,8 +1305,10 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const watch = CB.nightFight(s);
     // ((2.3) ink on you, 洇墨's: your 靈力 does not come back till it dries)
     const stained = me.stain > 0;
-    set($('.cbt-state'), 'textContent', C.trial ? '試煉' : watch ? `血月・${watch.name}・墨 ${watch.ink}/${watch.inkMax}` : me.poison ? '中毒' : stained ? '墨漬・靈力不回' : pressed ? '境界壓制' : on ? '戰鬥中' : '');
-    $('.cbt-state').classList.toggle('bad', pressed || !!me.poison || stained || !!watch);
+    // ((3.0) thunder in what bit you: you cannot step aside till it passes)
+    const numb = me.numb > 0;
+    set($('.cbt-state'), 'textContent', C.trial ? '試煉' : watch ? `血月・${watch.name}・墨 ${watch.ink}/${watch.inkMax}` : numb ? '麻・閃不開' : me.poison ? '中毒' : stained ? '墨漬・靈力不回' : pressed ? '境界壓制' : on ? '戰鬥中' : '');
+    $('.cbt-state').classList.toggle('bad', pressed || !!me.poison || stained || numb || !!watch);
     hpBar.classList.toggle('poison', !!me.poison);
     const boss = on ? CB.bossOf(s) : null;
     const bossEl = $('.cbt-boss');
@@ -1350,9 +1368,10 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         left = me.cds.strike || 0;
         total = S.every;
       } else if (id === 'dash') {
-        name = '閃避';
-        left = me.cds.dash || 0;
-        total = CB.dashCd(s);
+        name = me.numb > 0 ? '麻' : '閃避';
+        left = Math.max(me.numb || 0, me.cds.dash || 0);
+        total = Math.max(left, CB.dashCd(s));
+        el.classList.toggle('numb', me.numb > 0);
       } else if (id === 'setsw') {
         // another set to change to (one with a move you can use in it; none, or the 試煉: no button)
         el.hidden = otherSet === null;
@@ -1511,7 +1530,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     }
     // the season, the weather, and any sign in the sky
     const wx = weatherNow(s);
-    const signs = skySigns(s);
+    // ((3.0) no moon is to be seen from under the eye)
+    const signs = still(loc) ? [] : skySigns(s);
     const flagKey = `${!!s.secl}|${p.injury}|${Object.keys(p.buffs).join(',')}|${SEASON_NAME[seasonOf(s.day)]}|${wx.id}|${signs.join(',')}`;
     if (force || ui.hudKeys.flags !== flagKey) {
       ui.hudKeys.flags = flagKey;
@@ -3000,6 +3020,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         : null,
       soundCard(),
       feelCard(),
+      blinkCard(),
       h('section.card',
         h('h3', '畫面'),
         h('p.muted.small', canDraw3D() ? '立體：有山有水、有房有雲海的世界。平面：手繪地圖的畫法，最省電。' : '這台裝置無法顯示立體畫面，目前使用平面地圖。'),
@@ -3095,6 +3116,24 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         h('div.seg', [['開', true], ['關', false]].map(([word, v]) =>
           h('button.btn.small' + (set.stop === v ? '.on' : ''), { type: 'button', onclick: () => choose({ stop: v }) }, word)))),
       h('p.muted.small', '系統設定了「減少動態效果」時，畫面震動預設為關。'),
+    );
+  }
+
+  /** (3.0) 天傾: how dark it gets when the eye over it blinks (kept on this device; world/candle.js). Shown once you have been there. */
+  function blinkCard() {
+    if (!ui.s.nodes?.houmen?.visited && !ui.s.nodes?.xilu?.visited && !ui.s.vars?.tq) return null;
+    const NOTE = {
+      full: '燭陰白天偶爾會眨眼：先是一聲長長的嘆息，四息之後全黑，約十息。黑裡會有東西出來。',
+      soft: '眨眼的時候只暗一半，看得見路。黑裡會有東西出來。',
+      off: '白天不眨眼。夜裡照樣是黑的。',
+    };
+    return h('section.card.sound',
+      h('h3', '燭陰眨眼'),
+      h('p.muted.small', NOTE[blinkMode()]),
+      h('div.sound-row',
+        h('span', '眨眼的時候'),
+        h('div.seg', BLINK_MODES.map(([id, word]) =>
+          h('button.btn.small' + (blinkMode() === id ? '.on' : ''), { type: 'button', onclick: () => { chooseBlink(id); renderLayer(); } }, word)))),
     );
   }
 
