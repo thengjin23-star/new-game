@@ -3,8 +3,8 @@
 // road itself. The UI feeds it input every frame; it changes the save and
 // starts events, and leaves notes (toasts, banners) for the UI to show.
 
-import { world, regionAt, collides, speedAt, findPath, nearestOpen, canStand, isSea, isFlat, isSunk, inDeep, terrainAt, ridgeAt } from './terrain.js';
-import { RIVER_REGION, NO_FLY, RESCUE, RESCUE_SAY, DEEP, POCKETS, T, TERRAIN } from './geo.js';
+import { world, regionAt, collides, speedAt, findPath, nearestOpen, canStand, isSea, isFlat, isSunk, inDeep, terrainAt, ridgeAt, skyAt } from './terrain.js';
+import { RIVER_REGION, NO_FLY, RESCUE, RESCUE_SAY, DEEP, POCKETS, SKY, T, TERRAIN } from './geo.js';
 import { heightAt, LEVEL } from './height.js';
 import { tideCovers, hoursToCover, sunkCovers } from './tide.js';
 import { POIS, POI_BY_ID, GATHER, GATHER_RESPAWN } from './places.js';
@@ -644,6 +644,11 @@ export function takeOff(s, by = flyMeans(s).by) {
     return false;
   }
   const F = FLIGHT[by];
+  // (3.0) under a sky too low to fly in (天腳)
+  if (SKY && heightAt(w.x, w.y) + F.clear > skyAt(w.x, w.y)) {
+    L.feed.push({ kind: 'ambient', text: SKY.up });
+    return false;
+  }
   if (F.mp && pools(s).mp < 4) {
     L.feed.push({ kind: 'bad', text: '靈力不足，飛不起來。' });
     return false;
@@ -840,6 +845,8 @@ function flyStep(s, L, dt, input) {
   else if (F.state !== 'down') {
     zT = ground + mode.clear;
     if (mag > 0) for (const a of [40, 90, 150]) zT = Math.max(zT, heightAt(w.x + dx * a, w.y + dy * a) + mode.clear);
+    // ((3.0) never higher than the sky, where it is low: there is no going over that hill)
+    zT = Math.min(zT, Math.max(ground + mode.clear, skyAt(w.x, w.y) - 4));
   }
   F.z += (zT - F.z) * (1 - Math.exp(-dt * (zT > F.z ? 4 : F.state === 'down' ? 3.2 : 1.6)));
   F.z = Math.max(F.z, ground);

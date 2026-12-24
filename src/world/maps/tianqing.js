@@ -37,6 +37,7 @@ const PILLAR = {
 const SKY = {
   a: [0, 1500], b: [1500, 0], low: 48, rise: 0.16,
   say: '你的頭頂碰到了什麼。很輕，沙的一聲，像碰到了紙。再往前，就得用走的了。',
+  up: '天就在你頭頂上，踮起腳就碰得到。這裡飛不起來。',
 };
 
 /** 補天坑: the pit, its cliffs open on the south-west. */
