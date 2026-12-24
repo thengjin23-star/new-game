@@ -9,7 +9,8 @@
 
 import * as THREE from './three.js';
 import { T, CELL, COLS, ROWS } from '../../world/geo.js';
-import { world, hash2 } from '../../world/terrain.js';
+import { world, hash2, REGION_IDS } from '../../world/terrain.js';
+import { underMountain } from '../worldview.js';
 import { STRUCTURES } from '../../world/places.js';
 import { stream, hashStr } from '../../core/rng.js';
 import { GLSL_COMMON, GLSL_LIGHT, GLSL_LIGHT_VERT } from './env.js';
@@ -29,6 +30,7 @@ uniform vec2 uMid;
 uniform float uReach;
 uniform float uStretch;
 uniform float uBloom;
+uniform float uThick;
 uniform float uSnow;
 uniform vec3 uMe;
 uniform vec3 uClear;
@@ -47,11 +49,18 @@ void main() {
   float h2 = hash12(cell * 1.7 + 11.3);
   vec2 root = (cell + 0.5 + (vec2(h1, h2) - 0.5) * 1.1) * ${GAP.toFixed(1)};
   vec4 m = texture2D(uMeadow, root / uWorld);
+  m.r *= uThick;
   float h3 = hash12(cell * 0.7 + 29.0);
   float fade = 1.0 - smoothstep(uReach * 0.72, uReach, length((root - uMid) * vec2(0.78, 1.0)));
   // (nothing grows here, or it is too far off, or never seen: no more work)
   bool stone = h3 > m.r && h1 < m.b;
   if ((h3 > m.r && !stone) || fade < 0.02 || seenAt(root) < 0.45) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  // (nor on a face too steep to hold it)
+  float slope = length(vec2(groundAt(root + vec2(8.0, 0.0)) - groundAt(root - vec2(8.0, 0.0)), groundAt(root + vec2(0.0, 8.0)) - groundAt(root - vec2(0.0, 8.0)))) / 16.0;
+  if (slope > 0.34 + 0.3 * h2) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
@@ -250,7 +259,10 @@ export function meadowMap() {
   for (let j = 0; j < ROWS; j++) {
     for (let i = 0; i < COLS; i++) {
       const k = j * COLS + i;
-      const [thick, tall, stones, ferns] = GROWS[g.terr[k]] || [0, 0, 0, 0];
+      // (a mountain, where it is not too steep: what grows on the ground it is made of, thinner, with more stones)
+      const peak = g.terr[k] === T.PEAK;
+      let [thick, tall, stones, ferns] = GROWS[peak ? underMountain(REGION_IDS[g.reg[k]]) : g.terr[k]] || [0, 0, 0, 0];
+      if (peak) [thick, stones] = [thick * 0.75, stones + 0.05];
       // in drifts: thick here, thin there
       const n = 0.45 + 0.75 * hash2(i >> 2, j >> 2, 78) + 0.35 * hash2(i >> 1, j >> 1, 77);
       d[k * 4] = byte(thick * Math.min(1.35, n));
@@ -314,10 +326,11 @@ export function createGrass(env, globalTex, meadow, { across = 108, deep = 96 } 
   const mid = { value: new THREE.Vector2() };
   const gust = { value: new THREE.Vector2(0.95, 0.25) };
   const bloom = { value: 1 };
+  const thick = { value: 1 };
   const mat = env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { uGrid: grid, uMid: mid, uReach: { value: (Math.min(across * 0.78, deep) / 2) * GAP }, uMeadow: { value: meadow }, uGlobal: globalTex, uGust: gust, uBloom: bloom, uTufts: { value: tufts } },
+    uniforms: { uGrid: grid, uMid: mid, uReach: { value: (Math.min(across * 0.78, deep) / 2) * GAP }, uMeadow: { value: meadow }, uGlobal: globalTex, uGust: gust, uBloom: bloom, uThick: thick, uTufts: { value: tufts } },
     side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -326,11 +339,13 @@ export function createGrass(env, globalTex, meadow, { across = 108, deep = 96 } 
   return {
     mesh,
     /** The grid follows the middle of what the eye takes in (x, z), by whole tufts. */
-    update(x, z, season, wind = 1) {
+    /** blooms, grows: how freely flowers come and how thick it stands here (1: as the season and the map have it). */
+    update(x, z, season, wind = 1, blooms = 1, grows = 1) {
       grid.value.set(Math.floor(x / GAP), Math.floor(z / GAP));
       mid.value.set(x, z);
       gust.value.set(0.95 * wind, 0.25 * wind);
-      bloom.value = BLOOM[season] ?? 0;
+      bloom.value = (BLOOM[season] ?? 0) * blooms;
+      thick.value = grows;
     },
     dispose() {
       geo.dispose();

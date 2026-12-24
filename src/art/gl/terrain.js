@@ -171,6 +171,31 @@ void main() {
   vec3 col = paint;
   // (only where there is rock to show: most of the ground is not steep, and skips all this)
   if (r > 0.0) {
+#ifdef FX
+    // (3.1) its strokes laid on from the front and from the side, whichever way it faces more (so they lie still where
+    // the face turns); big planes hewn flat, light and dark; long cuts down them, and cracks; each cut catching the light
+    float ww = n.x * n.x / max(n.x * n.x + n.z * n.z, 1e-4);
+    ww = smoothstep(0.3, 0.7, ww);
+    vec2 u = mix(vec2(vPos.x, 3.0), vec2(vPos.z, 71.0), step(0.5, ww));
+    float turn = 1.0 - 0.75 * (1.0 - smoothstep(0.0, 0.16, abs(ww - 0.5)));
+    float big = vnoise(vec2(u.x * 0.02 + u.y, vPos.y * 0.012 + u.x * 0.004));
+    float s1 = vnoise(vec2(u.x * 0.072 + u.y, vPos.y * 0.011 + big * 0.9));
+    float s2 = vnoise(vec2(u.x * 0.2 + u.y, vPos.y * 0.026 + big * 1.6));
+    float cut = smoothstep(0.42, 0.52, big * 0.7 + s1 * 0.3);
+    float strokes = (smoothstep(0.54, 0.7, s1) * 0.55 + smoothstep(0.58, 0.78, s2) * 0.45) * turn;
+    float crack = (1.0 - smoothstep(0.0, 0.02 + 0.012 * px, abs(s1 - 0.47))) * smoothstep(0.42, 0.6, s2) * turn;
+    vec3 rock = mix(vec3(0.47, 0.465, 0.45), vec3(0.76, 0.74, 0.69), cut * 0.6 + grain * 0.4);
+    rock *= 1.0 - strokes * 0.26;
+    rock *= 1.0 - crack * 0.42;
+    float layers = abs(fract(vPos.y / 13.0 + vnoise(vPos.xz * 0.012) * 1.6) - 0.5);
+    rock *= 1.0 - (1.0 - smoothstep(0.02, 0.09, layers)) * (0.04 + 0.16 * smoothstep(1.05, 1.2, uRock.x)) * turn;
+    // (moss and grass hold on where it is not so steep)
+    rock = mix(rock, paint * vec3(0.8, 0.86, 0.78), smoothstep(0.52, 0.8, n.y + (s2 - 0.5) * 0.5) * 0.55);
+    n = normalize(n + vec3(-n.z, 0.0, n.x) * ((s1 - 0.5) * 1.15 + (s2 - 0.5) * 0.5) * r * turn);
+    rock *= 0.82 + 0.18 * smoothstep(0.6, -0.4, vCav);
+    rock *= uRock;
+    col = mix(paint, rock, r);
+#else
     vec2 down = n.xz / max(length(n.xz), 1e-4);
     float across = dot(vPos.xz, vec2(-down.y, down.x));
     float s1 = vnoise(vec2(across * 0.075, vPos.y * 0.018 + grain * 0.6));
@@ -185,6 +210,7 @@ void main() {
     // (each map's own stone: grey in 東荒, sandstone in the desert)
     rock *= uRock;
     col = mix(paint, rock, r);
+#endif
   }
   // high ground is paler, as if seen through more air
   col = mix(col, vec3(0.7, 0.71, 0.7), smoothstep(260.0, 520.0, vPos.y) * 0.35);
@@ -211,6 +237,10 @@ void main() {
   float contour = (1.0 - smoothstep(0.0, 1.1, line)) * smoothstep(0.1, 0.32, steep) * (1.0 - smoothstep(0.42, 0.62, steep));
 #ifdef TIANQING
   contour *= 1.0 - 0.7 * sheet;
+#endif
+#ifdef FX
+  // (real light tells how the ground lies: only a hint of them)
+  contour *= 0.35 * (1.0 - r);
 #endif
   col = mix(col, vec3(0.15, 0.14, 0.13), contour * 0.22);
   // the brow of a cliff inked in one line, where the ground breaks over into rock
@@ -304,13 +334,13 @@ function tileGeometry(tx, ty, H) {
 }
 
 /** Soft shadows painted into the ground under trees, rocks and buildings. */
-function paintShadows(ctx, x0, y0, x1, y1) {
+function paintShadows(ctx, x0, y0, x1, y1, k = 1) {
   const g = world();
   const blob = (x, y, rx, ry, a) => {
     if (x < x0 - rx || x > x1 + rx || y < y0 - ry || y > y1 + ry) return;
     const gr = ctx.createRadialGradient(x, y, 0, x, y, rx);
-    gr.addColorStop(0, `rgba(30,28,24,${a})`);
-    gr.addColorStop(0.6, `rgba(30,28,24,${a * 0.55})`);
+    gr.addColorStop(0, `rgba(30,28,24,${a * k})`);
+    gr.addColorStop(0.6, `rgba(30,28,24,${a * k * 0.55})`);
     gr.addColorStop(1, 'rgba(30,28,24,0)');
     ctx.save();
     ctx.translate(x, y);
@@ -399,6 +429,11 @@ export function createTerrain(renderer, env) {
     globalSeason = season;
   }
 
+  // (3.1) in the rich picture: no strokes painted for what stands there for real, and the shadows at the feet lighter
+  // (the sun casts its own)
+  let rich = false;
+  const keyOf = (season) => (rich ? `${season}+` : season);
+
   function paintTile(t, season) {
     const x0 = t.tx * TILE;
     const y0 = t.ty * TILE;
@@ -410,8 +445,8 @@ export function createTerrain(renderer, env) {
     ctx.beginPath();
     ctx.rect(x0, y0, TILE, TILE);
     ctx.clip();
-    paintGround(ctx, x0, y0, x0 + TILE, y0 + TILE, season, 1, null, false);
-    paintShadows(ctx, x0, y0, x0 + TILE, y0 + TILE);
+    paintGround(ctx, x0, y0, x0 + TILE, y0 + TILE, season, 1, null, false, rich);
+    paintShadows(ctx, x0, y0, x0 + TILE, y0 + TILE, rich ? 0.55 : 1);
     ctx.restore();
     if (!t.tex) {
       t.tex = new THREE.CanvasTexture(c);
@@ -422,7 +457,7 @@ export function createTerrain(renderer, env) {
       t.mat.uniforms.uPaint.value = t.tex;
     }
     t.tex.needsUpdate = true;
-    t.season = season;
+    t.season = keyOf(season);
   }
 
   function unpaint(t) {
@@ -439,6 +474,9 @@ export function createTerrain(renderer, env) {
   return {
     group,
     tiles,
+    set rich(on) {
+      rich = on;
+    },
     /** The small painting of the whole map (the grass takes its colours from it). */
     whole: shared.uGlobal,
     /**
@@ -459,7 +497,7 @@ export function createTerrain(renderer, env) {
       const keep = new Set(want.map(([t]) => t));
       let waiting = false;
       for (const [t] of want) {
-        if (t.season !== season) {
+        if (t.season !== keyOf(season)) {
           if (budget > 0) {
             paintTile(t, season);
             budget--;

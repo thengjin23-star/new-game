@@ -3,8 +3,9 @@
 // one instanced draw. The wind sways their tops a little.
 
 import * as THREE from './three.js';
-import { world, hash2, idxOf, colOf, rowOf } from '../../world/terrain.js';
-import { T } from '../../world/geo.js';
+import { world, hash2, idxOf, colOf, rowOf, REGION_IDS } from '../../world/terrain.js';
+import { T, CELL, COLS, ROWS } from '../../world/geo.js';
+import { underMountain } from '../worldview.js';
 import { heightAt } from '../../world/height.js';
 import { decorSprite, structureSprite, SPRITE } from '../sprites.js';
 import { STRUCTURES } from '../../world/places.js';
@@ -174,10 +175,31 @@ function thinned(g, d) {
   return keep === 1 || hash2(Math.round(d.x), Math.round(d.y), 907) < keep;
 }
 
+/** (3.1) Pines, bushes and rocks up on the mountains: nobody goes there, and nothing of them stops anyone (only to look at). */
+const GREEN = new Set([T.GRASS, T.TALLGRASS, T.HILL, T.FOREST, T.DEEP]);
+function onThePeaks(g) {
+  const out = [];
+  for (let j = 1; j < ROWS - 1; j++) {
+    for (let i = 1; i < COLS - 1; i++) {
+      const k = j * COLS + i;
+      if (g.terr[k] !== T.PEAK) continue;
+      const h = hash2(i, j, 921);
+      if (h > 0.085 || !GREEN.has(underMountain(REGION_IDS[g.reg[k]]))) continue;
+      const x = (i + 0.2 + 0.6 * hash2(i, j, 922)) * CELL;
+      const y = (j + 0.2 + 0.6 * hash2(i, j, 923)) * CELL;
+      // (it wants a ledge to stand on)
+      if (Math.hypot(heightAt(x + 14, y) - heightAt(x - 14, y), heightAt(x, y + 14) - heightAt(x, y - 14)) > 20) continue;
+      const kind = h < 0.05 ? 'pine' : h < 0.068 ? 'bush' : 'rock';
+      out.push({ kind, x, y, s: 0.72 + 0.35 * hash2(i, j, 924), v: Math.floor(hash2(i, j, 925) * 8) });
+    }
+  }
+  return out;
+}
+
 export function createDecor(env) {
   const g = world();
   // the trees of the wild, and the great trees that stand as landmarks
-  const items = [...g.decor.filter((d) => thinned(g, d)), ...STRUCTURES.map((st, i) => ({ st, i })).filter(({ st }) => GREAT_TREES.has(st.sprite)).map(({ st, i }) => ({ kind: 'big', v: i, st, x: st.x, y: st.y + st.h / 2, s: 1 }))];
+  const items = [...g.decor.filter((d) => thinned(g, d)), ...onThePeaks(g), ...STRUCTURES.map((st, i) => ({ st, i })).filter(({ st }) => GREAT_TREES.has(st.sprite)).map(({ st, i }) => ({ kind: 'big', v: i, st, x: st.x, y: st.y + st.h / 2, s: 1 }))];
   // near ones first (the camera looks north): what they hide is never painted (a wood's crowns stand deep)
   items.sort((a, b) => b.y - a.y);
   // (six of each kind are enough to the eye, and leave room to paint them finer)

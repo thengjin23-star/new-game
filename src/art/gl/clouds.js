@@ -38,7 +38,15 @@ void main() {
   // clear wherever the ground under the cloud, or the ground it would hide
   // from the camera, has been seen
   float a0 = seenAt(vPos.xz);
+#ifdef FX
+  // (3.1) and they lie all round the edge of the land
+  vec2 rim = min(vPos.xz, uWorld - vPos.xz);
+  a0 *= smoothstep(-110.0, 20.0, min(rim.x, rim.y));
+#endif
   float a1 = seenAt(vPos.xz - vec2(0.0, vLift * uCot));
+#ifdef FX
+  a1 *= smoothstep(-110.0, 20.0, min(rim.x, min(rim.y, vPos.z - vLift * uCot)));
+#endif
   float unseen = (1.0 - a0) * (1.0 - a1);
   // (not a wisp where all has been seen: it would cut across the trees that stand up through it — and nothing more to work out)
   if (unseen < 0.004) discard;

@@ -106,6 +106,9 @@ const groundColor = (t, season) => {
 /** Under a mountain the ground is whatever the land around it is. */
 const UNDER_MOUNTAIN = { qingshi_hill: T.HILL, black_forest: T.FOREST, ancient_ruins: T.WASTE, qingyun_sect: T.HILL, lingxi_valley: T.GRASS, ...landTable('under') };
 
+/** (3.1) What ground a mountain of a region is made of, under its rock. */
+export const underMountain = (region) => UNDER_MOUNTAIN[region] || T.GRASS;
+
 const PAPER_BG = { spring: '#e9e5d4', summer: '#e3e3d0', autumn: '#ece0c8', winter: '#efefec' };
 
 // ── soft stamps ──
@@ -168,7 +171,10 @@ function chunkOf(x, y) {
 // ── painting the ground ──
 
 
-export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = null, flat = true) {
+/** (3.1) The marks that real grass, stones and slabs stand in for in the rich 3D picture (gl/grass.js, gl/terrain.js): not painted there. */
+const STOOD_IN = new Set([T.GRASS, T.TALLGRASS, T.HILL, T.FOREST, T.DEEP, T.SAND, T.DUNE, T.SNOW]);
+
+export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = null, flat = true, rich = false) {
   const g = world();
   // ((2.2) asSea: cells painted as the open sea whatever they are — 海市's stones, when the sea has them)
   const terrOf = asSea ? (k) => (asSea[k] ? T.WATER : g.terr[k]) : (k) => g.terr[k];
@@ -245,6 +251,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
         const cx = cellX(i);
         const cy = cellY(j);
         if (cx < x0 - CELL || cx > x1 + CELL || cy < y0 - CELL || cy > y1 + CELL) continue;
+        if (rich && STOOD_IN.has(t)) continue;
         groundMarks(ctx, rnd, t, cx, cy, season, REGION_IDS[g.reg[idxOf(i, j)]]);
       }
     }
@@ -253,7 +260,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const t = terrOf(idxOf(i, j));
-      if (t !== T.PAVED && t !== T.WALL) continue;
+      if ((t !== T.PAVED && t !== T.WALL) || (rich && t === T.PAVED)) continue;
       ctx.strokeStyle = rgba(INK, 0.1);
       ctx.lineWidth = 0.6;
       ctx.beginPath();
@@ -272,7 +279,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
   // 5. water: rivers and lakes, with inked banks
   waterLayer(ctx, g, x0, y0, x1, y1, season, terrOf);
   // 6. roads, trails, bridges
-  roadLayer(ctx, g, x0, y0, x1, y1, season);
+  roadLayer(ctx, g, x0, y0, x1, y1, season, rich);
   // ((3.0) 天傾: the pillar where it fell, and the sky where it came down. flat: for the flat picture, which has only
   // the paint to show how round the pillar is)
   if (LAMP) {
@@ -601,7 +608,7 @@ function waterLayer(ctx, g, x0, y0, x1, y1, season, terrOf = (k) => g.terr[k]) {
   ctx.stroke();
 }
 
-function roadLayer(ctx, g, x0, y0, x1, y1, season) {
+function roadLayer(ctx, g, x0, y0, x1, y1, season, rich = false) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const near = g.roads.filter((r) => r.kind !== 'pier' && nearBox(r.path, x0, y0, x1, y1, 80));
@@ -615,7 +622,42 @@ function roadLayer(ctx, g, x0, y0, x1, y1, season) {
     if (r.kind === 'road') strokePath(ctx, r.path, r.width * 0.95, rgba(season === 'winter' ? [214, 206, 190] : [204, 184, 144], 1));
     else if (r.kind === 'lane') strokePath(ctx, r.path, r.width, rgba([196, 190, 178], 1));
   }
+  // ((3.1) in the rich picture: the ruts soft, and the road's edge worn into the grass bit by bit, no line along it)
+  if (rich) {
+    for (const r of near) {
+      if (r.kind !== 'road' && r.kind !== 'trail') continue;
+      const road = r.kind === 'road';
+      const c = road ? (season === 'winter' ? [214, 206, 190] : [200, 180, 140]) : [188, 170, 132];
+      for (let n = 1; n < r.path.length; n++) {
+        const [ax, ay] = r.path[n - 1];
+        const [bx, by] = r.path[n];
+        const len = Math.hypot(bx - ax, by - ay) || 1;
+        for (let d = 0; d < len; d += 9) {
+          const x = ax + ((bx - ax) * d) / len;
+          const y = ay + ((by - ay) * d) / len;
+          if (x < x0 - 60 || x > x1 + 60 || y < y0 - 60 || y > y1 + 60) continue;
+          for (const side of [-1, 1]) {
+            const q = hash2(Math.round(x), Math.round(y), 51 + side);
+            const off = side * r.width * ((road ? 0.44 : 0.34) + 0.2 * q);
+            const px = x - ((by - ay) / len) * off;
+            const py = y + ((bx - ax) / len) * off;
+            const rr = r.width * (0.1 + 0.16 * hash2(Math.round(x), Math.round(y), 61 + side));
+            ctx.globalAlpha = 0.7;
+            ctx.drawImage(stamp(c), px - rr * 1.5, py - rr, rr * 3, rr * 2);
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+      if (road) {
+        for (const side of [-1, 1]) {
+          strokePath(ctx, offsetPath(r.path, side * r.width * 0.19), r.width * 0.13, rgba([120, 96, 62], 0.13));
+          strokePath(ctx, offsetPath(r.path, side * r.width * 0.19), r.width * 0.05, rgba([96, 76, 50], 0.16));
+        }
+      } else strokePath(ctx, r.path, r.width * 0.34, rgba([120, 96, 62], 0.12));
+    }
+  }
   for (const r of near) {
+    if (rich) break;
     if (r.kind === 'road') {
       // (0.24) two ruts worn by the carts, broken where the ground is hard; the road's edge brushed
       // in a broken line, with pebbles kicked to the side

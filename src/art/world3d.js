@@ -107,6 +107,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   const camera = new THREE.PerspectiveCamera(36, 1, 30, 9000);
   const terrain = createTerrain(renderer, env);
   scene.add(terrain.group);
+  terrain.rich = rich();
   const water = createWater(env);
   scene.add(water.group);
   const buildings = createBuildings(env);
@@ -422,6 +423,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     if (cloudT > 0 && dt) return cloudy;
     cloudT = 0.2;
     const { bits } = fogOf(s);
+    // (past the edge of the land there are always clouds: gl/clouds.js)
+    if (rich() && (x0 < 0 || z0 < 0 || x1 > WORLD_W || z1 > WORLD_H)) return (cloudy = true);
     const at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v / CELL)));
     const [i0, i1, j0, j1] = [at(x0, COLS), at(x1, COLS), at(z0, ROWS), at(z1, ROWS)];
     cloudy = false;
@@ -1055,7 +1058,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const shafts = calm || hard ? 0 : (0.1 + 0.25 * woods + 0.75 * low) * (day + 0.3 * env.u.uShadowOn.value * (1 - day)) * (w.fog ? 0.8 : 0.25 + 0.75 * clear) * 1.5;
     const dist = distance();
     air.update(dt, {
-      falling, much: falling === 'paper' ? count / 26 : falling === 'mote' ? 1 - 0.3 * day : 1,
+      falling, much: falling === 'paper' ? count / 26 : falling === 'mote' ? 1 - 0.3 * day : falling === 'petal' || falling === 'leaf' ? treesAbout() : 1,
       motes: under ? 0.5 : clear * day * (0.45 + 0.55 * woods),
       rain: pours && !under ? (fall === 'storm' ? 1 : 0.6) : 0, shafts, wind,
     }, { x: focus.x, z: focus.y, w: Math.max(700, (W / zoom) * 1.5), d: Math.max(700, (H / zoom) * 2.3), h: 320 * Math.max(1, Math.min(1.8, dist / 700)), eye: dist });
@@ -1066,6 +1069,19 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       shaftAt.y = focus.y;
       air.light(shaftsAbout());
     }
+  }
+
+  /** Petals and leaves come off trees: how many there are about (0.1…1). */
+  const treeAt = { x: 1e9, y: 1e9, k: 1 };
+  function treesAbout() {
+    if (Math.hypot(treeAt.x - focus.x, treeAt.y - focus.y) > 60) {
+      treeAt.x = focus.x;
+      treeAt.y = focus.y;
+      let n = 0;
+      for (const d of world().decor) if (Math.abs(d.x - focus.x) < 560 && Math.abs(d.y - focus.y) < 480 && (d.kind === 'leaf' || d.kind === 'willow' || d.kind === 'dark' || d.kind === 'poplar')) n++;
+      treeAt.k = Math.max(0.1, Math.min(1, n / 16));
+    }
+    return treeAt.k;
   }
 
   /** Where the light comes down through the leaves: always the same places, by the trees. */
@@ -1366,7 +1382,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const [pw, ph] = pipe.size;
     if (!pipe.target) resize();
     airAndWind(dt);
-    grass.update(focus.x, focus.y - 110 / zoom, season, wind);
+    // (dry country has few flowers, 天傾 none, and little grass)
+    grass.update(focus.x, focus.y - 110 / zoom, season, wind, LAMP ? 0 : arid(s.player.loc) ? 0.45 : 1, LAMP ? 0.5 : 1);
     if (env.u.uShadowOn.value > 0.01) shadow.render(corners);
     // where you stand on the screen: what is between is thinned about it
     const w = s.world;
@@ -1416,6 +1433,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     clouds.group.children.forEach((m, n) => (m.visible = q === 'high' || n === 0));
     env.u.uFine.value = q === 'high' ? 1 : 0;
     env.setFx(rich());
+    terrain.rich = rich();
     enrich();
     if (grass) grass.mesh.visible = rich();
     if (air) air.group.visible = rich();
