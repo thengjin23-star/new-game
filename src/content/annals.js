@@ -5,6 +5,7 @@
 // you), and whether you have it.
 
 import { ferryTold } from '../world/ferryman.js';
+import { tqOf, yearWords, skyTouched } from '../world/tianqing.js';
 
 const frag = (s, id) => !!s.sys?.frags?.includes(id);
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -33,6 +34,12 @@ export const ANNALS = [
     id: 'stargazers', era: '上古', title: '星官', where: '西漠・沉沙古城，觀星台的星官碑',
     got: (s) => !!s.flags.read_stele_star,
     text: '接天城世世代代都有星官觀天。碑上的名字一長串，大半已經認不出了；最後一個叫玄微，十九歲。',
+  },
+  // (3.0) 天傾 (content/events/tianqing.js, houmen.js)
+  {
+    id: 'climbers', era: '上古', title: '走上去的人', where: '天傾・柱心的石階',
+    got: (s) => !!s.flags.zx_names_seen,
+    text: '天柱是空的，裡面鑿著石階。從前上天是用走的：走上一級，刻一個名字，一直刻了四千九百一十二個。第四千九百一十三個，只刻了一半。後面的石階，沒有人踩過。',
   },
   // ── 天河斷絕 ──
   {
@@ -92,6 +99,17 @@ export const ANNALS = [
     got: (s) => frag(s, 'frag_snow'),
     text: '北原不周山，天柱斷了，斷口上立著一道門。玄微在門前跪了七天七夜。門裡的人說：「天河不是我斷的，也不是我接得上的。」問他是誰，他說：「我是看門的。」',
   },
+  {
+    id: 'tilt', era: '天河斷絕', title: '天傾', where: '天傾・大荒隅，量天的石頭',
+    got: (s) => !!s.flags.dh_marks_seen,
+    // (why it leans is not said; and the line you cut there yourself is in it)
+    text: (s) => {
+      const mine = tqOf(s)?.marks || [];
+      return `天柱斷了，倒向西北，天就跟著它塌了下來。大荒隅的石頭上，有人每隔六百年量一回天腳：五十里，四十一里，三十一里，二十里，九里。一行一個筆跡，量到天元三千年。${
+        mine.length ? `底下還有一行，是${yearWords(mine[mine.length - 1])}刻的，字跡是你的。` : ''
+      }它還在往下。`;
+    },
+  },
   // ── 三千年來 ──
   {
     id: 'legend', era: '三千年來', title: '說書人的傳說', where: '東荒・落霞坊市的茶樓',
@@ -135,6 +153,11 @@ export const ANNALS = [
     id: 'founder', era: '三千年來', title: '大衍開國', where: '中州・大衍皇陵的梓宮',
     got: (s) => !!s.flags.hl_seen,
     text: '玄微的七個學生裡，最小的那一個叫衍。他半夜上了那座白色的山，拿筆蘸了山裡滲出來的墨，在天上那本書裡給自己寫了一行字；第二天，他當了皇帝。他把朝代叫作大衍：天定四十九，他要當逃掉的那一個。',
+  },
+  {
+    id: 'era_name', era: '三千年來', title: '年號', where: '天傾・候門坡，衍九',
+    got: (s) => !!s.flags.yj_era,
+    text: '大衍的太祖登基那一年，天河已經斷了五十多年了。「天元元年」是他後來倒著改回去的：天底下的日子，要從天河斷了以後算起。鶴歸渡口那塊碑寫著「天元元年，大衍立渡於此」，那時候還沒有大衍；碑是補的，史書也是補的。他在自己那一頁上添過一行字，怕前頭空著五十年，有人會問：那五十年，是誰在寫？',
   },
   {
     id: 'qintian_origin', era: '三千年來', title: '欽天監', where: '中州・欽天監的抄本閣',
@@ -194,7 +217,7 @@ export const ANNALS = [
     text: '臨江城的說書人說：劍仙一劍斷天河，闖下大禍；他的大弟子在東荒的孤峰上逼死了師父，奪了師父的劍道，到中州開了天劍宗。東荒的說書人說的是斷了天河；劍冢碑上，那個弟子自稱「不肖」。',
   },
   {
-    id: 'founder', era: '近世', title: '青雲開山', where: '東荒・青雲宗山門的開山碑',
+    id: 'qingyun', era: '近世', title: '青雲開山', where: '東荒・青雲宗山門的開山碑',
     got: (s) => !!s.flags.sect_stele_read,
     text: '天元二千七百六十三年，青雲子在青雲峰開山。他本是東荒的散修，壯年時到北原，看見斷柱上的天門緊閉，回來說：「天門既閉，不如教人好好活著。」碑的背面另有一行歪歪扭扭的小字：祖師少時家貧，曾偷過狐仙廟的供雞。',
   },
@@ -255,7 +278,31 @@ export const ANNALS = [
     got: (s) => !!s.sys?.frags?.includes('frag_xu'),
     text: '玄微坐一條舊船出了海，搖櫓的老人不問他去哪裡。船停在天河流盡的地方，一塊礁石邊上。他在礁石上把自己拆開，散進天地，身子留給礁石，最後一頁自己攥著。他等的人不能在書上：人死的時候，命簿會把他那一頁合上，那隻手不會再翻開；合上以後還活著的人，就不在書裡了。所以他等的，是一個快死的人。',
   },
+  {
+    id: 'waiting', era: '三千年來', title: '候門的人', where: '天傾・候門坡',
+    got: (s) => !!s.flags.hm_met,
+    text: (s) =>
+      `不周山的西邊有一個坡，叫候門坡。山頂上那道門關上以後，一直有人住在這裡，等它開。${
+        s.flags.hm_bowls ? '爐子邊上倒扣著二十三隻碗，都是等過的人：有的年歲到了；有的說不等了，往西走，走進天裡去了；有一個，喝完了一碗茶，就再也沒有站起來。' : ''
+      }現在等著的是三個化神：大衍第九個皇帝衍九，天劍宗的不鞘，煮茶的雲娘。`,
+  },
   // ── 不知年代 ──
+  {
+    id: 'mending', era: '不知年代', title: '補天', where: '天傾・補天坑',
+    got: (s) => !!s.seen?.bt_wall_read,
+    text: (s) =>
+      s.flags.bt_known
+        ? '天破過，有人補過。補天坑裡的五堆石頭是顏料：石青、朱砂、雌黃、白堊、黑石脂，搗細了，和上膠，先拂塵，後填破，像補一張紙。黃的那一堆剩得最少。紙是黃的；寫錯了字，也是拿雌黃塗掉，等乾了，再寫。'
+        : '補天坑裡堆著五堆石頭，青、赤、黃、白、黑。坑壁上刻著四行字：「擇其色純者，搗之，研之，篩之。和以膠，調如稠漿。先拂其塵，後填其破。黃者最費，省著用。」說書人說的補天，也許真的有過；只是他們沒有說過，補的是什麼。',
+  },
+  {
+    id: 'paper', era: '不知年代', title: '天是紙', where: '天傾・天腳',
+    got: (s) => skyTouched(s) != null,
+    text: (s) =>
+      `倒下的天柱，柱頭就在天腳。天在那裡碰到了地，一道褶子壓著一道褶子，伸手摸得到：是紙。紙的那一面透著墨，字全是反的。人人都說命寫在天上，那不是一個比方。${
+        s.flags.zx_axis ? '書在訂成冊以前，是捲起來的，正中有一根軸。天柱就是那根軸：天，本來是捲在上面的。' : ''
+      }`,
+  },
   {
     id: 'houtu', era: '不知年代', title: '厚土載物', where: '南嶺・水簾洞的石壁',
     got: (s) => !!s.flags.houtu_read,

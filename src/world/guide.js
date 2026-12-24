@@ -17,6 +17,7 @@ import { fmtDate } from '../core/calendar.js';
 import { yzNightDay, yzNightDone } from './finger.js';
 import { pageEnd } from './page.js';
 import { inXudi, xuKnows, boatWaits, inkSelfDown, canWrite, canThrow } from './xu.js';
+import { tqOf, tqDay, skyTouched, knocks, gateListens } from './tianqing.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -140,6 +141,8 @@ function beiyuanGoal(s) {
   const it = s.player.items;
   const kills = s.vars.kills || {};
   const n = s.nodes;
+  // ((3.0) from 落星原, for 寒衣)
+  if (it.xing_xuelian > 0 && s.npcs.han_yi?.alive) return { key: 'by:snowstar', text: '靈脈裂谷的石洞：寒衣', why: '你在落星原撿到的那顆結霜的星，是她等了四十年的那個人。' };
   // the mine
   if (kills.silk_queen > 0 && !f.cocoons_cut) return { key: 'by:cocoons', text: '寒鐵礦：深巷盡頭', why: '冰蠶母死了。巷道盡頭的石頂上，還吊著三個白色的繭。' };
   if (kills.silk_queen > 0 && !f.mine_cleared) return { key: 'by:huo', text: '回寒鐵堡見霍堡主', why: '深巷裡的東西死了。回堡主府告訴霍堡主。' };
@@ -172,6 +175,44 @@ function beiyuanGoal(s) {
   if (n.bailang_camp?.visited && !f.alan_asked && !f.alan_closure) return { key: 'by:camp', text: '白狼部：阿蘭', why: '營火邊削箭桿的姑娘，身邊立著一張比她還高的弓。' };
   if (n.beiming?.visited && !f.bingsou_met) return { key: 'by:hut', text: '北冥：冰叟', why: '北冥岸邊的冰洞旁，坐著一個釣魚的老人。' };
   return null;
+}
+
+/**
+ * (3.0) 第四章, as far as it goes yet (world/tianqing.js): the gate on 不周山 he would like to knock at once more, and
+ * what lies west of it. Said wherever you are, but only once he has asked (or you have knocked of your own accord).
+ */
+function gateGoal(s) {
+  const f = s.flags;
+  if (!f.tq_called && !knocks(s)) return null;
+  const here = s.world?.map === 'beiyuan';
+  if (!knocks(s)) return { key: 'tq:knock', text: `${here ? '' : '北原，'}不周山頂：敲門`, why: '找到殘頁・雪的那道門。它是關著的，一直都是；可是門裡有人。走近了，敲三下。' };
+  if (tqDay(s) == null) return { key: 'tq:west', text: `${here ? '' : '北原，'}斷雲崖往西`, why: `不周山的西邊是什麼樣子，沒有人說得清。斷雲崖最西邊的山腳有一道裂口，裡頭有路，繞得過去，要半天；從山頂的西沿也下得去。${warnTq(s)}` };
+  if (skyTouched(s) == null) return { key: 'tq:back', text: '不周山西邊：天碰到地的地方', why: '倒下的天柱往西北躺過去，柱頭那裡，天碰到了地。從北原的斷雲崖往西，半天就到候門坡。' };
+  return null;
+}
+/** (3.0) A word to one not yet strong enough for what lives there — never a wall. */
+const warnTq = (s) => (s.player.realm < 4 ? '那邊的東西，元嬰遇上了也得小心；你還沒有結嬰，看見不對就跑。' : '');
+/** (3.0) He would answer another knock, and has more to say. */
+function knockGoal(s) {
+  if (!knocks(s) || !gateListens(s) || ['year', 'snow', 'play', 'five', 'sleep', 'hand'].every((id) => tqOf(s)?.said?.[id])) return null;
+  return { key: 'tq:again', text: '不周山頂：再敲一回門', why: '門裡的人，隔一陣子才應一回。上回到現在，夠久了。' };
+}
+
+/** (3.0) 天傾: the fire at 候門坡 first, the plain of stars, the eye that is the light, and where the sky comes down; then what looks different once you have touched it. */
+function tianqingGoal(s) {
+  const f = s.flags;
+  const n = s.nodes;
+  if (!f.hm_met) return { key: 'tq:houmen', text: '候門坡：坡上的火', why: `斷柱腳下有三間石屋，一堆火。有人住。在這一帶，先找個落腳的地方。${warnTq(s)}` };
+  if (!f.yn_road) return { key: 'tq:road', text: '候門坡：問問雲娘', why: '倒在這一帶的人，都是她撿回來的。往外走要小心什麼，她最清楚。' };
+  if (s.player.items.xing_xuelian > 0) return { key: 'tq:snow', text: '回北原：靈脈裂谷的石洞', why: '那顆結霜的星，是寒衣等了四十年的那個人。候門坡往東，沿著山腳的路走，半天就到斷雲崖。' };
+  if (!s.seen?.ls_arrive) return { key: 'tq:stars', text: '落星原', why: '倒下的柱子南邊，有一大片平原。天上沒有星，因為星都在地上。夜裡看得最清楚；黑的時候，待在還亮著的星旁邊。' };
+  if (!f.zy_eye_met) return { key: 'tq:eye', text: '燭陰谷：光從哪裡來', why: `這裡沒有太陽，光是從西邊的一道峽谷裡照過來的。${s.seen?.tq_blink ? '那是一隻眼睛。白天去，牠睜著眼。' : '白天，往光來的地方走。'}` };
+  if (skyTouched(s) == null) return { key: 'tq:sky', text: '天腳：天碰到地的地方', why: '順著倒下的柱子往西北走，一直走到頭。最後那一段天太低，誰都飛不過去；也可以從柱子的斷口鑽進去，從裡面走。' };
+  if (f.yn_letter && !f.tj_print_seen) return { key: 'tq:letter', text: '天腳：雲娘的那一行字', why: '她說，天腳往東幾步有一道褶子，她寫的那一句在褶子裡頭。替她看看，還在不在。' };
+  if (f.tj_print_seen && f.yn_letter && !f.yn_told_letter) return { key: 'tq:told', text: '候門坡：告訴雲娘', why: '那一行字還在。旁邊多了一個印子。' };
+  if (!f.bt_known && n.butian?.known) return { key: 'tq:mend', text: '補天坑：坑壁上的字', why: '坑壁上刻著四行字，說的是怎麼補天。你摸過天了，再去讀一遍。' };
+  if (!f.zx_axis && f.zx_in) return { key: 'tq:axis', text: '柱心：一圈一圈的印子', why: '柱心的牆上，有很細很密的印子，一圈一圈繞著柱子。你摸過天了，再去看看。' };
+  return knockGoal(s);
 }
 
 /** 中州 (1.0): where its stories stand — the city first; what has come due; the board; the old observatory; the sword sect. */
@@ -303,7 +344,7 @@ export function nextGoal(s) {
   if (page && s.world?.map === 'guixu' && (inXudi(s) || xuKnows(s))) return page;
   // where the stories of the land you are in stand
   if (away) {
-    const g = { nanling: nanlingGoal, ximo: ximoGoal, beiyuan: beiyuanGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal, wuhai: wuhaiGoal, guixu: guixuGoal }[s.world.map]?.(s);
+    const g = { nanling: nanlingGoal, ximo: ximoGoal, beiyuan: (x) => gateGoal(x) || beiyuanGoal(x) || knockGoal(x), tianqing: tianqingGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal, wuhai: wuhaiGoal, guixu: guixuGoal }[s.world.map]?.(s);
     if (g) return g;
   }
   // the work you took
@@ -319,6 +360,9 @@ export function nextGoal(s) {
     return { key: `work:${w.key}`, text: `差事：${w.title}（${w.have}/${w.need}）`, why: Q.askOf(w) };
   }
   if (page) return page;
+  // (3.0) and then the gate
+  const gate = gateGoal(s);
+  if (gate) return gate;
   // (0.23) a dead man's letter, carried home from the north
   if (s.player.items.frozen_letter > 0 && !away) return { key: 'chen', text: '鎮南田野：陳家', why: '那封凍住的信，寫著「青石鎮南，陳家小石收」。' };
   // 築基: the chapter's end is across the river

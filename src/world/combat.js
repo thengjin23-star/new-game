@@ -782,7 +782,7 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   }
   if (tinder > 1 && !C.told.tinder) {
     C.told.tinder = true;
-    io.feed('good', `火一沾上${b.name}，樹皮就劈劈啪啪地燒了起來——牠怕火。`);
+    io.feed('good', `火一沾上${b.name}，${b.K.burnSay || '牠身上就劈劈啪啪地燒了起來'}——牠怕火。`);
   }
   if (wash > 1 && !C.told.wash) {
     C.told.wash = true;
@@ -2242,8 +2242,8 @@ function chase(s, C, b, dt, io, d, ux, uy) {
     if (!b.moving) b.moving = beastStep(s, b, -uy * b.strafe, ux * b.strafe, 60 * dt) > 0.01;
     look(b, ux, uy);
   } else {
-    // where it wants to be: it edges round you
-    b.moving = beastStep(s, b, -uy * b.strafe, ux * b.strafe, (may ? 46 : 64) * dt) > 0.01;
+    // where it wants to be: it edges round you ((3.0) one slow to turn stands, and turns)
+    b.moving = !R.turn && beastStep(s, b, -uy * b.strafe, ux * b.strafe, (may ? 46 : 64) * dt) > 0.01;
     if (!b.moving) b.strafe = -b.strafe;
     look(b, ux, uy);
   }

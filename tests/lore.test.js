@@ -114,8 +114,9 @@ test('the stones: the sword tomb on 古戰場 (it was a hand, and a sword cut a 
   at(s, 'sect_stele', '讀完');
   assert.ok(s.flags.sect_stele_read, 'the founding stone read');
   const { have, total } = annalsOf(s);
-  assert.ok(have.some((a) => a.id === 'swordtomb') && have.some((a) => a.id === 'founder'));
+  assert.ok(have.some((a) => a.id === 'swordtomb') && have.some((a) => a.id === 'qingyun'));
   assert.ok(total === ANNALS.length && have.length < total);
+  assert.equal(new Set(ANNALS.map((a) => a.id)).size, ANNALS.length, 'each entry its own');
 });
 
 test('the 史冊 and the people page fill from what you have seen or heard: the ghost on 古戰場, 胡三娘\'s stories, the rumours of 林塵', () => {

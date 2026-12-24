@@ -11,6 +11,7 @@ import { realmLabel, age } from '../core/cultivation.js';
 import { DAYS_PER_YEAR, dayAt } from '../core/calendar.js';
 import { FEATS } from './feats.js';
 import { pageEnd } from './page.js';
+import { yearWords, YAN_JIU_LEFT_3060 } from './tianqing.js';
 
 const f = (s, k) => !!s.flags[k];
 const npc = (s, id) => s.npcs[id] || {};
@@ -463,6 +464,13 @@ export function fateLine(s, id) {
       // (2.2) that night at the street corner, you stopped the knife: its day has gone by
       if (s.vars?.zhao_end === 'saved') return '命簿：橫死街頭，無人收屍。——那一夜你在街角。日子過去了，這一行的墨，還沒有乾。';
       return f(s, 'zhao_changed') ? '命簿：橫死街頭，無人收屍。——「無人收屍」四個字的墨淡了，像是快要寫不住了。' : '命簿：橫死街頭，無人收屍。';
+    // (3.0) 候門坡: he has read his own; the other two have hardly anything written, day after day
+    case 'yan_jiu':
+      return `命簿：${yearWords(3060 + YAN_JIU_LEFT_3060)}，歿。——這一行，他自己讀過很多遍了。`;
+    case 'bu_qiao':
+      return '命簿：坐。三年，落一子。——底下還是這一行。再底下，也是。';
+    case 'yun_niang':
+      return '命簿：燒水。——每一天，都只有這兩個字。';
     default:
       return null;
   }

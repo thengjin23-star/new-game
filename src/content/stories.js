@@ -12,6 +12,7 @@ import { duel2Due, duel3Due } from '../world/duel.js';
 import { seaNightDate } from '../world/night.js';
 import { CLUE_NAME, cluesOf, hasClue, sawSwallow, ferryTold } from '../world/ferryman.js';
 import { xuDown, xuKnows, climbedReef } from '../world/xu.js';
+import { tqOf, tqDay, skyTouched, knocks, gateListens, cnWhole } from '../world/tianqing.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -20,6 +21,8 @@ const dead = (s, id) => s.npcs[id] && !s.npcs[id].alive;
 const kills = (s, k) => (s.vars.kills?.[k] || 0) > 0;
 const frags = (s) => (s.sys?.frags || []).length;
 const visited = (s, id) => !!s.nodes[id]?.visited;
+/** (3.0) this has happened to you (once at least: core/events.js) */
+const seen = (id) => (s) => !!s.seen?.[id];
 const STELES = ['stele_city', 'stele_ferry', 'stele_star', 'stele_break', 'stele_farewell'];
 const steles = (s) => STELES.filter((id) => s.flags[`read_${id}`]).length;
 const TALES = ['banxian_tale_nl', 'banxian_tale_xm', 'banxian_tale_by'];
@@ -61,6 +64,11 @@ const PAGE_END_WORD = {
   write_self: '只剩一行，是你自己寫的：「一介散修。」',
   write_su: '你把它留了下來。蘇清瑤那一頁後面，多了一頁。',
 };
+/** (3.0) What the one behind the gate has said to you (content/events/houmen.js SAID), and whether it is all of it. */
+const gateSaid = (id) => (s) => !!tqOf(s)?.said?.[id];
+const GATE_SAID = ['year', 'snow', 'play', 'five', 'sleep', 'hand'];
+/** (3.0) How many of those you knew you have picked up on 落星原. */
+const starsRead = (s) => Object.keys(tqOf(s)?.stars || {}).length;
 /** (2.3) What 玄微 says to your answer, as the thread closes. */
 const XW_END = {
   yes: '你說：「恨。」他說：「那就恨著吧。恨著，路上就不是一個人了。」',
@@ -69,7 +77,7 @@ const XW_END = {
   silent: '你沒有說話。他說：「走吧。路還長。」',
 };
 
-export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海'];
+export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海', '天傾'];
 
 export const STORIES = [
   // ── 主線 ──
@@ -176,6 +184,26 @@ export const STORIES = [
         : !s.flags.sys_seven_seen ? '系統升到七級，他會想起更多。'
           : !climbedReef(s) ? (xuDown(s) ? '從墟底坐船上來的時候，船會停在那塊礁石邊。' : '歸墟邊上，更裡面那塊礁石上，坐著一個人。')
             : frags(s) < 9 ? `天機殘頁還差 ${9 - frags(s)} 頁。` : null,
+  },
+  // (3.0) 第四章, as far as it goes yet: the gate, the leaning sky and those who wait under it, a hand on the sky
+  {
+    id: 'main5', group: '主線', title: '天門',
+    start: (s) => !!(s.flags.tq_called || s.flags.tq_crossed) || knocks(s) > 0,
+    steps: [
+      [(s) => (s.flags.sys_awakened ? '玄微想回不周山頂，再敲一次天門' : '一項任務：到不周山頂，敲門。查不到是誰下的'), f('tq_called')],
+      ['敲了天門。門裡有人說：「又來一個。」', f('bz_knocked')],
+      ['繞到不周山的西邊：天是斜的', (s) => tqDay(s) != null],
+      ['候門坡：三個等門開的人', f('hm_met')],
+      ['落星原：人走了，名字就從天上掉下來', seen('ls_arrive')],
+      ['天腳：伸手，摸到了天', (s) => skyTouched(s) != null],
+    ],
+    end: () => null,
+    next: (s) =>
+      !knocks(s) ? '北原，不周山頂。敲門。'
+        : tqDay(s) == null ? '不周山的西邊，沒有人說得清是什麼樣子。斷雲崖往西，有一條小路。'
+          : !s.flags.hm_met ? '往西走，坡上有一堆火。'
+            : skyTouched(s) == null ? '順著倒下的柱子往西北走。天，在那裡碰到了地。'
+              : '門還沒有開。不急：隔些日子，去敲一回。',
   },
   // ── 人物 ──
   {
@@ -941,6 +969,143 @@ export const STORIES = [
       s.flags.dengsou_met && !s.flags.dengsou_name_done && !s.flags.hs_name_bought && !s.flags.hs_lord_beaten
         ? s.flags.hs_names_seen ? '問問名字攤的婆婆：燈塔底下那個老人的名字，在不在這裡。' : '月圓的夜裡，海市的街角有一個名字攤。'
         : null,
+  },
+  // ── (3.0) 天傾 (content/events/houmen.js, tianqing.js, luoxing.js) ──
+  {
+    id: 'tq_gate', group: '天傾', title: '門裡的人',
+    start: (s) => knocks(s) > 0,
+    steps: [
+      ['「又來一個。」', (s) => knocks(s) > 0],
+      ['「是我。三千年前，敲了七天的那一個。」', f('bz_him')],
+      ['他沒有聽過「天元」', gateSaid('year')],
+      ['外面的雪，是什麼味道', gateSaid('snow')],
+      ['他在裡面看戲：「現在，都是同一齣。」', gateSaid('play')],
+      ['「上回，是五個。」', gateSaid('five')],
+      ['三千年，他沒有睡過', gateSaid('sleep')],
+      ['他的手，就放在門的那一面', gateSaid('hand')],
+    ],
+    end: () => null,
+    next: (s) =>
+      GATE_SAID.every((id) => tqOf(s)?.said?.[id]) ? '門還關著。輕輕地敲三下，他也會敲三下。'
+        : gateListens(s) ? '到不周山頂，再敲一回。' : '他不是每一回都應。隔些日子，再去敲。',
+  },
+  {
+    id: 'tq_sky', group: '天傾', title: '天是斜的',
+    start: (s) => tqDay(s) != null,
+    steps: [
+      ['大荒隅：有人一代一代，量著天', f('dh_marks_seen')],
+      ['雷澤：水上漂著的黑屑，是字的筆畫', f('lz_flakes')],
+      ['蠹穴：有東西，在吃天上的字', f('dx_seen')],
+      ['天腳：是紙', (s) => skyTouched(s) != null],
+      ['補天坑：五堆石頭，是顏料', f('bt_known')],
+    ],
+    end: (s) => (skyTouched(s) != null && ['dh_marks_seen', 'lz_flakes', 'dx_seen', 'bt_known'].every((k) => s.flags[k]) ? '天是紙。有人補過它，有東西在吃它。它還在往下。' : null),
+    next: (s) =>
+      skyTouched(s) == null ? '順著倒下的柱子往西北走，天在那裡碰到了地。'
+        : !s.flags.bt_known ? '補天坑的坑壁上，刻著四行字。摸過天以後，再去讀一遍。'
+          : !s.flags.dh_marks_seen ? '大荒隅有一塊大石頭，背風的一面刻著字。'
+            : !s.flags.lz_flakes ? '雷澤的水邊，積著一圈黑屑。' : '蠹穴的洞底下，抬頭看。',
+  },
+  {
+    id: 'tq_eye', group: '天傾', title: '西邊的紅光',
+    start: (s) => seen('tq_blink')(s) || !!s.flags.zy_eye_met,
+    steps: [
+      ['光滅了一下，又回來了：那是一隻眼睛', seen('tq_blink')],
+      ['燭陰谷：你看見了牠，牠也看見了你', f('zy_eye_met')],
+      ['夜裡，牠在做夢', f('zy_dream')],
+    ],
+    end: (s) => (s.flags.zy_dream ? '牠夢見一根立著的柱子，和一條沒有斷的河。' : null),
+    next: (s) => (!s.flags.zy_eye_met ? '光是從西邊的峽谷裡照過來的。' : '夜裡，牠的眼睛閉著。再走近一點。'),
+  },
+  {
+    id: 'tq_pillar', group: '天傾', title: '倒下的天柱',
+    start: (s) => !!(s.flags.dz_warm || s.flags.zx_in),
+    steps: [
+      ['石頭是溫的', f('dz_warm')],
+      ['石頭裡，有人在敲門', f('dz_heard')],
+      ['柱子是空的，裡面鑿著石階', f('zx_in')],
+      ['每一級石階旁邊，一個名字', f('zx_names_seen')],
+      ['從柱心裡，一直走到了天腳', f('zx_through')],
+      ['它是一根軸', f('zx_axis')],
+    ],
+    end: (s) => (s.flags.zx_axis ? '紙要有軸。軸斷了。' : null),
+    next: (s) =>
+      !s.flags.dz_heard ? '把耳朵貼在柱身上，聽一聽。'
+        : !s.flags.zx_in ? '柱子斷成了三截。斷口那裡，有一個洞。'
+          : !s.flags.zx_names_seen ? '柱心的牆上，橫著鑿了一道石階。'
+            : skyTouched(s) == null ? '柱心的牆上，還有一圈一圈的印子。現在還看不出是什麼。' : '柱心的牆上，那一圈一圈的印子。摸過天以後，再去看看。',
+  },
+  {
+    id: 'tq_stars', group: '天傾', title: '落星原',
+    start: seen('ls_arrive'),
+    steps: [
+      ['天上掉下來的，是名字', seen('ls_arrive')],
+      [(s) => `撿起了${cnWhole(starsRead(s))}顆，是你認識的人`, (s) => starsRead(s) > 0],
+      ['一百三十七個坑，挨在一起', f('ls_village_seen')],
+      ['一顆星，背面寫著：不是他的錯', f('ls_ge_seen')],
+      ['一顆星，背面寫著：那隻雞，真香', f('ls_qing_seen')],
+      ['自己的坑：落到一半，沒有落下來', f('ls_own_seen')],
+      ['一顆還溫著的星，放回了高處', f('ls_warm_up')],
+    ],
+    end: (s) => (['ls_village_seen', 'ls_ge_seen', 'ls_qing_seen', 'ls_own_seen', 'ls_warm_up'].every((k) => s.flags[k]) ? '正面是它寫的。背面那一行，是他們自己記得的。' : null),
+    next: () => '平原上，還有沒撿起來看過的。',
+  },
+  {
+    id: 'tq_snow', group: '天傾', title: '一朵雪蓮',
+    start: (s) => !!(s.flags.ls_snow_seen || s.flags.snow_star || s.flags.snow_star_given),
+    steps: [
+      ['一顆結霜的星：入北原，採雪蓮一朵，未歸', (s) => !!(s.flags.ls_snow_seen || s.flags.snow_star || s.flags.snow_star_given)],
+      ['帶回北原，放在寒衣的手裡', f('snow_star_given')],
+    ],
+    end: (s) => (!s.flags.snow_star_given ? null : (s.npcs.han_yi?.realm ?? 3) >= 4 ? '「原來帶著，也走得過去。」' : '「他比我先知道。」'),
+    next: (s) => (s.player.items.xing_xuelian > 0 ? '北原，靈脈裂谷的石洞。' : dead(s, 'han_yi') ? null : '北原的靈脈裂谷裡，有一個人等了四十年。'),
+  },
+  {
+    id: 'tq_yanjiu', group: '天傾', title: '第九個皇帝',
+    start: (s) => !!(s.flags.hm_met && s.flags.yj_copy),
+    steps: [
+      ['每天早上，照著抄本念自己的話', f('yj_copy')],
+      ['他等門開：門的那一邊，書上沒有字', f('yj_wait')],
+      ['「天元元年」，是後來倒著改回去的', f('yj_era')],
+      ['同一個地方，按了一千年的手印', f('yj_sky')],
+      ['贏了他半目', f('yj_won')],
+    ],
+    end: () => null,
+    next: (s) =>
+      !s.flags.yj_wait ? '問問他，走的那一天，抄本上寫了沒有。'
+        : !s.flags.yj_era ? '鶴歸渡口的碑上，寫著「天元元年」。他是大衍的皇帝，問問他那是哪一年。'
+          : !s.flags.yj_won ? '跟他下一盤。三天就夠了。' : null,
+  },
+  {
+    id: 'tq_buqiao', group: '天傾', title: '沒有鞘的劍',
+    start: f('bq_rule'),
+    steps: [
+      ['指在一日，劍不入鞘', f('bq_rule')],
+      ['他等的人，出了一趟遠門', f('bq_wait')],
+      ['接住了他的三劍', (s) => !!tqOf(s)?.swords?.won],
+      ['「你替我還。」', f('bq_entrust')],
+      ['劍，可以收起來了', f('bq_sheath')],
+    ],
+    end: () => null,
+    next: (s) => (!s.flags.bq_wait ? '問問他在等誰。' : !tqOf(s)?.swords?.won ? '請他出三劍。接不住，就躲。' : null),
+  },
+  {
+    id: 'tq_yunniang', group: '天傾', title: '煮茶的女人',
+    start: (s) => !!(s.flags.yn_wait || s.flags.yn_plain),
+    steps: [
+      ['三百多年前，他從天上的縫裡走了進去', f('yn_wait')],
+      ['有人看見過他。「那很好。他最怕吵了。」', f('yn_fox')],
+      ['七月初七，在落星原上走了一夜', f('yn_walked')],
+      ['她在天上，寫過一封信', f('yn_letter')],
+      ['信的旁邊，有一個指印', f('tj_print_seen')],
+      ['她早就知道', f('yn_print')],
+    ],
+    end: () => null,
+    next: (s) =>
+      s.flags.yn_letter && !s.flags.tj_print_seen ? '天腳往東幾步，有一道褶子。'
+        : s.flags.tj_print_seen && !s.flags.yn_print ? '回候門坡，告訴她：那一行，還在。'
+          : s.flags.yn_plain && !s.flags.yn_walked ? '七月初七，她要去平原上走一夜。'
+            : s.flags.yn_wait && !s.flags.yn_fox && s.flags.hu_story_crack ? '東荒的胡三娘說過：那一天，她正好抬著頭。' : null,
   },
   {
     id: 'zz_xiaoqi', group: '中州', title: '鬼市的蕭七',

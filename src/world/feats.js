@@ -9,6 +9,7 @@ import { rosterSummary } from './roster.js';
 import { RIVAL_WINS } from './rival.js';
 import { shenKnown } from './shentong.js';
 import { GUIXU_NODES } from './maps/guixu.js';
+import { tqDay, tqOf, skyTouched, knocks } from './tianqing.js';
 
 /** 歸墟一帶's places (any of them been to: you came that far). */
 const GUIXU_IDS = Object.keys(GUIXU_NODES);
@@ -20,6 +21,7 @@ const ALL_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && id !== 'hid
 const NANLING_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && mapOf(id) === 'nanling');
 const XIMO_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && mapOf(id) === 'ximo');
 const BEIYUAN_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && mapOf(id) === 'beiyuan');
+const TIANQING_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && mapOf(id) === 'tianqing');
 
 /** The marks: name, what it took, and the test. */
 /** (1.2) Everyone on the 血月名冊 still in 東荒 has a plan written for them. */
@@ -151,6 +153,19 @@ export const FEATS = [
   { id: 'page_write', name: '自己寫', desc: '用那根手指蘸墨，在命簿上寫一行自己的字。', test: (s) => s.vars?.page?.end?.how === 'write' },
   { id: 'xu_whole', name: '你恨我嗎', desc: '九頁天機殘頁齊了，玄微想起了全部。', test: (s) => s.sys?.whole != null },
   { id: 'finger_xu', name: '扔進歸墟', desc: '把那根手指，扔進水流盡的地方。', test: (s) => !!s.flags.finger_thrown },
+  // (3.0) 天傾 (content/events/tianqing.js, houmen.js, luoxing.js): the gate knocked at, the land under the leaning sky, its people, what lives there
+  { id: 'gate_knock', name: '又來一個', desc: '在不周山頂敲了天門，門裡有人應了。', test: (s) => knocks(s) > 0 },
+  { id: 'tianqing', name: '天傾', desc: '繞到不周山的西邊。那裡的天，是斜的。', test: (s) => tqDay(s) != null },
+  { id: 'houmen', name: '候門', desc: '在候門坡坐下來，跟三個等門開的人喝了一碗茶。', test: (s) => !!s.flags.hm_met },
+  { id: 'eye', name: '其視乃明', desc: '在燭陰谷，走到了那隻眼睛的底下。', test: (s) => !!s.flags.zy_eye_met },
+  { id: 'sanjian', name: '三劍', desc: '接住不鞘的三劍。', test: (s) => !!tqOf(s)?.swords?.won },
+  { id: 'banmu', name: '半目', desc: '跟衍九下棋，贏了他半目。', test: (s) => !!s.flags.yj_won },
+  { id: 'du_mu', name: '不是影子', desc: '打倒蠹穴最大那個洞底下的天蠹母。', test: (s) => (s.vars.kills?.du_mu || 0) > 0 },
+  { id: 'lei_shou', name: '今天沒有打雷', desc: '打倒雷澤裡長著人臉的雷獸。', test: (s) => (s.vars.kills?.lei_shou || 0) > 0 },
+  { id: 'star_up', name: '還沒有落完', desc: '在落星原，把一顆還溫著的星，放回了高處。', test: (s) => !!s.flags.ls_warm_up },
+  { id: 'sky', name: '是紙', desc: '走到天腳，伸手摸到了天。', test: (s) => skyTouched(s) != null },
+  { id: 'gate_hand', name: '門的兩面', desc: '門裡的人說，他的手就放在門的那一面。你把手放了上去。', test: (s) => !!s.flags.gate_hand },
+  { id: 'tianqing_all', name: '踏遍天傾', desc: '天傾的每個地方都去過（柱心也算）。', test: (s) => TIANQING_PLACES.every((id) => s.nodes[id]?.visited) },
   { id: 'reborn', name: '再世', desc: '輪迴轉世，又活了一次。', test: (s) => (s.meta?.life || 1) >= 2 },
 ];
 

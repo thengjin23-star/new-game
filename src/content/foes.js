@@ -1038,9 +1038,9 @@ export const FOES = {
   },
   // (2.2) 歸墟一帶's own (docs/2.2擺渡人做法.md 六):
   // - 浮島's trees that walk after the sun, round the isle in a month (world/maps/guixu.js): slow and hard, their roots
-  //   up out of the sand to hold you where you stand; of wood, and fire takes them (burns: fire bites this much more)
+  //   up out of the sand to hold you where you stand; of wood, and fire takes them (burns: fire bites this much more; burnSay: how it takes it)
   walk_tree: {
-    name: '走樹', el: '木', hp: 1.7, atk: 1.05, burns: 1.6, loot: [[0.5, 'lingmu', 1]],
+    name: '走樹', el: '木', hp: 1.7, atk: 1.05, burns: 1.6, burnSay: '樹皮就劈劈啪啪地燒了起來', loot: [[0.5, 'lingmu', 1]],
     rt: {
       share: 1.3, tier: 4, speed: 64, walk: 14, sight: 210, lose: 360, loseT: 1.4, leash: 420, body: 18, bulk: 1.2, tall: 54,
       notice: 0.9, moves: ['rootgrab', 'vinewhip', 'stomp'], poise: 2.6, pack: true, tokens: 2, ring: 100,
@@ -1098,7 +1098,7 @@ export const FOES = {
   //   light — world/dark.js; dawn: when the light comes back it scurries off); its jaws go through 護體 like paper.
   //   Of 金 (it eats through anything), and dry as paper: fire takes it
   tian_du: {
-    name: '天蠹', el: '金', hp: 0.75, atk: 1.1, burns: 1.4, loot: [[0.34, 'dusi', 1]],
+    name: '天蠹', el: '金', hp: 0.75, atk: 1.1, burns: 1.4, burnSay: '殼就像紙一樣捲了起來', loot: [[0.34, 'dusi', 1]],
     rt: {
       share: 1.1, tier: 4, speed: 196, walk: 46, sight: 210, lose: 420, loseT: 1.6, leash: 620, body: 9, bulk: 0, tall: 15,
       notice: 0.35, moves: ['du_bite', 'du_dart'], hop: 0.35, pack: true, tokens: 2, ring: 84, night: 1, darkling: true, dawn: 'flee',
@@ -1110,7 +1110,7 @@ export const FOES = {
   //   dark, soft in the light (glare: what a blow comes to in each); fire drives her (shoo); she calls out her brood,
   //   and when you stand in the light she eats the light away
   du_mu: {
-    name: '天蠹母', el: '金', hp: 1.7, atk: 1.25, boss: true, burns: 1.25, loot: [[1, 'dusi', 4], [1, 'beast_core', 3]],
+    name: '天蠹母', el: '金', hp: 1.7, atk: 1.25, boss: true, burns: 1.25, burnSay: '背上的硬片就一張一張捲了起來', loot: [[1, 'dusi', 4], [1, 'beast_core', 3]],
     rt: {
       tier: 4, speed: 112, walk: 0, sight: 260, lose: 480, loseT: 2, leash: 520, body: 28, bulk: 0.5, tall: 40, night: 1,
       notice: 0.9, moves: ['dm_jaws', 'dm_crush', 'dm_brood', 'dm_eat'], darkling: true, glare: [0.7, 1.6], shoo: 78,
