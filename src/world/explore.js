@@ -19,7 +19,7 @@ import { updateWild, wildNow, spawnCritter } from './wildlife.js';
 import { sysGain } from './system.js';
 import { ITEMS, displayItem } from '../content/items.js';
 import { pickEvent, startEvent, takeDue, notice } from '../core/events.js';
-import { updateCombat, beastTargets, beastsInWorld, comeUpon, strikeAt, FIGHT_HOURS, combatOf, inCombat, leaveMap, nightFight } from './combat.js';
+import { updateCombat, beastTargets, beastsInWorld, fightingPeople, comeUpon, strikeAt, FIGHT_HOURS, combatOf, inCombat, leaveMap, nightFight } from './combat.js';
 import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, flyBlocked, farEdge, landingNear, flyCost } from './air.js';
 import { weatherNow, frigid } from './weather.js';
 import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
@@ -1717,8 +1717,10 @@ export function targetsNear(s, radius = 160) {
     if (Math.abs(p.x - w.x) > radius || Math.abs(p.y - w.y) > radius) continue;
     add({ kind: 'poi', id: p.id, x: p.x, y: p.y, name: poiName(s, p), verb: p.treasure ? '查看' : p.verb, reach: REACH.poi });
   }
+  const fighting = fightingPeople(s);
   for (const n of peopleInWorld(s)) {
-    if (Math.abs(n.x - w.x) > radius || Math.abs(n.y - w.y) > radius) continue;
+    // (whoever is fighting is out there with their sword, not where they would be)
+    if (Math.abs(n.x - w.x) > radius || Math.abs(n.y - w.y) > radius || fighting.has(n.id)) continue;
     add({ kind: 'npc', id: n.id, x: n.x, y: n.y, name: n.name, verb: n.met ? '拜訪' : '上前', reach: REACH.npc });
   }
   for (const h of world().herbs) {

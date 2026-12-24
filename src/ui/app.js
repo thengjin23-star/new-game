@@ -120,6 +120,20 @@ function scrollsOf(root) {
   return out;
 }
 
+/**
+ * (3.0) A strip of tabs longer than the screen is wide: back to where it stood, and the tab you are on in sight, with a
+ * bit of its neighbours to say there are more. (By offsets, not boxes on the screen: the page may be turned on its side.)
+ */
+function keepStrip(root, left) {
+  for (const strip of root.querySelectorAll('.subtabs')) {
+    const on = strip.querySelector('.subtab.on');
+    if (!on || strip.scrollWidth <= strip.clientWidth) continue;
+    const at = on.offsetParent === strip ? on.offsetLeft : on.offsetLeft - strip.offsetLeft;
+    const peek = 44;
+    strip.scrollLeft = Math.max(at + on.offsetWidth + peek - strip.clientWidth, Math.min(at - peek, left || 0));
+  }
+}
+
 /** Scroll the boxes in the same places of a tree drawn again back to where they were. */
 function keepScrolls(root, list) {
   for (const [at, top, left] of list) {
@@ -1291,9 +1305,9 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const mpBar = $('.cbt-bar.mp');
     hpBar.querySelector('i').style.width = `${(me.hp / me.maxHp) * 100}%`;
     hpBar.style.setProperty('--cap', `${(me.cap / me.maxHp) * 100}%`);
-    set(hpBar.querySelector('span'), 'textContent', `氣血 ${Math.ceil(me.hp)} / ${me.cap}${me.shield > 0 ? `　護體 ${Math.ceil(me.shield)}` : ''}${me.ward ? '　金剛' : ''}`);
+    set(hpBar.querySelector('span'), 'textContent', `氣血 ${Math.ceil(me.hp)}/${me.cap}${me.shield > 0 ? `　護體 ${Math.ceil(me.shield)}` : ''}${me.ward ? '　金剛' : ''}`);
     mpBar.querySelector('i').style.width = `${me.maxMp ? (me.mp / me.maxMp) * 100 : 0}%`;
-    set(mpBar.querySelector('span'), 'textContent', me.maxMp ? `靈力 ${Math.floor(me.mp)} / ${me.maxMp}` : '靈力 —');
+    set(mpBar.querySelector('span'), 'textContent', me.maxMp ? `靈力 ${Math.floor(me.mp)}/${me.maxMp}` : '靈力 —');
     hpBar.classList.toggle('shield', me.shield > 0);
     set($('.cbt-name'), 'textContent', s.player.name);
     set($('.cbt-realm'), 'textContent', realmLabel(s.player));
@@ -1308,7 +1322,9 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     // ((3.0) thunder in what bit you: you cannot step aside till it passes)
     const numb = me.numb > 0;
     set($('.cbt-state'), 'textContent', C.trial ? '試煉' : watch ? `血月・${watch.name}・墨 ${watch.ink}/${watch.inkMax}` : numb ? '麻・閃不開' : me.poison ? '中毒' : stained ? '墨漬・靈力不回' : pressed ? '境界壓制' : on ? '戰鬥中' : '');
-    $('.cbt-state').classList.toggle('bad', pressed || !!me.poison || stained || numb || !!watch);
+    const bad = pressed || !!me.poison || stained || numb || !!watch;
+    $('.cbt-state').classList.toggle('bad', bad);
+    $('.cbt-state').classList.toggle('plain', !bad && !C.trial);
     hpBar.classList.toggle('poison', !!me.poison);
     const boss = on ? CB.bossOf(s) : null;
     const bossEl = $('.cbt-boss');
@@ -1899,6 +1915,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const again = key === ui.layerKey;
     ui.layerPage = page;
     ui.layerKey = key;
+    const strip = again ? el.querySelector('.subtabs')?.scrollLeft : 0;
     clear(el);
     el.classList.remove('dim');
     if (s.pending) el.appendChild(eventSheet());
@@ -1914,6 +1931,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     el.classList.toggle('open', el.childElementCount > 0);
     el.classList.toggle('mapview', !s.pending && !s.dead && ui.sheet === 'map');
     if (keep) keepScrolls(el, keep);
+    keepStrip(el, strip);
     if (s.pending || s.dead) {
       // rumors on screen count as read
     } else if (ui.sheet === 'log' && ui.logTab === 'rumors') {

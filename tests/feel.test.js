@@ -9,6 +9,7 @@ import * as E from '../src/world/explore.js';
 import * as CB from '../src/world/combat.js';
 import { BEASTS } from '../src/world/places.js';
 import { createFeel } from '../src/ui/feel.js';
+import { placeNames } from '../src/art/labels.js';
 import { fresh, among } from './helpers.js';
 
 const DT = 1 / 30;
@@ -181,4 +182,38 @@ test('the screen: a heavy blow stops it a moment, the last fall slows it, and th
   assert.ok(+edge.style.opacity > 0.3, 'hurt badly: the edge goes red');
   feel.calm();
   assert.equal(edge.style.opacity, '0');
+});
+
+test('(3.0) names: none lies over another — whoever is in front keeps their place, the next moves aside or up a line, no further than you can tell whose it is; a place\'s name gives way; the order does not hang on how far off you are', () => {
+  const h = 14;
+  const lies = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) < h;
+  // 候門坡: three people round a fire, and what lies about it
+  const list = [
+    { text: '退了位的皇帝', x: 100, y: 100, w: 68, a: 1, kind: 'who' },
+    { text: '天劍宗的太上長老', x: 128, y: 96, w: 88, a: 1, kind: 'who' },
+    { text: '煮茶的人', x: 150, y: 104, w: 48, a: 1, kind: 'who' },
+    { text: '不滅的火', x: 126, y: 102, w: 48, a: 0.55, kind: 'where' },
+    { text: '棋盤', x: 60, y: 101, w: 28, a: 0.55, kind: 'where' },
+    { text: '茶爐', x: 300, y: 100, w: 28, a: 0.55, kind: 'where' },
+  ];
+  const out = placeNames(list, h);
+  for (const [i, a] of out.entries()) for (const b of out.slice(i + 1)) assert.ok(!lies(a, b), `${a.text} / ${b.text}`);
+  for (const who of list.filter((x) => x.kind === 'who')) assert.ok(out.some((x) => x.text === who.text), `${who.text} has a name`);
+  assert.deepEqual(out.find((x) => x.text === '茶爐'), list[5], 'where there is room, just where it was');
+  assert.deepEqual(out.find((x) => x.text === '煮茶的人'), list[2], 'in front: just where it was');
+  for (const x of out) {
+    const was = list.find((q) => q.text === x.text);
+    assert.ok(Math.abs(x.x - was.x) <= 30 && was.y - x.y >= 0 && was.y - x.y <= 2 * (h + 1), `${x.text}: still by whose it is`);
+  }
+  // two side by side: moved aside a little, not up over the other's head
+  const [l, r] = placeNames([{ text: '退了位的皇帝', x: 4526, y: 3366, w: 68, a: 1, kind: 'who' }, { text: '天劍宗的太上長老', x: 4586, y: 3366, w: 88, a: 1, kind: 'who' }], h);
+  assert.deepEqual([l.x, l.y, r.y], [4526, 3366, 3366]);
+  assert.ok(r.x > 4586 && r.x < 4610 && !lies(l, r));
+  // the same, whatever order they come in
+  assert.deepEqual(placeNames([...list].reverse(), h), out);
+  // what the act button is on comes first of all; five people on one spot: every one of them still named
+  const crowd = Array.from({ length: 5 }, (_, k) => ({ text: `人${k}`, x: 10 + k, y: 50, w: 30, a: 1, kind: 'who' }));
+  assert.equal(placeNames(crowd, h).length, 5);
+  const [first] = placeNames([...crowd, { text: '碑', x: 10, y: 50, w: 20, a: 1, kind: 'this' }], h);
+  assert.equal(first.text, '碑');
 });

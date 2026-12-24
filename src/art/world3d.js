@@ -47,6 +47,7 @@ import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay } from './com
 import { stream } from '../core/rng.js';
 import { fallOf, skyLight, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
+import { drawNames } from './labels.js';
 import { arid } from '../world/weather.js';
 
 const DEG = Math.PI / 180;
@@ -866,44 +867,45 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     octx.fillRect(0, 0, W, H);
   }
 
-  function label(x, y, up, text, a) {
-    const [sx, sy0] = worldToScreen(x, y, up);
-    const sy = sy0;
-    if (sx < -60 || sx > W + 60 || sy < -20 || sy > H + 20) return;
-    octx.font = `700 11px ${FONT}`;
-    octx.textAlign = 'center';
-    octx.textBaseline = 'middle';
-    const tw = octx.measureText(text).width + 10;
-    octx.fillStyle = `rgba(239,233,219,${0.85 * a})`;
-    octx.fillRect(sx - tw / 2, sy - 8, tw, 16);
-    octx.strokeStyle = `rgba(35,32,27,${0.35 * a})`;
-    octx.lineWidth = 0.7;
-    octx.strokeRect(sx - tw / 2, sy - 8, tw, 16);
-    octx.fillStyle = `rgba(35,32,27,${a})`;
-    octx.fillText(text, sx, sy + 0.5);
-  }
-
   function drawLabels() {
     const w = s.world;
+    const labels = [];
+    const label = (x, y, up, text, a, kind) => {
+      const [sx, sy] = worldToScreen(x, y, up);
+      if (sx < -60 || sx > W + 60 || sy < -20 || sy > H + 20) return;
+      labels.push({ x: sx, y: sy, text, a, kind });
+    };
+    // ((3.0) whoever is fighting has a name of their own over them, and is not where they would be)
+    const inFight = CB.fightingPeople(s);
     for (const n of E.peopleInWorld(s)) {
       const d = Math.hypot(n.x - w.x, n.y - w.y);
-      if (n.inside && d > E.DOOR) continue;
-      if (d < 260) label(n.x, n.y, 46, n.name, n.named ? 1 : 0.8);
+      if ((n.inside && d > E.DOOR) || inFight.has(n.id)) continue;
+      if (d < 260) label(n.x, n.y, 46, n.name, n.named ? 1 : 0.8, 'who');
     }
-    if (highlight && highlight.kind !== 'npc' && highlight.kind !== 'folk') label(highlight.x, highlight.y, highlight.kind === 'herb' ? 28 : 50, highlight.name, 1);
+    if (highlight && highlight.kind !== 'npc' && highlight.kind !== 'folk') label(highlight.x, highlight.y, highlight.kind === 'herb' ? 28 : 50, highlight.name, 1, 'this');
     for (const p of POIS) {
       if (!p.verb || highlight?.id === p.id) continue;
       const d = Math.hypot(p.x - w.x, p.y - w.y);
       if (d > 220 || !E.poiVisible(s, p)) continue;
-      label(p.x, p.y, 46, E.poiName(s, p), 0.6);
+      label(p.x, p.y, 46, E.poiName(s, p), 0.6, 'where');
     }
+    // (a scene that waits for you, close enough to read what it is)
+    for (const sc of E.scenesInWorld(s)) {
+      const lead = leadOf(sc);
+      if (sc.state === 'idle' && nameShown(sc)) label(lead.x, lead.y, 46, sc.def.name, 0.75, 'scene');
+    }
+    drawNames(octx, labels, { font: FONT, size: 11, h: 16, pad: 10, line: 0.7, paper: 0.85 });
   }
+
+  const leadOf = (sc) => sc.actors.find((a) => a.a !== 'prop') || sc.actors[0];
+  const nameShown = (sc) => Math.hypot(sc.x - s.world.x, sc.y - s.world.y) < 230 && sc.def.start === 'touch';
 
   /** What people are saying as you pass. */
   function drawSpeechBubbles() {
     const w = s.world;
     const said = [];
-    for (const n of E.peopleInWorld(s)) if (n.say && !(n.inside && Math.hypot(n.x - w.x, n.y - w.y) > E.DOOR)) said.push([n.x, n.y, n.say]);
+    const inFight = CB.fightingPeople(s);
+    for (const n of E.peopleInWorld(s)) if (n.say && !inFight.has(n.id) && !(n.inside && Math.hypot(n.x - w.x, n.y - w.y) > E.DOOR)) said.push([n.x, n.y, n.say]);
     for (const fk of E.folkInWorld(s)) {
       const say = E.sayingOf(s, fk);
       if (say) said.push([fk.x, fk.y, say]);
@@ -921,11 +923,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     for (const sc of E.scenesInWorld(s)) {
       if (sc.state !== 'idle') continue;
       const d = Math.hypot(sc.x - w.x, sc.y - w.y);
-      const lead = sc.actors.find((a) => a.a !== 'prop') || sc.actors[0];
-      // close enough to read what it is: its name; further off, only that something is there
-      const named = d < 230 && sc.def.start === 'touch';
-      if (named) label(lead.x, lead.y, 46, sc.def.name, 0.75);
-      if (!sc.def.bubble || named || d > 520 || d < 70) continue;
+      const lead = leadOf(sc);
+      // close enough to read what it is: its name (drawLabels); further off, only that something is there
+      if (!sc.def.bubble || nameShown(sc) || d > 520 || d < 70) continue;
       const [bx, by0] = worldToScreen(lead.x, lead.y, 50);
       const by = by0 + Math.sin(t * 3 + sc.uid) * 2;
       if (bx < -20 || bx > W + 20 || by < -20 || by > H + 20) continue;

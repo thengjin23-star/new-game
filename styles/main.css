@@ -3369,11 +3369,16 @@ canvas.fu-canvas {
 
 .cbt-name {
   font-size: 17px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cbt-realm {
   color: var(--red);
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .cbt-state {
@@ -3387,6 +3392,36 @@ canvas.fu-canvas {
 
 .cbt-state:empty {
   display: none;
+}
+
+/* (a narrow card: who you are has the first line to itself, and what ails you the next; that you are in a fight goes
+   without saying) */
+@container app (max-width: 600px) {
+  .cbt-who {
+    flex-wrap: wrap;
+    row-gap: 3px;
+  }
+  .cbt-state {
+    white-space: nowrap;
+  }
+  .cbt-state.plain {
+    display: none;
+  }
+}
+
+@container app (max-width: 360px) {
+  .cbt-name,
+  .cbt-who:has(.cbt-state.bad) .cbt-realm {
+    display: none;
+  }
+  .cbt-state {
+    margin-left: 0;
+  }
+  .cbt-top .cbt-bar span {
+    font-size: 10px;
+    padding: 0 5px;
+    letter-spacing: -0.2px;
+  }
 }
 
 .cbt-state.bad {

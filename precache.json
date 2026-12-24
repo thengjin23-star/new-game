@@ -18,6 +18,7 @@
  "./src/art/gl/water.js",
  "./src/art/icons.js",
  "./src/art/ink.js",
+ "./src/art/labels.js",
  "./src/art/lean.js",
  "./src/art/moods.js",
  "./src/art/riverdrift.js",

@@ -30,6 +30,7 @@ import { seasonOf } from '../core/calendar.js';
 import { stream } from '../core/rng.js';
 import { onMapChange, MAPS, mapId, seasonLook } from '../world/atlas.js';
 import { landTable } from '../world/maps/index.js';
+import { drawNames } from './labels.js';
 
 const CH = 640; // chunk size in world units
 const CHX = Math.ceil(WORLD_W / CH);
@@ -1690,22 +1691,25 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     const w = s.world;
     const labels = [];
     const said = [];
+    // ((3.0) whoever is fighting has a name of their own over them, and is not where they would be)
+    const inFight = CB.fightingPeople(s);
+    const name = (x, y, text, a, kind) => labels.push({ x, y, text, a, kind });
     for (const n of E.peopleInWorld(s)) {
       const d = Math.hypot(n.x - w.x, n.y - w.y);
-      if (n.inside && d > E.DOOR) continue;
-      if (d < 230) labels.push([n.x, n.y - 44, n.name, n.named ? 1 : 0.8]);
+      if ((n.inside && d > E.DOOR) || inFight.has(n.id)) continue;
+      if (d < 230) name(n.x, n.y - 44, n.name, n.named ? 1 : 0.8, 'who');
       if (n.say) said.push([n.x, n.y - 54, n.say]);
     }
     for (const fk of E.folkInWorld(s)) {
       const say = E.sayingOf(s, fk);
       if (say) said.push([fk.x, fk.y - 50, say]);
     }
-    if (highlight && highlight.kind !== 'npc' && highlight.kind !== 'folk') labels.push([highlight.x, highlight.y - (highlight.kind === 'herb' ? 26 : 50), highlight.name, 1]);
+    if (highlight && highlight.kind !== 'npc' && highlight.kind !== 'folk') name(highlight.x, highlight.y - (highlight.kind === 'herb' ? 26 : 50), highlight.name, 1, 'this');
     for (const p of POIS) {
       if (!p.verb || highlight?.id === p.id) continue;
       const d = Math.hypot(p.x - w.x, p.y - w.y);
       if (d > 190 || !E.poiVisible(s, p)) continue;
-      labels.push([p.x, p.y - 44, E.poiName(s, p), 0.55]);
+      name(p.x, p.y - 44, E.poiName(s, p), 0.55, 'where');
     }
     // scenes: a name when close, a bubble from afar
     const bubbles = [];
@@ -1714,7 +1718,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       const d = Math.hypot(sc.x - w.x, sc.y - w.y);
       const lead = sc.actors.find((a) => a.a !== 'prop') || sc.actors[0];
       const named = d < 230 && sc.def.start === 'touch';
-      if (named) labels.push([lead.x, lead.y - 44, sc.def.name, 0.75]);
+      if (named) name(lead.x, lead.y - 44, sc.def.name, 0.75, 'scene');
       if (sc.def.bubble && !named && d < 520 && d > 70) bubbles.push([lead.x, lead.y - 48 + Math.sin(t * 3 + sc.uid) * 2, sc.def.bubble]);
     }
     for (const [x, y, b] of bubbles) {
@@ -1735,19 +1739,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       ctx.fillText(b, x, y + 0.5);
     }
     for (const [x, y, text] of said) drawSpeech(ctx, x, y, text, { font: FONT, size: 9 });
-    ctx.font = `700 10px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const [x, y, text, a] of labels) {
-      const tw = ctx.measureText(text).width + 8;
-      ctx.fillStyle = `rgba(239,233,219,${0.82 * a})`;
-      ctx.fillRect(x - tw / 2, y - 7, tw, 14);
-      ctx.strokeStyle = `rgba(35,32,27,${0.35 * a})`;
-      ctx.lineWidth = 0.6;
-      ctx.strokeRect(x - tw / 2, y - 7, tw, 14);
-      ctx.fillStyle = `rgba(35,32,27,${a})`;
-      ctx.fillText(text, x, y + 0.5);
-    }
+    drawNames(ctx, labels, { font: FONT, size: 10, h: 14 });
   }
 
   function drawLight() {
