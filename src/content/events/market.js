@@ -187,6 +187,7 @@ export default [
         text: '散場後，打賞錢半仙。',
         need: needLs(5),
         out: {
+          before: true,
           text: (s) =>
             favor(s, 'qian_banxian') >= 15 && !flag(s, 'banxian_secret')
               ? '錢半仙收了靈石，左右看看，湊過來低聲說：「小友出手大方，老夫送你一句真話。」\n\n「坊市裡有個白衣丫頭，每回聽到古戰場那段，臉都是白的。她不是怕——她是在記。」'

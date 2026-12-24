@@ -373,6 +373,14 @@ export function step(s, dt, input) {
     carriedHome(s, L);
     return;
   }
+  // (3.0) a story set you down somewhere else: you are there now, before you take a step (its name, its light, the
+  // clouds over it parted) — what waits for you there comes with the first one (afterMove)
+  if (w.region == null && !w.swim) {
+    L.lastReveal = [w.x, w.y];
+    clearClouds(s, L, w.x, w.y, revealRadius(s));
+    seeAfar(s, L);
+    enterRegion(s, L, regionAt(s, w.x, w.y), true);
+  }
   // (1.3) the night of the blood moon (world/night.js): at dusk on its day it opens, wherever you are; slept or
   // rested through, its dawn is told (and if the clock ran past it some other way, dawn is reckoned) — (2.2) and so
   // tonight's, whichever night of the brush it is
@@ -1314,6 +1322,12 @@ function afterMove(s, L, moved, fighting = false) {
   }
   findHidden(s, L, 1);
   if (fighting) return;
+  if (L.arriveLater) {
+    const to = L.arriveLater;
+    L.arriveLater = null;
+    if (to === w.region) arrivals(s, L, to);
+    if (s.pending) return;
+  }
   if (autoTriggers(s, L)) return;
   if (exposure(s, L, moved)) return;
   if (L.dayTurned) {

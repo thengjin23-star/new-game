@@ -10,6 +10,8 @@ import { POI_BY_ID, DONGHUANG_PLACES } from '../src/world/places.js';
 import { LANDS } from '../src/world/maps/index.js';
 import { FOES } from '../src/content/foes.js';
 import { BEAST_MOVES } from '../src/content/moves.js';
+import { startEvent, endRealFight } from '../src/core/events.js';
+import { fresh, pickText } from './helpers.js';
 
 /** What roams every map (東荒's, and each other map's own). */
 const BEASTS = [...DONGHUANG_PLACES.BEASTS, ...LANDS.flatMap((m) => m.places.BEASTS)];
@@ -151,4 +153,64 @@ test('items reference real techniques and effects', () => {
     for (const r of it.identify || []) for (const e of walkEffects(r.effects)) if (e[0] === 'item') assert.ok(ITEMS[e[1]], `${id}: identify → ${e[1]}`);
     if (it.disguise) assert.ok(ITEMS[it.disguise], `${id}: disguise → ${it.disguise}`);
   }
+});
+
+test('(3.0) words that hang on what their own choice sets are read as things stood when it was taken — or are meant for after', () => {
+  // (by what chance decided a moment before the words)
+  const AFTER = new Set(['songhe_retry']);
+  const src = (x) => (typeof x === 'function' ? String(x) : JSON.stringify(x, (k, v) => (typeof v === 'function' ? String(v) : v)) || '').replaceAll('"', "'").replaceAll(', ', ',');
+  const wrong = [];
+  for (const ev of EVENT_LIST) {
+    if (AFTER.has(ev.id)) continue;
+    for (const [sid, st] of Object.entries(stepsOf(ev))) {
+      for (const c of st.choices || []) {
+        for (const k of ['out', 'ok', 'fail', 'flee']) {
+          const o = c[k];
+          if (!o || typeof o.text !== 'function' || o.before) continue;
+          const [t, e] = [src(o.text), src(o.effects)];
+          for (const m of t.matchAll(/flag\(\w+,'(\w+)'\)|flags\.(\w+)/g)) {
+            const f = m[1] || m[2];
+            if (e.includes(`['flag','${f}'`) || new RegExp(`flags\\.${f} ?=[^=]`).test(e)) wrong.push(`${ev.id}.${sid}.${k}: ${f}`);
+          }
+          for (const m of t.matchAll(/met\(\w+,'(\w+)'\)/g)) if (e.includes(`['meet','${m[1]}'`)) wrong.push(`${ev.id}.${sid}.${k}: met ${m[1]}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('(3.0) the first time is told as the first: over the hills, the last of the five steles, a word in your ear, the third win on 試劍崖', () => {
+  const s = fresh(77);
+  s.player.realm = 3;
+  Object.assign(s.flags, { tianjian_guest: true });
+  const take = (id, word, how = 'won') => {
+    s.pending = null;
+    startEvent(s, id);
+    pickText(s, word);
+    if (s.rtFight) endRealFight(s, how);
+    const text = s.pending.result.text;
+    s.pending = null;
+    s.world.cross = null;
+    s.day += 40;
+    return text;
+  };
+  for (const [id, word, first, again] of [
+    ['pass_to_nanling', '翻過去', /一股說不清的甜味/, /^你又一次翻過了山隘。$/],
+    ['pass_to_ximo', '出關', /天和地之間，只剩下沙。/, /^你又一次出了西風口。$/],
+    ['pass_to_beiyuan', '翻過去', /一片看不到邊的白。/, /^你又一次翻過了雁回嶺。$/],
+  ]) {
+    assert.match(take(id, word), first, id);
+    assert.match(take(id, word), again, id);
+  }
+  const steles = ['city', 'ferry', 'star', 'break', 'farewell'].map((id) => take(`xm_stele_${id}`, '把碑文記下來'));
+  assert.deepEqual(steles.map((t) => /最後一塊碑/.test(t)), [false, false, false, false, true]);
+  assert.ok(s.flags.steles_read);
+  s.player.ls = 100;
+  s.npcs.qian_banxian.favor = 15;
+  assert.match(take('market_storyteller', '打賞錢半仙'), /老夫送你一句真話/);
+  assert.match(take('market_storyteller', '打賞錢半仙'), /給你留個好座/);
+  const wins = [1, 2, 3, 4].map(() => take('tj_hall', '論劍'));
+  assert.deepEqual(wins.map((t) => /第三場/.test(t)), [false, false, true, false]);
+  assert.ok(s.player.arts.includes('tianjian_sword'));
 });

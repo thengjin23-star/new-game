@@ -459,6 +459,7 @@ export const PEOPLE_EVENTS = [
         text: '聽她唱完一支歌。',
         show: (s) => night(s) && flag(s, 'alian_met'),
         out: {
+          before: true,
           text: (s) =>
             favor(s, 'a_lian') >= 20 && !flag(s, 'alian_pearl')
               ? '她唱完了，伸手在臉上抹了一下，攤開手——手心裡有一顆珠子，青青的，自己會發光。\n\n「給你。」她說，「我們哭的時候，眼淚會變成這個。」\n\n「你哭了？」\n\n「沒有。」她把頭轉過去，「歌太長了。」'

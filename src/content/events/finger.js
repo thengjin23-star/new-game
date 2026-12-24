@@ -40,6 +40,7 @@ const JINGLUO = {
     {
       text: '陪他坐一會兒。',
       out: {
+        before: true,
         text: (s) => (flag(s, 'wei_jl_met') ? '你在他旁邊坐了一會兒。海風很大，誰也沒有說話。' : '你在他旁邊坐下。兩個人看著海，誰也沒有說話。一縷黑從你腳底下漂過去，你看著它，一直看到看不見。'),
         effects: (s) => (flag(s, 'wei_jl_met') ? [['hours', 1], ['mind', 1]] : [['meet', W], ['flag', 'wei_jl_met'], ['hours', 1], ['mind', 3], ['sysexp', 10], ['log', '在鯨落遇見衛長庚，陪他看了一會兒海']]),
       },
@@ -71,6 +72,7 @@ const WANGCHAO = {
     {
       text: '陪他喝一杯。',
       out: {
+        before: true,
         text: (s) => (flag(s, 'wei_wc_met') ? '你們喝了一杯。他說起天衍城的事，說得像是別人的事。' : '你們喝了一杯，又一杯。他沒有再說命簿的事，說的是望潮城的魚，哪一種好吃，哪一種刺多。'),
         effects: (s) => (flag(s, 'wei_wc_met') ? [['hours', 1], ['mind', 1]] : [['meet', W], ['flag', 'wei_wc_met'], ['hours', 1], ['mind', 3], ['sysexp', 10], ['log', '在望潮城的酒肆遇見衛長庚，陪他喝了一杯']]),
       },

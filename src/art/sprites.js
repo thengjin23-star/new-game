@@ -2732,6 +2732,9 @@ export const PROP_LAMPS = {
   name_stall: [[32, -46, 0.8]],
 };
 
+/** Is there a drawing of this kind of thing? */
+export const hasProp = (kind) => !!PROPS[kind];
+
 export function propSprite(kind) {
   const p = PROPS[kind];
   if (!p) return null;

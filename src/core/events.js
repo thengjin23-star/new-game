@@ -247,9 +247,12 @@ function settle(s, c, out, check) {
     effects.push(['item', 'foxfire_talisman', -1]);
     extra = '\n\n危急關頭，懷中的狐火符自行燃起。幽藍火光一卷，你已在十丈之外。';
   }
+  // (3.0) words that hang on what this very choice changes — the first time over a pass, the last of five steles — are
+  // read as things stood when it was taken (`before: true`); any others once it is done: what chance decided is in them
+  const said = out.before ? resolve(out.text || '', s, ctx) : null;
   applyEffects(s, effects, ctx, report);
   pend.result = {
-    text: resolve(out.text || '', s, ctx) + extra,
+    text: (said ?? resolve(out.text || '', s, ctx)) + extra,
     check,
     chips: report.chips,
     toasts: report.toasts,

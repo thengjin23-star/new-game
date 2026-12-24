@@ -34,6 +34,7 @@ export default [
         text: '翻過去。',
         need: (s) => (s.player.realm >= 1 ? null : '凡人過不了瘴林——得先引氣入體'),
         out: {
+          before: true,
           text: (s) =>
             flag(s, 'nanling_crossed')
               ? '你又一次翻過了山隘。'
@@ -125,6 +126,7 @@ export default [
         text: '出關。',
         need: (s) => (s.player.realm >= 2 ? null : '還沒築基，辟不了穀，走不過沙海'),
         out: {
+          before: true,
           text: (s) =>
             flag(s, 'ximo_crossed')
               ? '你又一次出了西風口。'
@@ -206,6 +208,7 @@ export default [
         text: '翻過去。',
         show: (s) => s.player.realm >= 2,
         out: {
+          before: true,
           text: (s) =>
             flag(s, 'beiyuan_crossed')
               ? '你又一次翻過了雁回嶺。'

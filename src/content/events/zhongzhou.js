@@ -1105,6 +1105,7 @@ export default [
         check: { kind: 'power', diff: (s) => Math.max(300, Math.round(power(s) * 0.95)) },
         fight: { foes: [['tj_disciple', 1, { name: '天劍宗弟子', tier: 3, rank: '金丹初期' }]], spar: true },
         ok: {
+          before: true,
           text: (s) =>
             (s.vars.tj_spars || 0) + 1 >= 3 && !(s.player.arts || []).includes('tianjian_sword')
               ? '他退了三步，收劍：「承讓。」\n\n這是你在試劍崖上贏的第三場。三場打下來，天劍宗的劍是怎麼走的，你看懂了一些——那不是招，是一股意思：劍出了鞘，就不回頭。\n\n叮——習得：天劍訣。'
@@ -1375,6 +1376,7 @@ export default [
         text: '「久仰。」',
         show: (s) => !flag(s, 'lin_zz_met') && !(has(s, 'lin_jade') || s.npcs.lin_chen.favor >= 30) && !(flag(s, 'lin_grudge') || s.npcs.lin_chen.favor <= -30),
         out: {
+          before: true,
           text: (s) => (met(s, 'lin_chen') ? '「青石鎮的人，在中州見到，倒是稀奇。」他點點頭，「坐吧。上官家的茶不錯。」' : '「東荒來的？」他看了你一眼，「我也是。」\n\n他報了名字：林塵。你也報了你的。'),
           effects: [['meet', 'lin_chen'], ['flag', 'lin_zz_met'], ['favor', 'lin_chen', 2], ['sysexp', 6]],
         },

@@ -30,7 +30,7 @@ const placeAt = ([x, y]) => (s) => {
 };
 /** Where the hole in the pillar's broken end lets you out, and the one near its head (clear of the holes themselves). */
 const DZ_MOUTH = [3254, 2388];
-const TJ_MOUTH = [962, 1090];
+const TJ_MOUTH = [934, 1078];
 /** Can you fly here, and on what? */
 const flies = (s) => flyMeans(s).by;
 /** Below 元嬰, one word about how strong what lives over there is (never a wall: docs/3.0天傾做法.md 二). */
@@ -109,6 +109,7 @@ export default [
       {
         text: '往西走。',
         out: {
+          before: true,
           text: (s) =>
             flag(s, 'tq_crossed')
               ? '你側著身子鑽進裂口，往西去了。'
@@ -540,6 +541,7 @@ export default [
       {
         text: '走進去。',
         out: {
+          before: true,
           text: (s) =>
             flag(s, 'zx_in')
               ? '你走進了洞裡。背後的光，一點一點小了下去。'
@@ -575,6 +577,7 @@ export default [
       {
         text: '鑽出去。',
         out: {
+          before: true,
           text: (s) =>
             flag(s, 'zx_through')
               ? ''
@@ -613,6 +616,7 @@ export default [
       {
         text: '一個一個看過去。',
         out: {
+          before: true,
           text: (s) =>
             flag(s, 'zx_names_seen')
               ? '你又看了一段。有一個名字，刻完以後又被人仔細描過一遍，旁邊另有一個，筆跡一樣。兩個名字，刻在同一級上。'
@@ -681,6 +685,7 @@ export default [
           return last != null && yearNow(s) - last < 20 ? '上一行才刻了沒幾年' : null;
         },
         out: {
+          before: true,
           text: (s) =>
             join([
               `你往西北走了一趟，又走回來，在底下刻上了一行：\n\n「${yearWords(yearNow(s))}，${skyFoot(yearNow(s))}。」`,
@@ -689,10 +694,10 @@ export default [
                 : voice(s, '叮——六百年，十里上下。最近這一行，快了一點。\n\n叮——本系統建議宿主，不要把這件事告訴太多人。', '玄微看著那幾行字，算了很久。\n\n「它還在往下。」他說，「一開始慢，後來快了一點。」') || '六百年，十里上下。它還在往下。',
             ]),
           effects: (s) => [
-            ['hours', 8],
             (x) => {
               (tqState(x).marks ||= []).push(yearNow(x));
             },
+            ['hours', 8],
             ...(flag(s, 'dh_marks_seen') ? [['mind', 1]] : [['flag', 'dh_marks_seen'], ['insight', 2], ['sysexp', 25], ['log', '大荒隅有人一代一代量著天：它還在往下']]),
           ],
         },

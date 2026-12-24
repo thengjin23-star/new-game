@@ -91,6 +91,7 @@ function steleEvent(id) {
         text: '把碑文記下來。',
         show: canRead,
         out: {
+          before: true,
           text: (s) => (readCount(s) === 4 ? '你記下了最後一塊碑。五塊碑，五句話，在你腦子裡排成了一行。\n\n觀星台背後，星門上的星圖，好像亮了一下。' : '你把碑文一字一字記在心裡。'),
           effects: (s) => [
             ['flag', `read_${id}`],

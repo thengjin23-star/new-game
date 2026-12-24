@@ -210,6 +210,7 @@ const yanjiu = {
 /** Games with him: how many, and how the last one went. You are not in the book (or not where it says): nor is the game. */
 const games = (s) => tqOf(s)?.game?.n || 0;
 const GAME_LOST = ['輸了四十七目。', '輸了二十九目。', '輸了十一目。', '輸了三目。', '輸了半目。'];
+const lostBy = (k) => GAME_LOST[Math.min(GAME_LOST.length - 1, k)];
 /** Is it written, this game? (a page kept is written to its end) */
 const gameSaid = (s) =>
   ownPit(s) === 'keep'
@@ -223,33 +224,36 @@ const game = {
   text: (s) =>
     join([
       '他從石屋裡搬出另一張棋盤，擦了擦。\n\n「跟他下，一盤要八百年。」他看了一眼不鞘，「跟你下，三天就夠了。」',
-      games(s) ? `你們下過${cnCount(games(s))}盤。上一盤，你${tqOf(s).game.won ? '贏了。' : GAME_LOST[Math.min(GAME_LOST.length - 1, games(s) - 1)]}` : null,
+      games(s) ? `你們下過${cnCount(games(s))}盤。上一盤，你${tqOf(s).game.won ? '贏了。' : lostBy(tqOf(s).game.by ?? games(s) - 1)}` : null,
     ]),
   choices: [
     {
       text: '「請。」',
       check: { kind: 'wuxing', diff: (s) => (games(s) >= 4 ? 9 : 14 - games(s)) },
       ok: {
+        before: true,
         text: (s) =>
           join([
             gameSaid(s),
             games(s) >= 4
               ? '下到第三天的黃昏，他數了一遍，又數了一遍。\n\n「半目。」他說，「你贏了。」'
-              : `第三天的黃昏，他數完了棋。\n\n「你${GAME_LOST[Math.min(GAME_LOST.length - 1, games(s) + 1)]}」他抬起頭，多看了你一眼，「學得倒快。」`,
+              : `第三天的黃昏，他數完了棋。\n\n「你${lostBy(games(s) + 1)}」他抬起頭，多看了你一眼，「學得倒快。」`,
           ]),
-        effects: (s) => [['days', 3], ['insight', games(s) >= 4 ? 4 : 3], ['mind', 2], ['favor', 'yan_jiu', 5], (x) => playedGame(x, games(x) >= 4), ...(games(s) >= 4 && !flag(s, 'yj_won') ? [['flag', 'yj_won'], ['sysexp', 40], ['log', '在候門坡，贏了衍九半目']] : [])],
+        effects: (s) => [['days', 3], ['insight', games(s) >= 4 ? 4 : 3], ['mind', 2], ['favor', 'yan_jiu', 5], (x) => playedGame(x, games(x) >= 4, games(x) + 1), ...(games(s) >= 4 && !flag(s, 'yj_won') ? [['flag', 'yj_won'], ['sysexp', 40], ['log', '在候門坡，贏了衍九半目']] : [])],
       },
       fail: {
-        text: (s) => join([gameSaid(s), `第三天的黃昏，他數完了棋。你${GAME_LOST[Math.min(GAME_LOST.length - 1, games(s))]}\n\n「不急。」他把棋子一枚一枚收回罐子裡，「我還有${N(s)}年。」`]),
-        effects: [['days', 3], ['insight', 2], ['mind', 2], ['favor', 'yan_jiu', 3], (x) => playedGame(x, false)],
+        before: true,
+        text: (s) => join([gameSaid(s), `第三天的黃昏，他數完了棋。你${lostBy(games(s))}\n\n「不急。」他把棋子一枚一枚收回罐子裡，「我還有${N(s)}年。」`]),
+        effects: [['days', 3], ['insight', 2], ['mind', 2], ['favor', 'yan_jiu', 3], (x) => playedGame(x, false, games(x))],
       },
     },
     { text: '「改天。」', out: {} },
   ],
 };
-function playedGame(s, won) {
+/** A game over: won, or lost by how much (GAME_LOST), as he will say it next time. */
+function playedGame(s, won, by) {
   const t = tqState(s);
-  t.game = { n: (t.game?.n || 0) + 1, last: s.day, won };
+  t.game = { n: (t.game?.n || 0) + 1, last: s.day, won, by };
 }
 
 // ── 不鞘 ──
@@ -378,6 +382,7 @@ const swords = {
       check: { kind: 'power', diff: 2600 },
       fight: { foes: [['bu_qiao', 1, 'bu_qiao']], spar: true, close: true },
       ok: {
+        before: true,
         text: (s) =>
           tqOf(s)?.swords?.won
             ? '第三劍過去了。你還站著。\n\n「嗯。」不鞘把劍放回膝上，「比上一回，好看。」'
@@ -770,7 +775,8 @@ const gate = {
         {
           text: '把手，放在門上。',
           out: {
-            text: (s) => `你把手放了上去。\n\n隔著一層石頭，什麼聲音也沒有，什麼動靜也沒有。\n\n${night(s) ? '你放了很久，很久。' : '你一直放到了天黑。'}\n\n石頭好像，暖了一點。`,
+            before: true,
+            text: (s) => `你把手放了上去。\n\n隔著一層石頭，什麼聲音也沒有，什麼動靜也沒有。\n\n${!night(s) && s.tod >= 15 ? '你一直放到了天黑。' : '你放了很久，很久。'}\n\n石頭好像，暖了一點。`,
             effects: [['hours', 4], ['flag', 'gate_hand'], ['mind', 8], ['insight', 3], ['sysexp', 40], ['log', '門裡的人說，敲門的時候輕一點：他的手，就放在門的那一面']],
           },
         },
