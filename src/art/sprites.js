@@ -7,6 +7,7 @@ import { stream, hashStr } from '../core/rng.js';
 import { INK, RED, PAPER, rgba } from './ink.js';
 import { mapId } from '../world/atlas.js';
 import { skyProps } from './skyprops.js';
+import { TREES } from './trees.js';
 
 const RES = 2; // canvas pixels per world unit
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
@@ -53,12 +54,12 @@ if (typeof document !== 'undefined' && document.fonts?.ready) {
   });
 }
 
-function canvas(w, h) {
+function canvas(w, h, res = RES) {
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w * RES));
-  c.height = Math.max(1, Math.ceil(h * RES));
+  c.width = Math.max(1, Math.ceil(w * res));
+  c.height = Math.max(1, Math.ceil(h * res));
   const ctx = c.getContext('2d');
-  ctx.scale(RES, RES);
+  ctx.scale(res, res);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   return [c, ctx];
@@ -68,11 +69,11 @@ function canvas(w, h) {
 export const SPRITE = { shadows: true };
 
 /** Paint a sprite once: w×h world units, foot at (fx, fy). */
-function bake(key0, w, h, fx, fy, draw) {
+function bake(key0, w, h, fx, fy, draw, res = RES) {
   const key = SPRITE.shadows ? key0 : `${key0}:ns`;
   let sp = cache.get(key);
   if (sp) return sp;
-  const [c, ctx] = canvas(w, h);
+  const [c, ctx] = canvas(w, h, res);
   draw(ctx, stream(hashStr(key)));
   sp = { c, w, h, fx, fy };
   cache.set(key, sp);
@@ -199,46 +200,6 @@ function pineTree(ctx, rnd, fx, fy, H, season, dark = 1) {
   }
 }
 
-function leafyTree(ctx, rnd, fx, fy, H, season, v, opts = {}) {
-  shadow(ctx, fx, fy, H * 0.3, H * 0.08);
-  const lean = (rnd() - 0.5) * H * 0.12;
-  const crownY = fy - H * 0.62;
-  stroke(ctx, fx, fy, fx + lean, fy - H * 0.3, fx + lean * 0.6, crownY, H * 0.085, H * 0.035, rgba(INK, 0.82));
-  const branches = 3 + Math.floor(rnd() * 2);
-  for (let i = 0; i < branches; i++) {
-    const a = -Math.PI / 2 + (i / (branches - 1) - 0.5) * 1.9 + (rnd() - 0.5) * 0.3;
-    const len = H * (0.22 + rnd() * 0.12);
-    const bx = fx + lean * 0.6;
-    stroke(ctx, bx, crownY + 4, bx + Math.cos(a) * len * 0.5, crownY + Math.sin(a) * len * 0.4, bx + Math.cos(a) * len, crownY + Math.sin(a) * len * 0.8, H * 0.03, H * 0.008, rgba(INK, 0.75));
-  }
-  const bare = season === 'winter' && !opts.evergreen;
-  if (bare) {
-    for (let i = 0; i < 5; i++) dab(ctx, fx + (rnd() - 0.5) * H * 0.5, crownY - H * (0.05 + rnd() * 0.25), H * 0.06, SNOW, 0.8, 0.35);
-    return;
-  }
-  const pal = opts.palette || LEAF[season];
-  const blossom = season === 'spring' && (opts.blossom ?? v % 3 === 0);
-  const cx = fx + lean * 0.6;
-  const cy = crownY - H * 0.12;
-  const R = H * 0.3;
-  // clusters of wash, then 米點 on top
-  for (let i = 0; i < 6; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = rnd() * R * 0.6;
-    dab(ctx, cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.7, R * (0.45 + rnd() * 0.25), pal[i % pal.length], 0.42, 0.8);
-  }
-  for (let i = 0; i < 46; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = Math.sqrt(rnd()) * R;
-    const x = cx + Math.cos(a) * r;
-    const y = cy + Math.sin(a) * r * 0.75;
-    if (blossom && rnd() < 0.45) dab(ctx, x, y, H * 0.022, [222, 150, 160], 0.85, 1);
-    // (the ink dots gather in the shaded lower left)
-    else dab(ctx, x - R * 0.08, y + R * 0.06, H * (0.018 + rnd() * 0.02), rnd() < 0.42 ? INK : pal[0], 0.26 + rnd() * 0.32, 0.6);
-  }
-  crownLight(ctx, rnd, cx, cy, R, pal[pal.length - 1], season, 11, 0.17, 0.13);
-}
-
 function darkTree(ctx, rnd, fx, fy, H, season) {
   shadow(ctx, fx, fy, H * 0.3, H * 0.08, 0.3);
   const lean = (rnd() - 0.5) * H * 0.2;
@@ -282,92 +243,6 @@ function branchOut(ctx, rnd, x, y, a, len, w, depth) {
   if (depth <= 0) return;
   const n = 2 + (rnd() < 0.4 ? 1 : 0);
   for (let i = 0; i < n; i++) branchOut(ctx, rnd, x1, y1, a + (rnd() - 0.5) * 1.3, len * (0.55 + rnd() * 0.2), w * 0.55, depth - 1);
-}
-
-function deadTree(ctx, rnd, fx, fy, H, season) {
-  shadow(ctx, fx, fy, H * 0.22, H * 0.06);
-  branchOut(ctx, rnd, fx, fy, -Math.PI / 2 + (rnd() - 0.5) * 0.3, H * 0.42, H * 0.08, 3);
-  if (season === 'winter') dab(ctx, fx, fy - H * 0.55, H * 0.12, SNOW, 0.6, 0.3);
-}
-
-function bambooClump(ctx, rnd, fx, fy, H, season) {
-  shadow(ctx, fx, fy, H * 0.25, H * 0.06);
-  const col = season === 'autumn' ? [112, 120, 70] : season === 'winter' ? [92, 108, 96] : [70, 110, 82];
-  const n = 4 + Math.floor(rnd() * 3);
-  for (let i = 0; i < n; i++) {
-    const x = fx + (rnd() - 0.5) * H * 0.3;
-    const h = H * (0.7 + rnd() * 0.3);
-    const lean = (rnd() - 0.5) * H * 0.15;
-    stroke(ctx, x, fy, x + lean * 0.4, fy - h * 0.5, x + lean, fy - h, 2.2, 1.2, rgba(col, 0.95));
-    // nodes
-    ctx.strokeStyle = rgba(INK, 0.6);
-    ctx.lineWidth = 0.6;
-    for (let k = 1; k < 6; k++) {
-      const t = k / 6;
-      const nx = x + lean * t * t;
-      const ny = fy - h * t;
-      ctx.beginPath();
-      ctx.moveTo(nx - 1.4, ny);
-      ctx.lineTo(nx + 1.4, ny);
-      ctx.stroke();
-    }
-    // 个 leaves near the top
-    for (let k = 0; k < 4; k++) {
-      const lx = x + lean * 0.9 + (rnd() - 0.5) * H * 0.3;
-      const ly = fy - h * (0.6 + rnd() * 0.4);
-      for (const da of [-0.5, 0, 0.5]) {
-        const a = Math.PI * 0.5 + da + (rnd() - 0.5) * 0.3;
-        stroke(ctx, lx, ly, lx + Math.cos(a) * 4, ly + Math.sin(a) * 3, lx + Math.cos(a) * 8, ly + Math.sin(a) * 6, 1.8, 0.3, rgba(INK, 0.6));
-      }
-    }
-  }
-}
-
-function willowTree(ctx, rnd, fx, fy, H, season) {
-  shadow(ctx, fx, fy, H * 0.3, H * 0.08);
-  const crownY = fy - H * 0.66;
-  stroke(ctx, fx, fy, fx + (rnd() - 0.5) * 8, fy - H * 0.35, fx, crownY, H * 0.09, H * 0.05, rgba(INK, 0.85));
-  const col = season === 'spring' ? [150, 178, 100] : season === 'summer' ? [96, 140, 92] : season === 'autumn' ? [176, 160, 80] : [140, 140, 128];
-  const strands = season === 'winter' ? 14 : 26;
-  for (let i = 0; i < strands; i++) {
-    const sx = fx + (rnd() - 0.5) * H * 0.55;
-    const sy = crownY - rnd() * H * 0.12;
-    const len = H * (0.3 + rnd() * 0.32);
-    ctx.strokeStyle = rgba(season === 'winter' ? INK : col, season === 'winter' ? 0.35 : 0.85);
-    ctx.lineWidth = season === 'winter' ? 0.5 : 1.3;
-    ctx.beginPath();
-    ctx.moveTo(fx, crownY - 4);
-    ctx.quadraticCurveTo(sx, sy - H * 0.12, sx + (rnd() - 0.5) * 4, sy + len);
-    ctx.stroke();
-  }
-}
-
-function bush(ctx, rnd, fx, fy, H, season) {
-  shadow(ctx, fx, fy, H * 0.7, H * 0.2);
-  const pal = season === 'winter' ? [[130, 132, 124]] : LEAF[season];
-  for (let i = 0; i < 7; i++) dab(ctx, fx + (rnd() - 0.5) * H * 1.1, fy - H * (0.25 + rnd() * 0.45), H * (0.28 + rnd() * 0.18), pal[i % pal.length], 0.55, 0.75);
-  for (let i = 0; i < 14; i++) dab(ctx, fx + (rnd() - 0.5) * H * 1.2, fy - H * (0.2 + rnd() * 0.6), H * 0.06, INK, 0.45, 0.6);
-  if (season === 'winter') dab(ctx, fx, fy - H * 0.7, H * 0.4, SNOW, 0.8, 0.35);
-}
-
-function tuft(ctx, rnd, fx, fy, H, season) {
-  const col = season === 'autumn' ? [170, 130, 70] : season === 'winter' ? [150, 146, 130] : [96, 130, 84];
-  for (let i = 0; i < 7; i++) {
-    const x = fx + (rnd() - 0.5) * H * 0.9;
-    const lean = (rnd() - 0.5) * H * 0.7;
-    stroke(ctx, x, fy, x + lean * 0.3, fy - H * 0.5, x + lean, fy - H * (0.6 + rnd() * 0.4), 1.4, 0.2, rgba(rnd() < 0.5 ? INK : col, 0.6));
-  }
-}
-
-function reeds(ctx, rnd, fx, fy, H, season) {
-  const col = season === 'winter' ? [150, 140, 120] : season === 'autumn' ? [176, 150, 96] : [110, 136, 90];
-  for (let i = 0; i < 9; i++) {
-    const x = fx + (rnd() - 0.5) * H * 0.7;
-    const lean = (rnd() - 0.5) * H * 0.4;
-    const h = H * (0.6 + rnd() * 0.4);
-    stroke(ctx, x, fy, x + lean * 0.3, fy - h * 0.5, x + lean, fy - h, 1.2, 0.3, rgba(rnd() < 0.4 ? INK : col, 0.7));
-    if (rnd() < 0.45) dab(ctx, x + lean, fy - h - 2, 1.6, [120, 90, 60], 0.85, 2.2);
-  }
 }
 
 function rockLump(ctx, rnd, fx, fy, W, H, season, moss = true) {
@@ -495,44 +370,6 @@ function scarecrow(ctx, rnd, fx, fy, H) {
 
 // ── the desert's (西漠) ──
 
-/** 胡楊: a thick trunk that twists and splits low, ragged clumps of leaves at the ends of its limbs (gold in autumn). */
-function poplarTree(ctx, rnd, fx, fy, H, season) {
-  shadow(ctx, fx, fy, H * 0.32, H * 0.08);
-  const lean = (rnd() - 0.5) * H * 0.16;
-  const forkY = fy - H * (0.3 + rnd() * 0.1);
-  stroke(ctx, fx - H * 0.04, fy, fx + lean * 0.3 + (rnd() - 0.5) * 6, fy - H * 0.16, fx + lean * 0.5, forkY, H * 0.15, H * 0.08, rgba(INK, 0.86));
-  // the bark: furrows twisting up it
-  ctx.strokeStyle = rgba(PAPER, 0.35);
-  ctx.lineWidth = 0.6;
-  for (let k = 0; k < 3; k++) {
-    const x = fx + (k - 1) * H * 0.03;
-    ctx.beginPath();
-    ctx.moveTo(x, fy - 2);
-    ctx.quadraticCurveTo(x + (rnd() - 0.5) * 6, fy - H * 0.15, x + lean * 0.45, forkY + 4);
-    ctx.stroke();
-  }
-  const limbs = 2 + Math.floor(rnd() * 2);
-  const tips = [];
-  for (let i = 0; i < limbs; i++) {
-    const a = -Math.PI / 2 + (i / (limbs - 1) - 0.5) * 1.6 + (rnd() - 0.5) * 0.4;
-    const len = H * (0.3 + rnd() * 0.16);
-    const bx = fx + lean * 0.5;
-    const ex = bx + Math.cos(a) * len;
-    const ey = forkY + Math.sin(a) * len * 0.9;
-    stroke(ctx, bx, forkY, bx + Math.cos(a + (rnd() - 0.5) * 0.9) * len * 0.5, forkY + Math.sin(a) * len * 0.42, ex, ey, H * 0.07, H * 0.02, rgba(INK, 0.82));
-    tips.push([ex, ey]);
-  }
-  if (season === 'winter') {
-    for (const [tx, ty] of tips) dab(ctx, tx, ty - 1, H * 0.05, SNOW, 0.75, 0.4);
-    return;
-  }
-  const pal = season === 'autumn' ? [[226, 170, 52], [238, 198, 82], [200, 134, 42]] : season === 'spring' ? [[152, 178, 122], [176, 196, 140]] : [[126, 148, 102], [150, 166, 118]];
-  for (const [tx, ty] of tips) {
-    for (let k = 0; k < 4; k++) dab(ctx, tx + (rnd() - 0.5) * H * 0.24, ty + (rnd() - 0.55) * H * 0.16, H * (0.08 + rnd() * 0.06), pal[k % pal.length], 0.62, 0.78);
-    for (let k = 0; k < 14; k++) dab(ctx, tx + (rnd() - 0.5) * H * 0.3, ty + (rnd() - 0.6) * H * 0.2, H * 0.022, rnd() < 0.4 ? INK : pal[0], 0.3 + rnd() * 0.4, 0.6);
-  }
-}
-
 /** A dead 胡楊: 死而千年不倒 — a bare, silvered trunk, twisted, its limbs broken off short. */
 function deadPoplar(ctx, rnd, fx, fy, H, season) {
   shadow(ctx, fx, fy, H * 0.24, H * 0.06);
@@ -630,32 +467,40 @@ function ruinChunk(ctx, rnd, fx, fy) {
   dab(ctx, fx + (rnd() - 0.5) * 6, fy, w * 0.6, SAND, 0.95, 0.2);
 }
 
+/** (3.1) A plant painted leaf by leaf (trees.js), its shadow under it where the picture is flat. */
+const plant = (kind, fx, fy, H, sx, sy, a) => (c, r, s, v) => {
+  shadow(c, fx, fy, H * sx, H * sy, a);
+  TREES[kind](c, r, fx, fy, H, s, v);
+};
+
 const DECOR = {
-  pine: { w: 56, h: 100, fx: 28, fy: 96, draw: (c, r, s, v) => pineTree(c, r, 28, 96, 92, s) },
-  leaf: { w: 64, h: 84, fx: 32, fy: 80, draw: (c, r, s, v) => leafyTree(c, r, 32, 80, 78, s, v) },
-  dark: { w: 84, h: 124, fx: 42, fy: 120, draw: (c, r, s) => darkTree(c, r, 42, 120, 114, s) },
-  dead: { w: 60, h: 80, fx: 30, fy: 76, draw: (c, r, s) => deadTree(c, r, 30, 76, 72, s) },
-  bamboo: { w: 56, h: 98, fx: 28, fy: 94, draw: (c, r, s) => bambooClump(c, r, 28, 94, 90, s) },
-  willow: { w: 70, h: 90, fx: 35, fy: 86, draw: (c, r, s) => willowTree(c, r, 35, 86, 82, s) },
-  bush: { w: 40, h: 28, fx: 20, fy: 26, draw: (c, r, s) => bush(c, r, 20, 26, 20, s) },
-  tuft: { w: 24, h: 18, fx: 12, fy: 16, draw: (c, r, s) => tuft(c, r, 12, 16, 14, s) },
-  reed: { w: 30, h: 34, fx: 15, fy: 32, draw: (c, r, s) => reeds(c, r, 15, 32, 28, s) },
+  pine: { w: 84, h: 110, fx: 42, fy: 106, draw: plant('pine', 42, 106, 96, 0.22, 0.07) },
+  leaf: { w: 92, h: 98, fx: 46, fy: 93, draw: plant('leaf', 46, 93, 86, 0.3, 0.08) },
+  dark: { w: 116, h: 134, fx: 58, fy: 127, draw: plant('dark', 58, 127, 118, 0.3, 0.08, 0.3) },
+  dead: { w: 68, h: 82, fx: 34, fy: 78, draw: plant('dead', 34, 78, 74, 0.22, 0.06) },
+  bamboo: { w: 76, h: 110, fx: 38, fy: 105, draw: plant('bamboo', 38, 105, 94, 0.25, 0.06) },
+  willow: { w: 90, h: 94, fx: 45, fy: 89, draw: plant('willow', 45, 89, 86, 0.3, 0.08) },
+  bush: { w: 58, h: 32, fx: 29, fy: 29, draw: plant('bush', 29, 29, 21, 0.7, 0.2) },
+  tuft: { w: 28, h: 20, fx: 14, fy: 18, draw: (c, r, s, v) => TREES.tuft(c, r, 14, 18, 15, s, v) },
+  reed: { w: 38, h: 42, fx: 19, fy: 39, draw: (c, r, s) => TREES.reed(c, r, 19, 39, 31, s) },
   rock: { w: 40, h: 28, fx: 20, fy: 25, draw: (c, r, s) => rockLump(c, r, 20, 25, 34, 20, s) },
   sword: { w: 30, h: 34, fx: 15, fy: 31, draw: (c, r) => swordProp(c, r, 15, 31, 26) },
   pillar: { w: 30, h: 50, fx: 15, fy: 47, draw: (c, r) => pillarProp(c, r, 15, 47, 42) },
   bones: { w: 30, h: 12, fx: 15, fy: 10, draw: (c, r) => bonesProp(c, r, 13, 10) },
   scarecrow: { w: 40, h: 48, fx: 20, fy: 45, draw: (c, r) => scarecrow(c, r, 20, 45, 42) },
-  poplar: { w: 80, h: 98, fx: 40, fy: 94, draw: (c, r, s) => poplarTree(c, r, 40, 94, 86, s) },
+  poplar: { w: 88, h: 100, fx: 44, fy: 96, draw: plant('poplar', 44, 96, 88, 0.32, 0.08) },
   deadpoplar: { w: 64, h: 80, fx: 32, fy: 76, draw: (c, r, s) => deadPoplar(c, r, 32, 76, 70, s) },
   tamarisk: { w: 48, h: 46, fx: 24, fy: 43, draw: (c, r, s) => tamarisk(c, r, 24, 43, 36, s) },
   thorn: { w: 28, h: 16, fx: 14, fy: 14, draw: (c, r, s) => camelThorn(c, r, 14, 14, 11, s) },
   ruin: { w: 48, h: 34, fx: 24, fy: 30, draw: (c, r) => ruinChunk(c, r, 24, 30) },
 };
+/** How fine the plants are painted: points of the picture to one step of the world. */
+const PLANT_RES = 3;
 
 /** A tree, rock or prop (8 variants each, per season). */
 export function decorSprite(kind, v, season) {
   const d = DECOR[kind] || DECOR.bush;
-  return bake(`d:${kind}:${v}:${season}`, d.w, d.h, d.fx, d.fy, (ctx, rnd) => d.draw(ctx, rnd, season, v));
+  return bake(`d:${kind}:${v}:${season}`, d.w, d.h, d.fx, d.fy, (ctx, rnd) => d.draw(ctx, rnd, season, v), PLANT_RES);
 }
 
 // ── mountains ──
@@ -1036,7 +881,7 @@ function buildingSprite(key, st, season) {
   // (0.24) a place's own way of building (南嶺's 吊腳樓, up on stilts: taller by its stilts and its second roof)
   const look = st.look && BUILD[`${st.look}_${sprite}`] ? `${st.look}_${sprite}` : null;
   const extraTop = (sprite === 'pagoda' ? 150 : great ? 130 : 0) + (look ? 26 : 0);
-  const W = great ? 130 : w * 1.4 + 24;
+  const W = great ? 150 : w * 1.4 + 24;
   const H = wallH * tall + d * 0.95 + 26 + extraTop;
   const fx = W / 2;
   const fy = H - 4;
@@ -1046,7 +891,7 @@ function buildingSprite(key, st, season) {
     const base = fy;
     const draw = BUILD[look || sprite];
     if (draw) draw(ctx, rnd, { x0, x1, base, w, d, wallH, snow, fx, season, st });
-  });
+  }, great ? PLANT_RES : RES);
 }
 
 const BUILD = {
@@ -2003,18 +1848,15 @@ const BUILD = {
     // 月泉's old 胡楊: older than the spring's oldest story, its trunk split and twisted, still green
     ctx.save();
     ctx.translate(b.fx, b.base);
-    ctx.scale(1.45, 1.25);
-    poplarTree(ctx, rnd, 0, 0, 100, b.season);
+    TREES.poplar(ctx, rnd, 0, 0, 124, b.season);
     ctx.restore();
   },
   bigtree(ctx, rnd, b) {
     // 老槐樹: older than the town, wider than three men can reach around
     ctx.save();
     ctx.translate(b.fx, b.base);
-    ctx.scale(1.35, 1.1);
-    leafyTree(ctx, rnd, 0, 0, 110, b.season, 1, { blossom: false, evergreen: false });
+    TREES.leaf(ctx, rnd, 0, 0, 128, b.season, 2, { plain: true, stout: 0.14, wide: 1.12, bark: undefined, size: 3 });
     ctx.restore();
-    stroke(ctx, b.fx - 6, b.base, b.fx - 2, b.base - 30, b.fx + 2, b.base - 70, 16, 8, rgba(INK, 0.9));
   },
   teashed(ctx, rnd, b) {
     shadow(ctx, b.fx, b.base, b.w * 0.6, 5, 0.18);

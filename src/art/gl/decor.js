@@ -3,13 +3,13 @@
 // one instanced draw. The wind sways their tops a little.
 
 import * as THREE from './three.js';
-import { world } from '../../world/terrain.js';
+import { world, hash2, idxOf, colOf, rowOf } from '../../world/terrain.js';
+import { T } from '../../world/geo.js';
 import { heightAt } from '../../world/height.js';
 import { decorSprite, structureSprite, SPRITE } from '../sprites.js';
 import { STRUCTURES } from '../../world/places.js';
 import { GLSL_COMMON, GLSL_LIGHT, GLSL_LIGHT_VERT } from './env.js';
 
-const RES = 2; // atlas pixels per world unit (as the sprites are painted)
 /** Landmark trees (STRUCTURES): cards among the rest, not buildings. */
 const GREAT_TREES = new Set(['bigtree', 'bigpoplar']);
 const SWAY = { pine: 0.6, leaf: 1, dark: 0.7, dead: 0.3, bamboo: 1.4, willow: 1.6, bush: 0.5, tuft: 1.2, reed: 1.6, scarecrow: 0.2, poplar: 0.7, deadpoplar: 0.1, tamarisk: 1.1, thorn: 0.8 };
@@ -31,6 +31,7 @@ varying float vSun;
 varying vec3 vLampL;
 varying vec3 vLampR;
 varying float vTall;
+varying float vFoot;
 #endif
 varying vec2 vUv;
 varying vec3 vWorld;
@@ -41,6 +42,7 @@ void main() {
   vClear = uClear.z > 0.0 && distance(aPos.xz, uClear.xy) < uClear.z ? 1.0 : 0.0;
   // (0.24) a tree standing between you and the eye (south of you, tall enough to reach over you on the
   // screen, not far to the side) thins out, so you are not lost in a wood
+#ifndef FX
   if (uMe.z > 0.5) {
     float dz = aPos.z - uMe.y;
     float reach = aSize.y * uStretch * uCot + 12.0;
@@ -48,6 +50,7 @@ void main() {
     float near = smoothstep(-14.0, 0.0, dz) * (1.0 - smoothstep(reach * 0.75, reach, dz)) * (1.0 - smoothstep(0.0, 14.0, side));
     vClear = max(vClear, near * 0.9);
   }
+#endif
   vec2 c = position.xy;
   vec3 p = aPos;
   float up = (c.y - aSize.w);
@@ -69,6 +72,7 @@ void main() {
 #ifdef FX
   vC = vec2((c.x - aSize.z) * aSize.x, max(0.0, up) * aSize.y);
   vTall = (1.0 - aSize.w) * aSize.y;
+  vFoot = aPos.z;
   float r = 6.0 + aSize.x * 0.12;
   vSun = sunOnce(vec3(aPos.x, p.y + 3.0, aPos.z) + uSunDir * r) * cloudShade(aPos);
   vLampL = lampAt(aPos.xz + vec2(-aSize.x * 0.35, 6.0));
@@ -81,6 +85,7 @@ void main() {
 const FRAG = /* glsl */ `
 ${GLSL_LIGHT}
 uniform sampler2D uAtlas;
+uniform float uClipY;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying float vSeen;
@@ -92,9 +97,13 @@ varying float vSun;
 varying vec3 vLampL;
 varying vec3 vLampR;
 varying float vTall;
+varying float vFoot;
 #endif
 void main() {
+  if (vWorld.y < uClipY) discard;
   vec4 c = texture2D(uAtlas, vUv);
+  // (the picture holds its colours already thinned by how solid they are, so no dark fringe creeps in as it shrinks)
+  c.rgb /= max(c.a, 0.02);
   // (0.24) the edge eased over about a pixel of the screen, not cut: no staircase round a leaf or a trunk
   // (eased inward only: nothing shows that a hard cut-off hid — a faint shadow painted under a tree stays unseen)
   float w = clamp(fwidth(c.a), 0.03, 0.12);
@@ -106,8 +115,11 @@ void main() {
   float way = inTheWay(vWorld);
   if (way > 0.0 && scatter() < way * 0.86) discard;
 #ifdef FX
+  // (3.1) and about you the leaves part (a trunk less than the crown over it, what is low hardly at all)
+  float upTo = vC.y / max(vTall, 1.0);
+  if (parted(vWorld, vFoot, vC * 0.17 + vFoot, mix(0.8, 1.0, smoothstep(0.25, 0.42, upTo)) * smoothstep(16.0, 44.0, vTall)) > 0.5) discard;
   // (3.1) a crown is round: lit on the side the light comes from, deep below and behind, its own paint giving the leaves
-  float k = clamp(vC.y / max(vTall, 1.0), 0.0, 1.0);
+  float k = clamp(upTo, 0.0, 1.0);
   vec3 n = normalize(vec3(vC.x / max(vTall * 0.42, 8.0), (k - 0.52) * 1.7, 0.75));
   float relief = dot(c.rgb, vec3(0.3, 0.59, 0.11));
   float lit = smoothstep(-0.35, 0.95, dot(n, uSunDir) + (relief - 0.35) * 0.5);
@@ -125,7 +137,7 @@ void main() {
 `;
 
 /** Shelf-pack rectangles (w, h in pixels) into a strip `width` wide. */
-function pack(rects, width) {
+function pack(rects, width, gap = 8) {
   const order = rects.map((r, i) => i).sort((a, b) => rects[b].h - rects[a].h);
   let x = 0;
   let y = 0;
@@ -135,30 +147,46 @@ function pack(rects, width) {
     const r = rects[i];
     if (x + r.w > width) {
       x = 0;
-      y += row + 2;
+      y += row + gap;
       row = 0;
     }
     out[i] = { x, y };
-    x += r.w + 2;
+    x += r.w + gap;
     row = Math.max(row, r.h);
   }
   return { at: out, height: y + row };
 }
 
+/**
+ * (3.1) A wood is laid out by the map thicker than it need be drawn: seen from this low a crown stood over every bit of
+ * ground, and what waits under it. Some are left out (a tree stops nobody: it is only to look at).
+ */
+const TALL = new Set(['pine', 'leaf', 'dark', 'bamboo', 'willow', 'poplar']);
+function thinned(g, d) {
+  if (!TALL.has(d.kind)) return true;
+  const t = g.terr[idxOf(colOf(d.x), rowOf(d.y))];
+  const keep = t === T.DEEP ? 0.4 : t === T.FOREST ? 0.68 : 1;
+  return keep === 1 || hash2(Math.round(d.x), Math.round(d.y), 907) < keep;
+}
+
 export function createDecor(env) {
   const g = world();
   // the trees of the wild, and the great trees that stand as landmarks
-  const items = [...g.decor, ...STRUCTURES.map((st, i) => ({ st, i })).filter(({ st }) => GREAT_TREES.has(st.sprite)).map(({ st, i }) => ({ kind: 'big', v: i, st, x: st.x, y: st.y + st.h / 2, s: 1 }))];
+  const items = [...g.decor.filter((d) => thinned(g, d)), ...STRUCTURES.map((st, i) => ({ st, i })).filter(({ st }) => GREAT_TREES.has(st.sprite)).map(({ st, i }) => ({ kind: 'big', v: i, st, x: st.x, y: st.y + st.h / 2, s: 1 }))];
   // near ones first (the camera looks north): what they hide is never painted (a wood's crowns stand deep)
   items.sort((a, b) => b.y - a.y);
-  const kinds = [...new Set(items.map((d) => `${d.kind}:${d.v}`))];
+  // (six of each kind are enough to the eye, and leave room to paint them finer)
+  const keyOf = (d) => `${d.kind}:${d.kind !== 'big' && d.v > 5 ? d.v - 3 : d.v}`;
+  const kinds = [...new Set(items.map(keyOf))];
   const index = new Map(kinds.map((k, n) => [k, n]));
 
   const canvas = document.createElement('canvas');
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.NoColorSpace;
-  tex.minFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
+  tex.premultiplyAlpha = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 2;
 
   const quad = new THREE.InstancedBufferGeometry();
   quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3));
@@ -201,10 +229,15 @@ export function createDecor(env) {
     });
     SPRITE.shadows = true;
     const rects = sprites.map((sp) => ({ w: sp.c.width, h: sp.c.height }));
-    const width = 2048;
+    // (wide enough that the whole of it is not much taller than it is wide)
+    const area = rects.reduce((a, r) => a + (r.w + 8) * (r.h + 8), 0);
+    const width = area > 2048 * 1900 ? 4096 : 2048;
     const { at, height } = pack(rects, width);
+    const tall = Math.min(4096, Math.ceil(height / 256) * 256);
+    // (another size than before: the picture on the GPU is made anew)
+    if (canvas.width !== width || canvas.height !== tall) tex.dispose();
     canvas.width = width;
-    canvas.height = Math.min(4096, 2 ** Math.ceil(Math.log2(Math.max(64, height))));
+    canvas.height = tall;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     sprites.forEach((sp, i) => ctx.drawImage(sp.c, at[i].x, at[i].y));
@@ -212,7 +245,7 @@ export function createDecor(env) {
     const W = canvas.width;
     const H = canvas.height;
     items.forEach((d, k) => {
-      const i = index.get(`${d.kind}:${d.v}`);
+      const i = index.get(keyOf(d));
       const sp = sprites[i];
       const { x, y } = at[i];
       aSize.setXYZW(k, sp.w * d.s, sp.h * d.s, sp.fx / sp.w, 1 - sp.fy / sp.h);

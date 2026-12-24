@@ -13,6 +13,7 @@ import { stream } from '../../core/rng.js';
 import { Kit, K, roof } from './kit.js';
 import { createDecals } from './decals.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
+import { IN_WATER } from './mirror.js';
 
 const C = (r, g, b) => [r / 255, g / 255, b / 255];
 const COL = {
@@ -76,12 +77,14 @@ const FRAG = /* glsl */ `
 ${GLSL_COMMON}
 ${GLSL_LIGHT}
 uniform float uSnow;
+uniform float uClipY;
 varying vec3 vCol;
 varying vec3 vNor;
 varying vec3 vPos;
 varying vec2 vUv;
 varying float vKind;
 void main() {
+  if (vPos.y < uClipY) discard;
   vec3 col = vCol;
   vec3 n = normalize(vNor);
   int k = int(vKind + 0.5);
@@ -167,10 +170,12 @@ const DECAL_FRAG = /* glsl */ `
 ${GLSL_COMMON}
 ${GLSL_LIGHT}
 uniform sampler2D uDecals;
+uniform float uClipY;
 varying vec2 vUv;
 varying float vGlow;
 varying vec3 vPos;
 void main() {
+  if (vPos.y < uClipY) discard;
   vec4 c = texture2D(uDecals, vUv);
   if (c.a < 0.5) discard;
   float way = inTheWay(vPos);
@@ -994,6 +999,8 @@ function buildAll(env) {
   for (const m of meshes) {
     m.matrixAutoUpdate = false;
     m.frustumCulled = false;
+    // (seen in the water as well, all but their ink outline: gl/mirror.js)
+    if (m.material !== hullMat) m.layers.enable(IN_WATER);
     group.add(m);
   }
   return {

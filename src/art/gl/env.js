@@ -5,6 +5,7 @@
 import * as THREE from './three.js';
 import { WORLD_W, WORLD_H, COLS, ROWS } from '../../world/geo.js';
 import { heights, HW, HH, HS, sunkSamples, SUNK_FLOOR } from '../../world/height.js';
+import { GLSL_NOISE, noiseTexture } from './noise.js';
 
 /** GLSL helpers every shader may include. */
 export const GLSL_COMMON = /* glsl */ `
@@ -17,15 +18,7 @@ float hash12(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
-float vnoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-float fbm2(vec2 p) {
-  return 0.55 * vnoise(p) + 0.3 * vnoise(p * 2.07 + 11.3) + 0.15 * vnoise(p * 4.13 + 5.7);
-}
+${GLSL_NOISE}
 /** How much of the ground at a point you have seen (0..1). */
 float seenAt(vec2 xz) {
   return texture2D(uFog, xz / uWorld).r;
@@ -41,6 +34,7 @@ float groundAt(vec2 xz) {
  * over, lamps light what stands about them. Without (省電): the plain soft light only.
  */
 const LIGHT_AT = /* glsl */ `
+${GLSL_NOISE}
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbient;
@@ -60,22 +54,11 @@ uniform float uShadowOn;
 uniform sampler2D uLamps;
 uniform vec3 uLampRect;
 uniform vec4 uPassing;
-float passHash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-float passNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(passHash(i), passHash(i + vec2(1.0, 0.0)), u.x), mix(passHash(i + vec2(0.0, 1.0)), passHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
 /** The shadow of the clouds going over (uPassing: which way they have drifted, how much, how thick). */
 float cloudShade(vec3 p) {
   if (uPassing.z <= 0.0) return 1.0;
   vec2 q = (p.xz + uPassing.xy) * 0.0021;
-  float n = passNoise(q) * 0.68 + passNoise(q * 2.3 + 7.7) * 0.32;
+  float n = vnoise(q) * 0.68 + vnoise(q * 2.3 + 7.7) * 0.32;
   return 1.0 - uPassing.z * smoothstep(uPassing.w, uPassing.w + 0.2, n);
 }
 /** How much of the sun reaches a point (n: which way its surface faces). */
@@ -147,6 +130,30 @@ vec3 haze(vec3 col, vec3 p) {
 float scatter() {
   return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 }
+/**
+ * A tree's leaves parted about you: 1 over you, less further off. foot: where on the ground the tree stands;
+ * at: where in its picture (its leaves break apart, not its shape on the screen). uPart: you (x, height, z), how wide;
+ * and the few nearest things you ought to see: a beast, someone, something to be picked up.
+ */
+uniform vec4 uPart[4];
+float parted(vec3 p, float foot, vec2 at, float woody) {
+  float open = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec4 q = uPart[i];
+    if (q.w <= 0.0 || foot < q.z - 6.0) continue;
+    float k = (uCam.y - q.y) / max(uCam.y - p.y, 1.0);
+    vec2 g = mix(uCam.xz, p.xz, k) - q.xz;
+    open = max(open, 1.0 - smoothstep(0.42, 1.0, length(g * vec2(1.0, g.y < 0.0 ? 0.8 : 1.15)) / q.w));
+  }
+  open *= woody;
+  if (open <= 0.0) return 0.0;
+#ifdef FX
+  float leaf = vnoise(at) * 0.62 + vnoise(at * 2.1 + 5.3) * 0.38;
+#else
+  float leaf = 0.5;
+#endif
+  return step(mix(leaf, scatter(), 0.2) * 0.8 + 0.12, open);
+}
 /** Between you and the eye, and over you on the screen: 1 where you must be seen through it. */
 uniform vec4 uPeek;
 float inTheWay(vec3 p) {
@@ -164,7 +171,7 @@ const NIGHT = { sun: [0.12, 0.14, 0.22], amb: [0.2, 0.23, 0.34], haze: [0.13, 0.
 // (3.1) with real shadows (精細) the light is stronger and the shade deeper and cooler; bounce: what comes back off the
 // ground onto what faces down; hazeSun: the haze on the side the light comes from
 const FX = {
-  DAY: { sun: [0.66, 0.56, 0.4], amb: [0.5, 0.55, 0.65], bounce: [0.46, 0.44, 0.36], haze: [0.84, 0.87, 0.85], hazeSun: [0.95, 0.91, 0.79] },
+  DAY: { sun: [0.62, 0.55, 0.42], amb: [0.5, 0.55, 0.65], bounce: [0.46, 0.44, 0.38], haze: [0.84, 0.87, 0.85], hazeSun: [0.95, 0.91, 0.79] },
   DUSK: { sun: [1.12, 0.52, 0.2], amb: [0.43, 0.38, 0.51], bounce: [0.44, 0.32, 0.27], haze: [0.72, 0.57, 0.62], hazeSun: [1.08, 0.73, 0.45] },
   NIGHT: { sun: [0.17, 0.25, 0.42], amb: [0.115, 0.15, 0.27], bounce: [0.08, 0.1, 0.16], haze: [0.085, 0.115, 0.19], hazeSun: [0.12, 0.16, 0.25] },
   EYE: { sun: [0.86, 0.5, 0.25], amb: [0.47, 0.44, 0.45], bounce: [0.42, 0.34, 0.27], haze: [0.86, 0.79, 0.65], hazeSun: [1.0, 0.78, 0.52] },
@@ -234,6 +241,14 @@ export function createEnv() {
     uLampRect: { value: new THREE.Vector3(0, 0, 1) },
     uPassing: { value: new THREE.Vector4(0, 0, 0, 0.5) },
     uPeek: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uPart: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
+    uMeadow: { value: null },
+    uNoise: { value: noiseTexture() },
+    // what the water shows (gl/mirror.js): the picture; at what level, whether there is one, and one point of the scene's
+    uMirror: { value: null },
+    uMirrorOf: { value: new THREE.Vector4(0, 0, 1, 1) },
+    // (while that is taken: nothing under the water's face)
+    uClipY: { value: -1e6 },
   };
   // every material that is lit goes through here, so that the picture can be made lighter or richer as it runs
   const mats = [];
@@ -317,6 +332,7 @@ export function createEnv() {
     dispose() {
       fogTex.dispose();
       heightTex.dispose();
+      u.uNoise.value.dispose();
       markTex.dispose();
     },
     /** Set the light for an hour of the day (dark: 0 day … 1 night). */

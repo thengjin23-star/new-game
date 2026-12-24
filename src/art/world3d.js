@@ -6,7 +6,7 @@
 // as the fallback where WebGL is not to be had.
 
 import * as THREE from './gl/three.js';
-import { WORLD_W, WORLD_H, CELL, COLS } from '../world/geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T } from '../world/geo.js';
 import { world, hash2 } from '../world/terrain.js';
 import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
@@ -36,6 +36,8 @@ import { createGlows } from './gl/glows.js';
 import { createPipeline, canPipe } from './gl/pipeline.js';
 import { createShadow } from './gl/shadow.js';
 import { createLamps } from './gl/lamps.js';
+import { createGrass, meadowMap } from './gl/grass.js';
+import { createMirror, IN_WATER } from './gl/mirror.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
 import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
@@ -121,6 +123,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let pipe = null;
   let shadow = null;
   let lamps = null;
+  let grass = null;
+  let mirror = null;
 
   /** What the rich picture needs, made when it is first wanted. */
   function enrich() {
@@ -131,8 +135,14 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const land = shadow.solid(sunkSamples() ? { SUNK: SUNK_FLOOR.toFixed(1) } : {});
     for (const tl of terrain.tiles) shadow.add(tl.mesh.geometry, land, true);
     shadow.add(buildings.solid, shadow.solid());
-    shadow.add(decor.geo, shadow.card(decor.atlas, false));
-    shadow.add(cards.geo, shadow.card(cards.atlas, true));
+    shadow.add(decor.geo, shadow.card(decor.atlas, { leaves: true }));
+    shadow.add(cards.geo, shadow.card(cards.atlas, { fades: true }));
+    env.u.uMeadow.value = meadowMap();
+    grass = createGrass(env, terrain.whole, env.u.uMeadow.value);
+    scene.add(grass.mesh);
+    mirror = createMirror(renderer, env);
+    decor.mesh.layers.enable(IN_WATER);
+    cards.mesh.layers.enable(IN_WATER);
   }
   enrich();
 
@@ -173,6 +183,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
     pipe?.resize(W * dpr * scale, H * dpr * scale, dpr < 1.8 ? 4 : 0);
+    mirror?.resize(...pipe.size);
     overlay.width = Math.round(W * dpr);
     overlay.height = Math.round(H * dpr);
     camera.aspect = W / H;
@@ -205,11 +216,12 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   }
 
   // (3.1) a hill between you and the eye: the eye goes up until it sees over it
+  // (and in a wood it goes up a little, to look down between the crowns)
   let tip = 0;
   function overTheHill(dt, snap) {
     const p0 = pitch() / DEG - tip;
     const dist = distance();
-    let need = 0;
+    let need = 9 * wooded(focus.x, focus.y);
     for (; need < 22; need += 3) {
       const a = (p0 + need) * DEG;
       let clear = true;
@@ -220,6 +232,21 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       if (clear) break;
     }
     tip += (need - tip) * (snap ? 1 : 1 - Math.exp(-dt * 2.5));
+  }
+
+  /** How much of the ground about a point is wood (0…1). */
+  function wooded(x, y) {
+    const { terr } = world();
+    let n = 0;
+    for (let j = -2; j <= 2; j++) {
+      for (let i = -2; i <= 2; i++) {
+        const c = Math.max(0, Math.min(COLS - 1, Math.floor(x / CELL) + i * 2));
+        const r = Math.max(0, Math.min(ROWS - 1, Math.floor(y / CELL) + j * 2));
+        const k = terr[r * COLS + c];
+        n += k === T.DEEP ? 1 : k === T.FOREST ? 0.6 : 0;
+      }
+    }
+    return n / 25;
   }
 
   function placeCamera() {
@@ -381,7 +408,15 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     return (c) => c.drawImage(img, -w / 2, -h, w, h);
   }
 
+  // (3.1) what ought to be seen though a wood stands over it: where, and how far from you (richPicture)
+  const show = [];
+  const reveal = (x, y) => {
+    const d = Math.hypot(x - s.world.x, y - s.world.y);
+    if (d > 55 && d < 470) show.push([x, y, d]);
+  };
+
   function standing() {
+    show.length = 0;
     cards.begin();
     const sh = glows.shadows;
     sh.begin();
@@ -404,6 +439,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     SPRITE.shadows = false;
     for (const p of POIS) {
       if (!near(p.x, p.y) || !E.poiVisible(s, p)) continue;
+      if (!p.hidden) reveal(p.x, p.y);
       const kind = E.poiSprite(s, p);
       const sp = kind && propSprite(kind);
       // ((2.2) wider or taller than a card — 海市's stalls: cut into strips side by side, each drawn smaller into its
@@ -514,6 +550,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // at home: they come to the door when you are close
       if (n.inside && dn > E.DOOR) continue;
       const look = LOOKS[n.id] || LOOKS.stranger;
+      reveal(n.x, n.y);
       const pose = poseOf(n, night);
       // busy with something, they face their work; otherwise they turn to you
       const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;
@@ -545,6 +582,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // scenes out in the world: who and what is there
     for (const sc of E.scenesInWorld(s)) {
       if (!near(sc.x, sc.y)) continue;
+      reveal(sc.x, sc.y);
       const alpha = Math.max(0, 1 - sc.fade);
       for (const ac of sc.actors) {
         // a scene that came to blows: its people are in the fight
@@ -559,6 +597,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // a snake in the grass is not seen until it moves (or your 神識 passes over it)
       // ((3.0) one that lies as a heap of stones is a heap of stones to see)
       if (!near(b.x, b.y) || (b.state === 'hide' && b.R.lair !== 'rubble' && !CB.sensed(s, b))) continue;
+      if (b.state !== 'dead') reveal(b.x, b.y);
       const pic = picture(`mob:${b.kind}`, b.R.tall + 6) || picture(`mob:${b.def.kind}`, b.R.tall + 6);
       const busy = b.moving || b.aggro || b.state === 'dead' || b.state === 'yield' || (b.fade || 0) > 0;
       // ((2.1) one of the sea's own: at the face of the water, not down on the sea floor; nothing under it but the sea)
@@ -1134,19 +1173,60 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     return false;
   }
 
+  // still water in view, and which: a few looks over the ground the eye takes in, now and then
+  let wet = null;
+  let wetT = 0;
+  function waterInView(dt) {
+    wetT -= dt;
+    if (wetT > 0 && dt) return wet === 'open' ? water.open : wet;
+    wetT = 0.25;
+    const seen = new Map();
+    const far = distance() * 2.4;
+    for (let j = -5; j <= 5; j++) {
+      for (let i = -5; i <= 5; i++) {
+        ray.setFromCamera(new THREE.Vector2(i / 5, j / 5), camera);
+        const o = ray.ray.origin;
+        const d = ray.ray.direction;
+        if (d.y > -0.05) continue;
+        const k = Math.min(far, (focus.h - o.y) / d.y);
+        const x = o.x + d.x * k;
+        const z = o.z + d.z * k;
+        const l = waterAt(x, z);
+        if (l === null) continue;
+        const id = l === LEVEL.river ? 'open' : l;
+        seen.set(id, (seen.get(id) || 0) + 1 / (1 + Math.hypot(x - focus.x, z - focus.y) / 260));
+      }
+    }
+    wet = [...seen].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    return wet === 'open' ? water.open : wet;
+  }
+
   function richPicture(dt) {
     enrich();
     const [pw, ph] = pipe.size;
     if (!pipe.target) resize();
+    grass.update(focus.x, focus.y - 110 / zoom, season);
     if (env.u.uShadowOn.value > 0.01) shadow.render(inView());
     // where you stand on the screen: what is between is thinned about it
     const w = s.world;
     const g = heightAt(w.x, w.y) + E.liftOf(s).z;
     v3.set(w.x, g + 18, w.y);
     const off = v3.distanceTo(camera.position);
+    // the leaves part about you, and about the nearest few things you ought to see
+    const part = env.u.uPart.value;
+    part[0].set(w.x, g + 12, w.y, CB.inCombat(s) ? 175 : 140);
+    show.sort((a, b) => a[2] - b[2]);
+    for (let k = 1; k < 4; k++) {
+      const q = show[k - 1];
+      if (q) part[k].set(q[0], heightAt(q[0], q[1]) + 8, q[1], 76 * Math.min(1, (470 - q[2]) / 130));
+      else part[k].w = 0;
+    }
     v3.project(camera);
     hid += ((hidden(w.x, g + 20, w.y) ? 1 : 0) - hid) * Math.min(1, dt * 7 + (dt ? 0 : 1));
     env.u.uPeek.value.set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, hid < 0.02 ? 0 : 66 * hid * zoom * (ph / H), off - 14);
+    const level = waterInView(dt);
+    if (level === null) mirror.off();
+    else mirror.render(scene, camera, level);
     renderer.setRenderTarget(pipe.target);
     renderer.render(scene, camera);
     grade();
@@ -1172,6 +1252,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.u.uFine.value = q === 'high' ? 1 : 0;
     env.setFx(rich());
     enrich();
+    if (grass) grass.mesh.visible = rich();
     resize();
   }
 
@@ -1269,6 +1350,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       pipe?.dispose();
       shadow?.dispose();
       lamps?.dispose();
+      grass?.dispose();
+      mirror?.dispose();
+      env.u.uMeadow.value?.dispose();
       env.dispose();
       renderer.dispose();
       // (the canvas goes with this world: let its drawing context go now, not whenever the browser gets round to it —

@@ -32,11 +32,17 @@ varying float vAlpha;
 #endif
 uniform vec2 uAcross;
 varying vec2 vUv;
+#ifdef LEAVES
+varying vec3 vAt;
+#endif
 void main() {
   vec2 c = position.xy;
   vec3 p = aPos;
   p.xz += uAcross * ((c.x - aSize.z) * aSize.x);
   p.y += (c.y - aSize.w) * aSize.y * 1.12;
+#ifdef LEAVES
+  vAt = vec3((c.x - aSize.z) * aSize.x + aPos.x * 1.7, (c.y - aSize.w) * aSize.y + aPos.z * 1.3, (c.y - aSize.w) * aSize.y);
+#endif
   vUv = vec2(mix(aRect.x, aRect.z, c.x), mix(aRect.y, aRect.w, c.y));
 #ifdef FADES
   vAlpha = aAlpha;
@@ -50,8 +56,26 @@ varying vec2 vUv;
 #ifdef FADES
 varying float vAlpha;
 #endif
+#ifdef LEAVES
+varying vec3 vAt;
+float h2(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float spots(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), u.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+#endif
 void main() {
   float a = texture2D(uAtlas, vUv).a;
+#ifdef LEAVES
+  // (light finds its way through a crown, in spots)
+  if (vAt.z > 24.0 && spots(vAt.xy * 0.14) > 0.63) discard;
+#endif
 #ifdef FADES
   a *= smoothstep(0.35, 0.75, vAlpha);
 #endif
@@ -77,8 +101,9 @@ export function createShadow(renderer, env, size = 2048) {
     mats.push(m);
     return m;
   };
-  const card = (tex, fades) => {
-    const m = new THREE.ShaderMaterial({ vertexShader: CARD_VERT, fragmentShader: CARD_FRAG, uniforms: { ...env.u, uAtlas: tex, uAcross: across }, defines: fades ? { FADES: 1 } : {}, side: THREE.DoubleSide, colorWrite: false, ...offset });
+  /** fades: cards that come and go (people); leaves: crowns, with the light coming through in spots. */
+  const card = (tex, { fades = false, leaves = false } = {}) => {
+    const m = new THREE.ShaderMaterial({ vertexShader: CARD_VERT, fragmentShader: CARD_FRAG, uniforms: { ...env.u, uAtlas: tex, uAcross: across }, defines: { ...(fades ? { FADES: 1 } : {}), ...(leaves ? { LEAVES: 1 } : {}) }, side: THREE.DoubleSide, colorWrite: false, ...offset });
     mats.push(m);
     return m;
   };

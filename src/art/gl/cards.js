@@ -46,6 +46,7 @@ ${GLSL_LIGHT}
 uniform sampler2D uAtlas;
 uniform float uGhost;
 uniform float uRim;
+uniform float uClipY;
 uniform vec2 uTexel;
 varying vec2 vUv;
 varying float vAlpha;
@@ -82,6 +83,7 @@ vec3 lightCard(vec3 col) {
 }
 #endif
 void main() {
+  if (vWorld.y < uClipY) discard;
   vec4 c = texture2D(uAtlas, vUv);
   float a = c.a * vAlpha;
   if (uGhost > 0.5) {

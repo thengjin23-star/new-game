@@ -66,6 +66,9 @@ uniform sampler2D uMarks;
 uniform vec4 uMarkRect;
 uniform vec3 uRock;
 uniform float uFine;
+#ifdef FX
+uniform sampler2D uMeadow;
+#endif
 #ifdef TIANQING
 uniform vec4 uPillar;
 uniform vec2 uPillarSize;
@@ -89,6 +92,12 @@ void main() {
   float wet = smoothstep(0.28, 0.72, wash);
   // (dry patches a little warmer and paler, damp ones deeper and cooler)
   paint *= mix(vec3(1.0), mix(vec3(1.05, 1.04, 1.0), vec3(0.92, 0.945, 0.945), wet), 1.0 - 0.6 * smoothstep(0.8, 0.92, lum));
+#ifdef FX
+  // (3.1) where grass grows thick the ground under it lies in its shade, greener and deeper; worn paler between
+  vec4 mead = texture2D(uMeadow, wuv);
+  float lush = smoothstep(0.1, 0.8, mead.r * (0.7 + 0.6 * vnoise(vPos.xz * 0.034 + 21.0))) * (1.0 - smoothstep(0.8, 0.92, lum));
+  paint *= mix(vec3(1.02, 1.0, 0.98), vec3(0.8, 0.885, 0.76), lush);
+#endif
   float px = length(fwidth(vPos.xz));
   float fine = uFine * (1.0 - smoothstep(0.7, 1.8, px));
   if (fine > 0.0) {
@@ -368,6 +377,8 @@ export function createTerrain(renderer, env) {
   return {
     group,
     tiles,
+    /** The small painting of the whole map (the grass takes its colours from it). */
+    whole: shared.uGlobal,
     /**
      * Keep the tiles around (x, y) painted for this season. budget: how many
      * tiles may be painted now. Returns true while some still wait.
