@@ -112,6 +112,7 @@ src/
   art/world3d.js        立體世界（WebGL）
   art/gl/               立體世界的各部分：地形、水、建築、樹、立牌、雲海、燈火、光
   art/worldview.js      平面的水墨世界（也是立體畫面的退路）
+  art/labels.js         地圖上的名牌：疊在一起會讓開（兩種畫面共用）
   art/assets.js         素材槽：有畫好的圖就用圖
   art/sprites.js        樹、山、建築、各種東西
   art/figures.js        人物與野獸
