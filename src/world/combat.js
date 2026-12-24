@@ -2954,7 +2954,7 @@ function startStrike(s, C, ux, uy) {
   me.runT = C.t;
   const heavy = me.run >= RUN;
   if (heavy) me.run = 0;
-  me.act = { kind: 'strike', id: 'strike', t: 0, at: S.windup * (heavy ? 1.3 : 1), dur: Math.max(S.windup + 0.14, S.every * 0.7), ux, uy, done: false, heavy };
+  me.act = { kind: 'strike', id: 'strike', t: 0, at: S.windup * (heavy ? 1.3 : 1), dur: Math.max(S.windup + 0.14, S.every * 0.7), ux, uy, done: false, heavy, run: heavy ? RUN : me.run };
   me.cds.strike = S.every;
   faceTo(s, me, ux, uy);
 }

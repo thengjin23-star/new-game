@@ -84,8 +84,9 @@ vec3 lightCard(vec3 col) {
 #endif
 void main() {
   if (vWorld.y < uClipY) discard;
+  // (the atlas keeps its colours already multiplied by how solid they are: no dark fringe where a figure ends)
   vec4 c = texture2D(uAtlas, vUv);
-  float a = c.a * vAlpha;
+  c.rgb /= max(c.a, 0.004);
   if (uGhost > 0.5) {
     // seen through whatever stands in front: a faint ink silhouette
     if (c.a < 0.35) discard;
@@ -172,29 +173,37 @@ void main() {
 `;
 
 /**
- * A layer of cards drawn from one atlas. Slots are slot×slot pixels; at
- * `res` pixels per world unit a slot holds (slot/res)² world units.
+ * A layer of cards drawn from one atlas: `per` × `rows` slots, each `unit`
+ * world units a side, painted at `res` pixels a unit ((3.1) and that can be
+ * changed: finer in the rich picture, coarser in the light one).
  */
-export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, res = 2, max = 64 } = {}) {
+export function createCards(env, renderer, { per = 12, rows = 11, unit = 64, res = 2, max = 64 } = {}) {
   // the atlas starts empty; each slot is painted on a small canvas of its
   // own and copied straight into the texture, so a moving figure costs one
   // small upload, not the whole atlas
-  const canvas = document.createElement('canvas');
-  // `size` wide; `rows` slots tall (or square)
-  const height = rows ? rows * slot : size;
-  canvas.width = size;
-  canvas.height = height;
+  let slot = 0;
+  let size = 0;
+  let height = 0;
   const slotCanvas = document.createElement('canvas');
-  slotCanvas.width = slotCanvas.height = slot;
   const ctx = slotCanvas.getContext('2d');
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.premultiplyAlpha = false;
-  tex.minFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  const per = Math.floor(size / slot);
-  const slotRows = Math.floor(height / slot);
-  const unit = slot / res; // world units per slot side
+  let tex = null;
+  const uAtlas = { value: null };
+  const uTexel = { value: new THREE.Vector2(1, 1) };
+  function measure(r) {
+    res = r;
+    slot = Math.round(unit * res);
+    size = per * slot;
+    height = rows * slot;
+    slotCanvas.width = slotCanvas.height = slot;
+    uTexel.value.set(1 / size, 1 / height);
+    tex?.dispose();
+    tex = new THREE.DataTexture(null, size, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    uAtlas.value = tex;
+  }
+  measure(res);
 
   const quad = new THREE.InstancedBufferGeometry();
   quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3));
@@ -213,7 +222,7 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   const material = env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { uAtlas: { value: tex }, uGhost: { value: 0 }, uTexel: { value: new THREE.Vector2(1 / size, 1 / height) } },
+    uniforms: { uAtlas, uGhost: { value: 0 }, uTexel },
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: true,
@@ -226,7 +235,7 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   const ghostMat = env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { uAtlas: material.uniforms.uAtlas, uGhost: { value: 1 }, uTexel: material.uniforms.uTexel },
+    uniforms: { uAtlas, uGhost: { value: 1 }, uTexel },
     side: THREE.DoubleSide,
     transparent: true,
     depthTest: false,
@@ -248,7 +257,7 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   const castMat = env.mat({
     vertexShader: CAST_VERT,
     fragmentShader: CAST_FRAG,
-    uniforms: { uAtlas: material.uniforms.uAtlas },
+    uniforms: { uAtlas },
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: false,
@@ -285,23 +294,30 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   ghost.renderOrder = 50;
 
   const slots = new Map(); // key → { n, used, drawn }
-  const free = Array.from({ length: per * slotRows }, (_, n) => n);
+  const free = Array.from({ length: per * rows }, (_, n) => n);
   let frame = 0;
   let items = [];
-  let ready = false;
-  const pending = [];
+
+  /** The atlas itself, empty, on the GPU (its blank page is not kept). */
+  function open() {
+    tex.image.data = new Uint8Array(size * height * 4);
+    tex.needsUpdate = true;
+    renderer.initTexture(tex);
+    tex.image.data = null;
+    return renderer.properties.get(tex).__webglTexture;
+  }
 
   /** Copy the slot canvas into slot n of the texture. */
   function upload(n) {
     const gl = renderer.getContext();
-    const glTex = renderer.properties.get(tex).__webglTexture;
+    const glTex = renderer.properties.get(tex).__webglTexture || open();
     if (!glTex) return false;
     const sx = (n % per) * slot;
     const sy = Math.floor(n / per) * slot;
     renderer.state.activeTexture(gl.TEXTURE0);
     renderer.state.bindTexture(gl.TEXTURE_2D, glTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, sx, height - sy - slot, gl.RGBA, gl.UNSIGNED_BYTE, slotCanvas);
     return true;
   }
@@ -328,8 +344,12 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
     /** What they cast on the ground (精細 only: shown by the view). */
     cast,
     unit,
-    geo: quad,
-    atlas: material.uniforms.uAtlas,
+    /** How finely they are painted: pixels a unit. All of them are painted again. */
+    setRes(r) {
+      if (r === res) return;
+      measure(r);
+      for (const sl of slots.values()) sl.drawn = false;
+    },
     begin() {
       frame++;
       items = [];
@@ -355,27 +375,16 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
         ctx.setTransform(res, 0, 0, res, slot / 2, slot - footPad * res);
         draw(ctx);
         ctx.restore();
-        // before the texture exists on the GPU, paint into the atlas itself
-        if (!ready || !upload(sl.n)) {
-          canvas.getContext('2d').clearRect((sl.n % per) * slot, Math.floor(sl.n / per) * slot, slot, slot);
-          canvas.getContext('2d').drawImage(slotCanvas, (sl.n % per) * slot, Math.floor(sl.n / per) * slot);
-          tex.needsUpdate = true;
-          pending.push(sl.n);
-        }
-        sl.drawn = true;
+        sl.drawn = upload(sl.n);
       }
       items.push({ sl, x, ground, y, alpha, seeThrough, w, h, footPad, scale });
     },
     /** After the GPU lost its memory: paint every card again from scratch. */
     reset() {
       for (const sl of slots.values()) sl.drawn = false;
-      ready = false;
     },
     /** Lay out this frame's cards (call once all are added). */
     end() {
-      // once the atlas is on the GPU, slots go up one by one
-      if (!ready && renderer.properties.get(tex).__webglTexture && !tex.needsUpdate) ready = true;
-      pending.length = 0;
       const n = Math.min(max, items.length);
       // far ones first (the camera looks north): a soft edge falls on what stands behind it
       // (more than the layer holds: the see-through ones — you, those beside you — are kept)

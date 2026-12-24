@@ -18,12 +18,14 @@ import { NODES, mapOf } from '../world/map.js';
 import { fogOf } from '../world/fog.js';
 import * as E from '../world/explore.js';
 import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite, PROP_LAMPS } from './sprites.js';
-import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, groundShadow, FIGURE } from './figures.js';
+import { drawPerson, aura, drawRide, drawGulls, LOOKS, groundShadow, FIGURE } from './figures.js';
+import { heroLook, strangerLook, folkLook, sceneLook } from './wardrobe.js';
+import { backOf, faceUs } from './facing.js';
 import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
 import { moodOf } from './moods.js';
-import { drawActor, drawPose, poseOf, lookOf, drawSpeech } from './scenery.js';
+import { drawActor, drawPose, poseOf, drawSpeech } from './scenery.js';
 import * as CB from '../world/combat.js';
 import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay, mirrorOf } from './combatfx.js';
 import { seasonOf } from '../core/calendar.js';
@@ -1056,6 +1058,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
   }
 
   function draw(dt, snap = false) {
+    LOOKS.player = heroLook(s);
     const nowSeason = seasonLook(seasonOf(s.day));
     if (nowSeason !== season) {
       season = nowSeason;
@@ -1513,7 +1516,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const n = it.b;
         const x = p.x + (hash2(n, 2, p.x) - 0.5) * 120;
         const y = it.y;
-        drawPerson(ctx, x, y, FOLK_LOOKS[n % FOLK_LOOKS.length], { t: t + n, face: x < p.x ? 1 : -1 });
+        drawPerson(ctx, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 });
         break;
       }
       case 'festive': {
@@ -1543,7 +1546,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const p = it.a;
         const n = it.b;
         const x = p.x + (n - 1.5) * 46 + (hash2(n, 3, 1) - 0.5) * 16;
-        if (n % 2) drawPerson(ctx, x, it.y, FOLK_LOOKS[4], { t: t + n, face: n < 2 ? 1 : -1 });
+        if (n % 2) drawPerson(ctx, x, it.y, folkLook({ id: `t${p.id}${n}`, look: 4 }), { t: t + n, face: n < 2 ? 1 : -1 });
         else {
           ctx.fillStyle = 'rgba(120,100,80,0.95)';
           ctx.beginPath();
@@ -1566,14 +1569,14 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       }
       case 'npc': {
         const n = it.a;
-        const look = LOOKS[n.id] || LOOKS.stranger;
+        const look = LOOKS[n.id] || strangerLook(n.npc);
         const w = s.world;
         const dn = Math.hypot(n.x - w.x, n.y - w.y);
         // busy with something, they face their work; otherwise they turn to you
         const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;
         ctx.save();
         ctx.translate(n.x, n.y);
-        drawPose(ctx, look, poseOf(n, E.isNight(s)), { t: t + n.x * 0.01, face, moving: n.moving });
+        drawPose(ctx, look, poseOf(n, E.isNight(s)), { t: t + n.x * 0.01, face, moving: n.moving, back: backOf(n.id, n.x, n.y, n.moving) });
         ctx.restore();
         if (n.id === 'hu_sanniang') glowDot(n.x, n.y - 20, [120, 170, 240], 28, 0.35);
         break;
@@ -1582,7 +1585,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const fk = it.a;
         ctx.save();
         ctx.translate(fk.x, fk.y);
-        drawPose(ctx, lookOf(fk.look), poseOf(fk, E.isNight(s)), { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face });
+        drawPose(ctx, folkLook(fk), poseOf(fk, E.isNight(s)), { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back: backOf(`f${fk.id}`, fk.x, fk.y, fk.moving) });
         ctx.restore();
         break;
       }
@@ -1598,7 +1601,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const ac = it.a;
         ctx.save();
         ctx.translate(ac.x, ac.y);
-        drawActor(ctx, ac, { t, alpha: Math.max(0, 1 - it.b.fade) });
+        drawActor(ctx, ac, { t, alpha: Math.max(0, 1 - it.b.fade), back: ac.a === 'person' && backOf(`s${it.b.uid}:${ac.n}`, ac.x, ac.y, ac.moving), look: sceneLook(ac, it.b.uid) });
         ctx.restore();
         break;
       }
@@ -1613,6 +1616,9 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const moving = E.liveOf(s).moving && !lift.by;
         const C = CB.combatOf(s);
         const me = C.me;
+        const ready = C.on && !lift.by;
+        if (ready || sit || lift.by || me?.act || s.pending) faceUs('player');
+        const back = backOf('player', w.x, w.y, moving, true);
         if (lift.swim) {
           ctx.save();
           ctx.beginPath();
@@ -1633,9 +1639,9 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
           // 斂息: you are hardly there
           if (me.hidden > 0) ctx.globalAlpha *= 0.5;
           hurtHalo(Math.max(0, 1 - (C.t - me.flashT) / 0.22), 36);
-          paintHero(ctx, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: CB.weaponLook(s) }, t, C.t, { tint: false });
+          paintHero(ctx, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: lift.by === 'sword' ? null : s.player.weapon, ready, back }, t, C.t, { tint: false });
           ctx.restore();
-        } else drawPerson(ctx, w.x, w.y - up, LOOKS.player, { t, moving, face: w.face || 1, sit });
+        } else drawPerson(ctx, w.x, w.y - up, LOOKS.player, { t, moving, face: w.face || 1, sit, back });
         // ((2.1) the gulls that come after you over the sea)
         if (lift.birds) drawGulls(ctx, w.x, w.y - up, t, lift.birds);
         if (lift.swim) {
