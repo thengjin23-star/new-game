@@ -9,7 +9,7 @@ import { POI_BY_ID } from '../src/world/places.js';
 import { WINDOWS } from '../src/world/arcs.js';
 import { storiesOf, STORIES, GROUPS } from '../src/content/stories.js';
 import { annalsOf, ANNALS, ERAS } from '../src/content/annals.js';
-import { pastOf } from '../src/world/npcs.js';
+import { pastOf, pastTotal, NAMED } from '../src/world/npcs.js';
 import { zoneOf } from '../src/world/crafts.js';
 import { RECIPES } from '../src/content/crafts.js';
 import { fresh, resolvePending, goToPoi, goTo, pickText, waitUntil } from './helpers.js';
@@ -247,4 +247,18 @@ test('(2.1) 故事 and 成就: the lines of your page as you lived them, your ri
   s.flags.talang_learned = true;
   const got = checkFeats(s).map((f) => f.id);
   for (const id of ['page_refuse', 'page_board', 'rival', 'shentong', 'longxian', 'kui']) assert.ok(got.includes(id), id);
+});
+
+test('(3.0) 人物: something to know of every named person — nothing known of a stranger, and every line once all of it has happened', () => {
+  const s = fresh(290);
+  for (const id of Object.keys(NAMED)) assert.ok(pastTotal(id) >= 2, `${id} ${NAMED[id].name}`);
+  for (const id of Object.keys(NAMED)) if (id !== 'song_he') assert.equal(pastOf(s, id).length, 0, `${id}: not before you know`);
+  // everything at once (as no life has it): each line there to be read, and no two of a person's the same
+  s.flags = new Proxy({}, { get: () => true });
+  for (const id of Object.keys(NAMED)) {
+    const lines = pastOf(s, id);
+    assert.ok(lines.length >= 1, id);
+    assert.equal(new Set(lines).size, lines.length, id);
+    for (const l of lines) assert.match(l, /[。」？！]$/, l);
+  }
 });
