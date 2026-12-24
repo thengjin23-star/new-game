@@ -38,6 +38,7 @@ import { createShadow } from './gl/shadow.js';
 import { createLamps } from './gl/lamps.js';
 import { createGrass, meadowMap, groundKinds } from './gl/grass.js';
 import { createMirror, IN_WATER } from './gl/mirror.js';
+import { createAir } from './gl/air.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
 import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
@@ -54,7 +55,7 @@ import { stream } from '../core/rng.js';
 import { fallOf, skyLight, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
 import { drawNames } from './labels.js';
-import { arid } from '../world/weather.js';
+import { arid, still, weatherNow } from '../world/weather.js';
 
 const DEG = Math.PI / 180;
 /**
@@ -125,6 +126,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let lamps = null;
   let grass = null;
   let mirror = null;
+  let air = null;
 
   /** What the rich picture needs, made when it is first wanted. */
   function enrich() {
@@ -142,15 +144,19 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     grass = createGrass(env, terrain.whole, env.u.uMeadow.value);
     scene.add(grass.mesh);
     mirror = createMirror(renderer, env);
+    if (!reduce) {
+      air = createAir(env);
+      scene.add(air.group);
+    }
     cards.cast.visible = true;
     decor.mesh.layers.enable(IN_WATER);
     cards.mesh.layers.enable(IN_WATER);
   }
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   enrich();
 
   // when the phone takes the GPU away and gives it back, the cards are painted again
   canvas.addEventListener('webglcontextrestored', () => cards.reset());
-  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let s = null;
   let W = 1;
   let H = 1;
@@ -176,6 +182,15 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   let slowT = 0;
   let frameEMA = 16;
+  // (3.1) how fine the rich picture is drawn (1: every point of the screen): coarser, a step at a time, on a device that
+  // cannot keep up — before anything of it is given up (pace)
+  const STEPS = [1, 0.84, 0.7, 0.58];
+  let step = 0;
+  let scale = 1;
+  let tooFine = -1; // the finest step found too much for it
+  let before = 0; // how long a frame took, a step ago
+  let useless = 0;
+  let calm = 0;
 
   function resize() {
     // (the canvas's own size: the page may be turned a quarter round on the screen)
@@ -397,6 +412,21 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     for (const k of f.recent) env.fogData[k] = 255;
     f.recent.length = 0;
     env.fogTex.needsUpdate = true;
+  }
+
+  /** Is there ground in this box you have not walked? (else no cloud need be drawn at all: looked at a few times a second) */
+  let cloudT = 0;
+  let cloudy = true;
+  function anyUnseen(dt, x0, z0, x1, z1) {
+    cloudT -= dt;
+    if (cloudT > 0 && dt) return cloudy;
+    cloudT = 0.2;
+    const { bits } = fogOf(s);
+    const at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v / CELL)));
+    const [i0, i1, j0, j1] = [at(x0, COLS), at(x1, COLS), at(z0, ROWS), at(z1, ROWS)];
+    cloudy = false;
+    for (let j = j0; j <= j1 && !cloudy; j++) for (let i = i0; i <= i1; i++) if (!bits[j * COLS + i]) { cloudy = true; break; }
+    return cloudy;
   }
 
   // ── the people and things standing about ──
@@ -765,6 +795,32 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       if (c.kind === 'spirit_deer') L.add(c.x, heightAt(c.x, c.y) + 16, c.y, 34 + Math.sin(t * 2 + c.seed) * 3, 0.75, 1, 0.9, (0.3 + 0.35 * dark) * a);
       if (c.kind === 'fox') L.add(c.x + c.face * 13, heightAt(c.x, c.y) + 4, c.y, 24 + Math.sin(t * 5 + c.seed) * 3, 0.45, 0.7, 1, (0.4 + 0.4 * dark) * a);
     }
+    // (3.1) fireflies: over the grass of a warm night, each a spark with a round of light of its own under it
+    if (lit3 && !reduce && dark > 0.45 && (season === 'spring' || season === 'summer') && !LAMP && !arid(s.player.loc) && !['qingshi_town', 'luoxia_market', 'qingyun_sect'].includes(s.player.loc)) {
+      const wx = weatherNow(s);
+      const { terr } = world();
+      if (!wx.wet && !wx.snow && !wx.sand) {
+        const S = 118;
+        for (let j = Math.floor((focus.y - 760) / S); j <= (focus.y + 330) / S; j++) {
+          for (let i = Math.floor((focus.x - 700) / S); i <= (focus.x + 700) / S; i++) {
+            const h = hash2(i, j, 631);
+            if (h > 0.62) continue;
+            const q = hash2(i, j, 632);
+            const x = (i + 0.5) * S + Math.sin(t * 0.31 + h * 47) * 44 + Math.sin(t * 0.87 + q * 31) * 15;
+            const y = (j + 0.5) * S + Math.cos(t * 0.27 + q * 53) * 34 + Math.sin(t * 0.71 + h * 23) * 11;
+            const cell = terr[Math.max(0, Math.min(ROWS - 1, Math.floor(y / CELL))) * COLS + Math.max(0, Math.min(COLS - 1, Math.floor(x / CELL)))];
+            if (![T.GRASS, T.TALLGRASS, T.FOREST, T.DEEP, T.FARM, T.HILL].includes(cell) || !near(x, y)) continue;
+            const beat = Math.max(0, Math.sin(t * (0.7 + q * 0.6) + h * 60)) ** 1.6 * Math.min(1, (dark - 0.45) * 3);
+            if (beat < 0.02) continue;
+            const g = heightAt(x, y);
+            const up = 12 + 26 * q + Math.sin(t * 0.9 + h * 17) * 7;
+            glows.lights.add(x, g + up, y, 8, 0.72, 1, 0.3, 2.4 * beat);
+            glows.lights.add(x, g + up, y, 24, 0.5, 0.85, 0.2, 0.28 * beat);
+            lamps.add(x, y, 52, 0.3 * beat, 0.5 * beat, 0.12 * beat);
+          }
+        }
+      }
+    }
     // (2.2) 甲子七夕: river lanterns going up the great river, against its way (art/riverdrift.js)
     if (EDGE_RIVER && riverBackwards(s)) {
       for (const b of riverDrift(t)) {
@@ -842,6 +898,16 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     sky = skyLight(s);
     env.u.uAmbient.value.multiplyScalar(sky.amb);
     env.u.uSunColor.value.multiplyScalar(sky.sun);
+    if (rich() && !LAMP) {
+      // (3.1) under cloud the light comes from all of the sky: no edge to a shadow, what the sun had given given by the rest
+      const { dim } = weatherNow(s);
+      const grey = Math.min(0.9, dim * 2.5);
+      env.u.uShadowOn.value *= 1 - grey;
+      const [A, S] = [env.u.uAmbient.value, env.u.uSunColor.value];
+      const lum = (S.r + S.g + S.b) / 3;
+      A.setRGB(A.r + lum * 0.36 * grey, A.g + lum * 0.38 * grey, A.b + lum * 0.4 * grey);
+      S.multiplyScalar(1 - 0.55 * grey);
+    }
     const hz = env.u.uHaze.value;
     hz.setRGB(hz.r + (sky.haze[0] - hz.r) * sky.lean, hz.g + (sky.haze[1] - hz.g) * sky.lean, hz.b + (sky.haze[2] - hz.b) * sky.lean);
   }
@@ -951,6 +1017,77 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     paperAndWeather(dt);
   }
 
+  // ── the air (精細): wind, the clouds' shadows, what floats in it ──
+
+  /** How hard it blows, by the weather (1: a light breeze). */
+  const WINDS = { cloudy: 1.25, rain: 1.35, storm: 2.3, gale: 2.7, sandstorm: 2.4, blizzard: 2.4, snow: 0.8, fog: 0.45, heat: 0.5, chui: 0.9, hu: 0.6 };
+  const UNDER_CLOUD = { clear: [0.3, 0.57], heat: [0.12, 0.62], cloudy: [0.34, 0.44], snow: [0.14, 0.5] };
+  let wind = 1;
+  let shaftT = 0;
+  const shaftAt = { x: 1e9, y: 1e9 };
+
+  function airAndWind(dt) {
+    const w = weatherNow(s);
+    const under = (moodOf(s.player.loc).sun ?? 1) < 0.5;
+    const calm = LAMP || under;
+    const blows = under ? 0 : LAMP ? 0.25 : WINDS[w.id] ?? 1;
+    wind += (blows - wind) * (dt ? Math.min(1, dt * 0.5) : 1);
+    // the shadows of clouds going over (天傾 has no clouds: its sky is too low for any)
+    const [much, thick] = (!calm && UNDER_CLOUD[w.id]) || [0, 0.5];
+    const P = env.u.uPassing.value;
+    P.x -= 17 * wind * dt;
+    P.y -= 5 * wind * dt;
+    P.z += (much * (1 - 0.6 * env.u.uDark.value) - P.z) * (dt ? Math.min(1, dt * 0.4) : 1);
+    P.w = thick;
+    // the ground wet in the rain, and drying after it
+    const U = env.u.uWet;
+    U.value = !w.wet || under ? Math.max(0, dt ? U.value - dt * 0.02 : 0) : Math.min(1, dt ? U.value + dt * 0.12 : 1);
+    if (!air) return;
+    const [fall, count] = fallOf(s, season);
+    const pours = fall === 'rain' || fall === 'storm';
+    const hard = pours || fall === 'snow' || fall === 'sand' || fall === 'blizzard';
+    const falling = hard ? fall : motes || fall;
+    const day = 1 - Math.min(1, env.u.uDark.value * 1.8);
+    const woods = wooded(focus.x, focus.y - 80);
+    const clear = hard || w.fog ? 0 : 1 - Math.min(1, w.dim * 2.4);
+    // light comes down in shafts when it is low, and where there are leaves for it to come through
+    const low = 1 - Math.max(0, Math.min(1, (env.u.uSunDir.value.y - 0.4) / 0.4));
+    const shafts = calm || hard ? 0 : (0.1 + 0.25 * woods + 0.75 * low) * (day + 0.3 * env.u.uShadowOn.value * (1 - day)) * (w.fog ? 0.8 : 0.25 + 0.75 * clear) * 1.5;
+    const dist = distance();
+    air.update(dt, {
+      falling, much: falling === 'paper' ? count / 26 : falling === 'mote' ? 1 - 0.3 * day : 1,
+      motes: under ? 0.5 : clear * day * (0.45 + 0.55 * woods),
+      rain: pours && !under ? (fall === 'storm' ? 1 : 0.6) : 0, shafts, wind,
+    }, { x: focus.x, z: focus.y, w: Math.max(700, (W / zoom) * 1.5), d: Math.max(700, (H / zoom) * 2.3), h: 320 * Math.max(1, Math.min(1.8, dist / 700)), eye: dist });
+    shaftT -= dt;
+    if (shafts > 0.01 && ((shaftT <= 0 && Math.hypot(shaftAt.x - focus.x, shaftAt.y - focus.y) > 80) || shaftAt.x > 1e8)) {
+      shaftT = 0.4;
+      shaftAt.x = focus.x;
+      shaftAt.y = focus.y;
+      air.light(shaftsAbout());
+    }
+  }
+
+  /** Where the light comes down through the leaves: always the same places, by the trees. */
+  function shaftsAbout() {
+    const { terr } = world();
+    const S = 128;
+    const list = [];
+    for (let j = Math.floor((focus.y - 1000) / S); j <= (focus.y + 380) / S; j++) {
+      for (let i = Math.floor((focus.x - 900) / S); i <= (focus.x + 900) / S; i++) {
+        const x = (i + hash2(i, j, 611)) * S;
+        const y = (j + hash2(i, j, 612)) * S;
+        const c = Math.floor(x / CELL);
+        const r = Math.floor(y / CELL);
+        if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+        const k = terr[r * COLS + c];
+        if (hash2(i, j, 613) > (k === T.DEEP ? 0.72 : k === T.FOREST ? 0.6 : k === T.GRASS || k === T.TALLGRASS ? 0.07 : 0)) continue;
+        list.push([x, heightAt(x, y) - 4, y, hash2(i, j, 614), 270 + 170 * hash2(i, j, 615), 22 + 58 * hash2(i, j, 616), Math.hypot(x - focus.x, y - focus.y)]);
+      }
+    }
+    return list.sort((a, b) => a[6] - b[6]);
+  }
+
   function paperAndWeather(dt) {
     // weather and paper; a region's own motes over the season's
     const dark = E.darkOf(s);
@@ -959,6 +1096,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const [fall, count] = fallOf(s, season);
     const wet = fall === 'rain' || fall === 'storm' || fall === 'snow' || fall === 'sand' || fall === 'blizzard';
     const kind = wet ? fall : motes || (fireflies ? 'firefly' : fall);
+    // (3.1) in the rich picture they are out in the world itself (airAndWind), and the paper's grain is the pipeline's
+    if (rich()) {
+      drawSkyVeil(octx, s, W, H, t);
+      return;
+    }
     if (!reduce && kind) {
       if (particleKind !== kind) {
         particleKind = kind;
@@ -1135,7 +1277,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     standing();
     lightsAndMists();
     // ((3.0) inside the pillar there is no cloud over what you have not walked: only the rock, and the dark)
-    clouds.group.visible = !rock;
+    clouds.group.visible = !rock && anyUnseen(dt, x0 - 240, z0 - 320, x1 + 240, z1 + 240);
     if (rich()) richPicture(dt);
     else renderer.render(scene, camera);
     drawOverlay(dt);
@@ -1143,7 +1285,6 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   // ── the rich picture ──
 
-  let scale = 1;
   const corners = [];
 
   /** The ground the eye takes in (its four corners, and the middle), and what stands over it: what the shadows are taken for. */
@@ -1224,7 +1365,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     enrich();
     const [pw, ph] = pipe.size;
     if (!pipe.target) resize();
-    grass.update(focus.x, focus.y - 110 / zoom, season);
+    airAndWind(dt);
+    grass.update(focus.x, focus.y - 110 / zoom, season, wind);
     if (env.u.uShadowOn.value > 0.01) shadow.render(corners);
     // where you stand on the screen: what is between is thinned about it
     const w = s.world;
@@ -1252,6 +1394,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     pipe.finish(camera, W * dpr, H * dpr);
   }
 
+  let inWoods = 0;
   /** The hour's colours over the finished picture. */
   function grade() {
     const L = pipe.look;
@@ -1260,8 +1403,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     L.uFocus.value.set(dist, 210 / Math.sqrt(zoom), 380 / Math.sqrt(zoom));
     L.uSoft.value = CB.inCombat(s) ? 0.45 : 0.9;
     L.uGlow.value = 0.85;
-    L.uShadowTint.value.set(0.94 - 0.05 * dark, 0.97, 1.05 + 0.05 * dark);
-    L.uLightTint.value.set(1.035, 1.005, 0.96);
+    // (the eye gets used to a wood's shade)
+    inWoods += (wooded(focus.x, focus.y) - inWoods) * 0.03;
+    const k = 1 + 0.2 * inWoods * (1 - dark);
+    L.uShadowTint.value.set((0.94 - 0.05 * dark) * k, 0.97 * k, (1.05 + 0.05 * dark) * k);
+    L.uLightTint.value.set(1.035 * k, 1.005 * k, 0.96 * k);
     L.uGrade.value.set(1.07, 1.1, 0, 0.3);
   }
 
@@ -1272,7 +1418,37 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.setFx(rich());
     enrich();
     if (grass) grass.mesh.visible = rich();
+    if (air) air.group.visible = rich();
     cards.cast.visible = rich();
+    resize();
+  }
+
+  /**
+   * (3.1) Drawn coarser when frames come late, finer again when they have long come on time (never back to what was too
+   * much). A phone saving its battery gives a frame every other turn whatever is asked of it: if fewer points win
+   * nothing, the picture goes back to its finest and is left alone.
+   */
+  let late = 0;
+  function pace(raw) {
+    if (useless > 1) return;
+    late = frameEMA > 23 ? late + raw : 0;
+    calm = frameEMA < 18 ? calm + raw : 0;
+    if (late > 1.6 && step < STEPS.length - 1) {
+      if (before && frameEMA > before * 0.93) useless++;
+      else useless = 0;
+      before = frameEMA;
+      tooFine = step;
+      setStep(useless > 1 ? 0 : step + 1);
+    } else if (calm > 25 && step > tooFine + 1) {
+      setStep(step - 1);
+    }
+  }
+
+  function setStep(next) {
+    step = next;
+    scale = STEPS[step];
+    late = 0;
+    calm = 0;
     resize();
   }
 
@@ -1281,10 +1457,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const raw = (now - (last || now)) / 1000;
     const dt = Math.min(0.1, raw);
     last = now;
-    // watch for a device that cannot keep up, and lighten the load once
-    if (raw > 0 && raw < 1 && !idle?.() && t > 6) {
+    // watch for a device that cannot keep up, and lighten the load
+    if (raw > 0 && raw < 1 && !idle?.() && t > 4) {
       frameEMA += (raw * 1000 - frameEMA) * 0.05;
-      slowT = frameEMA > 40 ? slowT + raw : 0;
+      if (rich()) pace(raw);
+      slowT = frameEMA > 40 && (!rich() || step === STEPS.length - 1 || useless > 1) ? slowT + raw : 0;
       if (slowT > 4 && q === 'high' && onSlow) {
         q = 'low';
         applyQuality();
@@ -1314,6 +1491,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         lastPos = null;
         fogFor = null;
         if (W > 1) followCamera(0, true);
+        inWoods = wooded(focus.x, focus.y);
       }
     },
     resize,
@@ -1372,6 +1550,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       lamps?.dispose();
       grass?.dispose();
       mirror?.dispose();
+      air?.dispose();
       env.u.uMeadow.value?.dispose();
       env.u.uKinds.value?.dispose();
       env.dispose();

@@ -24,6 +24,8 @@ export function fallOf(s, season) {
   if (still(s.player?.loc)) return ['paper', s.player.loc === 'tianjiao' ? 26 : s.player.loc === 'duxue' ? 18 : 7];
   if (w.id === 'rain') return ['rain', 80];
   if (w.id === 'storm') return ['storm', 150];
+  // ((3.1) and a gale off the sea has its rain, driven flat: it had petals coming down in it)
+  if (w.id === 'gale') return ['storm', 190];
   if (w.blizzard) return ['blizzard', 210];
   if (w.id === 'snow') return ['snow', 70];
   if (w.id === 'fog') return [null, 0];

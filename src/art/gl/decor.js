@@ -32,6 +32,7 @@ varying vec3 vLampL;
 varying vec3 vLampR;
 varying float vTall;
 varying float vFoot;
+varying vec3 vOwn;
 #endif
 varying vec2 vUv;
 varying vec3 vWorld;
@@ -73,6 +74,9 @@ void main() {
   vC = vec2((c.x - aSize.z) * aSize.x, max(0.0, up) * aSize.y);
   vTall = (1.0 - aSize.w) * aSize.y;
   vFoot = aPos.z;
+  // (no two trees quite the same green)
+  float own = fract(aSway.x * 5.31);
+  vOwn = mix(vec3(0.9, 0.98, 1.0), vec3(1.13, 1.05, 0.86), own) * (0.93 + 0.14 * fract(aSway.x * 11.7));
   float r = 6.0 + aSize.x * 0.12;
   vSun = sunOnce(vec3(aPos.x, p.y + 3.0, aPos.z) + uSunDir * r) * cloudShade(aPos);
   vLampL = lampAt(aPos.xz + vec2(-aSize.x * 0.35, 6.0));
@@ -98,6 +102,7 @@ varying vec3 vLampL;
 varying vec3 vLampR;
 varying float vTall;
 varying float vFoot;
+varying vec3 vOwn;
 #endif
 void main() {
   if (vWorld.y < uClipY) discard;
@@ -124,6 +129,7 @@ void main() {
   float lit = smoothstep(-0.35, 0.95, dot(n, uSunDir) + (relief - 0.35) * 0.5);
   vec3 amb = mix(uBounce * 0.8, uAmbient, clamp(n.y * 0.5 + 0.55, 0.0, 1.0));
   vec3 lamp = mix(vLampL, vLampR, clamp(0.5 + n.x * 0.6, 0.0, 1.0)) * (1.0 - 0.85 * smoothstep(20.0, 120.0, vC.y));
+  c.rgb *= mix(vec3(1.0), vOwn, smoothstep(0.2, 0.45, upTo));
   vec3 col = c.rgb * (amb * (0.74 + 0.26 * smoothstep(0.0, 0.5, k)) + uSunColor * lit * vSun * 1.12 + lamp);
 #else
   vec3 col = c.rgb * (uAmbient + uSunColor * 0.9) * vShade;
@@ -164,7 +170,7 @@ const TALL = new Set(['pine', 'leaf', 'dark', 'bamboo', 'willow', 'poplar']);
 function thinned(g, d) {
   if (!TALL.has(d.kind)) return true;
   const t = g.terr[idxOf(colOf(d.x), rowOf(d.y))];
-  const keep = t === T.DEEP ? 0.4 : t === T.FOREST ? 0.68 : 1;
+  const keep = t === T.DEEP ? 0.25 : t === T.FOREST ? 0.52 : 1;
   return keep === 1 || hash2(Math.round(d.x), Math.round(d.y), 907) < keep;
 }
 

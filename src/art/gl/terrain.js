@@ -69,6 +69,7 @@ uniform float uFine;
 #ifdef FX
 uniform sampler2D uMeadow;
 uniform sampler2D uKinds;
+uniform float uWet;
 #endif
 #ifdef TIANQING
 uniform vec4 uPillar;
@@ -138,6 +139,14 @@ void main() {
     vec2 g = floor(vPos.xz * 0.9);
     sparkle = step(0.985, hash12(g + floor(uCam.xz * 0.05))) * made.b * close;
   }
+  // rain: the ground darker for it (sand most, grass least), and water standing where it lies low and level
+  float pool = 0.0;
+  if (uWet > 0.01) {
+    float low = vnoise(vPos.xz * 0.013 + 31.0) * 0.62 + vnoise(vPos.xz * 0.047 + 4.0) * 0.38;
+    pool = smoothstep(0.625, 0.655, low + 0.05 * made.r + 0.05 * made.a - 0.1 * lush - 0.2 * made.g - 0.3 * made.b) * (1.0 - smoothstep(0.015, 0.06, steep)) * uWet;
+    paint *= 1.0 - uWet * (0.17 + 0.09 * max(made.r, max(made.a, made.g))) * (1.0 - 0.6 * made.b);
+    paint *= 1.0 - 0.38 * pool;
+  }
   if (made.a > 0.4 && close > 0.0) {
     float grit = vnoise(vPos.xz * 0.55) * vnoise(vPos.xz * 0.21 + 3.0);
     paint *= 1.0 + smoothstep(0.4, 0.8, made.a) * close * (0.1 * smoothstep(0.42, 0.62, grit) - 0.09 * smoothstep(0.2, 0.06, grit));
@@ -185,6 +194,15 @@ void main() {
   col = paintLight(col, n, vPos, 0.0);
 #ifdef FX
   col += uSunColor * sparkle * 0.9 * (1.0 - r);
+  if (uWet > 0.01) {
+    // (it gives back the grey of the sky, broken by the drops that strike it; wet stone shines a little all over)
+    vec3 v = normalize(vPos - uCam);
+    vec2 sl = slopes(vPos.xz * 0.011 + vec2(uTime * 0.05, -uTime * 0.04)) * 0.7 + slopes(vPos.xz * 0.034 - vec2(uTime * 0.11, uTime * 0.06)) * 0.3;
+    float graze = pow(1.0 - clamp(-v.y + sl.x * 0.1, 0.0, 1.0), 2.0);
+    vec3 skyc = mix(uHaze, uHazeSun, 0.3) * (0.86 + 0.16 * sl.y) + lampAt(vPos.xz + vec2(sl.x * 6.0, -16.0)) * 0.7;
+    col = mix(col, skyc, pool * (0.24 + 0.55 * graze) * (1.0 - r));
+    col += skyc * uWet * (0.05 + 0.13 * made.r * graze) * (1.0 - pool) * (1.0 - r) * (1.0 - lush);
+  }
 #endif
   // ink contours on the slopes, every so high
   float hz = vPos.y / 22.0;
@@ -364,6 +382,8 @@ export function createTerrain(renderer, env) {
       const mesh = new THREE.Mesh(tileGeometry(tx, ty, H), mat);
       mesh.matrixAutoUpdate = false;
       mesh.frustumCulled = true;
+      // (the last of what is solid: ground under a house or a clump of grass is never worked out)
+      mesh.renderOrder = 0.8;
       group.add(mesh);
       tiles.push({ tx, ty, mesh, mat, tex: null, season: null, used: 0, fade: 0 });
     }

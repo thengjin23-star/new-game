@@ -243,6 +243,8 @@ export function createEnv() {
     uLamps: { value: null },
     uLampRect: { value: new THREE.Vector3(0, 0, 1) },
     uPassing: { value: new THREE.Vector4(0, 0, 0, 0.5) },
+    // how wet the ground is (0…1): darker, and water standing in its low places
+    uWet: { value: 0 },
     uPeek: { value: new THREE.Vector4(0, 0, 0, 0) },
     uPart: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
     uMeadow: { value: null },
