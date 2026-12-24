@@ -116,7 +116,9 @@ void main() {
   }
   // snow settles on whatever faces the sky
   col = mix(col, vec3(0.95, 0.95, 0.97), uSnow * smoothstep(0.5, 0.85, n.y) * (k == 2 || k == 3 ? 0.92 : 0.7));
-  col = paintLight(col, n);
+  col = paintLight(col, n, vPos, vPos.y - groundAt(vPos.xz));
+  float way = inTheWay(vPos);
+  if (way > 0.0 && scatter() < way * 0.82) discard;
   float seen = seenAt(vPos.xz);
   col = mix(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.3) * 0.95 + 0.04, col, seen);
   gl_FragColor = vec4(haze(col, vPos), 1.0);
@@ -136,8 +138,13 @@ ${GLSL_COMMON}
 ${GLSL_LIGHT}
 varying vec3 vPos;
 void main() {
+  float way = inTheWay(vPos);
+  if (way > 0.0 && scatter() < way * 0.82) discard;
   float seen = seenAt(vPos.xz);
   vec3 ink = mix(vec3(0.55, 0.54, 0.52), vec3(0.14, 0.13, 0.12), seen);
+#ifdef FX
+  ink *= 1.0 - 0.6 * uDark;
+#endif
   gl_FragColor = vec4(haze(ink, vPos), 1.0);
 }
 `;
@@ -166,9 +173,19 @@ varying vec3 vPos;
 void main() {
   vec4 c = texture2D(uDecals, vUv);
   if (c.a < 0.5) discard;
+  float way = inTheWay(vPos);
+  if (way > 0.0 && scatter() < way * 0.82) discard;
+#ifdef FX
+  vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+  if (dot(n, uCam - vPos) < 0.0) n = -n;
+  vec3 col = paintLight(c.rgb, n, vPos, vPos.y - groundAt(vPos.xz));
+  // lit windows and lanterns after dark: brighter than the paper, so that they shine
+  col = mix(col, (c.rgb * vec3(1.25, 0.95, 0.6) + vec3(0.35, 0.2, 0.05)) * 1.5, vGlow * uDark);
+#else
   vec3 col = c.rgb * (uAmbient + uSunColor * 0.85);
   // lit windows and lanterns after dark
   col = mix(col, c.rgb * vec3(1.25, 0.95, 0.6) + vec3(0.35, 0.2, 0.05), vGlow * uDark);
+#endif
   float seen = seenAt(vPos.xz);
   col = mix(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.3) * 0.95 + 0.04, col, seen);
   gl_FragColor = vec4(haze(col, vPos), 1.0);
@@ -929,6 +946,7 @@ export function createBuildings(env) {
 function buildAll(env) {
   const kit = new Kit();
   const dc = createDecals();
+  const boxes = [];
   STRUCTURES.forEach((st, i) => {
     // what stands on water stands at the water's surface: a boat floats, a pavilion is up on its deck
     let ground = heightAt(st.x, st.y);
@@ -950,19 +968,21 @@ function buildAll(env) {
     const make = (st.look && BUILD[`${st.look}_${st.sprite}`]) || BUILD[st.sprite];
     if (!make) return;
     kit.at(st.x, ground, st.y, st.rot || 0);
+    const from = kit.P.n;
     make(kit, dc, st, stream(Math.floor(hash2(i, 7, 911) * 1e9)));
+    boxes.push(kit.boxFrom(from));
   });
   marketWalls(kit, dc);
   bridges(kit);
   stair(kit);
   const { main, hull, decals } = kit.build();
 
-  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...env.u }, side: THREE.DoubleSide, extensions: { derivatives: true } });
-  const hullMat = new THREE.ShaderMaterial({ vertexShader: HULL_VERT, fragmentShader: HULL_FRAG, uniforms: { ...env.u }, side: THREE.BackSide });
-  const decalMat = new THREE.ShaderMaterial({
+  const mat = env.mat({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  const hullMat = env.mat({ vertexShader: HULL_VERT, fragmentShader: HULL_FRAG, side: THREE.BackSide });
+  const decalMat = env.mat({
     vertexShader: DECAL_VERT,
     fragmentShader: DECAL_FRAG,
-    uniforms: { ...env.u, uDecals: { value: dc.tex } },
+    uniforms: { uDecals: { value: dc.tex } },
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -978,6 +998,9 @@ function buildAll(env) {
   }
   return {
     group,
+    solid: main,
+    /** What each building takes up: [x0, y0, z0, x1, y1, z1]. */
+    boxes,
     dispose() {
       for (const m of meshes) m.geometry.dispose();
       mat.dispose();

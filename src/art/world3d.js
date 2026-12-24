@@ -33,6 +33,10 @@ import { createWater } from './gl/water.js';
 import { createClouds } from './gl/clouds.js';
 import { createBuildings } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
+import { createPipeline, canPipe } from './gl/pipeline.js';
+import { createShadow } from './gl/shadow.js';
+import { createLamps } from './gl/lamps.js';
+import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE } from './figures.js';
 import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
 import { liveProp, isLive } from './skyprops.js';
@@ -77,8 +81,8 @@ export function canDraw3D() {
 }
 
 export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow = null } = {}) {
-  // at high pixel densities the pixels are small enough without multisampling
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 1.8, powerPreference: 'high-performance' });
+  // (the rich picture is drawn into one of its own and smoothed there: gl/pipeline.js)
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low' && (window.devicePixelRatio || 1) < 1.8, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setClearColor(0xe9e5d4, 1);
 
@@ -90,6 +94,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   const octx = overlay.getContext('2d');
 
   const env = createEnv();
+  // (3.1) the rich picture (精細): shadows, lamplight, what shines and what is soft; the lighter one (省電): none of it
+  const able = canPipe(renderer);
+  const rich = () => q === 'high' && able;
+  let q = quality;
+  env.setFx(rich());
   env.u.uFine.value = quality === 'low' ? 0 : 1;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 30, 9000);
@@ -109,6 +118,23 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   const glows = createGlows();
   scene.add(glows.lights.mesh, glows.mists.mesh, glows.shadows.mesh, glows.pools.mesh);
   const mood = { tint: [0, 0, 0], amount: 0, dim: 1, sun: 1 };
+  let pipe = null;
+  let shadow = null;
+  let lamps = null;
+
+  /** What the rich picture needs, made when it is first wanted. */
+  function enrich() {
+    if (!rich() || pipe) return;
+    pipe = createPipeline(renderer);
+    lamps = createLamps(renderer, env);
+    shadow = createShadow(renderer, env, 2048);
+    const land = shadow.solid(sunkSamples() ? { SUNK: SUNK_FLOOR.toFixed(1) } : {});
+    for (const tl of terrain.tiles) shadow.add(tl.mesh.geometry, land, true);
+    shadow.add(buildings.solid, shadow.solid());
+    shadow.add(decor.geo, shadow.card(decor.atlas, false));
+    shadow.add(cards.geo, shadow.card(cards.atlas, true));
+  }
+  enrich();
 
   // when the phone takes the GPU away and gives it back, the cards are painted again
   canvas.addEventListener('webglcontextrestored', () => cards.reset());
@@ -117,7 +143,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let W = 1;
   let H = 1;
   let dpr = 1;
-  let zoom = 0.82;
+  let zoom = 0.95;
   let season = 'spring';
   let raf = 0;
   let running = false;
@@ -136,7 +162,6 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   const ray = new THREE.Raycaster();
   const v3 = new THREE.Vector3();
 
-  let q = quality;
   let slowT = 0;
   let frameEMA = 16;
 
@@ -147,6 +172,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     dpr = q === 'low' ? 1 : Math.min(2, window.devicePixelRatio || 1);
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
+    pipe?.resize(W * dpr * scale, H * dpr * scale, dpr < 1.8 ? 4 : 0);
     overlay.width = Math.round(W * dpr);
     overlay.height = Math.round(H * dpr);
     camera.aspect = W / H;
@@ -159,22 +185,46 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   // ── the camera ──
 
   /**
-   * How much the camera takes in, top to bottom: about the same number of
-   * pixels to a degree on any screen, so a figure is the same size on a
-   * phone held sideways (short, wide) as upright or on a desk.
+   * How much the camera takes in, top to bottom. (3.1) The same on any screen — near things larger, far ones smaller,
+   * as on a stage; how far back it stands goes by the height of the screen instead, so a figure is still the same size
+   * on a phone held sideways (short, wide) as upright or on a desk.
    */
-  function fovFor(h) {
-    return Math.max(15, Math.min(40, h / 22.5));
+  const FOV = 33;
+  function fovFor() {
+    return FOV;
+  }
+
+  /** How far back the eye stands: at your distance, one step of the world is `zoom` points of the screen. */
+  function distance() {
+    return H / (2 * zoom * Math.tan((FOV / 2) * DEG));
   }
 
   function pitch() {
     const k = (zoom - ZMIN) / (ZMAX - ZMIN);
-    return (58 - 14 * k) * DEG;
+    return (47 - 13 * k + tip) * DEG;
+  }
+
+  // (3.1) a hill between you and the eye: the eye goes up until it sees over it
+  let tip = 0;
+  function overTheHill(dt, snap) {
+    const p0 = pitch() / DEG - tip;
+    const dist = distance();
+    let need = 0;
+    for (; need < 22; need += 3) {
+      const a = (p0 + need) * DEG;
+      let clear = true;
+      for (let k = 60; k < Math.min(dist, 1100) && clear; k += 40) {
+        const y = focus.h + 26 + Math.sin(a) * k;
+        if (heightAt(focus.x, focus.y + Math.cos(a) * k) > y) clear = false;
+      }
+      if (clear) break;
+    }
+    tip += (need - tip) * (snap ? 1 : 1 - Math.exp(-dt * 2.5));
   }
 
   function placeCamera() {
     const p = pitch();
-    const dist = 1250 / zoom;
+    const dist = distance();
     camera.position.set(focus.x, focus.h + Math.sin(p) * dist, focus.y + Math.cos(p) * dist);
     camera.lookAt(focus.x, focus.h, focus.y);
     camera.updateMatrixWorld();
@@ -182,7 +232,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // cards are drawn taller as the camera looks more steeply down
     env.u.uStretch.value = 1 + (1 / Math.cos(p) - 1) * 0.7;
     env.u.uCot.value = 1 / Math.tan(p);
-    env.u.uHazeRange.value.set(dist * 1.05, dist * 3.2);
+    env.u.uHazeRange.value.set(dist * 1.12, dist * 3.1);
+    camera.near = Math.max(20, dist * 0.25);
+    camera.updateProjectionMatrix();
   }
 
   // in a fight as you move, the camera comes in a little, and goes back after
@@ -262,6 +314,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       focus.y += (ty - focus.y) * k;
       focus.h += (th - focus.h) * (1 - Math.exp(-dt * 3));
     }
+    overTheHill(dt, snap);
     placeCamera();
   }
 
@@ -548,12 +601,24 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   function lightsAndMists() {
     const dark = E.darkOf(s);
-    const L = glows.lights;
     const M = glows.mists;
-    const P = glows.pools;
-    L.begin();
+    glows.lights.begin();
+    glows.pools.begin();
     M.begin();
-    P.begin();
+    // (3.1) in the rich picture a lamp lights what stands about it (gl/lamps.js), as well as shining itself; without it,
+    // only its shine is drawn, and a round of light laid on the ground
+    const lit3 = rich();
+    if (lit3) lamps.begin();
+    const shed = (x, y, r, red, green, blue, a) => lit3 && a > 0.01 && lamps.add(x, y, r, red * a, green * a, blue * a);
+    const L = !lit3 ? glows.lights : {
+      add(x, h, y, size, r, g, b, a) {
+        glows.lights.add(x, h, y, size, r, g, b, a * 0.62);
+        // (the higher it hangs, the less of it comes to the ground)
+        const up = h - heightAt(x, y);
+        if (up < 70) shed(x, y + 3, size * 2.7, r, g * 0.92, b * 0.86, a * (0.3 + 0.75 * dark) * (1 - Math.max(0, up) / 90));
+      },
+    };
+    const P = !lit3 ? glows.pools : { add: (x, h, y, r, red, green, blue, a) => shed(x, y, r * 1.15, red, green, blue, a * 1.25) };
     const bits = fogOf(s).bits;
     const near = (x, y, r = 1300) => Math.abs(x - focus.x) < r && y > focus.y - 1700 && y < focus.y + 800 && !!bits[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)];
     if (dark > 0.04) {
@@ -562,12 +627,21 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (!lit || !near(st.x, st.y)) continue;
         const g = heightAt(st.x, st.y);
         const fz = st.y + st.h / 2 + 3;
-        L.add(st.x, g + 9, fz, 18 + st.w * 0.12, 1, 0.62, 0.3, 0.5 * dark);
+        const flick = 0.94 + 0.06 * Math.sin(t * 5.3 + st.x) * Math.sin(t * 3.1 + st.y);
+        if (lit3) shed(st.x, fz + 14, 62 + st.w * 0.5, 1, 0.56, 0.24, 0.95 * dark * flick);
+        else L.add(st.x, g + 9, fz, 18 + st.w * 0.12, 1, 0.62, 0.3, 0.5 * dark);
         // ((3.0) 候門坡's stone houses: the light comes out at the east end, where the door is)
         if (st.sprite === 'stonehut') P.add(st.x + st.w / 2 + 10, g + 1, st.y + 2, 46, 1, 0.66, 0.36, 0.75 * dark);
-        if (lit > 1) for (const k of [-1, 1]) L.add(st.x + k * st.w * 0.28, g + 16, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark);
+        if (lit > 1) {
+          for (const k of [-1, 1]) {
+            L.add(st.x + k * st.w * 0.28, g + 16, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark * flick);
+          }
+        }
       }
-      for (const st of STRUCTURES) if (st.sprite === 'tent' && near(st.x, st.y)) L.add(st.x - st.w / 2 - 14, heightAt(st.x, st.y) + 4, st.y + st.h / 2 + 4, 34, 1, 0.55, 0.25, 0.7 * dark);
+      for (const st of STRUCTURES) {
+        if (st.sprite !== 'tent' || !near(st.x, st.y)) continue;
+        L.add(st.x - st.w / 2 - 14, heightAt(st.x, st.y) + 4, st.y + st.h / 2 + 4, 34, 1, 0.55, 0.25, (0.7 + (lit3 ? 0.2 + 0.1 * Math.sin(t * 8 + st.x) : 0)) * dark);
+      }
       // (2.0) a lighthouse's lamp high up, seen from far over the water, and its beam going round
       for (const st of STRUCTURES) {
         if (!st.beam || !near(st.x, st.y, 3200)) continue;
@@ -582,7 +656,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // (with a 星燈: whiter, and as wide as it keeps them off — world/dark.js)
       if (LAMP && hasLamp(s)) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 176, 0.82, 0.9, 1, 0.85 * dark);
       else if (LAMP) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 170, 1, 0.8, 0.52, 0.5 * dark);
-      else L.add(w.x, heightAt(w.x, w.y) + 14, w.y, 70 + 10 * Math.min(4, s.player.realm), 1, 0.86, 0.66, 0.2 * dark);
+      else {
+        const wide = 70 + 10 * Math.min(4, s.player.realm);
+        if (lit3) shed(w.x, w.y + 4, wide * 1.7, 1, 0.8, 0.55, 0.62 * dark);
+        else L.add(w.x, heightAt(w.x, w.y) + 14, w.y, wide, 1, 0.86, 0.66, 0.2 * dark);
+      }
     }
     // (3.0) 天傾: with the eye shut, the fire and the stars that have light in them yet, each a round of light on the
     // ground (as far as it keeps off what comes in the dark); by day a glint in each; the light before the eye; the haze
@@ -695,9 +773,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         }
       }
     }
-    L.end();
+    if (lit3) lamps.end(focus.x, focus.y - 120);
+    glows.lights.end();
     M.end();
-    P.end();
+    glows.pools.end();
   }
 
 
@@ -1007,14 +1086,92 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     lightsAndMists();
     // ((3.0) inside the pillar there is no cloud over what you have not walked: only the rock, and the dark)
     clouds.group.visible = !rock;
-    renderer.render(scene, camera);
+    if (rich()) richPicture(dt);
+    else renderer.render(scene, camera);
     drawOverlay(dt);
+  }
+
+  // ── the rich picture ──
+
+  let scale = 1;
+  const corners = [];
+
+  /** The ground the eye takes in (its four corners, and the middle), and what stands over it: what the shadows are taken for. */
+  function inView() {
+    corners.length = 0;
+    const far = distance() * 2.1;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) {
+      ray.setFromCamera(new THREE.Vector2(sx, sy), camera);
+      const o = ray.ray.origin;
+      const d = ray.ray.direction;
+      const k = d.y < -0.02 ? Math.min(far, (focus.h - o.y) / d.y) : far;
+      const x = o.x + d.x * k;
+      const z = o.z + d.z * k;
+      corners.push([x, focus.h - 30, z], [x, focus.h + 70, z]);
+    }
+    return corners;
+  }
+
+  /** Is there a house between you and the eye? (0…1, coming and going softly) */
+  let hid = 0;
+  function hidden(x, y, z) {
+    const c = camera.position;
+    const d = [c.x - x, c.y - y, c.z - z];
+    const from = [x, y, z];
+    for (const b of buildings.boxes) {
+      if (b[5] < z - 4 || b[2] > z + 700 || b[3] < x - 300 || b[0] > x + 300) continue;
+      let t0 = 0.004;
+      let t1 = 1;
+      for (let k = 0; k < 3 && t0 < t1; k++) {
+        const inv = 1 / (d[k] || 1e-6);
+        const a = (b[k] - from[k]) * inv;
+        const e = (b[k + 3] - from[k]) * inv;
+        t0 = Math.max(t0, Math.min(a, e));
+        t1 = Math.min(t1, Math.max(a, e));
+      }
+      if (t0 < t1) return true;
+    }
+    return false;
+  }
+
+  function richPicture(dt) {
+    enrich();
+    const [pw, ph] = pipe.size;
+    if (!pipe.target) resize();
+    if (env.u.uShadowOn.value > 0.01) shadow.render(inView());
+    // where you stand on the screen: what is between is thinned about it
+    const w = s.world;
+    const g = heightAt(w.x, w.y) + E.liftOf(s).z;
+    v3.set(w.x, g + 18, w.y);
+    const off = v3.distanceTo(camera.position);
+    v3.project(camera);
+    hid += ((hidden(w.x, g + 20, w.y) ? 1 : 0) - hid) * Math.min(1, dt * 7 + (dt ? 0 : 1));
+    env.u.uPeek.value.set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, hid < 0.02 ? 0 : 66 * hid * zoom * (ph / H), off - 14);
+    renderer.setRenderTarget(pipe.target);
+    renderer.render(scene, camera);
+    grade();
+    pipe.finish(camera, W * dpr, H * dpr);
+  }
+
+  /** The hour's colours over the finished picture. */
+  function grade() {
+    const L = pipe.look;
+    const dist = distance();
+    const dark = env.u.uDark.value;
+    L.uFocus.value.set(dist, 210 / Math.sqrt(zoom), 380 / Math.sqrt(zoom));
+    L.uSoft.value = CB.inCombat(s) ? 0.45 : 0.9;
+    L.uGlow.value = 0.85;
+    L.uShadowTint.value.set(0.94 - 0.05 * dark, 0.97, 1.05 + 0.05 * dark);
+    L.uLightTint.value.set(1.035, 1.005, 0.96);
+    L.uGrade.value.set(1.07, 1.1, 0, 0.3);
   }
 
   function applyQuality() {
     // the lighter picture: fewer pixels, one layer of cloud
     clouds.group.children.forEach((m, n) => (m.visible = q === 'high' || n === 0));
     env.u.uFine.value = q === 'high' ? 1 : 0;
+    env.setFx(rich());
+    enrich();
     resize();
   }
 
@@ -1109,6 +1266,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       glows.mists.dispose();
       glows.shadows.dispose();
       glows.pools.dispose();
+      pipe?.dispose();
+      shadow?.dispose();
+      lamps?.dispose();
       env.dispose();
       renderer.dispose();
       // (the canvas goes with this world: let its drawing context go now, not whenever the browser gets round to it —

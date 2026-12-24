@@ -235,6 +235,19 @@ export class Kit {
     this.DG.push(glow, glow, glow, glow, glow, glow);
   }
 
+  /** The room taken up by everything added since (P.n was then) `from`: [x0, y0, z0, x1, y1, z1]. */
+  boxFrom(from) {
+    const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (let k = from; k < this.P.n; k += 3) {
+      for (let c = 0; c < 3; c++) {
+        const v = this.P.a[k + c];
+        if (v < b[c]) b[c] = v;
+        if (v > b[c + 3]) b[c + 3] = v;
+      }
+    }
+    return b;
+  }
+
   /** Bake into geometries: the painted mesh and its ink hull. */
   build() {
     const main = new THREE.BufferGeometry();

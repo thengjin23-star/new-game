@@ -115,10 +115,10 @@ export function createClouds(env) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('aLift', new THREE.BufferAttribute(lift, 1));
     geo.setIndex(idx);
-    const mat = new THREE.ShaderMaterial({
+    const mat = env.mat({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      uniforms: { ...env.u, uAlpha: { value: L.alpha }, uScale: { value: L.scale } },
+      uniforms: { uAlpha: { value: L.alpha }, uScale: { value: L.scale } },
       transparent: true,
       depthWrite: false,
     });

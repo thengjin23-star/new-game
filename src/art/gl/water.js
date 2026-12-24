@@ -85,18 +85,21 @@ void main() {
   col = mix(col, vec3(0.2, 0.21, 0.22), bank * 0.42 * (1.0 - smoothstep(1800.0, 3200.0, distance(uCam, vPos))));
   // ice in winter on still water
   col = mix(col, vec3(0.86, 0.9, 0.93), uIce * 0.65);
+#ifdef FX
+  col = paintLight(col, vec3(0.0, 1.0, 0.0), vPos, 0.0);
+#else
   col *= uAmbient + uSunColor * 0.9;
+#endif
   float a = mix(0.55, 0.9, smoothstep(0.0, 10.0, depth));
   gl_FragColor = vec4(haze(col, vPos), a);
 }
 `;
 
 function material(env, running, drift = [0, 0]) {
-  return new THREE.ShaderMaterial({
+  return env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
     uniforms: {
-      ...env.u,
       uShallow: { value: new THREE.Color(0.56, 0.68, 0.7) },
       uDeep: { value: new THREE.Color(0.3, 0.42, 0.48) },
       uIce: { value: 0 },
@@ -106,7 +109,6 @@ function material(env, running, drift = [0, 0]) {
     },
     transparent: true,
     depthWrite: false,
-    extensions: { derivatives: true },
   });
 }
 

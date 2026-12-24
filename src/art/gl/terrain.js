@@ -134,7 +134,7 @@ void main() {
   // snow on the heights in winter
   float snow = uSnow * smoothstep(170.0, 250.0, vPos.y + grain * 50.0) * (1.0 - smoothstep(0.4, 0.65, steep));
   col = mix(col, vec3(0.95, 0.95, 0.96), snow);
-  col = paintLight(col, n);
+  col = paintLight(col, n, vPos, 0.0);
   // ink contours on the slopes, every so high
   float hz = vPos.y / 22.0;
   float line = abs(fract(hz) - 0.5) / max(fwidth(hz), 1e-4);
@@ -297,26 +297,19 @@ export function createTerrain(renderer, env) {
 
   const vert = sunkSamples() ? VERT_SUNK : VERT;
   const own = tianqingLand();
-  const base = new THREE.ShaderMaterial({
-    vertexShader: vert,
-    fragmentShader: FRAG,
-    defines: own.defines,
-    uniforms: { ...env.u, uPaint: { value: null }, uGlobal: { value: globalTex }, uPainted: { value: 0 }, uRock: { value: new THREE.Vector3(...(MAPS[mapId()]?.rock || [1, 1, 1])) }, ...own.uniforms },
-  });
-  base.extensions = { derivatives: true };
+  const shared = { uGlobal: { value: globalTex }, uRock: { value: new THREE.Vector3(...(MAPS[mapId()]?.rock || [1, 1, 1])) }, ...own.uniforms };
 
   const tiles = [];
   for (let ty = 0; ty < TY; ty++) {
     for (let tx = 0; tx < TX; tx++) {
       // a material per tile for its own painting; everything else is shared
       // by reference (cloning would copy every texture's data, per tile)
-      const mat = new THREE.ShaderMaterial({
+      const mat = env.mat({
         vertexShader: vert,
         fragmentShader: FRAG,
         defines: own.defines,
-        uniforms: { ...env.u, uGlobal: base.uniforms.uGlobal, uPaint: { value: null }, uPainted: { value: 0 }, uRock: base.uniforms.uRock, ...own.uniforms },
+        uniforms: { ...shared, uPaint: { value: null }, uPainted: { value: 0 } },
       });
-      mat.extensions = { derivatives: true };
       const mesh = new THREE.Mesh(tileGeometry(tx, ty, H), mat);
       mesh.matrixAutoUpdate = false;
       mesh.frustumCulled = true;
@@ -374,6 +367,7 @@ export function createTerrain(renderer, env) {
 
   return {
     group,
+    tiles,
     /**
      * Keep the tiles around (x, y) painted for this season. budget: how many
      * tiles may be painted now. Returns true while some still wait.

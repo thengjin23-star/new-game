@@ -18,11 +18,21 @@ varying vec2 vUv;
 varying float vAlpha;
 varying vec3 vWorld;
 varying float vSeen;
+varying vec3 vFoot;
+varying vec2 vUnit;
 void main() {
   vec2 c = position.xy;
   vec3 p = aPos;
   p.x += (c.x - aSize.z) * aSize.x;
   p.y += (c.y - aSize.w) * aSize.y * uStretch;
+  // (3.1) seen from above, what stands up leans outward toward its top the further it is to the side: right for a house,
+  // wrong for a painted card. It is drawn standing straight on the screen
+  float d0 = -(viewMatrix * vec4(aPos, 1.0)).z;
+  float d1 = -(viewMatrix * vec4(aPos.x, p.y, aPos.z, 1.0)).z;
+  p.x += (aPos.x - cameraPosition.x) * (d1 / d0 - 1.0) * 0.9;
+  vFoot = aPos;
+  // how much of the atlas one step of the world is, on this card
+  vUnit = vec2((aRect.z - aRect.x) / aSize.x, (aRect.w - aRect.y) / aSize.y);
   vUv = vec2(mix(aRect.x, aRect.z, c.x), mix(aRect.y, aRect.w, c.y));
   vAlpha = aAlpha;
   vWorld = p;
@@ -41,6 +51,36 @@ varying vec2 vUv;
 varying float vAlpha;
 varying vec3 vWorld;
 varying float vSeen;
+varying vec3 vFoot;
+varying vec2 vUnit;
+float inkAt(vec2 d) {
+  return texture2D(uAtlas, vUv + d * vUnit).a;
+}
+#ifdef FX
+/**
+ * (3.1) A painted card lit as if what is on it were round: which way it faces at each point is read off its own
+ * outline, near and a little wider; the side toward the light bright, the far side deep, a fine bright line along the
+ * edge the light comes over; it goes into the shadow of a wall or a tree from the feet up as you would.
+ */
+vec3 lightCard(vec3 col) {
+  vec2 g = vec2(inkAt(vec2(1.6, 0.0)) - inkAt(vec2(-1.6, 0.0)), inkAt(vec2(0.0, 1.6)) - inkAt(vec2(0.0, -1.6)));
+  g += vec2(inkAt(vec2(4.2, 0.0)) - inkAt(vec2(-4.2, 0.0)), inkAt(vec2(0.0, 4.2)) - inkAt(vec2(0.0, -4.2)));
+  vec3 n = normalize(vec3(-g.x * 0.85, 0.22 - g.y * 0.6, 0.95));
+  float up = max(0.0, vWorld.y - vFoot.y);
+  vec3 at = vec3(vFoot.x, vWorld.y, vFoot.z) + uSunDir * 9.0;
+  float sun = sunOnce(at) * cloudShade(vFoot);
+  float lit = smoothstep(-0.25, 0.85, dot(n, uSunDir));
+  vec2 to = normalize(vec2(uSunDir.x, abs(uSunDir.y) * 0.8) + 1e-4);
+  float rim = (1.0 - inkAt(to * 1.5)) * (1.0 - smoothstep(0.3, 0.9, inkAt(to * 3.4)) * 0.5);
+  vec3 amb = mix(uBounce, uAmbient, n.y * 0.5 + 0.5) * (0.86 + 0.14 * smoothstep(0.0, 9.0, up));
+  // lamplight from whichever side it falls
+  vec3 left = lampAt(vFoot.xz + vec2(-13.0, 5.0));
+  vec3 right = lampAt(vFoot.xz + vec2(13.0, 5.0));
+  vec3 lamp = mix(left, right, clamp(0.5 + n.x * 0.75, 0.0, 1.0)) * (1.0 - 0.75 * smoothstep(14.0, 95.0, up));
+  vec3 light = amb + uSunColor * sun * (lit + rim * 0.75) + lamp * (0.95 + rim * 0.5);
+  return col * light + uSunColor * rim * sun * 0.13;
+}
+#endif
 void main() {
   vec4 c = texture2D(uAtlas, vUv);
   float a = c.a * vAlpha;
@@ -65,7 +105,11 @@ void main() {
   }
   float cover = edge + rim * (1.0 - edge);
   if (cover < 0.03 || vSeen < 0.3) discard;
+#ifdef FX
+  vec3 col = lightCard(c.rgb);
+#else
   vec3 col = c.rgb * (uAmbient + uSunColor * 0.9);
+#endif
   col = (col * edge + vec3(0.17, 0.16, 0.16) * rim * (1.0 - edge)) / cover;
   gl_FragColor = vec4(haze(col, vWorld), cover);
 }
@@ -110,10 +154,10 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   quad.setAttribute('aAlpha', aAlpha);
   quad.instanceCount = 0;
 
-  const material = new THREE.ShaderMaterial({
+  const material = env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { ...env.u, uAtlas: { value: tex }, uGhost: { value: 0 }, uTexel: { value: new THREE.Vector2(1 / size, 1 / height) } },
+    uniforms: { uAtlas: { value: tex }, uGhost: { value: 0 }, uTexel: { value: new THREE.Vector2(1 / size, 1 / height) } },
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: true,
@@ -123,10 +167,10 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   mesh.renderOrder = 2;
 
   // the same cards again, drawn through anything in front of them
-  const ghostMat = new THREE.ShaderMaterial({
+  const ghostMat = env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { ...env.u, uAtlas: material.uniforms.uAtlas, uGhost: { value: 1 }, uTexel: material.uniforms.uTexel },
+    uniforms: { uAtlas: material.uniforms.uAtlas, uGhost: { value: 1 }, uTexel: material.uniforms.uTexel },
     side: THREE.DoubleSide,
     transparent: true,
     depthTest: false,
@@ -192,6 +236,8 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
     mesh,
     ghost,
     unit,
+    geo: quad,
+    atlas: material.uniforms.uAtlas,
     begin() {
       frame++;
       items = [];

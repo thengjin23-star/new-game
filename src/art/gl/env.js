@@ -36,24 +36,123 @@ float groundAt(vec2 xz) {
 }
 `;
 
-/** GLSL for lighting and haze (fragment shaders). */
-export const GLSL_LIGHT = /* glsl */ `
+/**
+ * GLSL for lighting and haze (fragment shaders). With FX (精細): what the sun cannot see lies in shadow, clouds pass
+ * over, lamps light what stands about them. Without (省電): the plain soft light only.
+ */
+const LIGHT_AT = /* glsl */ `
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbient;
+uniform vec3 uBounce;
 uniform vec3 uHaze;
+uniform vec3 uHazeSun;
 uniform vec2 uHazeRange;
 uniform vec3 uCam;
 uniform float uDark;
-/** Soft, painted light: no hard terminator, a little warmth in the lit side. */
-vec3 paintLight(vec3 col, vec3 n) {
-  float ndl = dot(normalize(n), uSunDir);
-  float lit = smoothstep(-0.3, 0.8, ndl);
-  return col * (uAmbient + uSunColor * lit);
+#ifdef FX
+precision highp sampler2DShadow;
+uniform sampler2DShadow uShadow;
+uniform mat4 uShadowMat;
+uniform float uShadowTexel;
+uniform float uShadowGrain;
+uniform float uShadowOn;
+uniform sampler2D uLamps;
+uniform vec3 uLampRect;
+uniform vec4 uPassing;
+float passHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float passNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(passHash(i), passHash(i + vec2(1.0, 0.0)), u.x), mix(passHash(i + vec2(0.0, 1.0)), passHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+/** The shadow of the clouds going over (uPassing: which way they have drifted, how much, how thick). */
+float cloudShade(vec3 p) {
+  if (uPassing.z <= 0.0) return 1.0;
+  vec2 q = (p.xz + uPassing.xy) * 0.0021;
+  float n = passNoise(q) * 0.68 + passNoise(q * 2.3 + 7.7) * 0.32;
+  return 1.0 - uPassing.z * smoothstep(uPassing.w, uPassing.w + 0.2, n);
+}
+/** How much of the sun reaches a point (n: which way its surface faces). */
+float sunAt(vec3 p, vec3 n) {
+  if (uShadowOn < 0.01) return 1.0;
+  float lift = uShadowGrain * (1.1 + 1.9 * (1.0 - clamp(dot(n, uSunDir), 0.0, 1.0)));
+  vec4 q = uShadowMat * vec4(p + n * lift, 1.0);
+  vec2 e = min(q.xy, 1.0 - q.xy);
+  float edge = min(e.x, e.y);
+  if (edge <= 0.0 || q.z >= 1.0) return 1.0;
+  float r = uShadowTexel * 1.35;
+  // (five looks, each already four soft ones: enough for a brushed edge)
+  float s = texture(uShadow, vec3(q.xy, q.z)) * 0.28;
+  s += texture(uShadow, vec3(q.xy + vec2(-r, -r * 0.6), q.z)) * 0.18;
+  s += texture(uShadow, vec3(q.xy + vec2(r * 0.6, -r), q.z)) * 0.18;
+  s += texture(uShadow, vec3(q.xy + vec2(r, r * 0.6), q.z)) * 0.18;
+  s += texture(uShadow, vec3(q.xy + vec2(-r * 0.6, r), q.z)) * 0.18;
+  return mix(1.0, s, uShadowOn * smoothstep(0.0, 0.04, edge));
+}
+/** One look only: for a whole card at once. */
+float sunOnce(vec3 p) {
+  if (uShadowOn < 0.01) return 1.0;
+  vec4 q = uShadowMat * vec4(p, 1.0);
+  vec2 e = min(q.xy, 1.0 - q.xy);
+  if (min(e.x, e.y) <= 0.0 || q.z >= 1.0) return 1.0;
+  float r = uShadowTexel * 2.0;
+  float s = texture(uShadow, vec3(q.xy + vec2(-r, 0.0), q.z)) + texture(uShadow, vec3(q.xy + vec2(r, 0.0), q.z)) + texture(uShadow, vec3(q.xy, q.z)) * 2.0;
+  return mix(1.0, s * 0.25, uShadowOn);
+}
+/** The lamplight that falls at a point of the ground. */
+vec3 lampAt(vec2 xz) {
+  vec2 q = (xz - uLampRect.xy) / uLampRect.z;
+  vec2 e = min(q, 1.0 - q);
+  if (min(e.x, e.y) <= 0.0) return vec3(0.0);
+  return texture(uLamps, q).rgb;
+}
+#endif
+`;
+/** What a vertex may ask of the light (the sun that reaches a point, the lamps about it): only with FX. */
+export const GLSL_LIGHT_VERT = LIGHT_AT;
+export const GLSL_LIGHT = /* glsl */ `
+${LIGHT_AT}
+/** Soft, painted light: no hard terminator, a little warmth in the lit side. up: how high above the ground (for lamplight). */
+vec3 paintLight(vec3 col, vec3 n, vec3 p, float up) {
+  float ndl = dot(n, uSunDir);
+#ifdef FX
+  float lit = smoothstep(-0.12, 0.72, ndl);
+  if (lit > 0.0) lit *= sunAt(p, n) * cloudShade(p);
+  vec3 amb = mix(uBounce, uAmbient, n.y * 0.5 + 0.5);
+  vec3 lamp = lampAt(p.xz) * (1.0 - smoothstep(16.0, 92.0, up)) * (0.55 + 0.45 * abs(n.y - 0.2));
+  return col * (amb + uSunColor * lit + lamp);
+#else
+  return col * (uAmbient + uSunColor * smoothstep(-0.3, 0.8, ndl));
+#endif
 }
 vec3 haze(vec3 col, vec3 p) {
-  float d = distance(uCam, p);
-  return mix(col, uHaze, smoothstep(uHazeRange.x, uHazeRange.y, d) * 0.9);
+  vec3 d = p - uCam;
+  float far = length(d);
+  float k = smoothstep(uHazeRange.x, uHazeRange.y, far) * 0.92;
+#ifdef FX
+  // (warmer on the side the light comes from)
+  vec3 h = mix(uHaze, uHazeSun, smoothstep(-0.2, 0.7, dot(d / far, uSunDir * vec3(1.0, 0.0, 1.0))));
+  return mix(col, h, k);
+#else
+  return mix(col, uHaze, k);
+#endif
+}
+/** A fine even scatter of the screen's points, for thinning what stands in the way. */
+float scatter() {
+  return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+}
+/** Between you and the eye, and over you on the screen: 1 where you must be seen through it. */
+uniform vec4 uPeek;
+float inTheWay(vec3 p) {
+  if (uPeek.z <= 0.0 || distance(uCam, p) > uPeek.w) return 0.0;
+  float r = length((gl_FragCoord.xy - uPeek.xy) * vec2(1.0, 0.86)) / uPeek.z;
+  return 1.0 - smoothstep(0.5, 1.0, r);
 }
 `;
 
@@ -61,6 +160,16 @@ vec3 haze(vec3 col, vec3 p) {
 const DAY = { sun: [0.44, 0.42, 0.38], amb: [0.6, 0.6, 0.61], haze: [0.91, 0.9, 0.83] };
 const DUSK = { sun: [0.56, 0.36, 0.22], amb: [0.58, 0.48, 0.49], haze: [0.93, 0.79, 0.68] };
 const NIGHT = { sun: [0.12, 0.14, 0.22], amb: [0.2, 0.23, 0.34], haze: [0.13, 0.15, 0.21] };
+
+// (3.1) with real shadows (精細) the light is stronger and the shade deeper and cooler; bounce: what comes back off the
+// ground onto what faces down; hazeSun: the haze on the side the light comes from
+const FX = {
+  DAY: { sun: [0.66, 0.56, 0.4], amb: [0.5, 0.55, 0.65], bounce: [0.46, 0.44, 0.36], haze: [0.84, 0.87, 0.85], hazeSun: [0.95, 0.91, 0.79] },
+  DUSK: { sun: [1.12, 0.52, 0.2], amb: [0.43, 0.38, 0.51], bounce: [0.44, 0.32, 0.27], haze: [0.72, 0.57, 0.62], hazeSun: [1.08, 0.73, 0.45] },
+  NIGHT: { sun: [0.17, 0.25, 0.42], amb: [0.115, 0.15, 0.27], bounce: [0.08, 0.1, 0.16], haze: [0.085, 0.115, 0.19], hazeSun: [0.12, 0.16, 0.25] },
+  EYE: { sun: [0.86, 0.5, 0.25], amb: [0.47, 0.44, 0.45], bounce: [0.42, 0.34, 0.27], haze: [0.86, 0.79, 0.65], hazeSun: [1.0, 0.78, 0.52] },
+  EYE_SHUT: { sun: [0.03, 0.03, 0.06], amb: [0.115, 0.12, 0.2], bounce: [0.08, 0.08, 0.13], haze: [0.06, 0.06, 0.1], hazeSun: [0.07, 0.07, 0.11] },
+};
 
 // (3.0) 天傾's: the light of the eye, red and low, over ground the colour of old paper; and its night, with no moon
 const EYE = { sun: [0.5, 0.36, 0.24], amb: [0.63, 0.59, 0.54], haze: [0.9, 0.84, 0.71] };
@@ -112,7 +221,23 @@ export function createEnv() {
     uMarkRect: { value: new THREE.Vector4(0, 0, 1, 0) },
     // (2.2) 海市's stones gone down under the sea (1), or up on the night of the full moon (0)
     uSink: { value: 0 },
+    // (3.1) the light's finer half (精細): what comes back off the ground; the haze toward the sun; the shadows' picture
+    // (gl/shadow.js), the lamps' (gl/lamps.js); the clouds passing over the sun; where you stand on the screen
+    uBounce: { value: new THREE.Color(...FX.DAY.bounce) },
+    uHazeSun: { value: new THREE.Color(...FX.DAY.hazeSun) },
+    uShadow: { value: null },
+    uShadowMat: { value: new THREE.Matrix4() },
+    uShadowTexel: { value: 1 / 2048 },
+    uShadowGrain: { value: 1 },
+    uShadowOn: { value: 1 },
+    uLamps: { value: null },
+    uLampRect: { value: new THREE.Vector3(0, 0, 1) },
+    uPassing: { value: new THREE.Vector4(0, 0, 0, 0.5) },
+    uPeek: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
+  // every material that is lit goes through here, so that the picture can be made lighter or richer as it runs
+  const mats = [];
+  let fx = false;
   const sunkAt = sunkSamples();
   let sunkNow = false;
 
@@ -133,6 +258,25 @@ export function createEnv() {
     u,
     fogData,
     fogTex,
+    get fx() {
+      return fx;
+    },
+    /** A material that reads the shared light. */
+    mat(params) {
+      const m = new THREE.ShaderMaterial({ ...params, uniforms: { ...u, ...params.uniforms }, defines: { ...params.defines, ...(fx ? { FX: 1 } : {}) } });
+      mats.push(m);
+      return m;
+    },
+    /** The finer light on or off: every material built again for it. */
+    setFx(on) {
+      if (on === fx) return;
+      fx = on;
+      for (const m of mats) {
+        if (on) m.defines.FX = 1;
+        else delete m.defines.FX;
+        m.needsUpdate = true;
+      }
+    },
     /**
      * Paint the ground marks around (cx, cz): paint(g, u) draws in world units
      * (u: pixels per world unit). With nothing to paint, the ground goes back to bare.
@@ -179,27 +323,30 @@ export function createEnv() {
     setLight(tod, dark, season, eye = null) {
       if (eye) {
         // (3.0) no sun here: the eye's light, from where it is (world/candle.js lightOf); shut, only what comes off the ground
-        u.uSunColor.value.setRGB(...mix3(EYE.sun, EYE_SHUT.sun, dark));
-        u.uAmbient.value.setRGB(...mix3(EYE.amb, EYE_SHUT.amb, dark));
-        u.uHaze.value.setRGB(...mix3(EYE.haze, EYE_SHUT.haze, dark));
+        const [A, B] = fx ? [FX.EYE, FX.EYE_SHUT] : [EYE, EYE_SHUT];
+        for (const [k, to] of [['sun', u.uSunColor], ['amb', u.uAmbient], ['haze', u.uHaze], ['bounce', u.uBounce], ['hazeSun', u.uHazeSun]]) if (A[k]) to.value.setRGB(...mix3(A[k], B[k], dark));
         u.uSunDir.value.set(...eye.dir).lerp(new THREE.Vector3(0, 1, 0.2), dark * 0.7).normalize();
+        u.uShadowOn.value = 1 - Math.min(1, dark * 1.6);
         u.uDark.value = dark;
         u.uSnow.value = 0;
         return;
       }
       const dusk = tod >= 16 && tod < 19.5 ? Math.sin(((tod - 16) / 3.5) * Math.PI) : tod >= 4.5 && tod < 7 ? Math.sin(((tod - 4.5) / 2.5) * Math.PI) * 0.6 : 0;
-      let c = { sun: mix3(DAY.sun, DUSK.sun, dusk), amb: mix3(DAY.amb, DUSK.amb, dusk), haze: mix3(DAY.haze, DUSK.haze, dusk) };
-      c = { sun: mix3(c.sun, NIGHT.sun, dark), amb: mix3(c.amb, NIGHT.amb, dark), haze: mix3(c.haze, NIGHT.haze, dark) };
-      u.uSunColor.value.setRGB(...c.sun);
-      u.uAmbient.value.setRGB(...c.amb);
-      u.uHaze.value.setRGB(...c.haze);
-      // the sun climbs from the east, stands in the south at noon, sets in the west;
-      // by night the moon hangs high in the south-west
-      const a = ((tod - 12) / 12) * Math.PI;
-      const el = (12 + 50 * Math.max(0, Math.sin((Math.PI * (tod - 6)) / 12))) * (Math.PI / 180);
+      const [D, S, N] = fx ? [FX.DAY, FX.DUSK, FX.NIGHT] : [DAY, DUSK, NIGHT];
+      for (const [k, to] of [['sun', u.uSunColor], ['amb', u.uAmbient], ['haze', u.uHaze], ['bounce', u.uBounce], ['hazeSun', u.uHazeSun]]) if (D[k]) to.value.setRGB(...mix3(mix3(D[k], S[k], dusk), N[k], dark));
+      // the sun climbs from the east, stands in the south at noon, sets in the west
+      // ((3.1) it keeps to the side: from straight behind the eye every shadow would hide behind what casts it)
+      const h = tod - 12;
+      const side = Math.max(-1, Math.min(1, h / 1.2));
+      const a = (side * 52 + (Math.sign(h) * Math.max(0, Math.abs(h) - 1.2) * 42) / 4.8) * (Math.PI / 180);
+      const el = (15 + 41 * Math.max(0, Math.sin((Math.PI * (tod - 6)) / 12))) * (Math.PI / 180);
       const sun = new THREE.Vector3(-Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el));
-      const moon = new THREE.Vector3(-0.35, 0.8, 0.5).normalize();
-      u.uSunDir.value.copy(sun.lerp(moon, dark).normalize());
+      // by night the moon hangs in the west, a little south
+      const moon = new THREE.Vector3(-0.62, 0.7, 0.34).normalize();
+      // (one light goes out as the other comes: the shadows do not sweep across the ground between them)
+      const over = Math.max(0, Math.min(1, (dark - 0.4) / 0.2));
+      u.uSunDir.value.copy(sun).lerp(moon, over * over * (3 - 2 * over)).normalize();
+      u.uShadowOn.value = Math.max(0, Math.min(1, (Math.abs(dark - 0.5) - 0.1) * 5));
       u.uDark.value = dark;
       u.uSnow.value = season === 'winter' ? 1 : 0;
     },

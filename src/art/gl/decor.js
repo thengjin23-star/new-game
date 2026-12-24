@@ -7,7 +7,7 @@ import { world } from '../../world/terrain.js';
 import { heightAt } from '../../world/height.js';
 import { decorSprite, structureSprite, SPRITE } from '../sprites.js';
 import { STRUCTURES } from '../../world/places.js';
-import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
+import { GLSL_COMMON, GLSL_LIGHT, GLSL_LIGHT_VERT } from './env.js';
 
 const RES = 2; // atlas pixels per world unit (as the sprites are painted)
 /** Landmark trees (STRUCTURES): cards among the rest, not buildings. */
@@ -24,6 +24,14 @@ uniform float uStretch;
 uniform vec3 uClear;
 uniform vec3 uMe;
 uniform float uCot;
+#ifdef FX
+${GLSL_LIGHT_VERT}
+varying vec2 vC;
+varying float vSun;
+varying vec3 vLampL;
+varying vec3 vLampR;
+varying float vTall;
+#endif
 varying vec2 vUv;
 varying vec3 vWorld;
 varying float vSeen;
@@ -45,6 +53,11 @@ void main() {
   float up = (c.y - aSize.w);
   p.x += (c.x - aSize.z) * aSize.x;
   p.y += up * aSize.y * uStretch;
+  // (3.1) seen from above, what stands up leans outward toward its top the further it is to the side: right for a house,
+  // wrong for a painted card. It is drawn standing straight on the screen
+  float d0 = -(viewMatrix * vec4(aPos, 1.0)).z;
+  float d1 = -(viewMatrix * vec4(aPos.x, p.y, aPos.z, 1.0)).z;
+  p.x += (aPos.x - cameraPosition.x) * (d1 / d0 - 1.0) * 0.9;
   // wind: the top moves, the foot stays
   float bend = max(0.0, up) * max(0.0, up);
   p.x += sin(uTime * 1.3 + aSway.x) * aSway.y * 3.0 * bend + sin(uTime * 2.9 + aSway.x * 1.7) * aSway.y * 0.8 * bend;
@@ -53,6 +66,14 @@ void main() {
   vSeen = seenAt(aPos.xz);
   // the lower part of a tree is in its own shade
   vShade = 0.82 + 0.18 * smoothstep(0.0, 0.6, c.y);
+#ifdef FX
+  vC = vec2((c.x - aSize.z) * aSize.x, max(0.0, up) * aSize.y);
+  vTall = (1.0 - aSize.w) * aSize.y;
+  float r = 6.0 + aSize.x * 0.12;
+  vSun = sunOnce(vec3(aPos.x, p.y + 3.0, aPos.z) + uSunDir * r) * cloudShade(aPos);
+  vLampL = lampAt(aPos.xz + vec2(-aSize.x * 0.35, 6.0));
+  vLampR = lampAt(aPos.xz + vec2(aSize.x * 0.35, 6.0));
+#endif
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -65,6 +86,13 @@ varying vec3 vWorld;
 varying float vSeen;
 varying float vShade;
 varying float vClear;
+#ifdef FX
+varying vec2 vC;
+varying float vSun;
+varying vec3 vLampL;
+varying vec3 vLampR;
+varying float vTall;
+#endif
 void main() {
   vec4 c = texture2D(uAtlas, vUv);
   // (0.24) the edge eased over about a pixel of the screen, not cut: no staircase round a leaf or a trunk
@@ -75,7 +103,20 @@ void main() {
   // on a fight's ground, or in front of you, only a ghost of the tree stays (thinned in a fine scatter:
   // what is left of it does not hide you, as a faded wash with depth would)
   if (vClear > 0.02 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vClear * 0.78) discard;
+  float way = inTheWay(vWorld);
+  if (way > 0.0 && scatter() < way * 0.86) discard;
+#ifdef FX
+  // (3.1) a crown is round: lit on the side the light comes from, deep below and behind, its own paint giving the leaves
+  float k = clamp(vC.y / max(vTall, 1.0), 0.0, 1.0);
+  vec3 n = normalize(vec3(vC.x / max(vTall * 0.42, 8.0), (k - 0.52) * 1.7, 0.75));
+  float relief = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+  float lit = smoothstep(-0.35, 0.95, dot(n, uSunDir) + (relief - 0.35) * 0.5);
+  vec3 amb = mix(uBounce * 0.8, uAmbient, clamp(n.y * 0.5 + 0.55, 0.0, 1.0));
+  vec3 lamp = mix(vLampL, vLampR, clamp(0.5 + n.x * 0.6, 0.0, 1.0)) * (1.0 - 0.85 * smoothstep(20.0, 120.0, vC.y));
+  vec3 col = c.rgb * (amb * (0.74 + 0.26 * smoothstep(0.0, 0.5, k)) + uSunColor * lit * vSun * 1.12 + lamp);
+#else
   vec3 col = c.rgb * (uAmbient + uSunColor * 0.9) * vShade;
+#endif
   // (the edge goes to ink as it thins, and is nearly solid by halfway: drawn nearest first — so a wood
   // costs no more than before — an edge over a crown behind it shows as a fine ink line, not a pale one)
   col = mix(vec3(0.16, 0.16, 0.15), col, smoothstep(0.15, 0.85, edge));
@@ -137,10 +178,10 @@ export function createDecor(env) {
   quad.setAttribute('aRect', aRect);
   quad.instanceCount = n;
 
-  const material = new THREE.ShaderMaterial({
+  const material = env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { ...env.u, uAtlas: { value: tex } },
+    uniforms: { uAtlas: { value: tex } },
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: true,
@@ -183,6 +224,8 @@ export function createDecor(env) {
 
   return {
     mesh,
+    geo: quad,
+    atlas: material.uniforms.uAtlas,
     update(next) {
       if (next !== season) build(next);
     },
