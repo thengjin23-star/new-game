@@ -743,7 +743,13 @@ export default [
           effects: [['flag', 'dx_seen'], ['insight', 2], ['sysexp', 20], ['log', '蠹穴：有東西在吃天上的字']],
         },
       },
-      { text: '輕輕吹一口氣。', out: { text: '那半個字飄了起來，散成了一小撮灰。', effects: [['mind', 1]] } },
+      {
+        text: '輕輕吹一口氣。',
+        out: {
+          text: (s) => variant(s, ['那半個字飄了起來，散成了一小撮灰。', '那個小小的影子縮了一下，沒有鬆口。\n\n你走遠了，還聽得見它在吃。']),
+          effects: [['mind', 1]],
+        },
+      },
     ],
   },
   {

@@ -5,7 +5,7 @@
 // here too. And a few that tell a story: a maker of pills, a founder of a sect, a whole village; one still warm; and one
 // with frost on it, that somebody in 北原 has been looking for these forty years and more (寒衣: content/events/beiyuan.js).
 import { flag, variant, night, alive } from '../helpers.js';
-import { STAR_SLOTS, starAt, starsOf, starRead, readStar, wentHow, placeName, ownOf, ownPit, tqState, yearWords } from '../../world/tianqing.js';
+import { STAR_SLOTS, starAt, starsOf, starRead, readStar, wentHow, placeName, ownOf, ownPit, tqState, yearWords, cnCount } from '../../world/tianqing.js';
 import { dateOf } from '../../core/calendar.js';
 
 const LX = ['luoxing'];
@@ -191,7 +191,7 @@ export default [
         out: {
           text: (s, ctx) =>
             join([
-              `你找了一塊石頭，磨平了一面，刻上三個字：${here(s, ctx)?.n.name}。\n\n你把它放進坑裡，擺正。`,
+              `你找了一塊石頭，磨平了一面，刻上${cnCount((here(s, ctx)?.n.name || '').length)}個字：${here(s, ctx)?.n.name}。\n\n你把它放進坑裡，擺正。`,
               '它沒有亮。它只是一塊石頭。',
               voice(s, '叮——命簿上沒有這一行。\n\n叮——地上有了。', '「那隻手撕掉的，」玄微說，「你又寫回來了。」'),
             ]),

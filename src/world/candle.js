@@ -18,8 +18,8 @@ const OPENS = 5;
 const SHUTS = 19.5;
 const LID = 0.25;
 
-/** Blinks. every: seconds of walking between them; sigh: how long before; shut: how long it is dark; lid: how fast the lid moves. */
-export const BLINK = { every: [70, 130], first: 45, sigh: 4, shut: 10, lid: 0.7, still: 0.3 };
+/** Blinks. every: seconds of walking between them; sigh: how long before; droop: how far the lid sinks in it; shut: how long it is dark; lid: how fast the lid moves. */
+export const BLINK = { every: [70, 130], first: 45, sigh: 4, droop: 0.2, shut: 10, lid: 0.7, still: 0.3 };
 
 /** Is this the eye's country? */
 export const underEye = () => !!LAMP;
@@ -94,11 +94,12 @@ export function stepBlink(s, dt, { moving = true, fight = false } = {}) {
   return 'open';
 }
 
-/** The lid in a blink: 1 open, 0 shut. */
+/** The lid in a blink: 1 open, 0 shut. (While it sighs it is already heavy: the light goes down a little, for whoever plays with the sound off.) */
 function blinkLid(s) {
   const b = live.get(s);
-  if (!b || b.phase !== 'shut' || mode === 'off') return 1;
-  return Math.max(1 - smooth(b.t / BLINK.lid), smooth((b.t - (BLINK.shut - BLINK.lid)) / BLINK.lid));
+  if (!b || b.phase === 'open' || mode === 'off') return 1;
+  if (b.phase === 'sigh') return 1 - BLINK.droop * smooth(b.t / BLINK.sigh);
+  return Math.max((1 - BLINK.droop) * (1 - smooth(b.t / BLINK.lid)), smooth((b.t - (BLINK.shut - BLINK.lid)) / BLINK.lid));
 }
 
 /** How wide its eye is open now (0..1). */

@@ -146,10 +146,10 @@ function systemLines(toasts) {
 }
 
 /** 時辰 and the hour in words. */
+const partOfDay = (t) => (t < 5 ? '深夜' : t < 7 ? '黎明' : t < 11 ? '上午' : t < 13 ? '正午' : t < 17 ? '下午' : t < 19.5 ? '黃昏' : '夜裡');
 function timeWord(s) {
   const t = s.tod ?? 8;
-  const word = t < 5 ? '深夜' : t < 7 ? '黎明' : t < 11 ? '上午' : t < 13 ? '正午' : t < 17 ? '下午' : t < 19.5 ? '黃昏' : '夜裡';
-  return `${E.shichen(t)}・${word}`;
+  return `${E.shichen(t)}・${partOfDay(t)}`;
 }
 
 export function startApp(root, { speed = 1, view = null } = {}) {
@@ -1510,7 +1510,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           h('span.hud-realm', realmLabel(p)),
           h('span.hud-ls', { title: '靈石' }, h('i.gem'), String(p.ls)),
         ),
-        h('div.hud-line.sub', h('span.hud-date', h('span.era', '天元'), fmtDate(s.day).replace(/^天元/, '')), h('span.hud-time', timeWord(s))),
+        h('div.hud-line.sub', h('span.hud-date', h('span.era', '天元'), fmtDate(s.day).replace(/^天元/, '')), h('span.hud-time', h('span.shi', `${E.shichen(s.tod)}・`), partOfDay(s.tod ?? 8))),
         h('div.hud-xw', bar(p.xw, req, neck ? 'full' : ''), h('span', neck ? '修為圓滿・可突破' : atCeiling(s) ? '修為圓滿・化神之後無路' : `修為 ${xwWord(p.xw)} / ${xwWord(req)}`)),
         // your blood and 靈力, always (they are what a fight takes, and rest gives back)
         h('div.hud-vitals', h('div.vbar.hp', h('i'), h('span')), h('div.vbar.mp', h('i'), h('span'))),

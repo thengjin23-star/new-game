@@ -52,6 +52,9 @@ export function cnWhole(n) {
   return out;
 }
 
+/** The same as a count of something, the way it is said aloud: 兩年, 兩百年, 兩千五百年 (never of a year's own name). */
+export const cnCount = (n) => (Math.floor(n) === 2 ? '兩' : cnWhole(n).replace(/^二(?=[百千])/, '兩'));
+
 // ── 候門坡 ──
 
 /** 衍九: how many years he has left. He has always known, to the year: it is written, and he has read it. */

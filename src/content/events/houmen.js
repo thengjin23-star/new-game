@@ -10,7 +10,7 @@
 import { has, flag, favor, met, alive, variant, night } from '../helpers.js';
 import { dateOf } from '../../core/calendar.js';
 import {
-  tqOf, tqState, skyTouched, yanjiuLeft, yourYears, boardMoves, boardTurn, cnWhole, yearNow, yearWords, knocks, gateListens, knocked, ownPit,
+  tqOf, tqState, skyTouched, yanjiuLeft, yourYears, boardMoves, boardTurn, cnWhole, cnCount, yearNow, yearWords, knocks, gateListens, knocked, ownPit,
 } from '../../world/tianqing.js';
 
 const HM = ['houmen'];
@@ -18,7 +18,7 @@ const awake = (s) => flag(s, 'sys_awakened');
 const voice = (s, plain, his) => (!s.sys?.bound ? '' : awake(s) ? his : plain);
 const join = (parts) => parts.filter(Boolean).join('\n\n');
 /** 衍九's number, as he says it. */
-const N = (s) => cnWhole(yanjiuLeft(s));
+const N = (s) => cnCount(yanjiuLeft(s));
 /** Mark something of theirs as told, and how it leaves you with them. */
 const told = (key, who, n = 4) => [['flag', key], ['favor', who, n]];
 
@@ -59,7 +59,7 @@ const meeting = {
       // (carried here first, not walked: 雲娘 found you out there — world/explore.js carriedHome)
       text: (s) => `${flag(s, 'tq_carried') ? '你掀開披風，推開石屋的門，走到了外面。\n\n' : ''}坡上有三間石屋，一堆火，一爐茶，一盤棋。\n\n棋盤兩邊坐著兩個人。一個穿著一件舊得看不出顏色的袍子，袖口上還剩一點金線；一個膝上橫著一把劍，劍沒有鞘。兩個人都看著棋盤，一動也不動。\n\n爐子邊上坐著一個女人，在等水開。\n\n你走近了。三個人都抬起了頭。\n\n穿袍子的那一個看了你一會兒。他開口問的第一句話是：\n\n「你還有多少年？」`,
       choices: [
-        { text: (s) => `「${cnWhole(yourYears(s))}年。」`, out: { next: 'said' } },
+        { text: (s) => `「${cnCount(yourYears(s))}年。」`, out: { next: 'said' } },
         { text: '「你呢？」', out: { next: 'back' } },
         { text: '不答。', out: { next: 'mum' } },
       ],
@@ -223,7 +223,7 @@ const game = {
   text: (s) =>
     join([
       '他從石屋裡搬出另一張棋盤，擦了擦。\n\n「跟他下，一盤要八百年。」他看了一眼不鞘，「跟你下，三天就夠了。」',
-      games(s) ? `你們下過${cnWhole(games(s))}盤。上一盤，你${tqOf(s).game.won ? '贏了。' : GAME_LOST[Math.min(GAME_LOST.length - 1, games(s) - 1)]}` : null,
+      games(s) ? `你們下過${cnCount(games(s))}盤。上一盤，你${tqOf(s).game.won ? '贏了。' : GAME_LOST[Math.min(GAME_LOST.length - 1, games(s) - 1)]}` : null,
     ]),
   choices: [
     {
@@ -770,7 +770,7 @@ const gate = {
         {
           text: '把手，放在門上。',
           out: {
-            text: '你把手放了上去。\n\n隔著一層石頭，什麼聲音也沒有，什麼動靜也沒有。\n\n你一直放到了天黑。\n\n石頭好像，暖了一點。',
+            text: (s) => `你把手放了上去。\n\n隔著一層石頭，什麼聲音也沒有，什麼動靜也沒有。\n\n${night(s) ? '你放了很久，很久。' : '你一直放到了天黑。'}\n\n石頭好像，暖了一點。`,
             effects: [['hours', 4], ['flag', 'gate_hand'], ['mind', 8], ['insight', 3], ['sysexp', 40], ['log', '門裡的人說，敲門的時候輕一點：他的手，就放在門的那一面']],
           },
         },
