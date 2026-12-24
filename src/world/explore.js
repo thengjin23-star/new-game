@@ -363,7 +363,8 @@ export function step(s, dt, input) {
   if (w.cross) {
     const id = w.cross;
     w.cross = null;
-    crossTo(s, id);
+    // ((3.0) whatever was after you when you said yes is left behind on the bank)
+    crossTo(s, id, true);
     L.moving = false;
     return;
   }
@@ -1846,11 +1847,11 @@ export function stop(s) {
  * along. Hours pass on the way. The UI is told ({ map }) so it can paint the
  * new land. Returns whether you went.
  */
-export function crossTo(s, from) {
+export function crossTo(s, from, told = false) {
   const way = CROSSINGS[from];
   const w = ensureWorld(s);
   const L = liveOf(s);
-  if (!way || mapOf(wayFrom(from)) !== w.map || busy(s) || inCombat(s)) return false;
+  if (!way || mapOf(wayFrom(from)) !== w.map || busy(s) || (inCombat(s) && !told)) return false;
   syncFog(s);
   w.away ||= {};
   w.away[w.map] = { x: Math.round(w.x), y: Math.round(w.y), face: w.face, region: w.region, fog: w.fog, herbs: w.herbs };
@@ -1925,6 +1926,12 @@ export function interact(s, t) {
   stopWalking(L);
   L.resume = null;
   L.chase = 0;
+  // (3.0) in the middle of a story's fight, its own story first: another card opened over it could set another fight in
+  // its place, and what this one was about would never be told (the wild's fights are nobody's story: those can wait)
+  if (s.rtFight && ['poi', 'npc', 'folk', 'scene'].includes(t.kind)) {
+    L.feed.push({ kind: 'ambient', text: '先顧眼前這一場。' });
+    return;
+  }
   if (t.kind === 'poi') return usePoi(s, L, POI_BY_ID[t.id]);
   if (t.kind === 'npc') return meetNpc(s, L, t.id);
   if (t.kind === 'herb') return gather(s, L, world().herbs[t.id]);

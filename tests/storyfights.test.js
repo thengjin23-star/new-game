@@ -11,6 +11,9 @@ import { FOES } from '../src/content/foes.js';
 import { BEAST_MOVES, PILL_CD } from '../src/content/moves.js';
 import { ITEMS } from '../src/content/items.js';
 import { EVENT_LIST } from '../src/content/index.js';
+import { useMap } from '../src/world/atlas.js';
+import { BEASTS } from '../src/world/places.js';
+import { nearestOpen } from '../src/world/terrain.js';
 import { fresh, resolvePending } from './helpers.js';
 
 const DT = 1 / 30;
@@ -212,4 +215,47 @@ test('a pill in the thick of it: the best you have, used up, one every few breat
   assert.ok(CB.pillCmd(s));
   assert.equal(me.poison, null);
   assert.equal(s.player.items.detox_pill, undefined, 'the last one gone');
+});
+
+test('(3.0) one story at a time: in the middle of a story\'s fight nothing else is opened over it (a place, a person); after it, as ever', () => {
+  const s = ready(31, 2, 3);
+  const inn = E.targetsNear(s, 4000).find((t) => t.kind === 'poi');
+  fight(s, 'town_bully');
+  assert.ok(s.rtFight?.story && CB.inCombat(s));
+  E.takeSignals(s);
+  for (const t of [inn, { kind: 'npc', id: 'wang_er' }]) {
+    E.interact(s, t);
+    assert.equal(s.pending, null, 'no card over the fight');
+    assert.equal(E.takeSignals(s).length, 0);
+  }
+  assert.ok(s.rtFight?.story, 'and the fight still its own');
+  s.player.realm = 4;
+  fightOn(s, 60);
+  assert.ok(s.pending?.result, 'told, as it went');
+  resolvePending(s);
+  E.interact(s, { kind: 'npc', id: 'wang_er' });
+  assert.ok(s.pending, 'and now there is time for him');
+});
+
+test('(3.0) a way over that you said yes to is taken, whatever is after you: it is left behind on the bank', () => {
+  const s = ready(32, 1, 3);
+  // a wolf of the wild, after you
+  const def = BEASTS.find((b) => b.id === 'demon_wolf_a');
+  E.placeAt(s, ...nearestOpen(s, def.x + 60, def.y + 20, 6));
+  resolvePending(s);
+  for (let k = 0; k < 600 && !CB.inCombat(s) && !s.pending; k++) {
+    const b = CB.beastsInWorld(s, 3000).find((x) => x.uid === def.id);
+    E.step(s, DT, b ? { x: b.x - s.world.x, y: b.y - s.world.y } : null);
+  }
+  assert.ok(CB.inCombat(s), 'a fight on');
+  assert.equal(E.crossTo(s, 'crane_ferry'), false, '(no wandering off through it on your own)');
+  s.world.cross = 'crane_ferry';
+  s.pending = null;
+  E.step(s, DT, null);
+  assert.notEqual(s.world.map, 'donghuang', 'over');
+  assert.ok(!CB.inCombat(s));
+  resolvePending(s);
+  for (let k = 0; k < 30; k++) E.step(s, DT, { x: 1, y: 0 });
+  assert.ok(!s.dead);
+  useMap('donghuang');
 });
