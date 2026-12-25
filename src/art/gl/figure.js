@@ -180,6 +180,11 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
     vec2 c = abs(fract(vec2(u.x + u.y, u.x - u.y) * 0.5) - 0.5);
     float e = max(c.x, c.y);
     gloss = max(gloss, 0.8);
+    // dark saddles along the back, a broken light line down the middle of it
+    float s = abs(fract(p.z * 0.16) - 0.5) * 2.0;
+    float back = 1.0 - smoothstep(0.45, 1.0, abs(a) + s * 0.55);
+    col = mix(col, col * 0.52, back);
+    col = mix(col, col * 1.5 + 0.16, (1.0 - smoothstep(0.13, 0.2, abs(p.x) / max(r, 0.5))) * step(0.0, p.y) * smoothstep(0.3, 0.42, s));
     return col * (1.06 - 0.34 * smoothstep(0.34, 0.48, e));
   }
   if (kind < 13.5) {
@@ -210,6 +215,20 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
     vec2 f = fract(u) - 0.5;
     float ink = step(0.52, vnoise(u * vec2(3.2, 4.6) + c * 3.7)) * step(max(abs(f.x) * 1.3, abs(f.y) * 1.15), 0.44) * step(0.16, vnoise(c * 5.3));
     return mix(col * (0.9 + 0.2 * fur), vec3(0.16, 0.14, 0.17), ink * 0.8);
+  }
+  if (kind > 19.5) {
+    // a dragon's: rows of scales one over the next, broad plates across the belly; the body lies about y = 0, along z
+    float a = atan(p.x, p.y);
+    float r = max(length(p.xy), 1.0);
+    vec2 u = vec2(p.z, abs(a) * r) / 1.15;
+    float k = floor(u.y);
+    vec2 c = vec2(fract(u.x + 0.5 * mod(k, 2.0)) - 0.5, fract(u.y));
+    float d = length(c * vec2(1.0, 0.92));
+    float belly = smoothstep(2.0, 2.25, abs(a));
+    float plate = abs(fract(p.z * 0.42) - 0.5) * 2.0;
+    gloss = max(gloss, 0.75);
+    vec3 s = col * (0.82 + 0.34 * smoothstep(0.62, 0.1, d)) * (1.0 - 0.45 * smoothstep(0.42, 0.5, d) * (1.0 - smoothstep(0.52, 0.66, d)));
+    return mix(s, col * (1.06 - 0.4 * smoothstep(0.82, 0.96, plate)), belly);
   }
   if (kind > 18.5) {
     // a fawn's white flecks, along the back only
@@ -755,7 +774,10 @@ export function createFigures(env, { max = 72 } = {}) {
       settle(st, named_, m.fresh, o.over ?? (moving ? 0.18 : 0.2), dt);
       const lean = Math.max(-0.6, Math.min(0.6, o.slope || 0));
       st.lean = m.fresh ? lean : (st.lean || 0) + (lean - (st.lean || 0)) * (1 - Math.exp(-dt * 8));
-      solveBeast(st.q, F, st.head, st.lean, size, data, n * TEXELS * 4);
+      if (G.solve) {
+        G.track?.(st, F, m.jump ? 0 : Math.hypot(m.dx, m.dy) / size, dt, m.fresh);
+        G.solve(st.q, F, st, st.lean, size, data, n * TEXELS * 4);
+      } else solveBeast(st.q, F, st.head, st.lean, size, data, n * TEXELS * 4);
       return write(st, F, size, x, ground, y, o, m);
     },
     /** Where something about a figure is in the world this frame: p, a point of a bone (as the body is shaped). */

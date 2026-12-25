@@ -432,3 +432,278 @@ export function boned(F) {
   }
   return F;
 }
+
+// ── long, along the ground ── (snakes, 蛟, centipedes, silkworms)
+//
+// A line of joints from the neck back. Where its head has gone the rest of it goes: each joint keeps the way the one before
+// it had, handed down as it moves (st.track), and on that lies a wave that stays where it is on the ground. Its fore part can
+// be raised. In the pose every joint has a turn aside, and a turn up of its own — or, of those that lie on the ground, how
+// high it is arched above it.
+
+/** Bones: the head, the jaw, what flicks out of the mouth, and then the joints of the body from the neck back. */
+export const LONG = 3;
+export const JOINTS = MOST - LONG;
+const YAW = (i) => TURN + (LONG + i) * 3;
+const [HD, JW, TG] = [0, 1, 2];
+
+const bend = (q, i, yaw = 0, pitch = 0, roll = 0) => {
+  const o = YAW(i);
+  q[o] += yaw;
+  q[o + 1] += pitch;
+  q[o + 2] += roll;
+};
+/** Of the joints that can be raised, how far along joint i is: 0 on the ground … 1 at the neck. */
+const upAt = (F, i) => clamp((F.stands - i) / F.stands);
+
+/**
+ * How it holds itself. rise: how steeply its fore part goes up (0 along the ground … 1 upright), bow: how far the neck
+ * bends over forward again, back: drawn back like a spring, coil: 0…1 the rest of it wound up behind.
+ */
+function rear(q, F, { rise = 0, bow = 0.6, coil = 0, back = 0, sway = 0 } = {}) {
+  for (let i = 0; i < JOINTS; i++) {
+    const u = upAt(F, i);
+    if (u > 0) {
+      // steepest in the middle, over and forward at the top
+      const p = rise * 1.5 * Math.sin(Math.min(1, u * 1.55) * Math.PI * 0.5) - rise * bow * 1.55 * smooth(0.52, 1, u);
+      bend(q, i, sway * Math.sin(u * 3), p + back * 1.5 * Math.sin(u * TAU * 0.92 - 0.5));
+    } else if (coil > 0) {
+      // wound round, tighter toward the tail
+      const k = (i - F.stands + 1) / (JOINTS - F.stands);
+      bend(q, i, F.hand * coil * (F.winds * TAU * k ** 1.25 + 0.4));
+    }
+  }
+}
+const wipe = (q) => q.fill(0);
+/** The hind part swung round to one side (+ its left). */
+function sweep(q, F, a) {
+  for (let i = F.stands; i < JOINTS; i++) bend(q, i, -a * 1.5 * smooth(F.stands - 1, JOINTS, i));
+}
+/** In and out of the mouth, now and then. k: how often */
+function tongue(q, t, k) {
+  const w = (((t * 0.55) % 1) + 1) % 1;
+  const out = k > 0 && w < 0.3 * k ? Math.sin((w / (0.3 * k)) * Math.PI) : 0;
+  q[TURN + TG * 3] = out; // (kept where its turn would be: how far out it is)
+  q[TURN + TG * 3 + 1] = out * 0.3 * Math.sin(t * 34);
+}
+/** What runs along the body all the time: legs that ripple, a back that heaves. k: how much, t: the time, or the way gone */
+function ripple(q, F, t, k) {
+  const R = F.ripple;
+  if (!R) return;
+  for (let i = 0; i < JOINTS; i++) bend(q, i, 0, i >= F.stands ? R.arch * k * Math.max(0, Math.sin(t * TAU - i * R.long)) : 0, R.roll * k * Math.sin(t * TAU * 1.0 - i * R.each));
+}
+
+const SNAKE = {
+  stride: (F) => F.wave,
+  gait: () => 'go',
+  rest(q, F, t, seed) {
+    const b = Math.sin(t * 1.3 + seed);
+    rear(q, F, { rise: F.calm + 0.02 * b, bow: 0.95, coil: F.coils, sway: 0.1 * Math.sin(t * 0.5 + seed) });
+    turn(q, HD, 0.35 * Math.sin(t * 0.37 + seed * 2), 0.05 * b);
+    for (let i = F.stands; i < JOINTS; i++) swell(q, LONG + i, 0.02 * Math.sin(t * 1.3 + seed - i * 0.5));
+    tongue(q, t + seed, 0.5);
+    ripple(q, F, t * 0.35, 0.25);
+  },
+  go(q, F, ph, v, gait, t) {
+    const a = F.sway;
+    rear(q, F, { rise: F.runs, bow: 0.95 });
+    for (let i = 0; i < JOINTS; i++) {
+      // (the wave lies still on the ground as the body goes through it)
+      const w = (ph - (i * F.link) / F.wave) * TAU;
+      bend(q, i, a * smooth(0, 4, i + 1) * Math.cos(w), i >= F.stands ? F.heave * Math.max(0, Math.sin(w + 0.8)) : 0);
+    }
+    q[0] += ((a * F.wave) / TAU) * Math.sin((ph - (F.stands * F.link) / F.wave) * TAU);
+    turn(q, HD, -a * 0.35 * Math.cos(ph * TAU));
+    tongue(q, t, 0.8);
+    ripple(q, F, ph * (F.ripple?.fast || 1), 1);
+  },
+  gaze(q, F, a) {
+    for (let i = 0; i < F.stands; i++) bend(q, i, a * 0.7 * smooth(0, 1, upAt(F, i)));
+    turn(q, HD, a * 0.3);
+  },
+  act: snakeAct,
+  /** What the body remembers of the way it came. gone: how far it went, for its size. */
+  track(st, F, gone, dt, fresh) {
+    const T = (st.track ||= new Float32Array(JOINTS));
+    if (fresh) T.fill(st.head);
+    const pass = Math.min(1, gone / F.link);
+    const idle = 1 - Math.exp(-dt * 0.7);
+    const quick = 1 - Math.exp(-dt * 14);
+    for (let i = JOINTS - 1; i >= 0; i--) {
+      const u = upAt(F, i);
+      const off = (i ? T[i - 1] : st.head) - T[i];
+      // (what is raised turns with the head; what lies on the ground follows where that went)
+      T[i] += (off - TAU * Math.round(off / TAU)) * (u > 0.25 ? Math.max(pass, quick * u) : Math.max(pass, idle));
+    }
+  },
+  solve: solveLong,
+};
+
+function snakeAct(q, F, o) {
+  const { state, t, p = 0, after = 0, shape } = o;
+  const side = o.left ? 1 : -1;
+  const [C, h] = [F.coils * 0.8, F.high];
+  const hold = (rise, bow, back = 0, coil = C) => {
+    wipe(q);
+    rear(q, F, { rise, bow, back, coil, sway: 0.08 * Math.sin(t * 1.7) });
+    ripple(q, F, t * 1.4, 0.6);
+  };
+  switch (state) {
+    case 'windup': {
+      const k = eased(clamp(p / 0.6));
+      if (shape === 'ring') {
+        // the tail drawn up on one side
+        hold(F.fights * 0.8, F.bow, 0.1);
+        sweep(q, F, side * 1.15 * k);
+        turn(q, JW, 0, 0.3 * k);
+      } else if (shape === 'blink') {
+        hold(F.fights * (1 - 0.6 * k), F.bow);
+        q[1] -= h * 1.6 * k * k;
+      } else if (shape === 'zone' || shape === 'shot' || shape === 'call') {
+        // the head high and back, the throat filling
+        hold(lerp(F.fights, F.tops, k), lerp(F.bow, 0.3, k), 0.12 * k);
+        turn(q, HD, 0, -0.34 * k);
+        turn(q, JW, 0, (shape === 'call' ? 0.7 : 0.2) * k);
+        swell(q, LONG + 2, 0.32 * k);
+        swell(q, LONG + 1, 0.2 * k);
+      } else {
+        // the neck drawn back like a spring, the mouth opening
+        hold(lerp(F.fights, F.fights * 1.1, k), F.bow, (shape === 'leap' ? 0.62 : 0.5) * k);
+        turn(q, HD, p > 0.7 ? Math.sin(t * 60) * 0.05 : 0, 0.1 * k);
+        turn(q, JW, 0, (0.3 + 0.5 * k) * F.gape);
+      }
+      break;
+    }
+    case 'leap': {
+      const u = o.q ?? 0.5;
+      hold(0.1 + 0.5 * Math.sin(u * Math.PI), 0.9, 0, 0);
+      turn(q, JW, 0, 0.9 * F.gape);
+      for (let i = 0; i < JOINTS; i++) bend(q, i, 0.22 * Math.sin(i * 0.8 + t * 20));
+      q[1] += h * 0.7 * Math.sin(u * Math.PI);
+      break;
+    }
+    case 'recover': {
+      const back = 1 - eased(clamp((after - 0.2) / 0.8));
+      if (shape === 'ring') {
+        const w = 1 - (1 - clamp(after * 2.6)) ** 2;
+        hold(F.fights * 0.8, F.bow, 0.1);
+        sweep(q, F, side * lerp(1.15, -1.5, w) * back);
+      } else if (shape === 'zone' || shape === 'shot') {
+        hold(lerp(F.fights, F.fights * 0.8, back), lerp(F.bow, 1, back), 0);
+        turn(q, HD, 0, 0.12 * back);
+        turn(q, JW, 0, 0.95 * back * F.gape);
+        swell(q, LONG, 0.18 * back);
+      } else if (shape === 'call') {
+        hold(F.tops, 0.3);
+        turn(q, HD, 0, -0.4 * back);
+        turn(q, JW, 0, 0.8 * back);
+      } else if (shape === 'fan') {
+        // thrown out at full length, and drawn in again
+        const snap = (1 - (1 - clamp(after * 6)) ** 2) * back;
+        hold(lerp(F.fights, F.fights * 0.42, snap), lerp(F.bow, 0.9, snap));
+        q[2] += h * 0.6 * snap;
+        turn(q, JW, 0, lerp(0.8, 0.02, clamp(after * 7)) * F.gape);
+      } else {
+        hold(lerp(F.fights, 0.12, back), lerp(F.bow, 0.9, back), 0, C * (1 - back));
+        turn(q, JW, 0, 0.3 * back);
+      }
+      break;
+    }
+    case 'howl':
+    case 'roar': {
+      const k = eased(clamp(o.st / 0.25));
+      hold(lerp(F.fights, F.tops, k), lerp(F.bow, 0.3, k));
+      turn(q, HD, 0.05 * Math.sin(t * 40) * k, -0.4 * k);
+      turn(q, JW, 0, 0.9 * k * F.gape);
+      break;
+    }
+    case 'stun':
+      hold(F.fights * 0.66, 0.9);
+      for (let i = 0; i < F.stands; i++) bend(q, i, 0.34 * Math.sin(t * 7 + i * 0.4) * upAt(F, i));
+      turn(q, HD, 0.4 * Math.sin(t * 7), 0.2, 0.3 * Math.sin(t * 7 + 1));
+      break;
+    case 'dead': {
+      const k = eased(clamp(o.st / 0.55));
+      wipe(q);
+      rear(q, F, { rise: F.fights * (1 - k), bow: F.bow, coil: C * (1 - 0.6 * k) });
+      for (let i = 0; i < JOINTS; i++) bend(q, i, 0.35 * Math.sin(i * 1.1) * k, 0, Math.PI * 0.9 * side * smooth(0, 1, k * 1.6 - i * 0.04));
+      turn(q, HD, 0.3 * k, 0.05 * k, Math.PI * 0.86 * side * k);
+      turn(q, JW, 0, 0.5 * k);
+      break;
+    }
+    default:
+      if (!o.guard) break;
+      if (o.moving) rear(q, F, { rise: Math.max(0, F.fights - F.runs) * 0.55, bow: 0.7 });
+      else hold(F.fights + 0.03 * Math.sin(t * 2.1), F.bow, 0.1);
+      turn(q, JW, 0, 0.12);
+      tongue(q, t * 1.4, 1);
+  }
+  const hit = o.struck || 0;
+  if (hit > 0 && state !== 'dead') {
+    for (let i = 0; i < F.stands; i++) bend(q, i, side * 0.4 * hit * upAt(F, i), 0.24 * hit * upAt(F, i));
+    turn(q, HD, side * 0.3 * hit, -0.2 * hit);
+    turn(q, JW, 0, 0.4 * hit);
+  }
+}
+
+const at3 = Array.from({ length: JOINTS + 1 }, () => new Float64Array(3));
+/** The bones of something long, from its pose and the way it came. */
+function solveLong(q, F, st, slope, size, out, at) {
+  const T = st.track;
+  const L = F.link;
+  const R = F.bones;
+  const [ch, sh] = [Math.cos(st.head), Math.sin(st.head)];
+  const tilt = Math.sin(slope);
+  // from where it rises off the ground: forward to the head, back to the tail
+  const base = F.stands;
+  const b = at3[base];
+  b[0] = sh * q[2] + ch * q[0];
+  b[1] = F.thick[base] + q[1] + q[YAW(base) + 1];
+  b[2] = ch * q[2] - sh * q[0];
+  for (let i = base - 1; i >= 0; i--) {
+    const [a, p] = [T[i] + q[YAW(i)], q[YAW(i) + 1]];
+    const c = Math.cos(p) * L;
+    const [o, w] = [at3[i], at3[i + 1]];
+    o[0] = w[0] + Math.sin(a) * c;
+    o[1] = Math.max(w[1] + Math.sin(p) * L, F.thick[i] * 0.9 + Math.min(0, q[1]));
+    o[2] = w[2] + Math.cos(a) * c;
+    euler(M[LONG + i], a, -p, q[YAW(i) + 2]);
+  }
+  for (let i = base; i < JOINTS; i++) {
+    const [o, w] = [at3[i + 1], at3[i]];
+    // (lying on the ground, or arched so high above it)
+    const next = i + 1 < JOINTS ? F.thick[i + 1] + q[YAW(i + 1) + 1] : F.thick[i] * 0.4;
+    const dy = clamp(next + q[1] - w[1], -0.85 * L, 0.85 * L);
+    const a = T[i] + q[YAW(i)];
+    const c = Math.sqrt(L * L - dy * dy);
+    o[0] = w[0] - Math.sin(a) * c;
+    o[1] = w[1] + dy;
+    o[2] = w[2] - Math.cos(a) * c;
+    euler(M[LONG + i], a, Math.asin(dy / L), q[YAW(i) + 2]);
+  }
+  const keep = (n, m, j, k) => {
+    const o = at + n * 12;
+    const r = R[n];
+    for (let i = 0; i < 3; i++) {
+      const [a, c, d] = [m[i * 3] * k, m[i * 3 + 1] * k, m[i * 3 + 2] * k];
+      out[o + i * 4] = a * size;
+      out[o + i * 4 + 1] = c * size;
+      out[o + i * 4 + 2] = d * size;
+      out[o + i * 4 + 3] = (j[i] - (a * r[0] + c * r[1] + d * r[2])) * size;
+    }
+    // (going uphill: what is ahead is higher)
+    out[o + 7] += tilt * (j[2] * ch + j[0] * sh) * size;
+  };
+  for (let i = 0; i < JOINTS; i++) keep(LONG + i, M[LONG + i], at3[i], 1 + q[SWELL + LONG + i]);
+  // the head: level, whatever the neck does, turned as the pose says
+  const mh = euler(M[HD], T[0] + q[YAW(0)] + q[TURN], q[TURN + 1], q[TURN + 2]);
+  keep(HD, mh, at3[0], 1 + q[SWELL]);
+  const hang = (n, dz, m, k) => {
+    const j = put(V[n], mh, R[n][0] - R[HD][0], R[n][1] - R[HD][1], R[n][2] - R[HD][2] + dz);
+    for (let i = 0; i < 3; i++) j[i] += at3[0][i];
+    keep(n, m, j, k);
+  };
+  hang(JW, 0, mul(M[JW], mh, euler(W[2], q[TURN + JW * 3], q[TURN + JW * 3 + 1], 0)), 1);
+  const o = q[TURN + TG * 3];
+  hang(TG, -F.tongue * (1 - o), mul(M[TG], mh, euler(W[2], 0, q[TURN + TG * 3 + 1], 0)), o > 0.02 ? 1 : 0.01);
+}
+GAITS.snake = SNAKE;
