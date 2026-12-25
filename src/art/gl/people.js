@@ -39,12 +39,12 @@ export function createPeople(fig) {
   // (which way each was last turned in a fight, so that they do not spin about as it ends)
   const was = new Map();
 
-  /** Someone at peace. o: { t, dt, pose, moving, face, to: [x, y] (who they turn to), alpha, wind }. */
+  /** Someone at peace. o: { t, dt, pose, moving, face, to: [x, y] (who they turn to), alpha, wind, ghost (how far they show through a roof) }. */
   function person(key, x, ground, y, look, o) {
-    const { t, dt, pose = 'stand', moving = false, face = 1, to = null, alpha = 1, wind = 0 } = o;
+    const { t, dt, pose = 'stand', moving = false, face = 1, to = null, alpha = 1, wind = 0, ghost = 0 } = o;
     const toward = to && way(to[0] - x, to[1] - y);
     const heading = moving ? null : toward !== null ? most(toward) : face * ASIDE;
-    const base = { t, dt, moving, heading, alpha, wind, gaze: toward, pose };
+    const base = { t, dt, moving, heading, alpha, wind, gaze: toward, pose, ghost };
     if (pose === 'sword' || pose === 'fight') {
       // blade in hand: on guard, or at it, blow after blow
       const id = look.arm || 'qinggang_sword';
@@ -122,6 +122,8 @@ export function createPeople(fig) {
       tint,
       hurt: flash > 0.75 ? 0 : 0.65 * flash,
       free: fights,
+      ghost: down ? 0 : fights ? 0.55 : 0.3,
+      foe: b.side !== 'ally' && fights && st !== 'yield',
       arm: wields ? P.weapon : null,
       blade: P.blade,
       nock: bow && st === 'windup' && !throws(M),
@@ -200,7 +202,7 @@ export function createPeople(fig) {
       alpha: h.alpha,
       ghost: 0.62,
       wind,
-      hurt: 0.6 * flash,
+      hurt: 0.4 * flash,
       free: h.ready,
       arm: wields ? id : null,
       drawn: wields,
@@ -286,7 +288,6 @@ export function createPeople(fig) {
         return 'guard';
       },
     });
-    void now;
   }
 
   return { person, foe, you, wake, giant, lights, begin: () => (lights.length = 0) };

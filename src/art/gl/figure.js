@@ -14,7 +14,7 @@ import { POSE, Q, stand, ease, walk, sit, strideOf, solve, CARRIES, DOES } from 
 const TEXELS = 64; // three to a bone, and four more of what else is to be known of them
 const MORE = BONES * 3;
 /** How big they stand beside the houses. */
-const SIZE = 0.88;
+const SIZE = 0.82;
 
 const SKIN = /* glsl */ `
 ${GLSL_COMMON}
@@ -237,25 +237,32 @@ void main() {
 }
 `;
 
-// Behind a house, a tree, a hill: the shape of them only, washed over what hides them (only what stands well before them
-// counts, not the grass they stand in), each point of the picture once however many lie on it.
+// Behind a house, a tree, a hill: the shape of them only, washed thin over what hides them (only what stands well before
+// them counts, not the grass they stand in), each point of the picture once however many lie on it; and round it, drawn
+// after, one line.
 const GHOST_VERT = /* glsl */ `
 ${SKIN}
 varying float vA;
+varying float vFoe;
 varying vec3 vFoot;
+varying float vEdge;
 void main() {
   int row = rowOf();
   vec3 p, n;
   float full;
   pose(row, p, n, full);
   vec3 foot = modelMatrix[3].xyz;
+  vEdge = step(0.5, aNor.w);
+  if (vEdge > 0.5) p += n * clamp(0.0011 * distance(cameraPosition, foot), 0.5, 1.5) * min(1.0, full * 1.4);
   vec4 at = viewMatrix * vec4(foot, 1.0);
   p.x += p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0) * projectionMatrix[2][3];
   vec4 v = viewMatrix * vec4(p + foot, 1.0);
   vec4 q = projectionMatrix * v;
   vec4 near = projectionMatrix * vec4(v.xy, min(v.z + 30.0, -1.0), 1.0);
   q.z = near.z / near.w * q.w;
-  vA = texelFetch(uBones, ivec2(${MORE}, row), 0).y * texelFetch(uBones, ivec2(${MORE + 3}, row), 0).x;
+  vec4 how = texelFetch(uBones, ivec2(${MORE + 3}, row), 0);
+  vA = texelFetch(uBones, ivec2(${MORE}, row), 0).y * how.x;
+  vFoe = how.y;
   vFoot = foot;
   gl_Position = q;
 }
@@ -263,10 +270,14 @@ void main() {
 const GHOST_FRAG = /* glsl */ `
 ${GLSL_LIGHT}
 varying float vA;
+varying float vFoe;
 varying vec3 vFoot;
+varying float vEdge;
 void main() {
   if (vA < 0.01) discard;
-  gl_FragColor = vec4((uAmbient * 1.05 + uSunColor * 0.4 + lampAt(vFoot.xz) * 0.4) * vec3(0.9, 0.96, 1.06) + 0.06, vA);
+  vec3 c = (uAmbient * 1.05 + uSunColor * 0.4 + lampAt(vFoot.xz) * 0.4) * vec3(0.94, 0.98, 1.05) + 0.06;
+  c = mix(c, vec3(0.9, 0.27, 0.19) * (0.55 + 0.6 * max(c.r, c.g)), vFoe * 0.85);
+  gl_FragColor = vec4(c * (0.95 + 0.15 * vEdge), vA * mix(0.42, 1.3, vEdge));
 }
 `;
 
@@ -353,13 +364,19 @@ export function createFigures(env, { max = 56 } = {}) {
       for (const [name, a] of Object.entries(geo.attributes)) bare.setAttribute(name, a);
       bare.setIndex(geo.index);
       bare.setDrawRange(0, geo.userData.solid);
-      g = { geo, bare, frame, key };
+      // (… and the ink alone, for the line about that)
+      const line = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(geo.attributes)) line.setAttribute(name, a);
+      line.setIndex(geo.index);
+      line.setDrawRange(geo.userData.solid, Infinity);
+      g = { geo, bare, line, frame, key };
       shapes.set(key, g);
       if (shapes.size > 140) {
         // (the one longest unused goes)
         for (const [k, v] of shapes) if (!v.used || v.used < frame_ - 600) {
           v.geo.dispose();
           v.bare.dispose();
+          v.line.dispose();
           shapes.delete(k);
           break;
         }
@@ -391,10 +408,11 @@ export function createFigures(env, { max = 56 } = {}) {
       m = mesh(body, 2);
       m.layers.enable(IN_WATER);
       m.ghost = mesh(ghostly, 1.9);
+      m.edge = mesh(ghostly, 1.91);
       m.shade = mesh(flat, 0);
-      m.ghost.matrixWorld = m.shade.matrixWorld = m.matrixWorld;
+      m.ghost.matrixWorld = m.edge.matrixWorld = m.shade.matrixWorld = m.matrixWorld;
     }
-    group.add(m, m.ghost);
+    group.add(m, m.ghost, m.edge);
     shades.add(m.shade);
     const st = { key, mesh: m, q: new Float32Array(POSE), old: new Float32Array(POSE), want: new Float32Array(POSE), mix: 1, over: 0.2, doing: null, head: null, x: 0, y: 0, v: 0, ph: 0, lag: [0, 0], lagV: [0, 0], seed: ((nil += 0.618) % 1) * 10, blink: 0, seen: frame_, born: all ? 1 : 0 };
     people.set(key, st);
@@ -439,6 +457,7 @@ export function createFigures(env, { max = 56 } = {}) {
       if (st.mesh.geometry !== g.geo) {
         st.mesh.geometry = g.geo;
         st.mesh.ghost.geometry = st.mesh.shade.geometry = g.bare;
+        st.mesh.edge.geometry = g.line;
       }
       st.mesh.material = o.light ? lit : body;
       st.mesh.renderOrder = o.light ? 19 : 2;
@@ -548,7 +567,8 @@ export function createFigures(env, { max = 56 } = {}) {
       data[o4 + 9] = T ? T[1] / 255 : 0;
       data[o4 + 10] = T ? T[2] / 255 : 0;
       data[o4 + 11] = T ? T[3] ?? 1 : 0;
-      data[o4 + 12] = (o.ghost ?? 0.4) * (st.born < 1 ? st.born : 1);
+      data[o4 + 12] = (o.ghost ?? 0) * (st.born < 1 ? st.born : 1);
+      data[o4 + 13] = o.foe ? 1 : 0;
       const e = st.mesh.matrixWorld.elements;
       e.fill(0);
       e[0] = n + 1;
@@ -557,7 +577,8 @@ export function createFigures(env, { max = 56 } = {}) {
       e[13] = ground + (o.lift || 0);
       e[14] = y;
       st.mesh.visible = true;
-      st.mesh.ghost.visible = st.mesh.shade.visible = !o.light;
+      st.mesh.shade.visible = !o.light;
+      st.mesh.ghost.visible = st.mesh.edge.visible = !o.light && o.ghost > 0.01;
       st.row = n++;
       st.frame = F;
       return st;
@@ -571,9 +592,9 @@ export function createFigures(env, { max = 56 } = {}) {
     end() {
       for (const [k, st] of people) {
         if (st.seen === frame_) continue;
-        st.mesh.visible = st.mesh.ghost.visible = st.mesh.shade.visible = false;
+        st.mesh.visible = st.mesh.ghost.visible = st.mesh.edge.visible = st.mesh.shade.visible = false;
         if (st.seen < frame_ - 90) {
-          group.remove(st.mesh, st.mesh.ghost);
+          group.remove(st.mesh, st.mesh.ghost, st.mesh.edge);
           shades.remove(st.mesh.shade);
           spare.push(st.mesh);
           people.delete(k);
@@ -619,6 +640,7 @@ export function createFigures(env, { max = 56 } = {}) {
       for (const g of shapes.values()) {
         g.geo.dispose();
         g.bare.dispose();
+        g.line.dispose();
       }
       shapes.clear();
       tex.dispose();

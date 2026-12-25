@@ -193,7 +193,11 @@ void main() {
     float lip = smoothstep(0.88, 0.96, in_) * vMore.z;
     col = mix(col, vec3(0.9, 0.12, 0.07), lip);
   } else if (id == ${SHAPE.SHARD}) {
-    float w = p.x > -0.3 ? (1.0 - p.x) / 1.3 : (p.x + 1.0) / 0.7;
+    // (m1: a tooth, broad at its root and bent a little; else a splinter, pointed at both ends)
+    float up = p.x * 0.5 + 0.5;
+    bool fang = vMore.y > 0.5;
+    if (fang) p.y += 0.3 * up * up - 0.08;
+    float w = fang ? 0.92 * pow(1.0 - up, 0.72) * smoothstep(0.0, 0.07, up) : p.x > -0.3 ? (1.0 - p.x) / 1.3 : (p.x + 1.0) / 0.7;
     float d = w - abs(p.y);
     a = edge(d);
     float glass = vMore.x;
@@ -203,6 +207,7 @@ void main() {
     stone = mix(stone, stone * 0.3, rim);
     vec3 ice = col * mix(vLit, vec3(1.0), 0.55) * (face * 0.95) + WHITE * smoothstep(0.1, 0.0, abs(p.y - 0.16 * w)) * 0.5;
     ice = mix(ice, mix(col * 0.45, WHITE * 1.25, step(0.0, p.y)), rim * 0.8);
+    if (fang) stone *= mix(vec3(0.8, 0.6, 0.46), vec3(1.12), smoothstep(0.0, 0.55, up));
     col = mix(stone, ice, glass);
     a *= mix(1.0, 0.86, glass);
   } else if (id == ${SHAPE.STAR}) {
@@ -225,7 +230,9 @@ void main() {
     a = min(1.0, core + halo * 0.5) * ends;
     col = mix(col, WHITE * 2.6, core);
   } else if (id == ${SHAPE.DROP}) {
-    float d = 1.0 - r;
+    // round in front, and drawn out behind, if it flies
+    float slim = mix(1.0, 0.18 + 0.82 * smoothstep(-1.0, 0.45, p.x), step(1.3, vLong.x / max(vLong.y, 0.01)));
+    float d = 1.0 - length(vec2(p.x, p.y / slim));
     a = edge(d) * 0.94;
     col *= mix(vLit, vec3(1.0), max(add, 0.3)) * (0.78 + 0.5 * smoothstep(-0.8, 0.9, p.y));
     col += WHITE * smoothstep(0.34, 0.1, length(p - vec2(-0.3, 0.36))) * 0.6;
@@ -329,8 +336,9 @@ void main() {
     a = smoothstep(0.0, 0.1, d);
     float rim = 1.0 - smoothstep(0.02, 0.34, d);
     float whorl = line(fract(length(p - vec2(0.0, -0.36)) * 6.0 - ph * 2.0) - 0.5, 0.1) * step(0.2, d);
-    a *= 0.42 + 0.58 * rim + 0.25 * whorl;
-    col = mix(col, WHITE, rim * 0.6) * (1.0 + rim * 0.9);
+    a *= 0.62 + 0.38 * rim + 0.2 * whorl;
+    vec3 deep = mix(col * vec3(0.92, 0.66, 0.42), col, vNight);
+    col = mix(deep, WHITE, rim * mix(0.5, 0.6, vNight) + 0.2 * whorl) * (1.0 + rim * 0.9 * mix(0.4, 1.0, vNight));
   } else if (id == ${SHAPE.HALO}) {
     float th = atan(p.y, p.x);
     float ray = pow(abs(cos(th * 9.0 + seed * 3.0)), 14.0) * smoothstep(0.62, 0.7, r) * (1.0 - smoothstep(0.72, 1.0, r));

@@ -31,7 +31,7 @@ import { createCards } from './gl/cards.js';
 import { createDecor } from './gl/decor.js';
 import { createWater } from './gl/water.js';
 import { createClouds } from './gl/clouds.js';
-import { createBuildings } from './gl/buildings.js';
+import { createBuildings, upOn } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
 import { createPipeline, canPipe } from './gl/pipeline.js';
 import { createShadow } from './gl/shadow.js';
@@ -177,7 +177,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let W = 1;
   let H = 1;
   let dpr = 1;
-  let zoom = 0.95;
+  let zoom = 1.05;
   let season = 'spring';
   let raf = 0;
   let running = false;
@@ -215,7 +215,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     dpr = q === 'low' ? 1 : Math.min(2, window.devicePixelRatio || 1);
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
-    pipe?.resize(W * dpr * scale, H * dpr * scale, dpr < 1.8 ? 4 : 0);
+    // (each point looked at four times over: a figure is small on a phone, and its line must not break into steps)
+    pipe?.resize(W * dpr * scale, H * dpr * scale, 4);
     mirror?.resize(...pipe.size);
     overlay.width = Math.round(W * dpr);
     overlay.height = Math.round(H * dpr);
@@ -312,7 +313,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         cbtZoomT = 0;
       }
       cbtZoomT += dt;
-      if (cbtZoomT < 1.5) zoom += (Math.max(cbtZoomFrom, 1.05) - zoom) * (1 - Math.exp(-dt * 4));
+      if (cbtZoomT < 1.5) zoom += (Math.max(cbtZoomFrom, 1.15) - zoom) * (1 - Math.exp(-dt * 4));
     } else if (cbtZoomFrom !== null) {
       zoom += (cbtZoomFrom - zoom) * (1 - Math.exp(-dt * 3));
       if (Math.abs(zoom - cbtZoomFrom) < 0.01) {
@@ -617,7 +618,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;
       const pic = pose === 'stand' && !n.moving && picture(`npc:${n.id}`, look.big ? 58 : 50);
       const back = backOf(n.id, n.x, n.y, n.moving);
-      if (round && !pic) put(`npc:${n.id}`, n.x, n.y, look, { t: t + n.x * 0.01, pose, moving: n.moving, face, to: !n.fixed && dn < 260 ? [w.x, w.y] : null });
+      // (one with a name, close by, is seen through whatever hides them; the rest of a town may well be behind its houses)
+      if (round && !pic) put(`npc:${n.id}`, n.x, n.y, look, { t: t + n.x * 0.01, pose, moving: n.moving, face, to: !n.fixed && dn < 260 ? [w.x, w.y] : null, ghost: 0.4 * Math.max(0, Math.min(1, (280 - dn) / 60)) });
       else cards.add(`npc:${n.id}`, n.x, heightAt(n.x, n.y), n.y, pic || ((c) => drawPose(c, look, pose, { t: t + n.x * 0.01, face, moving: n.moving, back })), { animated: !pic, fps: n.moving ? 24 : 8 });
       foot(n.x, n.y, look.big ? 11 : pose === 'sit' || pose === 'fish' ? 11 : 9);
     }
@@ -654,7 +656,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (ac.fought) continue;
         const still = ac.a === 'prop' && !LIVE_PROPS.has(ac.prop);
         const back = ac.a === 'person' && backOf(`s${sc.uid}:${ac.n}`, ac.x, ac.y, ac.moving);
-        if (round && ac.a === 'person') put(`scene:${sc.uid}:${ac.n}`, ac.x, ac.y, sceneLook(ac, sc.uid), { t: t + (ac.n || 0) * 0.7, pose: ac.pose || 'stand', moving: !!ac.moving, face: ac.face || 1, alpha });
+        if (round && ac.a === 'person') put(`scene:${sc.uid}:${ac.n}`, ac.x, ac.y, sceneLook(ac, sc.uid), { t: t + (ac.n || 0) * 0.7, pose: ac.pose || 'stand', moving: !!ac.moving, face: ac.face || 1, alpha, ghost: 0.4 });
         else cards.add(`scene:${sc.uid}:${ac.n}`, ac.x, heightAt(ac.x, ac.y), ac.y, (c) => drawActor(c, ac, { t, back, look: sceneLook(ac, sc.uid) }), { animated: !still, fps: ac.moving ? 24 : 8, alpha, ghost: sc.inWoods && (!still || ac.prop === 'ginseng') });
         if (!still || ac.prop === 'mule' || ac.prop === 'crates') foot(ac.x, ac.y, ac.pose === 'lie' ? 15 : ac.prop === 'mule' ? 13 : 9, 0.28 * alpha);
       }
@@ -682,7 +684,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
       const paint = fit < 1 ? (c) => { c.scale(fit, fit); paintBeast(c, b, t, C.t, { pic }); } : (c) => paintBeast(c, b, t, C.t, { pic });
       if (round && b.R.person && !pic) people.foe(b, bz, w, { t, dt, now: C.t, wind: wind * 0.45 });
-      else cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit });
+      else cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit, mark: rich() && b.aggro && b.side !== 'ally' && b.state !== 'dead' && b.state !== 'yield' ? 0.85 : 0 });
       if (b.state !== 'dead' && !b.K.spirit && !b.R.sea && !((b.fade || 0) > 0.5)) foot(b.x, b.y, b.R.body + 3, 0.3);
     }
     const sit = !!s.secl;
@@ -764,7 +766,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (st.sprite === 'stonehut') P.add(st.x + st.w / 2 + 10, g + 1, st.y + 2, 46, 1, 0.66, 0.36, 0.75 * dark);
         if (lit > 1) {
           for (const k of [-1, 1]) {
-            L.add(st.x + k * st.w * 0.28, g + 21, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark * flick);
+            L.add(st.x + k * st.w * 0.28, g + upOn(st.sprite, 17), fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark * flick);
           }
         }
       }
@@ -1078,6 +1080,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       groundRing(tapMark.x, tapMark.y, 6 + k * 18, `rgba(168,50,42,${0.6 * (1 - k)})`, 1.6);
     }
     groundRing(w.x, w.y, 11, 'rgba(168,50,42,0.3)', 2);
+    hush += ((CB.inCombat(s) ? 1 : 0) - hush) * (dt ? Math.min(1, dt * 4) : 1);
     drawLabels();
     drawSceneBubbles();
     drawSpeechBubbles();
@@ -1218,13 +1221,17 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   function overHead(x, y, up) {
     const [sx, sy] = worldToScreen(x, y, up);
     if (!rich()) return [sx, sy];
-    return [worldToScreen(x, y)[0] * 0.82 + sx * 0.18, sy - 4 * zoom];
+    return [worldToScreen(x, y)[0] * 0.82 + sx * 0.18, worldToScreen(x, y, up * 0.86)[1] - 3 * zoom];
   }
+
+  /** ((3.1) 0 … 1: how far the world's own words have stepped back for a fight.) */
+  let hush = 0;
 
   function drawLabels() {
     const w = s.world;
     const labels = [];
     const label = (x, y, up, text, a, kind) => {
+      a *= 1 - (kind === 'who' || kind === 'this' ? 0.6 : 0.85) * hush;
       const [sx, sy] = kind === 'who' ? overHead(x, y, up) : worldToScreen(x, y, up);
       if (sx < -60 || sx > W + 60 || sy < -20 || sy > H + 20) return;
       labels.push({ x: sx, y: sy, text, a, kind });

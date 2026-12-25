@@ -25,7 +25,7 @@ const TALL = 1.5;
 
 const WHITE = [1, 0.99, 0.95];
 const STEEL = [0.6, 0.9, 1];
-const GOLD = [1, 0.76, 0.3];
+const GOLD = [1, 0.72, 0.27];
 const QI = [0.32, 0.84, 0.96];
 const FOE = [1, 0.34, 0.26];
 const BLOOD = [0.84, 0.09, 0.12];
@@ -40,7 +40,7 @@ const STORM = [0.56, 0.7, 1];
 const SOUL = [0.62, 0.8, 1];
 const STAR = [0.76, 0.85, 1];
 const SAND = [0.96, 0.85, 0.62];
-const SNOW = [0.95, 0.98, 1];
+const SNOW = [1.08, 1.11, 1.15];
 const DUST = [0.93, 0.87, 0.75];
 const EARTH = [0.56, 0.47, 0.36];
 const STONE = [0.62, 0.58, 0.53];
@@ -263,7 +263,7 @@ export function createSpells(env, { still = false } = {}) {
         const long = (i % 2 ? 11 : 8.5) * k;
         const root = (3 + open * 14 - i * i * 0.7) * k + long * 0.86;
         const at = i * 5 * k + up * 1.2;
-        along(S.SHARD, off(x, h, y, at, up * root), off(x, h, y, at * 0.94, up * (root - long)), 2.7 * k, c, a, { m0: glass, seed: i * 0.13 + up, near: 24 });
+        along(S.SHARD, off(x, h, y, at, up * root), off(x, h, y, at * 0.9, up * (root - long * 1.25)), 2.9 * k, c, a, { m0: glass, m1: 1, seed: i * 0.13 + up, near: 24 });
       }
     }
     shed(x, y, 60, c, 0.25 * a);
@@ -274,21 +274,18 @@ export function createSpells(env, { still = false } = {}) {
     glint(x, G(x, y) + 20, y, 13, c, 0.16, { at: now + 0.09 });
     sparksOf(5, x, G(x, y) + 20, y, c, { wait: 0.09, v: [50, 130] });
   };
-  const rake = (a, p, f, c, edge) => {
-    const x = f.x + f.dir[0] * 25;
-    const y = f.y + f.dir[1] * 25;
-    const h = G(x, y) + 24;
-    const k = clamp(f.reach / 56, 0.85, 1.7);
-    const s = f.dir[0] < 0 ? -1 : 1;
-    const go = Math.max(0.02, eased(p * 2.6));
-    const al = 1 - clamp((p - 0.35) / 0.65) ** 1.5;
-    for (let i = -1; i <= 1; i++) {
-      const from = off(x, h, y, s * (13 + i * 8) * k, (17 - Math.abs(i) * 2) * k);
-      const to = off(x, h, y, s * (-9 + i * 8) * k, (-15 + Math.abs(i) * 3) * k);
-      along(S.STREAK, from, to, 7.5 * k, edge, 0.75 * al, { add: 0, m0: s * 0.3, m1: 1, m2: go, near: 22 });
-      along(S.STREAK, from, to, 3.4 * k, c, al, { add: 0.5, m0: s * 0.3, m1: 1, m2: go, near: 23 });
+  /** Claws: three cuts side by side, as one hand goes across. (the second of a run comes back the other way) */
+  const rake = (a, p, f, c, wet) => {
+    const [ux, uy] = f.dir;
+    const [rx, ry] = [-uy, ux];
+    const k = a.seed > 0.5 ? 1 : -1;
+    const h = G(f.x, f.y) + 27;
+    const half = Math.min(1.25, f.arc / 2 + 0.2);
+    for (let i = 0; i < 3; i++) {
+      const r = f.reach * (1.04 - i * 0.2);
+      plane(S.ARC, f.x, h - i * 2.5, f.y, [ux * r, -uy * r * 0.36, uy * r], [rx * k * r, (-ry * k * 0.36 + k * 0.34) * r, ry * k * r], c, 1, { add: 0.4, ph: clamp(p * 1.05 - i * 0.03), seed: a.seed + i * 0.2, m0: half - i * 0.06, m1: 0.16 + i * 0.045, m2: wet, near: 18 });
     }
-    shed(x, y, 66, c, 0.3 * al);
+    shed(f.x + ux * f.reach * 0.6, f.y + uy * f.reach * 0.6, f.reach * 1.5, c, 0.3 * (1 - p));
   };
   /** What pours from a mouth over the ground before it. */
   const pours = (a, p, f, rate, bit) => {
@@ -463,7 +460,7 @@ export function createSpells(env, { still = false } = {}) {
       },
     },
 
-    bite: { dur: () => 0.34, born: (a, f) => jaws(f, [1, 0.95, 0.88]), draw: (a, p, f) => teeth(f, p, [1, 0.97, 0.9], 0.55) },
+    bite: { dur: () => 0.34, born: (a, f) => jaws(f, [1, 0.95, 0.88]), draw: (a, p, f) => teeth(f, p, [1, 0.97, 0.9], 0) },
     frost: {
       dur: () => 0.4,
       born(a, f) {
@@ -474,11 +471,11 @@ export function createSpells(env, { still = false } = {}) {
       },
       draw: (a, p, f) => teeth(f, p, ICE, 1),
     },
-    claw: { dur: () => 0.38, born: () => {}, draw: (a, p, f) => rake(a, p, f, a.foe ? [1, 0.95, 0.88] : WHITE, a.foe ? [0.72, 0.08, 0.06] : [0.2, 0.22, 0.28]) },
+    claw: { dur: () => 0.38, born: () => {}, draw: (a, p, f) => rake(a, p, f, a.foe ? [1, 0.42, 0.3] : STEEL, a.foe ? 1 : 0) },
     grasp: {
       dur: () => 0.42,
       born: (a, f) => motesOf(6, f.x + f.dir[0] * 25, G(f.x, f.y) + 22, f.y + f.dir[1] * 25, SOUL, { v: [10, 40] }),
-      draw: (a, p, f) => rake(a, p, f, SOUL, [0.12, 0.2, 0.36]),
+      draw: (a, p, f) => rake(a, p, f, SOUL, 0),
     },
 
     // the tail brought over its back and down
@@ -487,7 +484,7 @@ export function createSpells(env, { still = false } = {}) {
       born(a, f) {
         const x = f.x + f.dir[0] * f.reach * 0.85;
         const y = f.y + f.dir[1] * f.reach * 0.85;
-        spray(9, x, G(x, y) + 6, y, { v: [20, 80], rise: [40, 120], g: 420, floor: G(x, y) + 1, life: [0.4, 0.7], r: [1.8, 3.4], long: 2.2, trail: 0.6, shape: S.DROP, c: VENOM, wait: 0.12 });
+        spray(9, x, G(x, y) + 6, y, { v: [20, 80], rise: [40, 120], g: 420, floor: G(x, y) + 1, life: [0.4, 0.7], r: [1, 2.2], long: 2.6, trail: 0.7, shape: S.DROP, c: VENOM, wait: 0.12 });
         dustOf(4, x, y, { wait: 0.12 });
       },
       draw(a, p, f) {
@@ -858,7 +855,8 @@ export function createSpells(env, { still = false } = {}) {
       dur: () => 0.5,
       born(a, f) {
         const g = G(f.x, f.y);
-        for (const [x, y, i] of about(f, 9, f.r * 0.7)) toss({ at: now, life: 0.24, x, h: g + 210 + (i % 3) * 40, y, vh: -(210 + (i % 3) * 40) / 0.24, r: 8 + (i % 3) * 3, spin: 6, seed: rnd(), shape: S.ROCK, c: [0.93, 0.96, 1], hold: 0.99, near: 8 });
+        for (const [x, y, i] of about(f, 9, f.r * 0.7)) toss({ at: now, life: 0.24, x, h: g + 210 + (i % 3) * 40, y, vh: -(210 + (i % 3) * 40) / 0.24, r: 15 + (i % 3) * 5, spin: 6, seed: rnd(), shape: S.PUFF, c: SNOW, hold: 0.99, near: 8 });
+        for (const [x, y, i] of about(f, 9, f.r * 0.7)) toss({ at: now, life: 0.24, x, h: g + 250 + (i % 3) * 40, y, vh: -(250 + (i % 3) * 40) / 0.24, r: 7, long: 60, m1: 1, shape: S.STREAK, c: SNOW, a: 0.5, near: 6 });
         spray(24, f.x, g + 6, f.y, { out: [0, f.r * 0.6], v: [f.r * 0.7, f.r * 1.9], drag: 2.4, rise: [20, 90], g: 60, life: [0.6, 1.1], r: [8, 13], to: 28, shape: S.PUFF, c: SNOW, a: 0.72, soft: 0.06, wait: [0.22, 0.28], near: 12 });
         spray(12, f.x, g + 6, f.y, { out: [0, f.r * 0.6], v: [60, 170], rise: [80, 200], g: 460, floor: g + 1, life: [0.6, 0.9], r: [2, 4], shape: S.ROCK, c: SNOW, spin: 7, wait: 0.24 });
         toss({ at: now + 0.22, life: 0.5, x: f.x, h: g + 3, y: f.y, r: f.r * 0.3, to: f.r * 1.4, flat: true, shape: S.RING, c: SNOW, ph: 0, m0: 0.3, m1: 0.6, m2: 0.6, near: 26 });
@@ -879,7 +877,7 @@ export function createSpells(env, { still = false } = {}) {
       dur: () => 0.6,
       born(a, f) {
         const g = G(f.x, f.y);
-        spray(16, f.x, g + 4, f.y, { out: [0, f.r * 0.5], v: [30, 120], rise: [80, 210], g: 460, floor: g + 1, life: [0.5, 0.9], r: [2, 4.4], long: 2.2, trail: 0.6, shape: S.DROP, c: VENOM, hold: 0.5 });
+        spray(26, f.x, g + 4, f.y, { out: [0, f.r * 0.5], v: [30, 120], rise: [80, 210], g: 460, floor: g + 1, life: [0.5, 0.9], r: [1.1, 2.5], long: 2.7, trail: 0.8, shape: S.DROP, c: VENOM, hold: 0.5 });
         spray(8, f.x, g + 8, f.y, { out: [0, f.r * 0.6], v: [6, 30], rise: [16, 44], life: [0.8, 1.4], r: [8, 12], to: 26, shape: S.PUFF, c: [0.5, 0.66, 0.28], a: 0.42, soft: 0.2 });
         groundHoop(f.x, f.y, f.r * 0.2, f.r * 1.1, VENOM, 0.4);
       },
@@ -984,11 +982,12 @@ export function createSpells(env, { still = false } = {}) {
           if (at < 0) continue;
           const g = G(x, y);
           const al = 1 - clamp((at - 0.12) / 0.5);
-          const tall = (66 + (i % 5) * 20) * eased(at * 9);
-          along(S.STREAK, [x, g - 4, y], [x, g + tall, y], 7, [0.72, 0.84, 1], 0.4 * al, { add: 0.5, m1: 1, near: 6 });
-          along(S.STREAK, [x, g - 4, y], [x, g + tall, y], 2.4, [1.3, 1.32, 1.36], al, { add: 0.5, m1: 1, near: 8 });
+          const tall = (58 + (i % 5) * 16) * eased(at * 9);
+          // (a blade of it, hilt under the ground)
+          along(S.STREAK, [x, g - 4, y], [x, g + tall * 1.25, y], 9, [0.6, 0.76, 1], (0.3 + 0.3 * night) * al, { add: 0.8, m1: 1, near: 4 });
+          along(S.SWORD, [x, g - tall * 0.66, y], [x, g + tall, y], 7.5 + (i % 3), [0.8, 0.9, 1], al, { near: 2 });
         }
-        shed(f.x, f.y, f.r * 1.7, [0.9, 0.95, 1], 1.5 * (1 - p) ** 1.5);
+        shed(f.x, f.y, f.r * 1.7, [0.8, 0.9, 1], 1 * (1 - p) ** 1.5);
       },
     },
     glare: {
@@ -997,9 +996,10 @@ export function createSpells(env, { still = false } = {}) {
       draw(a, p, f) {
         const g = G(f.x, f.y);
         const al = p < 0.12 ? p / 0.12 : 1 - ((p - 0.12) / 0.88) ** 1.4;
-        along(S.BEAM, [f.x, g - 10, f.y], [f.x + 20, g + 420, f.y - 40], 58, [1, 0.9, 0.62], 0.85 * al, { add: 0.9, seed: a.seed, near: 26 });
-        lay(S.GLOW, f.x, f.y, 90, [1, 0.9, 0.62], 0.6 * al, { add: 1 });
-        shed(f.x, f.y, 220, [1, 0.88, 0.62], 1.3 * al);
+        along(S.BEAM, [f.x, g - 10, f.y], [f.x + 20, g + 420, f.y - 40], 50, [1, 0.84, 0.46], (0.42 + 0.35 * night) * al, { add: 0.9, seed: a.seed, near: -14 });
+        lay(S.GLOW, f.x, f.y, 90, [1, 0.86, 0.5], 0.4 * al, { add: 1 });
+        lay(S.RING, f.x, f.y, 62, [1, 0.86, 0.5], 0.6 * al, { add: 0.8, m0: 0.1, m1: 0.2, m2: 0.3 });
+        shed(f.x, f.y, 220, [1, 0.88, 0.62], 0.8 * al);
       },
     },
     starburst: {
@@ -1007,21 +1007,21 @@ export function createSpells(env, { still = false } = {}) {
       born(a, f) {
         const g = G(f.x, f.y);
         glint(f.x, g + 20, f.y, f.r * 0.8, WHITE, 0.36, { near: 40 });
-        burst(f.x, g + 20, f.y, f.r * 0.5, f.r * 1.5, [0.84, 0.9, 1.1], 0.3, { near: 34 });
-        hoop(f.x, g + 20, f.y, 10, f.r, STAR, 0.34);
+        burst(f.x, g + 20, f.y, f.r * 0.35, f.r * 1.05, [0.5, 0.66, 1], 0.24, { near: 34, a: 0.7 });
+        toss({ at: now, life: 0.4, x: f.x, h: g + 16, y: f.y, r: 12, to: f.r * 0.95, shape: S.SHELL, c: STAR, a: 0.9, add: 0.8, near: 10 });
         groundHoop(f.x, f.y, f.r * 0.2, f.r * 1.3, STAR, 0.5);
         sparksOf(26, f.x, g + 20, f.y, STAR, { v: [f.r * 1.8, f.r * 5], rise: [20, 240], life: [0.4, 0.8], r: [1.2, 2.4] });
         motesOf(14, f.x, g + 16, f.y, STAR, { v: [20, 120] });
         ring(f.x, g + 18, f.y, f.r * 3, 1, 0.55);
         flash(0.1);
       },
-      draw: (a, p, f) => shed(f.x, f.y, f.r * 4, STAR, 2 * (1 - p) ** 2),
+      draw: (a, p, f) => shed(f.x, f.y, f.r * 4, STAR, 1.2 * (1 - p) ** 2),
     },
     whirl: {
       dur: () => 1.1,
       born(a, f) {
         const g = G(f.x, f.y);
-        for (const [x, y, i, an] of about(f, 18, f.r * 0.9)) toss({ at: now + rnd() * 0.3, life: 0.6 + rnd() * 0.3, x, h: g + 4, y, vx: -Math.sin(an) * 130, vy: Math.cos(an) * 130, vh: 60 + rnd() * 90, g: 260, drag: 0.8, r: 2 + (i % 3), shape: S.DROP, c: WATER, seed: rnd() });
+        for (const [x, y, i, an] of about(f, 18, f.r * 0.9)) toss({ at: now + rnd() * 0.3, life: 0.6 + rnd() * 0.3, x, h: g + 4, y, vx: -Math.sin(an) * 130, vy: Math.cos(an) * 130, vh: 60 + rnd() * 90, g: 260, drag: 0.8, r: 1.1 + (i % 3) * 0.6, long: 2.6, trail: 0.7, shape: S.DROP, c: WATER, seed: rnd() });
         spray(8, f.x, g + 5, f.y, { out: [f.r * 0.4, f.r], v: [20, 60], rise: [10, 34], life: [0.6, 1], r: [6, 9], to: 18, shape: S.PUFF, c: SNOW, a: 0.4, soft: 0.2 });
       },
       draw(a, p, f) {
@@ -1035,16 +1035,25 @@ export function createSpells(env, { still = false } = {}) {
     },
 
     // ── from a mouth, or a hand ──
-    spray: { dur: (f) => f.dur, born: () => {}, draw: (a, p, f) => pours(a, p, f, 70, (q) => (q < 0.6 ? { rise: [10, 60], g: 240, life: [0.4, 0.7], r: [2, 4], shape: S.DROP, c: VENOM, near: 14 } : { rise: [0, 20], life: [0.5, 0.9], r: [6, 9], to: 20, shape: S.PUFF, c: [0.5, 0.66, 0.28], a: 0.4, soft: 0.1 })) },
+    spray: { dur: (f) => f.dur, born: () => {}, draw: (a, p, f) => pours(a, p, f, 110, (q) => (q < 0.72 ? { rise: [10, 70], g: 240, life: [0.4, 0.7], r: [1, 2.3], long: 2.6, trail: 0.7, shape: S.DROP, c: VENOM, near: 14 } : { rise: [0, 20], life: [0.5, 0.9], r: [6, 9], to: 20, shape: S.PUFF, c: [0.5, 0.66, 0.28], a: 0.4, soft: 0.1 })) },
     breath: {
       dur: (f) => f.dur + 0.1,
       born: () => {},
       draw(a, p, f, age) {
-        pours(a, p, f, 110, (q) => (q < 0.62 ? { rise: [6, 34], life: [0.3, 0.55], r: [7, 10], to: 21, tall: 1.2, turn: 0, shape: S.FLAME, c: FIRE, add: 0.3, hold: 0.3, near: 18 } : q < 0.88 ? { rise: [10, 90], life: [0.4, 0.8], r: [1, 1.8], long: 8, shape: S.STREAK, c: EMBER, c2: [0.9, 0.2, 0.08], add: 0.3 } : { rise: [24, 50], life: [0.7, 1.1], r: [8, 12], to: 24, shape: S.PUFF, c: SMOKE, a: 0.4, soft: 0.3 }));
+        pours(a, p, f, 110, (q) => (q < 0.62 ? { rise: [4, 40], life: [0.32, 0.6], r: [7, 10], to: 25, shape: S.BLAZE, c: FIRE, hold: 0.55, spin: 2, near: 18 } : q < 0.88 ? { rise: [10, 90], life: [0.4, 0.8], r: [1, 1.8], long: 8, shape: S.STREAK, c: EMBER, c2: [0.9, 0.2, 0.08], add: 0.3 } : { rise: [24, 50], life: [0.7, 1.1], r: [8, 12], to: 24, shape: S.PUFF, c: SMOKE, a: 0.4, soft: 0.3 }));
+        // (what it has caught on the ground, licking up)
+        if (p < 0.8) {
+          often(f, 26, () => {
+            const an = Math.atan2(f.dir[1], f.dir[0]) + (rnd() - 0.5) * f.arc * 0.9;
+            const d = f.reach * (0.3 + rnd() * 0.66) * clamp(age / 0.24, 0.3, 1);
+            const [x, y] = [f.x + Math.cos(an) * d, f.y + Math.sin(an) * d];
+            toss({ at: now, life: 0.3 + rnd() * 0.25, x, h: G(x, y) + 11, y, vh: 10, r: 9 + rnd() * 5, to: 4, tall: 1.5, shape: S.FLAME, c: FIRE, add: 0.2, seed: rnd(), near: 8 });
+          });
+        }
         for (const k of [0.25, 0.55, 0.85]) shed(f.x + f.dir[0] * f.reach * k, f.y + f.dir[1] * f.reach * k, 120, [1, 0.55, 0.22], 1.3 * (1 - p) * (0.9 + 0.1 * Math.sin(age * 50 + k * 9)));
       },
     },
-    sand: { dur: (f) => f.dur, born: () => {}, draw: (a, p, f) => pours(a, p, f, 90, (q) => (q < 0.45 ? { rise: [0, 60], g: 160, life: [0.35, 0.6], r: [0.9, 1.6], long: 8, shape: S.STREAK, c: [0.9, 0.78, 0.54], add: 0 } : { rise: [4, 30], life: [0.5, 0.9], r: [7, 10], to: 24, shape: S.PUFF, c: SAND, a: 0.55, soft: 0.08 })) },
+    sand: { dur: (f) => f.dur, born: () => {}, draw: (a, p, f) => pours(a, p, f, 150, (q) => (q < 0.6 ? { rise: [0, 60], g: 160, life: [0.35, 0.6], r: [0.8, 1.5], long: 9, shape: S.STREAK, c: q < 0.3 ? [0.72, 0.55, 0.32] : [1, 0.92, 0.7], add: 0, m1: 1, near: 16 } : { rise: [4, 30], life: [0.5, 0.9], r: [8, 11], to: 26, shape: S.PUFF, c: SAND, a: 0.7, soft: 0.08 })) },
     frostbreath: {
       dur: (f) => f.dur,
       born: () => {},
@@ -1064,14 +1073,14 @@ export function createSpells(env, { still = false } = {}) {
       },
       draw(a, p, f) {
         const q = eased(p * 1.8);
-        const x = f.x + f.dir[0] * f.reach * (0.35 + q * 0.6);
-        const y = f.y + f.dir[1] * f.reach * (0.35 + q * 0.6);
+        const x = f.x + f.dir[0] * f.reach * (0.3 + q * 0.5);
+        const y = f.y + f.dir[1] * f.reach * (0.3 + q * 0.5);
         const h = G(f.x, f.y) + 30;
         const al = 1 - clamp((p - 0.35) / 0.65) ** 1.3;
-        const r = 17 + q * 15;
-        face(S.GLOW, x, h, y, r * 1.9, GOLD, 0.6 * al, { add: 0.9, near: 18 });
-        for (let k = 2; k >= 0; k--) face(S.PALM, x - f.dir[0] * k * 9, h, y - f.dir[1] * k * 9, r * (1 - k * 0.12), GOLD, al * (k ? 0.22 : 0.96), { add: 0.7, ph: p, seed: a.seed, near: 24 });
-        shed(x, y, 150, GOLD, 1.1 * al);
+        const r = 21 + q * 17;
+        face(S.GLOW, x, h, y, r * 1.7, GOLD, (0.3 + 0.3 * night) * al, { add: 0.9, near: 18 });
+        for (let k = 2; k >= 0; k--) face(S.PALM, x - f.dir[0] * k * 9, h, y - f.dir[1] * k * 9, r * (1 - k * 0.12), GOLD, al * (k ? 0.2 : 1), { add: 0.5, ph: p, seed: a.seed, near: 24 });
+        shed(x, y, 150, GOLD, 0.9 * al);
       },
     },
     tongue: {
@@ -1153,8 +1162,9 @@ export function createSpells(env, { still = false } = {}) {
           const q = (i / 8) * far;
           pts.push([0, 1, 2].map((k) => top[k] + (hand[k] - top[k]) * q + (k === 0 ? Math.sin(q * 6 + f.t0 * 7 + p * 9) * 9 * Math.sin(q * Math.PI) : 0)));
         }
-        drawn(pts, 4, [0.95, 0.92, 0.84], 0.3 * al, { near: 18 });
-        drawn(pts, 1.7, INK, al, { near: 20 });
+        drawn(pts, 4.4, [0.95, 0.92, 0.84], 0.3 * al, { near: 18 });
+        // (drops of it run up along the thread)
+        drawn(pts, (q) => 1 + 2.1 * Math.max(0, Math.sin(q * 19 - now * 24)) ** 3, INK, al, { near: 20 });
         if (far >= 0.98) face(S.INK, ...hand, 7 + 8 * p, INK, 0.9 * al, { ph: p * 0.6, seed: a.seed, near: 20 });
       },
     },
@@ -1175,7 +1185,7 @@ export function createSpells(env, { still = false } = {}) {
       dur: () => 1.1,
       born(a, f) {
         const g = G(f.x, f.y);
-        spray(26, f.x, g + 2, f.y, { out: [f.r * 0.5, f.r], v: [20, 90], rise: [120, 280], g: 460, floor: g, life: [0.7, 1.1], r: [2.4, 5], long: 2.2, trail: 0.6, shape: S.DROP, c: WATER });
+        spray(44, f.x, g + 2, f.y, { out: [f.r * 0.5, f.r], v: [20, 90], rise: [120, 280], g: 460, floor: g, life: [0.7, 1.1], r: [1.2, 2.6], long: 2.8, trail: 0.8, shape: S.DROP, c: WATER });
         spray(12, f.x, g + 4, f.y, { out: [f.r * 0.5, f.r], v: [20, 70], rise: [30, 90], life: [0.7, 1.1], r: [9, 14], to: 28, shape: S.PUFF, c: SNOW, a: 0.55, soft: 0.1 });
         groundHoop(f.x, f.y, f.r * 0.5, f.r * 1.6, [0.7, 0.86, 0.96], 0.7);
         ring(f.x, g + 4, f.y, f.r * 3, 0.9, 0.7);
