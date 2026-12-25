@@ -239,5 +239,55 @@ export function createPeople(fig) {
     return s;
   }
 
-  return { person, foe, you, lights, begin: () => (lights.length = 0) };
+  /** What a dash leaves of you along its way: you, as you were there, in light, going out. trail: [{ x, y, t0 }] */
+  function wake(look, h, { t, dt, now }) {
+    const { trail, dash: d } = h.me;
+    const arm = armOf(h.weapon);
+    const armed = arm.kind !== 'fists';
+    // (a few of them, evenly apart: not one for every frame of it)
+    let from = null;
+    let n = 0;
+    for (let i = trail.length - 1; i >= 0 && n < 4; i--) {
+      const q = trail[i];
+      const age = (now - q.t0) / 0.3;
+      if (age >= 1 || Math.hypot(q.x - h.x, q.y - h.y) < 16 || (from && Math.hypot(q.x - from.x, q.y - from.y) < 22)) continue;
+      if (d) last = [d.ux, d.uy];
+      from = q;
+      n++;
+      fig.add(`wake:${n}`, q.x, h.at(q.x, q.y), q.y, armed ? drawnOf(look) : look, {
+        t, dt: 0, now: true, heading: way(...last), light: true, tint: [96, 214, 245, 0.85 * (1 - age)], arm: armed ? h.weapon : null, drawn: armed, free: true, act: (q_, F) => {
+          dash(q_, F, arm);
+          return 'dash';
+        },
+      });
+    }
+  }
+  let last = [1, 0];
+
+  /** 法相: you, three times your height, in gold light behind you, doing as you do. a: how much of it is there (0…1) */
+  function giant(look, h, a, { t, dt, now, wind = 0 }) {
+    const act = h.me.act;
+    const arm = armOf(h.weapon);
+    const armed = arm.kind !== 'fists';
+    const p = act ? (act.at > 0 ? Math.min(1, act.t / act.at) : 1) : 0;
+    const after = act ? Math.max(0, (act.t - act.at) / Math.max(0.05, act.dur - act.at)) : 0;
+    fig.add('giant', h.x, h.ground, h.y - 16, armed ? drawnOf(look) : look, {
+      t: t * 0.5, dt, now: true, scale: 3, heading: act ? way(act.ux, act.uy) * 0.75 : h.target ? way(h.target[0] - h.x, h.target[1] - h.y) * 0.6 : 0.3, turn: 7, light: true, tint: [255, 196, 84, a], arm: armed ? h.weapon : null, drawn: armed, free: true, wind, over: act ? 0.08 : 0.3,
+      act: (q, F, st, tt) => {
+        if (act?.kind === 'strike') {
+          swing(q, F, arm, p, after, styleOf(act), t);
+          return `strike${act.run}${act.at}`;
+        }
+        if (act) {
+          cast(q, F, arm, BOTH.has(act.k?.fx), p, after);
+          return 'cast';
+        }
+        guard(q, F, arm, tt);
+        return 'guard';
+      },
+    });
+    void now;
+  }
+
+  return { person, foe, you, wake, giant, lights, begin: () => (lights.length = 0) };
 }

@@ -202,6 +202,41 @@ void main() {
 }
 `;
 
+// Someone made of light (法相; what a dash leaves behind it): no ink, no shadow; the edge of them the brightest, and light
+// running up over them as smoke does.
+const LIGHT = /* glsl */ `
+${GLSL_LIGHT}
+uniform float uTime;
+varying vec3 vN;
+varying vec3 vWorld;
+varying vec4 vCol;
+varying vec3 vRest;
+varying vec4 vWho;
+varying vec4 vTint;
+varying vec3 vFoot;
+varying float vInk;
+void main() {
+  vec3 n = normalize(vN);
+  vec3 v = normalize(uCam - vWorld);
+  float nv = clamp(dot(n, v), 0.0, 1.0);
+  float rim = pow(1.0 - nv, 1.6);
+  float flow = vnoise(vec2(vRest.x * 0.3 + vRest.z * 0.26, vRest.y * 0.15 - uTime * 0.7)) * 0.65 + vnoise(vec2(vRest.x * 0.9 + 5.0, vRest.y * 0.5 - uTime * 1.6)) * 0.35;
+  float folds = 0.72 + 0.4 * smoothstep(-0.2, 0.8, dot(n, normalize(vec3(-0.4, 0.8, 0.5))));
+  float a = min(1.0, (0.42 + 0.62 * rim) * (0.62 + 0.6 * flow)) * vTint.a * vWho.y;
+  // (its feet are hardly there)
+  a *= smoothstep(-2.0, 20.0, vRest.y);
+  // (what is dark on them is dark in the light too: a face, folds, hair)
+  float ink = dot(vCol.rgb, vec3(0.33));
+  vec3 c = mix(vTint.rgb * mix(0.42, 1.05, smoothstep(0.1, 0.75, ink)) * mix(0.8, 1.0, uDark), vec3(1.0, 0.98, 0.9), rim * mix(0.35, 0.45, uDark)) * folds * (0.95 + 0.45 * rim);
+  if (vInk > 0.5) {
+    // their lines: by day drawn in the deep of their own colour, by night in light
+    c = mix(vTint.rgb * vec3(0.5, 0.34, 0.3), vTint.rgb * 0.7 + 0.45, uDark);
+    a = min(1.0, vTint.a * 1.15) * vWho.y;
+  }
+  gl_FragColor = vec4(c * a, a * mix(0.92, 0.62, uDark));
+}
+`;
+
 // Behind a house, a tree, a hill: the shape of them only, washed over what hides them (only what stands well before them
 // counts, not the grass they stand in), each point of the picture once however many lie on it.
 const GHOST_VERT = /* glsl */ `
@@ -277,6 +312,10 @@ export function createFigures(env, { max = 56 } = {}) {
     vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, uniforms: { uBones }, side: THREE.FrontSide,
     depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp,
+  });
+  const lit = env.mat({
+    vertexShader: VERT, fragmentShader: LIGHT, uniforms: { uBones, uLine }, side: THREE.FrontSide, transparent: true,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
@@ -382,7 +421,8 @@ export function createFigures(env, { max = 56 } = {}) {
     /**
      * Someone this frame. o: { t, dt, pose, moving, heading (or null: by the way they go), sit, scale, alpha, hurt, tint, wind,
      * arm (the weapon in hand), nock, tool, toolL, drawn, ride, lift (how high above the ground), ghost (how clearly they show
-     * through what hides them, 0…1), act(q, F, st): a last word on how they hold themselves }.
+     * through what hides them, 0…1), act(q, F, st): a last word on how they hold themselves, light: made of light (of the
+     * colour of tint), not of flesh }.
      */
     add(key, x, ground, y, look, o = {}) {
       if (n >= max) return null;
@@ -400,6 +440,8 @@ export function createFigures(env, { max = 56 } = {}) {
         st.mesh.geometry = g.geo;
         st.mesh.ghost.geometry = st.mesh.shade.geometry = g.bare;
       }
+      st.mesh.material = o.light ? lit : body;
+      st.mesh.renderOrder = o.light ? 19 : 2;
       const size = SIZE * F.scale * (o.scale || 1);
       st.born = Math.min(1, st.born + dt * 4);
       // how fast they go, which way
@@ -514,7 +556,8 @@ export function createFigures(env, { max = 56 } = {}) {
       e[12] = x;
       e[13] = ground + (o.lift || 0);
       e[14] = y;
-      st.mesh.visible = st.mesh.ghost.visible = st.mesh.shade.visible = true;
+      st.mesh.visible = true;
+      st.mesh.ghost.visible = st.mesh.shade.visible = !o.light;
       st.row = n++;
       st.frame = F;
       return st;
@@ -570,7 +613,7 @@ export function createFigures(env, { max = 56 } = {}) {
     },
     /** Seen in the water, left and right change places: what faced the eye faces away. */
     mirrored(on) {
-      body.side = on ? THREE.BackSide : THREE.FrontSide;
+      body.side = lit.side = on ? THREE.BackSide : THREE.FrontSide;
     },
     dispose() {
       for (const g of shapes.values()) {
@@ -581,6 +624,7 @@ export function createFigures(env, { max = 56 } = {}) {
       tex.dispose();
       body.dispose();
       ghostly.dispose();
+      lit.dispose();
       flat.dispose();
       rt?.dispose();
       env.u.uFolkRect.value.w = 0;

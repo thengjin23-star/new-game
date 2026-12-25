@@ -41,6 +41,7 @@ import { createMirror, IN_WATER } from './gl/mirror.js';
 import { createAir } from './gl/air.js';
 import { createFigures } from './gl/figure.js';
 import { createPeople } from './gl/people.js';
+import { createSpells } from './gl/spells.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FIGURE } from './figures.js';
 import { heroLook, strangerLook, folkLook, sceneLook } from './wardrobe.js';
@@ -54,6 +55,7 @@ import { asset } from './assets.js';
 import { drawActor, drawPose, poseOf, drawSpeech, LIVE_PROPS, drawSwordLight } from './scenery.js';
 import { swordLights } from '../world/skylanes.js';
 import * as CB from '../world/combat.js';
+import { SHENTONG } from '../content/shentong.js';
 import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay } from './combatfx.js';
 import { stream } from '../core/rng.js';
 import { fallOf, skyLight, drawSkyVeil } from './sky.js';
@@ -134,6 +136,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let air = null;
   let figs = null;
   let people = null;
+  let spells = null;
 
   /** What the rich picture needs, made when it is first wanted. */
   function enrich() {
@@ -155,6 +158,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     figs = createFigures(env);
     scene.add(figs.group);
     people = createPeople(figs);
+    spells = createSpells(env, { still: reduce });
+    scene.add(spells.group);
     if (!reduce) {
       air = createAir(env);
       scene.add(air.group);
@@ -691,7 +696,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const back = backOf('player', w.x, w.y, moving, true);
     if (round && !pic) {
       const g = heightAt(w.x, w.y);
-      people.you(LOOKS.player, { x: w.x, y: w.y, ground: g, lift, moving: E.liveOf(s).moving, sit, me, ready, weapon: s.player.weapon, target: foeAt, face: w.face || 1, alpha: me?.hidden > 0 ? 0.5 : 1 }, { t, dt, now: C.t, wind: wind * 0.45 });
+      const you = { x: w.x, y: w.y, ground: g, lift, moving: E.liveOf(s).moving, sit, me, ready, weapon: s.player.weapon, target: foeAt, face: w.face || 1, alpha: me?.hidden > 0 ? 0.5 : 1, at: heightAt };
+      const clock = { t, dt, now: C.t, wind: wind * 0.45 };
+      people.you(LOOKS.player, you, clock);
+      if (me?.trail?.length) people.wake(LOOKS.player, you, clock);
+      if (me?.faxiang) people.giant(LOOKS.player, you, Math.max(0, Math.min(1, (SHENTONG.faxiang.last - me.faxiang.left) / 0.6, me.faxiang.left / CB.FAXIANG_FADE)), clock);
       // (the light about one who sits, the wind under one it carries)
       if (sit) cards.add('aura', w.x, g, w.y - 5, (c) => aura(c, 0, 0, t, 1), { animated: true, fps: 20 });
       else if (lift.by && lift.by !== 'sword' && lift.by !== 'boat') cards.add('player', w.x, g + lift.z, w.y - 3, (c) => drawRide(c, 0, 0, lift.by, t, w.face || 1), { animated: true, fps: 30, footPad: 9 });
@@ -720,7 +729,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   /** Doors whose lamps are lit at night: how many lights, by kind of building. */
   const LIT = { mansion: 2, teahouse: 2, auction: 3, shop: 1, house: 1, farmhouse: 1, hall: 1, bighall: 2, tower: 1, teashed: 1, hut: 1, pavilion: 1, cabin: 1, smithy: 2, yurt: 1, stonehut: 1 };
 
-  function lightsAndMists() {
+  function lightsAndMists(frameDt) {
     const dark = E.darkOf(s);
     const M = glows.mists;
     glows.lights.begin();
@@ -931,6 +940,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         }
       }
     }
+    // a fight: blades, fire, lightning, and the light they throw on what stands about (gl/spells.js)
+    if (lit3) spells.frame({ s, C: CB.combatOf(s), camera, dt: frameDt, dark, ground: heightAt, shed, lift: E.liftOf(s).z, much: 1 - 0.18 * step });
     if (lit3) lamps.end(focus.x, focus.y - 120);
     glows.lights.end();
     M.end();
@@ -1072,7 +1083,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     drawSpeechBubbles();
     drawPlaceNames();
     const C = CB.combatOf(s);
-    if (C.beasts?.length || C.shots.length || C.fx.length || C.pops.length) drawCombatOverlay(octx, worldToScreen, 1, s, C, LOOKS.player, t, FONT);
+    if (C.beasts?.length || C.shots.length || C.fx.length || C.pops.length) drawCombatOverlay(octx, worldToScreen, 1, s, C, LOOKS.player, t, FONT, rich() ? spells : null);
     // (3.0) the lightning over 雷澤
     if (SKY) for (const b of bolts(t, w.x, w.y, 1000)) drawBolt(octx, worldToScreen, 1, b, 300);
     paperAndWeather(dt);
@@ -1360,7 +1371,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // (2.2) and 海市's stones down under the sea, but on the night of the full moon
     if (env.sink(sunkCovers(s))) shadow?.stale();
     standing(dt, snap);
-    lightsAndMists();
+    lightsAndMists(dt);
     // ((3.0) inside the pillar there is no cloud over what you have not walked: only the rock, and the dark)
     clouds.group.visible = !rock && anyUnseen(dt, x0 - 240, z0 - 320, x1 + 240, z1 + 240);
     if (rich()) richPicture(dt);
@@ -1500,6 +1511,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     L.uShadowTint.value.set((0.94 - 0.05 * dark) * k, 0.97 * k, (1.05 + 0.05 * dark) * k);
     L.uLightTint.value.set(1.035 * k, 1.005 * k, 0.96 * k);
     L.uGrade.value.set(1.07, 1.1, 0, 0.3);
+    // what a heavy blow, a bolt, a star come down does to the picture itself
+    spells.look(L, (x, h, y) => {
+      v3.set(x, h, y).project(camera);
+      return [(v3.x + 1) * 0.5, (v3.y + 1) * 0.5];
+    }, zoom / H);
   }
 
   function applyQuality() {
@@ -1511,6 +1527,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     enrich();
     if (grass) grass.mesh.visible = rich();
     if (air) air.group.visible = rich();
+    if (spells) {
+      spells.group.visible = rich();
+      spells.clear();
+    }
     cards.cast.visible = rich();
     cards.setRes(rich() ? 3 : 2);
     resize();
@@ -1645,6 +1665,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       mirror?.dispose();
       air?.dispose();
       figs?.dispose();
+      spells?.dispose();
       env.u.uMeadow.value?.dispose();
       env.u.uKinds.value?.dispose();
       env.dispose();

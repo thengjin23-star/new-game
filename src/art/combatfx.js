@@ -1456,16 +1456,18 @@ const POP = {
 
 /**
  * Everything in the air. look: how you are drawn (for the after-images of a
- * dash). font: the family to write with.
+ * dash). font: the family to write with. ((3.1) lit: what is out in the world
+ * itself already, in the rich picture — gl/spells.js —: only names, bars,
+ * numbers and what it does not know are drawn here.)
  */
-export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
+export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font, lit = null) {
   const now = C.t;
   const w = s.world;
   const me = C.me;
   ctx.save();
   ctx.lineCap = 'round';
   // after-images of a dash
-  if (me?.trail?.length) {
+  if (!lit && me?.trail?.length) {
     for (const tp of me.trail) {
       const age = (now - tp.t0) / 0.3;
       if (age >= 1) continue;
@@ -1480,7 +1482,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     }
   }
   // (2.1) 法相: a figure of you, three times your height, in gold light behind you while it lasts (in, and out again)
-  if (me?.faxiang) {
+  if (!lit && me?.faxiang) {
     const left = me.faxiang.left;
     const a = Math.max(0, Math.min(1, (FAXIANG_LAST - left) / 0.6, left / FAXIANG_FADE));
     const [bx, by] = proj(w.x, w.y - 6, 0);
@@ -1515,9 +1517,9 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     ctx.stroke();
   }
   // what flies
-  for (const sh of C.shots) drawShot(ctx, proj, px, sh, now);
+  if (!lit) for (const sh of C.shots) drawShot(ctx, proj, px, sh, now);
   // blows, bursts, cries
-  for (const f of C.fx) drawFx(ctx, proj, px, f, now);
+  for (const f of C.fx) if (!lit?.knows(f.kind)) drawFx(ctx, proj, px, f, now);
   // (1.3) whose door each ring of the red brush is on
   if (C.night?.strokes?.length) {
     ctx.textAlign = 'center';
@@ -1529,7 +1531,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     }
   }
   // your shield, a pale bubble
-  if (me?.shield > 0) {
+  if (!lit && me?.shield > 0) {
     const [cx, cy] = proj(w.x, w.y, 17);
     const k = unitAt(proj, w.x, w.y);
     ctx.strokeStyle = `rgba(120,175,235,${0.6 + 0.15 * Math.sin(now * 6)})`;
@@ -1541,7 +1543,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     ctx.stroke();
   }
   // 劍陣: the blades going round you, and the faint circle they cut
-  if (me?.array) {
+  if (!lit && me?.array) {
     const A = me.array;
     const k = unitAt(proj, w.x, w.y);
     const fade = Math.min(1, A.left / 0.4);
@@ -1563,7 +1565,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     }
   }
   // 金剛: gold about you; 回春: green motes rising off you
-  if (me?.ward) {
+  if (!lit && me?.ward) {
     const [cx, cy] = proj(w.x, w.y, 17);
     const k = unitAt(proj, w.x, w.y);
     ctx.strokeStyle = rgba(GOLD, 0.55 + 0.2 * Math.sin(now * 8));
@@ -1572,7 +1574,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     ctx.ellipse(cx, cy, 14 * k, 21 * k, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-  if (me?.regen) {
+  if (!lit && me?.regen) {
     const k = unitAt(proj, w.x, w.y);
     for (let n = 0; n < 7; n++) {
       const q = (now * 0.9 + n / 7) % 1;
@@ -1585,7 +1587,9 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
   }
   // coiled about you: loops of the snake's body, tightening (or vines, out of the ground, round your
   // legs; or a spider's web, pale and sticky, round the whole of you; or an ice silkworm's frozen silk)
-  if (me?.held?.ice) {
+  if (lit) {
+    // (out in the world: gl/spells.js)
+  } else if (me?.held?.ice) {
     // frozen silk from the ground to your knees: a crust of ice, white-blue, glinting, cracking as you pull
     const k = unitAt(proj, w.x, w.y);
     const H = me.held;
@@ -1650,7 +1654,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
   }
   // flames dancing off the ground where it burns
   for (const pl of C.pools || []) {
-    if (pl.kind !== 'fire') continue;
+    if (lit || pl.kind !== 'fire') continue;
     const fade = Math.max(0, Math.min(1, (pl.until - now) / 0.6));
     for (let n = 0; n < 3; n++) {
       const q = (now * 1.3 + n / 3 + pl.x * 0.01) % 1;
@@ -1681,7 +1685,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     }
     if (near > 520) continue;
     const [sx, sy] = proj(b.x, b.y, b.R.tall + 9 + (b.K.spirit ? 6 : 0));
-    if (b.state === 'stun') reel(ctx, sx, sy + 14 * px, px, now);
+    if (b.state === 'stun' && !lit) reel(ctx, sx, sy + 14 * px, px, now);
     if (b.side === 'ally') {
       // one at your side: name and blood in jade
       if (b.state === 'down') {
