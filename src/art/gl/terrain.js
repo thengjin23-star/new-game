@@ -157,7 +157,12 @@ void main() {
   paint = mix(paint, min(paint * 1.06 + 0.02, vec3(1.0)), 0.6 * smoothstep(0.06, 0.6, -vCav));
   // 皴: where the ground is steep, bare rock — long strokes down the face (斧劈皴), deeper at its foot
   float grain = vnoise(vPos.xz * 0.045 + vPos.y * 0.02);
+#ifdef FX
+  // ((3.1) bare in patches with an edge to them, not a grey veil over the whole slope)
+  float r = smoothstep(0.2, 0.27, steep + (grain - 0.5) * 0.2 + (vnoise(vPos.xz * 0.16 + vPos.y * 0.05) - 0.5) * 0.12);
+#else
   float r = smoothstep(0.14, 0.4, steep + (grain - 0.5) * 0.14);
+#endif
 #ifdef TIANQING
   // (3.0) the pillar that fell is worked stone, not bare rock: its own paint shows down its sides. And the sky lying on
   // the ground is no stone at all, however steep its folds

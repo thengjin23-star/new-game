@@ -1237,7 +1237,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const lead = leadOf(sc);
       if (sc.state === 'idle' && nameShown(sc)) label(lead.x, lead.y, 46, sc.def.name, 0.75, 'scene');
     }
-    drawNames(octx, labels, { font: FONT, size: 11, h: 16, pad: 10, line: 0.7, paper: 0.85 });
+    // (you, from the feet to the crown: names keep off you)
+    const up = E.liftOf(s).z;
+    const [fx, fy] = worldToScreen(w.x, w.y, up);
+    const top = overHead(w.x, w.y, up + 47)[1] + 6;
+    drawNames(octx, labels, { font: FONT, size: 11, h: 16, pad: 10, line: 0.7, paper: 0.85, you: { x: fx, y: (fy + top) / 2, w: 22 * zoom, h: Math.max(8, fy - top) } });
   }
 
   const leadOf = (sc) => sc.actors.find((a) => a.a !== 'prop') || sc.actors[0];
