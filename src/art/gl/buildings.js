@@ -5,14 +5,15 @@
 // piers. All of it is one still mesh with an ink outline.
 
 import * as THREE from './three.js';
-import { CELL, T, MARKET_WALL, WALL_LOOK, BUILD_PALETTE } from '../../world/geo.js';
+import { CELL, T, MARKET_WALL, WALL_LOOK, BUILD_PALETTE, SECT } from '../../world/geo.js';
 import { world, idxOf, colOf, rowOf, hash2 } from '../../world/terrain.js';
 import { STRUCTURES } from '../../world/places.js';
 import { heights, heightAt, waterAt } from '../../world/height.js';
 import { stream } from '../../core/rng.js';
-import { Kit, K, roof } from './kit.js';
+import { Kit, K, roof, pieces } from './kit.js';
 import { createDecals } from './decals.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
+import { IN_WATER } from './mirror.js';
 
 const C = (r, g, b) => [r / 255, g / 255, b / 255];
 const COL = {
@@ -76,12 +77,14 @@ const FRAG = /* glsl */ `
 ${GLSL_COMMON}
 ${GLSL_LIGHT}
 uniform float uSnow;
+uniform float uClipY;
 varying vec3 vCol;
 varying vec3 vNor;
 varying vec3 vPos;
 varying vec2 vUv;
 varying float vKind;
 void main() {
+  if (vPos.y < uClipY) discard;
   vec3 col = vCol;
   vec3 n = normalize(vNor);
   int k = int(vKind + 0.5);
@@ -116,7 +119,8 @@ void main() {
   }
   // snow settles on whatever faces the sky
   col = mix(col, vec3(0.95, 0.95, 0.97), uSnow * smoothstep(0.5, 0.85, n.y) * (k == 2 || k == 3 ? 0.92 : 0.7));
-  col = paintLight(col, n);
+  col = paintLight(col, n, vPos, vPos.y - groundAt(vPos.xz));
+  if (inTheWay(vPos) > 0.5) discard;
   float seen = seenAt(vPos.xz);
   col = mix(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.3) * 0.95 + 0.04, col, seen);
   gl_FragColor = vec4(haze(col, vPos), 1.0);
@@ -136,8 +140,12 @@ ${GLSL_COMMON}
 ${GLSL_LIGHT}
 varying vec3 vPos;
 void main() {
+  if (inTheWay(vPos) > 0.5) discard;
   float seen = seenAt(vPos.xz);
   vec3 ink = mix(vec3(0.55, 0.54, 0.52), vec3(0.14, 0.13, 0.12), seen);
+#ifdef FX
+  ink *= 1.0 - 0.6 * uDark;
+#endif
   gl_FragColor = vec4(haze(ink, vPos), 1.0);
 }
 `;
@@ -160,15 +168,26 @@ const DECAL_FRAG = /* glsl */ `
 ${GLSL_COMMON}
 ${GLSL_LIGHT}
 uniform sampler2D uDecals;
+uniform float uClipY;
 varying vec2 vUv;
 varying float vGlow;
 varying vec3 vPos;
 void main() {
+  if (vPos.y < uClipY) discard;
   vec4 c = texture2D(uDecals, vUv);
   if (c.a < 0.5) discard;
+  if (inTheWay(vPos) > 0.5) discard;
+#ifdef FX
+  vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+  if (dot(n, uCam - vPos) < 0.0) n = -n;
+  vec3 col = paintLight(c.rgb, n, vPos, vPos.y - groundAt(vPos.xz));
+  // lit windows and lanterns after dark: brighter than the paper, so that they shine
+  col = mix(col, (c.rgb * vec3(1.25, 0.95, 0.6) + vec3(0.35, 0.2, 0.05)) * 1.5, vGlow * uDark);
+#else
   vec3 col = c.rgb * (uAmbient + uSunColor * 0.85);
   // lit windows and lanterns after dark
   col = mix(col, c.rgb * vec3(1.25, 0.95, 0.6) + vec3(0.35, 0.2, 0.05), vGlow * uDark);
+#endif
   float seen = seenAt(vPos.xz);
   col = mix(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.3) * 0.95 + 0.04, col, seen);
   gl_FragColor = vec4(haze(col, vPos), 1.0);
@@ -881,29 +900,73 @@ function bridges(kit) {
   }
 }
 
-/** The stone stair up to 青雲宗: steps the whole way, posts along both sides. */
+/**
+ * The stone stair up to 青雲宗 ((3.1) and 天衍城's 御階): a step every six paces, each with its riser standing clear of
+ * the hill, a sloping stone down either side (垂帶), a post on it every so often.
+ */
 function stair(kit) {
-  const road = world().roads.find((r) => r.pts[r.pts.length - 1][1] === 1330);
+  const to = SECT?.stair || { endY: 1330, footY: 1800 };
+  const road = SECT && world().roads.find((r) => r.pts[r.pts.length - 1][1] === to.endY);
   if (!road) return;
-  const path = road.path;
+  const PITCH = 6;
+  const HALF = 22;
+  // (where each step lies, and how high the ground is under all of it)
+  const at = [];
   let carried = 0;
-  let n = 0;
-  for (let k = 1; k < path.length; k++) {
-    const [ax, ay] = path[k - 1];
-    const [bx, by] = path[k];
+  for (let k = 1; k < road.path.length; k++) {
+    const [ax, ay] = road.path[k - 1];
+    const [bx, by] = road.path[k];
     const len = Math.hypot(bx - ax, by - ay);
-    const deg = (Math.atan2(-(bx - ax) / len, -(by - ay) / len) * 180) / Math.PI;
-    for (let d = carried; d < len; d += 7) {
-      const x = ax + ((bx - ax) * d) / len;
-      const y = ay + ((by - ay) * d) / len;
-      if (y > 1790) continue;
-      const z = heightAt(x, y);
-      kit.at(x, z - 5, y, deg);
-      kit.box(0, 0, 0, 44, 5.6, 7.4, COL.stone, K.STONE, { hull: n % 3 === 0 });
-      if (n % 4 === 0) for (const s of [-1, 1]) kit.box(s * 24, 4, 0, 4, 8, 4, COL.stoneDark, K.STONE);
-      n++;
+    const ux = (bx - ax) / len;
+    const uy = (by - ay) / len;
+    let d = carried;
+    for (; d < len; d += PITCH) {
+      const x = ax + ux * d;
+      const y = ay + uy * d;
+      if (y > to.footY - 10) continue;
+      const ground = (s, f) => heightAt(x - uy * s + ux * f, y + ux * s + uy * f);
+      let high = -Infinity;
+      for (const s of [-1, -0.5, 0, 0.5, 1]) high = Math.max(high, ground(s * HALF, PITCH / 2), ground(s * HALF, -PITCH / 2));
+      at.push({ x, y, ux, uy, high });
     }
-    carried = ((carried - len) % 7 + 7) % 7;
+    carried = d - len;
+  }
+  if (at.length < 3) return;
+  // (an even climb: no step lower than the one before it)
+  for (let k = 1; k < at.length; k++) at[k].high = Math.max(at[k].high, at[k - 1].high);
+  const tread = COL.stone.map((v) => Math.min(1, v * 1.1));
+  const riser = COL.stoneDark.map((v) => v * 0.8);
+  const curb = COL.stone.map((v) => v * 0.93);
+  at.forEach((p, n) => {
+    const top = p.high + 0.5;
+    const below = n ? at[n - 1].high + 0.5 : top - 4;
+    kit.at(p.x, 0, p.y, (Math.atan2(-p.ux, -p.uy) * 180) / Math.PI);
+    kit.box(0, below - 1.5, 0, HALF * 2, top - below + 1.5, PITCH + 0.5, riser, K.PLAIN, { hull: false, top: false });
+    // (the slab laid on it, its lip out over the riser)
+    kit.box(0, top - 1.1, 0.35, HALF * 2, 1.1, PITCH + 0.9, tread, K.STONE, { hull: false });
+    if (n % 7 === 0) {
+      for (const s of [-1, 1]) {
+        kit.box(s * (HALF + 3), top - 2, 0, 5.4, 11, 5.4, curb, K.STONE);
+        kit.box(s * (HALF + 3), top + 9, 0, 6.8, 1.6, 6.8, curb, K.STONE, { hull: false });
+        kit.box(s * (HALF + 3), top + 10.6, 0, 3.6, 2.6, 3.6, curb, K.STONE);
+      }
+    }
+  });
+  // the stones down its sides, sloping with it
+  kit.at(0, 0, 0, 0);
+  const side = (p, s, h) => [p.x - p.uy * s, p.high + h, p.y + p.ux * s];
+  for (let k = 0; k < at.length - 1; k++) {
+    const p = at[k];
+    const q = at[k + 1];
+    for (const s of [-1, 1]) {
+      const [i, o] = [s * HALF, s * (HALF + 5)];
+      const uv = [[0, k * PITCH], [0, (k + 1) * PITCH], [5, (k + 1) * PITCH], [5, k * PITCH]];
+      const top = [side(p, i, 3), side(q, i, 3), side(q, o, 3), side(p, o, 3)];
+      kit.quad(...(s > 0 ? top : [top[3], top[2], top[1], top[0]]), curb, K.STONE, uv);
+      kit.quad(side(p, o, -14), side(q, o, -14), side(q, o, 3), side(p, o, 3), curb, K.STONE);
+      kit.quad(side(p, i, -4), side(q, i, -4), side(q, i, 3), side(p, i, 3), curb, K.STONE);
+      kit.hullQuad(side(p, o + s * 0.8, -14), side(q, o + s * 0.8, -14), side(q, o + s * 0.8, 3.8), side(p, o + s * 0.8, 3.8));
+    }
   }
 }
 
@@ -929,6 +992,7 @@ export function createBuildings(env) {
 function buildAll(env) {
   const kit = new Kit();
   const dc = createDecals();
+  const boxes = [];
   STRUCTURES.forEach((st, i) => {
     // what stands on water stands at the water's surface: a boat floats, a pavilion is up on its deck
     let ground = heightAt(st.x, st.y);
@@ -950,19 +1014,21 @@ function buildAll(env) {
     const make = (st.look && BUILD[`${st.look}_${st.sprite}`]) || BUILD[st.sprite];
     if (!make) return;
     kit.at(st.x, ground, st.y, st.rot || 0);
+    const from = kit.P.n;
     make(kit, dc, st, stream(Math.floor(hash2(i, 7, 911) * 1e9)));
+    boxes.push(kit.boxFrom(from));
   });
   marketWalls(kit, dc);
   bridges(kit);
   stair(kit);
   const { main, hull, decals } = kit.build();
 
-  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...env.u }, side: THREE.DoubleSide, extensions: { derivatives: true } });
-  const hullMat = new THREE.ShaderMaterial({ vertexShader: HULL_VERT, fragmentShader: HULL_FRAG, uniforms: { ...env.u }, side: THREE.BackSide });
-  const decalMat = new THREE.ShaderMaterial({
+  const mat = env.mat({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  const hullMat = env.mat({ vertexShader: HULL_VERT, fragmentShader: HULL_FRAG, side: THREE.BackSide });
+  const decalMat = env.mat({
     vertexShader: DECAL_VERT,
     fragmentShader: DECAL_FRAG,
-    uniforms: { ...env.u, uDecals: { value: dc.tex } },
+    uniforms: { uDecals: { value: dc.tex } },
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -970,14 +1036,20 @@ function buildAll(env) {
   });
   const group = new THREE.Group();
   group.name = 'buildings';
-  const meshes = [new THREE.Mesh(main, mat), new THREE.Mesh(hull, hullMat), new THREE.Mesh(decals, decalMat)];
+  const SPAN = 620;
+  const solid = pieces(main, SPAN);
+  const meshes = [...solid.map((g) => new THREE.Mesh(g, mat)), ...pieces(hull, SPAN).map((g) => new THREE.Mesh(g, hullMat)), ...pieces(decals, SPAN).map((g) => new THREE.Mesh(g, decalMat))];
   for (const m of meshes) {
     m.matrixAutoUpdate = false;
-    m.frustumCulled = false;
+    // (seen in the water as well, all but their ink outline: gl/mirror.js)
+    if (m.material !== hullMat) m.layers.enable(IN_WATER);
     group.add(m);
   }
   return {
     group,
+    solid,
+    /** What each building takes up: [x0, y0, z0, x1, y1, z1]. */
+    boxes,
     dispose() {
       for (const m of meshes) m.geometry.dispose();
       mat.dispose();

@@ -38,14 +38,40 @@ void main() {
   // clear wherever the ground under the cloud, or the ground it would hide
   // from the camera, has been seen
   float a0 = seenAt(vPos.xz);
+#ifdef FX
+  // (3.1) and they lie all round the edge of the land
+  vec2 rim = min(vPos.xz, uWorld - vPos.xz);
+  a0 *= smoothstep(-110.0, 20.0, min(rim.x, rim.y));
+#endif
   float a1 = seenAt(vPos.xz - vec2(0.0, vLift * uCot));
+#ifdef FX
+  a1 *= smoothstep(-110.0, 20.0, min(rim.x, min(rim.y, vPos.z - vLift * uCot)));
+#endif
   float unseen = (1.0 - a0) * (1.0 - a1);
+  // (not a wisp where all has been seen: it would cut across the trees that stand up through it — and nothing more to work out)
+  if (unseen < 0.004) discard;
   vec2 drift = vec2(uTime * 5.0, uTime * 1.6);
   float puff = fbm2((vPos.xz + drift) * 0.0042 / uScale);
   float fine = vnoise((vPos.xz - drift * 1.7) * 0.016 / uScale);
   float dens = smoothstep(0.18, 0.62, unseen * 1.25 + (puff - 0.5) * 0.75 + (fine - 0.5) * 0.18);
+  dens *= smoothstep(0.0, 0.14, unseen);
   if (dens < 0.01) discard;
   vec3 col = mix(vec3(0.8, 0.79, 0.77), vec3(0.985, 0.975, 0.955), smoothstep(0.3, 0.8, puff));
+#ifdef FX
+  // (3.1) heaped, and lit from where the sun is: each heap bright on that side, blue-grey on the other and beneath
+  vec2 q = (vPos.xz + drift) * 0.0042 / uScale;
+  vec2 to = uSunDir.xz / max(length(uSunDir.xz), 0.05);
+  float ahead = fbm2(q + to * 0.42 / uScale) * 0.72 + vnoise((vPos.xz - drift * 1.7) * 0.016 / uScale + to * 0.5) * 0.28;
+  float here = puff * 0.72 + fine * 0.28;
+  float side = clamp((here - ahead) * 3.4 + 0.52, 0.0, 1.0);
+  float heap = smoothstep(0.25, 0.8, here);
+  col = mix(vec3(0.77, 0.8, 0.85), vec3(1.02, 1.005, 0.98), heap * 0.6 + 0.4 * side);
+  col = col * (uAmbient * (0.95 + 0.28 * heap) + uSunColor * (0.5 + 0.8 * side * side));
+  // (the rim of a heap with the light behind it)
+  col += uSunColor * 0.22 * smoothstep(0.55, 1.0, side) * (1.0 - smoothstep(0.35, 0.9, dens));
+  gl_FragColor = vec4(haze(col, vPos), dens * uAlpha);
+  return;
+#endif
   // a brushed line where a cloud's edge turns
   float edge = 1.0 - smoothstep(0.0, 0.06, abs(dens - 0.5));
   col *= 1.0 - edge * 0.2 * smoothstep(0.45, 0.6, fine);
@@ -115,10 +141,10 @@ export function createClouds(env) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('aLift', new THREE.BufferAttribute(lift, 1));
     geo.setIndex(idx);
-    const mat = new THREE.ShaderMaterial({
+    const mat = env.mat({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      uniforms: { ...env.u, uAlpha: { value: L.alpha }, uScale: { value: L.scale } },
+      uniforms: { uAlpha: { value: L.alpha }, uScale: { value: L.scale } },
       transparent: true,
       depthWrite: false,
     });

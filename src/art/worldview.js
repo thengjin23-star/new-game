@@ -18,12 +18,14 @@ import { NODES, mapOf } from '../world/map.js';
 import { fogOf } from '../world/fog.js';
 import * as E from '../world/explore.js';
 import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite, PROP_LAMPS } from './sprites.js';
-import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, groundShadow, FIGURE, lookOfAge } from './figures.js';
+import { drawPerson, aura, drawRide, drawGulls, LOOKS, groundShadow, FIGURE } from './figures.js';
+import { heroLook, lookOfAge, folkLook, sceneLook } from './wardrobe.js';
+import { backOf, faceUs } from './facing.js';
 import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
 import { moodOf } from './moods.js';
-import { drawActor, drawPose, poseOf, lookOf, drawSpeech } from './scenery.js';
+import { drawActor, drawPose, poseOf, drawSpeech } from './scenery.js';
 import * as CB from '../world/combat.js';
 import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay, mirrorOf } from './combatfx.js';
 import { seasonOf } from '../core/calendar.js';
@@ -106,6 +108,9 @@ const groundColor = (t, season) => {
 /** Under a mountain the ground is whatever the land around it is. */
 const UNDER_MOUNTAIN = { qingshi_hill: T.HILL, black_forest: T.FOREST, ancient_ruins: T.WASTE, qingyun_sect: T.HILL, lingxi_valley: T.GRASS, ...landTable('under') };
 
+/** (3.1) What ground a mountain of a region is made of, under its rock. */
+export const underMountain = (region) => UNDER_MOUNTAIN[region] || T.GRASS;
+
 const PAPER_BG = { spring: '#e9e5d4', summer: '#e3e3d0', autumn: '#ece0c8', winter: '#efefec' };
 
 // ── soft stamps ──
@@ -168,7 +173,10 @@ function chunkOf(x, y) {
 // ── painting the ground ──
 
 
-export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = null, flat = true) {
+/** (3.1) The marks that real grass, stones and slabs stand in for in the rich 3D picture (gl/grass.js, gl/terrain.js): not painted there. */
+const STOOD_IN = new Set([T.GRASS, T.TALLGRASS, T.HILL, T.FOREST, T.DEEP, T.SAND, T.DUNE, T.SNOW, T.PEAK, T.CLIFF]);
+
+export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = null, flat = true, rich = false) {
   const g = world();
   // ((2.2) asSea: cells painted as the open sea whatever they are — 海市's stones, when the sea has them)
   const terrOf = asSea ? (k) => (asSea[k] ? T.WATER : g.terr[k]) : (k) => g.terr[k];
@@ -245,6 +253,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
         const cx = cellX(i);
         const cy = cellY(j);
         if (cx < x0 - CELL || cx > x1 + CELL || cy < y0 - CELL || cy > y1 + CELL) continue;
+        if (rich && STOOD_IN.has(t)) continue;
         groundMarks(ctx, rnd, t, cx, cy, season, REGION_IDS[g.reg[idxOf(i, j)]]);
       }
     }
@@ -253,7 +262,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const t = terrOf(idxOf(i, j));
-      if (t !== T.PAVED && t !== T.WALL) continue;
+      if ((t !== T.PAVED && t !== T.WALL) || (rich && t === T.PAVED)) continue;
       ctx.strokeStyle = rgba(INK, 0.1);
       ctx.lineWidth = 0.6;
       ctx.beginPath();
@@ -272,7 +281,7 @@ export function paintGround(ctx, x0, y0, x1, y1, season, detail = 1, asSea = nul
   // 5. water: rivers and lakes, with inked banks
   waterLayer(ctx, g, x0, y0, x1, y1, season, terrOf);
   // 6. roads, trails, bridges
-  roadLayer(ctx, g, x0, y0, x1, y1, season);
+  roadLayer(ctx, g, x0, y0, x1, y1, season, rich);
   // ((3.0) 天傾: the pillar where it fell, and the sky where it came down. flat: for the flat picture, which has only
   // the paint to show how round the pillar is)
   if (LAMP) {
@@ -601,7 +610,7 @@ function waterLayer(ctx, g, x0, y0, x1, y1, season, terrOf = (k) => g.terr[k]) {
   ctx.stroke();
 }
 
-function roadLayer(ctx, g, x0, y0, x1, y1, season) {
+function roadLayer(ctx, g, x0, y0, x1, y1, season, rich = false) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const near = g.roads.filter((r) => r.kind !== 'pier' && nearBox(r.path, x0, y0, x1, y1, 80));
@@ -615,7 +624,42 @@ function roadLayer(ctx, g, x0, y0, x1, y1, season) {
     if (r.kind === 'road') strokePath(ctx, r.path, r.width * 0.95, rgba(season === 'winter' ? [214, 206, 190] : [204, 184, 144], 1));
     else if (r.kind === 'lane') strokePath(ctx, r.path, r.width, rgba([196, 190, 178], 1));
   }
+  // ((3.1) in the rich picture: the ruts soft, and the road's edge worn into the grass bit by bit, no line along it)
+  if (rich) {
+    for (const r of near) {
+      if (r.kind !== 'road' && r.kind !== 'trail') continue;
+      const road = r.kind === 'road';
+      const c = road ? (season === 'winter' ? [214, 206, 190] : [200, 180, 140]) : [188, 170, 132];
+      for (let n = 1; n < r.path.length; n++) {
+        const [ax, ay] = r.path[n - 1];
+        const [bx, by] = r.path[n];
+        const len = Math.hypot(bx - ax, by - ay) || 1;
+        for (let d = 0; d < len; d += 9) {
+          const x = ax + ((bx - ax) * d) / len;
+          const y = ay + ((by - ay) * d) / len;
+          if (x < x0 - 60 || x > x1 + 60 || y < y0 - 60 || y > y1 + 60) continue;
+          for (const side of [-1, 1]) {
+            const q = hash2(Math.round(x), Math.round(y), 51 + side);
+            const off = side * r.width * ((road ? 0.44 : 0.34) + 0.2 * q);
+            const px = x - ((by - ay) / len) * off;
+            const py = y + ((bx - ax) / len) * off;
+            const rr = r.width * (0.1 + 0.16 * hash2(Math.round(x), Math.round(y), 61 + side));
+            ctx.globalAlpha = 0.7;
+            ctx.drawImage(stamp(c), px - rr * 1.5, py - rr, rr * 3, rr * 2);
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+      if (road) {
+        for (const side of [-1, 1]) {
+          strokePath(ctx, offsetPath(r.path, side * r.width * 0.19), r.width * 0.13, rgba([120, 96, 62], 0.13));
+          strokePath(ctx, offsetPath(r.path, side * r.width * 0.19), r.width * 0.05, rgba([96, 76, 50], 0.16));
+        }
+      } else strokePath(ctx, r.path, r.width * 0.34, rgba([120, 96, 62], 0.12));
+    }
+  }
   for (const r of near) {
+    if (rich) break;
     if (r.kind === 'road') {
       // (0.24) two ruts worn by the carts, broken where the ground is hard; the road's edge brushed
       // in a broken line, with pebbles kicked to the side
@@ -1014,6 +1058,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
   }
 
   function draw(dt, snap = false) {
+    LOOKS.player = heroLook(s);
     const nowSeason = seasonLook(seasonOf(s.day));
     if (nowSeason !== season) {
       season = nowSeason;
@@ -1471,7 +1516,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const n = it.b;
         const x = p.x + (hash2(n, 2, p.x) - 0.5) * 120;
         const y = it.y;
-        drawPerson(ctx, x, y, FOLK_LOOKS[n % FOLK_LOOKS.length], { t: t + n, face: x < p.x ? 1 : -1 });
+        drawPerson(ctx, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 });
         break;
       }
       case 'festive': {
@@ -1501,7 +1546,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const p = it.a;
         const n = it.b;
         const x = p.x + (n - 1.5) * 46 + (hash2(n, 3, 1) - 0.5) * 16;
-        if (n % 2) drawPerson(ctx, x, it.y, FOLK_LOOKS[4], { t: t + n, face: n < 2 ? 1 : -1 });
+        if (n % 2) drawPerson(ctx, x, it.y, folkLook({ id: `t${p.id}${n}`, look: 4 }), { t: t + n, face: n < 2 ? 1 : -1 });
         else {
           ctx.fillStyle = 'rgba(120,100,80,0.95)';
           ctx.beginPath();
@@ -1531,7 +1576,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;
         ctx.save();
         ctx.translate(n.x, n.y);
-        drawPose(ctx, look, poseOf(n, E.isNight(s)), { t: t + n.x * 0.01, face, moving: n.moving });
+        drawPose(ctx, look, poseOf(n, E.isNight(s)), { t: t + n.x * 0.01, face, moving: n.moving, back: backOf(n.id, n.x, n.y, n.moving) });
         ctx.restore();
         if (n.id === 'hu_sanniang') glowDot(n.x, n.y - 20, [120, 170, 240], 28, 0.35);
         break;
@@ -1540,7 +1585,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const fk = it.a;
         ctx.save();
         ctx.translate(fk.x, fk.y);
-        drawPose(ctx, lookOf(fk.look), poseOf(fk, E.isNight(s)), { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face });
+        drawPose(ctx, folkLook(fk), poseOf(fk, E.isNight(s)), { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back: backOf(`f${fk.id}`, fk.x, fk.y, fk.moving) });
         ctx.restore();
         break;
       }
@@ -1556,7 +1601,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const ac = it.a;
         ctx.save();
         ctx.translate(ac.x, ac.y);
-        drawActor(ctx, ac, { t, alpha: Math.max(0, 1 - it.b.fade) });
+        drawActor(ctx, ac, { t, alpha: Math.max(0, 1 - it.b.fade), back: ac.a === 'person' && backOf(`s${it.b.uid}:${ac.n}`, ac.x, ac.y, ac.moving), look: sceneLook(ac, it.b.uid) });
         ctx.restore();
         break;
       }
@@ -1571,6 +1616,9 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const moving = E.liveOf(s).moving && !lift.by;
         const C = CB.combatOf(s);
         const me = C.me;
+        const ready = C.on && !lift.by;
+        if (ready || sit || lift.by || me?.act || s.pending) faceUs('player');
+        const back = backOf('player', w.x, w.y, moving, true);
         if (lift.swim) {
           ctx.save();
           ctx.beginPath();
@@ -1591,9 +1639,9 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
           // 斂息: you are hardly there
           if (me.hidden > 0) ctx.globalAlpha *= 0.5;
           hurtHalo(Math.max(0, 1 - (C.t - me.flashT) / 0.22), 36);
-          paintHero(ctx, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: CB.weaponLook(s) }, t, C.t, { tint: false });
+          paintHero(ctx, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: lift.by === 'sword' ? null : s.player.weapon, ready, back }, t, C.t, { tint: false });
           ctx.restore();
-        } else drawPerson(ctx, w.x, w.y - up, LOOKS.player, { t, moving, face: w.face || 1, sit });
+        } else drawPerson(ctx, w.x, w.y - up, LOOKS.player, { t, moving, face: w.face || 1, sit, back });
         // ((2.1) the gulls that come after you over the sea)
         if (lift.birds) drawGulls(ctx, w.x, w.y - up, t, lift.birds);
         if (lift.swim) {

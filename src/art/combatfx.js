@@ -14,7 +14,8 @@
 // in the drawing's own units.
 
 import { drawPerson, drawWolf, drawSnake, drawGhost, drawInkHulk, LOOKS } from './figures.js';
-import { drawBigBeast, drawPose, lookOf, sunkArmor } from './scenery.js';
+import { drawBigBeast, drawPose, drawnOf, lookOf, sunkArmor } from './scenery.js';
+import { armOf, guardPose, raisedPose, swingPose, castPose, dashPose, paintArm } from './arms.js';
 import { INK, rgba } from './ink.js';
 import { BEAST_MOVES } from '../content/moves.js';
 import { SHENTONG } from '../content/shentong.js';
@@ -115,24 +116,41 @@ const SNOW = [238, 244, 250];
 
 // ── figures ──
 
-/** How the people you fight look: 山賊 masked, 獨眼龍 big and patched; the rest by their kind's look (or the person they are). */
+/**
+ * How the people you fight look: 山賊 masked, 獨眼龍 big and patched; the rest by their kind's look (or the person they
+ * are). blade: how long theirs is, if not the usual. unveil: the face wrapped up, until he goes all in.
+ */
 const PEOPLE = {
-  bandit: { look: { robe: [36, 34, 32], trim: [110, 30, 26], hair: 'bun', short: true }, weapon: 'chaidao', mask: true },
-  bandit_chief: { look: { robe: [62, 44, 36], trim: [168, 132, 64], hair: 'bun', big: true }, weapon: 'chaidao', patch: true, blade: 20 },
+  bandit: { look: { robe: [66, 54, 48], trim: [140, 46, 36], legs: [58, 50, 46], hair: 'bun', short: true, brow: 'fierce', mask: [44, 38, 42] }, weapon: 'chaidao' },
+  bandit_chief: { look: { robe: [92, 62, 46], trim: [186, 146, 70], legs: [62, 48, 42], armor: [112, 84, 60], fur: [120, 98, 78], hair: 'bun', beard: 'short', big: true, short: true, patch: true, brow: 'fierce' }, weapon: 'iron_saber', blade: 22 },
   // 西漠: 沙盜 in sand-colored cloth, the faces veiled; 禿鷲 big, black-turbaned, a great curved blade (the veil torn off when he goes all in)
-  sand_bandit: { look: { robe: [138, 112, 78], trim: [96, 58, 40], hair: 'turban', wrapCol: [196, 180, 146], veil: true, short: true, skin: [196, 156, 116] }, weapon: 'sabre' },
-  vulture: { look: { robe: [58, 46, 40], trim: [170, 130, 60], hair: 'turban', wrapCol: [44, 40, 38], veil: true, big: true, skin: [184, 140, 100] }, weapon: 'sabre', blade: 22, unveil: true },
+  sand_bandit: { look: { robe: [150, 122, 86], trim: [110, 62, 42], legs: [120, 98, 72], sash: [176, 72, 50], hair: 'turban', wrapCol: [206, 188, 152], veil: true, short: true, skin: [206, 164, 122], brow: 'fierce' }, weapon: 'sabre' },
+  vulture: { look: { robe: [74, 58, 50], trim: [186, 142, 66], armor: [104, 78, 58], coat: [52, 42, 40], hair: 'turban', wrapCol: [50, 44, 44], veil: true, big: true, beard: 'short', skin: [196, 150, 110], brow: 'fierce' }, weapon: 'sabre', blade: 23, unveil: true },
   // (1.1) 謝家's livery, deep blue and gold: the guards, and the old man three hundred years in seclusion
-  xie_guard: { look: { robe: [44, 52, 76], trim: [176, 142, 70], hair: 'bun' }, weapon: 'sabre' },
-  xie_ancestor: { look: { robe: [36, 42, 64], trim: [196, 160, 80], hair: 'topknot', beard: true, big: true }, weapon: 'qinggang_sword', blade: 21 },
+  xie_guard: { look: { robe: [52, 62, 92], trim: [190, 154, 78], armor: [92, 100, 122], hair: 'cap', capCol: [44, 50, 72] }, weapon: 'iron_saber' },
+  xie_ancestor: { look: { robe: [58, 66, 98], trim: [206, 170, 88], coat: [36, 42, 68], hair: 'topknot', crown: [214, 180, 96], beard: true, big: true, brow: 'fierce', sleeve: 'wide' }, weapon: 'kuishou_sword', blade: 23 },
   // (1.2) 天衍城: the 禁軍 in black with red at the throat; 欽天監's 星衛 in night-blue, stars in silver; 官道關's men plainer
-  jinjun: { look: { robe: [34, 32, 32], trim: [160, 44, 36], hair: 'topknot' }, weapon: 'qinggang_sword' },
-  xingwei: { look: { robe: [30, 38, 70], trim: [198, 204, 222], hair: 'topknot' }, weapon: 'qinggang_sword' },
-  guan_bing: { look: { robe: [86, 80, 66], trim: [140, 60, 40], hair: 'bun' }, weapon: 'sabre' },
+  jinjun: { look: { robe: [52, 48, 52], trim: [176, 50, 40], armor: [74, 72, 78], sash: [176, 50, 40], hair: 'cap', capCol: [40, 36, 40], sword: true }, weapon: 'qinggang_sword' },
+  xingwei: { look: { robe: [40, 50, 90], trim: [204, 210, 228], armor: [72, 84, 126], hair: 'bun', crown: [208, 216, 232], sword: true }, weapon: 'qinggang_sword' },
+  guan_bing: { look: { robe: [104, 96, 78], trim: [156, 66, 44], armor: [132, 120, 96], hair: 'cap', capCol: [84, 74, 62], short: true }, weapon: 'iron_saber' },
   // (2.1) 鮫人礁's guards: armor of fish scale, the green-black of deep water; skin the pale of the sea's own; the hair long
   // and wet; a trident each
-  jiaoren_wei: { look: { robe: [38, 66, 74], trim: [150, 196, 190], hair: 'long', skin: [184, 212, 208] }, weapon: 'trident' },
+  jiaoren_wei: { look: { robe: [46, 84, 94], trim: [160, 206, 198], armor: [78, 128, 130], hair: 'long', hairCol: [26, 52, 58], skin: [196, 222, 216], short: true, legs: [38, 66, 74] }, weapon: 'trident' },
+  // (the one who would not show their face)
+  masked: { look: { robe: [70, 64, 66], trim: [44, 40, 46], legs: [54, 50, 54], hair: 'bun', short: true, brow: 'fierce', mask: [36, 34, 40] }, weapon: 'chaidao' },
+  // ((3.1) those who had all been drawn as one man in black: each as who they are)
+  thug: { look: { robe: [132, 100, 74], trim: [84, 58, 46], legs: [96, 84, 70], hair: 'bun', beard: 'short', short: true, sleeve: 'narrow', brow: 'fierce' }, weapon: 'fists' },
+  blood_robe: { look: { robe: [92, 24, 34], trim: [44, 26, 34], coat: [140, 32, 42], hair: 'long', crown: [96, 40, 44], skin: [232, 214, 204], brow: 'fierce', eyes: [176, 28, 30], sleeve: 'wide' }, weapon: 'fists' },
+  escort: { look: { robe: [104, 78, 58], trim: [196, 154, 92], legs: [72, 60, 52], armor: [132, 104, 76], hair: 'bun', beard: 'short', short: true, sash: [156, 60, 44] }, weapon: 'iron_saber' },
+  fox_spirit: { look: LOOKS.hu_sanniang, weapon: 'fists' },
+  fox_phantom: { look: LOOKS.hu_sanniang, weapon: 'fists' },
+  jie_xiu: { look: { robe: [70, 56, 80], trim: [142, 46, 66], hair: 'bun', brow: 'fierce', mask: [42, 34, 48], sword: true, scabbard: [60, 40, 52] }, weapon: 'qinggang_sword' },
+  gs_assassin: { look: { robe: [44, 44, 58], trim: [92, 88, 108], legs: [38, 38, 48], hair: 'bun', short: true, sleeve: 'narrow', brow: 'fierce', mask: [30, 28, 38], sword: true, scabbard: [40, 38, 50] }, weapon: 'qinggang_sword' },
+  tj_disciple: { look: { robe: [232, 234, 238], trim: [92, 104, 130], skirt: [206, 212, 222], hair: 'bun', ribbon: [92, 104, 130], crown: [208, 214, 224], sword: true, scabbard: [92, 104, 130], brow: 'fierce' }, weapon: 'qinggang_sword' },
+  sea_pirate: { look: { robe: [74, 104, 112], trim: [206, 160, 88], legs: [84, 76, 68], sash: [196, 84, 58], hair: 'wrap', wrapCol: [176, 56, 48], beard: 'short', short: true, sandals: true, skin: [214, 170, 130], brow: 'fierce' }, weapon: 'iron_saber' },
 };
+/** The face bared: the same look, once. */
+for (const P of Object.values(PEOPLE)) if (P.unveil) P.bared = { ...P, look: { ...P.look, veil: false } };
 
 /** (3.0) One whose sword is on his back with nothing over it has it in his hand when he fights. */
 const IN_HAND = { bu_qiao: { ...LOOKS.bu_qiao, bare: false } };
@@ -145,9 +163,8 @@ export const mirrorOf = (b) => b.kind === 'xinmo' || b.kind === 'xinmo_shade' ||
 function personLook(b) {
   if (mirrorOf(b)) return { look: LOOKS.player, weapon: b.weaponSet || b.master?.weaponSet || 'qinggang_sword' };
   const P = PEOPLE[b.kind];
-  if (P?.unveil && b.enraged) return { ...P, look: { ...P.look, veil: false } };
-  if (P) return P;
-  return { look: (b.npcId && (IN_HAND[b.npcId] || LOOKS[b.npcId])) || lookOf(b.R.look || 'foe'), weapon: b.R.weapon || 'qinggang_sword', mask: b.kind === 'masked' };
+  if (P) return P.bared && b.enraged ? P.bared : P;
+  return { look: (b.npcId && (IN_HAND[b.npcId] || LOOKS[b.npcId])) || lookOf(b.R.look || 'foe'), weapon: b.R.weapon || 'qinggang_sword' };
 }
 
 /**
@@ -349,6 +366,21 @@ function inkBlob(ctx, t, face, gen, reach, moving, flat) {
   ctx.restore();
 }
 
+/** Which way each one's blade goes this time: a heavy blow brought down with both hands, the others down and up by turns. */
+const cuts = new WeakMap();
+function cutOf(b, M, now, fresh) {
+  let k = cuts.get(b);
+  if (!k) cuts.set(b, (k = { at: -9, n: 0, style: 'down' }));
+  // (a blow is told from the one before by when it began)
+  const at = now - b.st;
+  if (fresh && Math.abs(at - k.at) > 0.12) {
+    k.n++;
+    k.style = (M?.mult || 1) >= 1.5 || (M?.arc || 0) >= 2.3 ? 'heavy' : k.n % 2 ? 'down' : 'up';
+  }
+  if (fresh) k.at = at;
+  return k.style;
+}
+
 /** A person: the blade raised as he gathers himself, across as it lands, easing back after; on his knees, or fallen. */
 function personOf(ctx, b, t, now, p) {
   const P = personLook(b);
@@ -358,15 +390,14 @@ function personOf(ctx, b, t, now, p) {
   if (st === 'down') return drawPose(ctx, P.look, 'lie', { t, face });
   // a spar ends with a bow, not on one's knees
   if (st === 'yield' && b.def.spar) return drawPerson(ctx, 0, 0, P.look, { t, face });
+  const arm = armOf(P.weapon);
   if (st === 'yield') {
-    drawPose(ctx, P.look, 'kneel', { t, face });
+    drawPose(ctx, drawnOf(P.look), 'kneel', { t, face });
     // the blade thrown down in front of him
-    ctx.strokeStyle = 'rgba(190,190,182,1)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(face * 9, -1);
-    ctx.lineTo(face * 24, 1);
-    ctx.stroke();
+    ctx.save();
+    ctx.scale(face, 1);
+    if (arm.kind !== 'bow') paintArm(ctx, { ...arm, shine: null, tassel: null }, { near: [13, 0.4], ang: 0.07 }, { t: 0, len: P.blade });
+    ctx.restore();
     return;
   }
   if (st === 'dead') return drawPose(ctx, P.look, 'lie', { t, face });
@@ -376,34 +407,34 @@ function personOf(ctx, b, t, now, p) {
   // ((2.2) 海市之主, and each likeness of him: he stands on the sea's wet stone, and it rings out from his feet)
   const haishi = b.R.look === 'haishi';
   if (haishi) seaRings(ctx, now + b.home[0] * 0.01);
-  drawPerson(ctx, 0, 0, P.look, { t, moving: b.moving || st === 'leap', face, hurt: Math.max(struck, reel) });
-  const k = P.look.big ? 1.15 : 1;
+  const M = b.move ? BEAST_MOVES[b.move] : null;
+  const last = b.last ? BEAST_MOVES[b.last] : null;
+  const throws = (m) => m && m.shape !== 'fan' && m.shape !== 'leap';
+  const fxOf = (m) => (GLOW[m.fx] ? m.fx : 'foeqi');
+  let pose = null;
+  let light = null;
+  if (st === 'windup' && throws(M)) {
+    pose = castPose(fxOf(M), p);
+    light = [fxOf(M), p, 0];
+  } else if (st === 'windup') pose = raisedPose(arm, p, now, cutOf(b, M, now, true));
+  else if (st === 'leap') pose = swingPose(arm, 0.5, 0, 'heavy', now);
+  else if (st === 'recover' && throws(last)) {
+    const q = Math.min(1, b.st / 0.34);
+    pose = castPose(fxOf(last), 1, q);
+    light = [fxOf(last), 1, q];
+  } else if (st === 'recover' && last) {
+    // the blow is struck: the blade across in a flash, then easing back
+    const cut = cutOf(b, last, now, false);
+    pose = b.st < 0.07 ? swingPose(arm, b.st / 0.07, 0, cut, now) : swingPose(arm, 1, Math.min(1, (b.st - 0.07) / 0.34), cut, now);
+  } else if (b.aggro || st === 'talk' || st === 'approach') pose = guardPose(arm, now + b.home[0]);
+  const wields = pose && !light && arm.kind !== 'fists';
+  const look = wields ? drawnOf(P.look) : P.look;
+  drawPerson(ctx, 0, 0, look, { t, moving: b.moving || st === 'leap', face, hurt: Math.max(struck, reel), ...(pose || {}), held: wields ? (c) => paintArm(c, arm, pose, { t, len: P.blade }) : null });
+  const k = P.look.big ? 1.1 : 1;
   ctx.save();
   ctx.scale(k, k);
   if (haishi) shellAbacus(ctx, face);
-  if (P.mask) {
-    ctx.fillStyle = 'rgba(30,28,26,1)';
-    ctx.fillRect(-3.5 + face * 0.5, -29, 7, 3);
-  }
-  if (P.patch) {
-    ctx.strokeStyle = 'rgba(30,28,26,1)';
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.moveTo(-4, -31);
-    ctx.lineTo(4, -28);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(30,28,26,1)';
-    ctx.beginPath();
-    ctx.arc(face * 1.6, -29.4, 1.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const M = b.move ? BEAST_MOVES[b.move] : null;
-  const last = b.last ? BEAST_MOVES[b.last] : null;
-  if (st === 'windup' && M && M.shape !== 'fan' && M.shape !== 'leap') cast(ctx, { fx: GLOW[M.fx] ? M.fx : 'foeqi' }, face, p, 0, now);
-  else if (st === 'windup') swing(ctx, P.weapon, face, p * 0.98, 0, P.blade);
-  else if (st === 'leap') swing(ctx, P.weapon, face, 0.6, 0, P.blade);
-  else if (st === 'recover' && last && last.shape !== 'shot') swing(ctx, P.weapon, face, 1, Math.min(1, b.st / 0.3), P.blade);
-  else if (b.aggro || st === 'talk' || st === 'approach') swing(ctx, P.weapon, face, 0.35, 0, P.blade);
+  if (light) castLight(ctx, light[0], pose, face, light[1], light[2], now);
   ctx.restore();
 }
 
@@ -446,161 +477,90 @@ function shellAbacus(ctx, face) {
   ctx.restore();
 }
 
+/** Which way your blade goes: down, then up again, and the third of a run brought down with both hands. */
+const styleOf = (a) => (a.heavy ? 'heavy' : a.run === 2 ? 'up' : 'down');
+
 /**
  * You, foot at (0, 0): walking as ever, but swinging, casting, leaning into a
- * dash, flashing red as you are hit. h: { act, dash, flashT, face, moving, weapon }.
+ * dash, flashing red as you are hit. h: { act, dash, flashT, face, moving,
+ * weapon, ready: in a fight, the blade out, back: walking up the picture }.
  */
 export function paintHero(ctx, look, h, t, now, { tint = true } = {}) {
   const face = h.face || 1;
   const a = h.act;
+  const arm = armOf(h.weapon);
   ctx.save();
-  if (h.dash) ctx.rotate(face * 0.24);
   // (0.24) hit: thrown back a moment
   const hurt = h.flashT !== undefined && !a ? Math.max(0, 1 - (now - h.flashT) / 0.26) : 0;
-  drawPerson(ctx, 0, 0, look, { t, moving: h.moving || !!h.dash, face, hurt });
+  let pose = null;
+  let light = null;
+  let far = null;
   if (a) {
     const p = a.at > 0 ? Math.min(1, a.t / a.at) : 1;
     const after = Math.max(0, (a.t - a.at) / Math.max(0.05, a.dur - a.at));
-    if (a.kind === 'strike') swing(ctx, h.weapon, face, p, after);
-    else cast(ctx, a.k, face, p, after, now);
-  }
+    if (a.kind === 'strike') pose = swingPose(arm, p, after, styleOf(a), t);
+    else {
+      pose = castPose(a.k?.fx, p, after);
+      light = [a.k?.fx, p, after];
+      // the blade in the other hand meanwhile, out of the way
+      if (h.ready && arm.kind !== 'fists' && arm.kind !== 'bow') far = { near: pose.far, ang: pose.both ? -2.2 : 2.45 };
+    }
+  } else if (h.dash) pose = dashPose(arm, !!h.ready);
+  else if (h.ready) pose = guardPose(arm, t);
+  const wields = pose && !light && arm.kind !== 'fists' && (h.ready || a);
+  const shown = wields || far ? drawnOf(look) : look;
+  const back = !!h.back && !a;
+  drawPerson(ctx, 0, 0, shown, {
+    t, moving: h.moving || !!h.dash, face, hurt, back, ...(pose || {}),
+    ...(back && wields ? { behind: true } : {}),
+    held: wields ? (c) => paintArm(c, arm, pose, { t }) : null,
+    heldFar: far ? (c) => paintArm(c, arm, far, { t }) : null,
+  });
+  if (light) castLight(ctx, light[0], pose, face, light[1], light[2], now);
   if (tint) {
     const flash = Math.max(0, 1 - (now - h.flashT) / 0.22);
     if (flash > 0) {
       ctx.globalCompositeOperation = 'source-atop';
       ctx.fillStyle = `rgba(230,40,30,${0.6 * flash})`;
-      ctx.fillRect(-30, -50, 60, 60);
+      ctx.fillRect(-40, -56, 80, 66);
     }
   }
   ctx.restore();
 }
 
-/** The weapon through its swing: raised behind (p 0) to across in front (p 1), then easing back. blade: its length, if not the usual. */
-function swing(ctx, weapon, face, p, after, blade = null) {
-  ctx.lineCap = 'round';
-  if (weapon === 'hunting_bow') {
-    // the bow held out, the string drawn back, then loosed
-    const pull = p < 1 ? p * 5 : Math.max(0, 5 - after * 20);
-    ctx.strokeStyle = rgba([110, 76, 46], 1);
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(face * 7, -19, 9, face > 0 ? -1.2 : Math.PI - 1.2, face > 0 ? 1.2 : Math.PI + 1.2);
-    ctx.stroke();
-    ctx.strokeStyle = rgba(INK, 0.6);
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(face * (7 + Math.cos(1.2) * 9), -19 - Math.sin(1.2) * 9);
-    ctx.lineTo(face * (7 - pull), -19);
-    ctx.lineTo(face * (7 + Math.cos(1.2) * 9), -19 + Math.sin(1.2) * 9);
-    ctx.stroke();
-    return;
-  }
-  if (!weapon || weapon === 'fists') {
-    // a fist driven out
-    const reach = p < 1 ? -2 + p * 12 : 10 - after * 6;
-    ctx.strokeStyle = rgba([52, 58, 74], 1);
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(face * 3, -21);
-    ctx.lineTo(face * (6 + reach), -20);
-    ctx.stroke();
-    ctx.fillStyle = rgba([230, 210, 182], 1);
-    ctx.beginPath();
-    ctx.arc(face * (7 + reach), -20, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-    return;
-  }
-  if (weapon === 'trident') {
-    // (2.1) 鮫人衛's trident: a long shaft held level at the hip — drawn back as it gathers (p), driven out as the blow
-    // lands, then eased back (after)
-    const pos = p < 1 ? -8 * p : 14 * (1 - after) - 2;
-    const y0 = -17;
-    const x0 = face * (-15 + pos);
-    const x1 = face * (24 + pos);
-    ctx.strokeStyle = 'rgba(92,72,52,1)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0 + 1.5);
-    ctx.lineTo(x1, y0 - 0.5);
-    ctx.stroke();
-    // the head: three prongs, bronze gone green with the sea
-    ctx.strokeStyle = 'rgba(132,166,150,1)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x1, y0 - 0.5);
-    ctx.lineTo(x1 + face * 7, y0 - 0.8);
-    for (const sd of [-1, 1]) {
-      ctx.moveTo(x1, y0 - 0.5);
-      ctx.lineTo(x1 + face * 1.5, y0 - 0.5 + sd * 3);
-      ctx.lineTo(x1 + face * 6, y0 - 0.6 + sd * 3);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = rgba(INK, 0.5);
-    ctx.lineWidth = 0.5;
-    ctx.stroke();
-    return;
-  }
-  // the angle as if facing right: up and behind, round to forward and down
-  const ang = p < 1 ? -2.3 + p * 2.9 : 0.6 - after * 0.9;
-  const hx = face * 5;
-  const hy = -18;
-  const fine = weapon === 'qinggang_sword' || weapon === 'long_sword';
-  const len = blade || (weapon === 'long_sword' ? 27 : fine ? 19 : weapon === 'sabre' ? 16 : 14);
-  ctx.strokeStyle = fine ? 'rgba(214,224,232,1)' : weapon === 'sabre' ? 'rgba(206,202,190,1)' : 'rgba(190,190,182,1)';
-  ctx.lineWidth = weapon === 'long_sword' ? 1.7 : fine ? 1.4 : weapon === 'sabre' ? 2 : 2.4;
-  ctx.beginPath();
-  ctx.moveTo(hx, hy);
-  const ex = hx + face * Math.cos(ang) * len;
-  const ey = hy + Math.sin(ang) * len;
-  // a curved blade (西漠's), bowed back along its length
-  if (weapon === 'sabre') ctx.quadraticCurveTo(hx + face * Math.cos(ang - 0.45) * len * 0.62, hy + Math.sin(ang - 0.45) * len * 0.62, ex, ey);
-  else ctx.lineTo(ex, ey);
-  ctx.stroke();
-  ctx.strokeStyle = rgba(INK, 0.55);
-  ctx.lineWidth = 0.5;
-  ctx.stroke();
-}
-
-/** Light gathering into a ball (p 0 to 1) at (x, y). */
-function orb(ctx, x, y, p, now, col) {
-  const r = 2 + p * 4;
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
-  g.addColorStop(0, 'rgba(250,252,255,0.95)');
-  g.addColorStop(0.35, rgba(col, 0.85));
+/** Light gathering into a ball (p 0 to 1) at (x, y): sparks drawn in to it as it grows. a: how much of it is left. */
+function orb(ctx, x, y, p, now, col, a = 1) {
+  const r = (2 + p * 4) * (0.45 + 0.55 * a);
+  const R = r * 2.5 + Math.sin(now * 30) * 0.4;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, `rgba(255,254,246,${0.96 * a})`);
+  g.addColorStop(0.3, rgba(col, 0.9 * a));
+  g.addColorStop(0.55, rgba(col, 0.36 * a));
   g.addColorStop(1, rgba(col, 0));
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(x, y, r * 2.4 + Math.sin(now * 30) * 0.4, 0, Math.PI * 2);
+  ctx.arc(x, y, R, 0, Math.PI * 2);
   ctx.fill();
+  if (p >= 1 || p < 0.06) return;
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 7; k++) {
+    const q = (now * 2.6 + k * 0.37) % 1;
+    const an = k * 2.4 + now * 1.6;
+    const d = 3 + (1 - q) * 11;
+    ctx.strokeStyle = rgba(k % 2 ? col : [255, 252, 236], 0.85 * q * a);
+    ctx.lineWidth = 0.5 + 0.5 * q;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(an) * d, y + Math.sin(an) * d);
+    ctx.lineTo(x + Math.cos(an + 0.16) * (d + 1.6 + q), y + Math.sin(an + 0.16) * (d + 1.6 + q));
+    ctx.stroke();
+  }
 }
 
-/** Hands out, 靈力 gathering at the fingertips, then thrown. */
-function cast(ctx, k, face, p, after, now) {
-  const col = GLOW[k?.fx] || QI;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = rgba([52, 58, 74], 1);
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(face * 3, -22);
-  ctx.lineTo(face * (8 + p * 3), -25 - p * 3);
-  if (k?.fx === 'shield') {
-    ctx.moveTo(-face * 3, -22);
-    ctx.lineTo(-face * (6 + p * 2), -26 - p * 3);
-  }
-  ctx.stroke();
-  const r = (2 + p * 4) * (1 - after);
-  if (r > 0.2) {
-    const x = face * (11 + p * 3);
-    const y = -28 - p * 3;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
-    g.addColorStop(0, `rgba(255,252,236,${0.95 * (1 - after)})`);
-    g.addColorStop(0.35, rgba(col, 0.85 * (1 - after)));
-    g.addColorStop(1, rgba(col, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 2.4 + Math.sin(now * 30) * 0.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
+/** 靈力 in the hands of one who casts (after: 0 … 1, thrown and fading). */
+function castLight(ctx, fx, pose, face, p, after, now) {
+  const a = 1 - after;
+  if (!pose.orb || a <= 0.02) return;
+  orb(ctx, face * pose.orb[0], pose.orb[1], p, now, GLOW[fx] || QI, a);
 }
 
 // ── on the ground ──

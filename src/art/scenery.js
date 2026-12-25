@@ -4,6 +4,8 @@
 
 import { INK, rgba } from './ink.js';
 import { drawPerson, drawMob, groundShadow, FOLK_LOOKS, LOOKS, FIGURE } from './figures.js';
+import { paintKneeling, paintLying } from './person.js';
+import { armOf, guardPose, raisedPose, swingPose, paintArm } from './arms.js';
 import { skyMoth, mothMother, starHusk, stoneMan, stoneHeap, thunderBeast, sparks } from './skybeasts.js';
 
 const SKIN = [230, 210, 182];
@@ -12,30 +14,30 @@ const WOOD = [96, 64, 42];
 /** How the people of the scenes look. */
 export const SCENE_LOOKS = {
   // (2.3) the other you, at night at 墨 9: you, as you are drawn, in ink
-  ink_you: { robe: [24, 22, 30], trim: [54, 50, 62], hair: 'bun', skin: [74, 70, 80] },
-  merchant: { robe: [120, 92, 60], trim: [70, 52, 36], hair: 'cap', beard: true },
-  porter: { robe: [128, 116, 96], trim: [80, 70, 56], hair: 'bun', short: true },
-  elder: { robe: [118, 110, 98], trim: [70, 66, 60], hair: 'topknot', beard: true, cane: true },
-  villager: { robe: [126, 104, 74], trim: [80, 64, 46], hair: 'straw', short: true },
-  villager_f: { robe: [104, 116, 132], trim: [160, 84, 70], hair: 'long' },
+  ink_you: { robe: [24, 22, 30], trim: [54, 50, 62], inner: [70, 66, 78], hair: 'bun', skin: [74, 70, 80] },
+  merchant: { robe: [132, 100, 64], trim: [74, 54, 38], hair: 'cap', beard: true, strap: [96, 66, 44] },
+  porter: { robe: [140, 126, 104], trim: [84, 72, 58], hair: 'bun', short: true, pack: [156, 122, 82], sandals: true },
+  elder: { robe: [128, 118, 104], trim: [72, 68, 62], hair: 'topknot', beard: true, cane: true, hem: false },
+  villager: { robe: [138, 114, 80], trim: [84, 66, 48], hair: 'straw', short: true, sandals: true },
+  villager_f: { robe: [116, 130, 148], trim: [168, 86, 72], skirt: [142, 150, 164], hair: 'long', knot: true, fem: true, basket: true },
   child: FOLK_LOOKS[3],
   sanxiu: FOLK_LOOKS[4],
-  foe: { robe: [52, 48, 46], trim: [120, 40, 32], hair: 'bun', sword: true },
-  fisher: { robe: [96, 104, 100], trim: [60, 66, 62], hair: 'straw', short: true, beard: true },
+  foe: { robe: [58, 52, 50], trim: [132, 42, 34], hair: 'bun', sword: true, brow: 'fierce' },
+  fisher: { robe: [106, 116, 112], trim: [62, 68, 64], hair: 'straw', short: true, beard: true, sandals: true },
   farmer: FOLK_LOOKS[0],
-  performer: { robe: [176, 64, 48], trim: [230, 190, 90], hair: 'bun', short: true },
-  thief: { robe: [60, 58, 54], trim: [40, 38, 36], hair: 'bun', short: true },
-  vendor: { robe: [140, 120, 86], trim: [90, 70, 50], hair: 'cap' },
-  guard: { robe: [58, 70, 84], trim: [190, 160, 90], hair: 'cap', sword: true },
+  performer: { robe: [190, 66, 50], trim: [234, 194, 94], hair: 'bun', ribbon: [234, 194, 94], short: true },
+  thief: { robe: [68, 64, 60], trim: [42, 40, 38], hair: 'bun', short: true, mask: [44, 42, 46] },
+  vendor: { robe: [154, 130, 92], trim: [94, 72, 52], hair: 'cap', capCol: [96, 84, 70], apron: [222, 208, 178], short: true },
+  guard: { robe: [66, 80, 98], trim: [196, 166, 94], hair: 'cap', capCol: [58, 60, 70], sword: true, armor: [122, 130, 142] },
   disciple: FOLK_LOOKS[5],
-  monk: { robe: [196, 150, 70], trim: [150, 70, 40], hair: 'bald' },
-  watchman: { robe: [84, 80, 74], trim: [60, 56, 50], hair: 'cap', short: true },
-  drunk: { robe: [140, 110, 80], trim: [100, 70, 50], hair: 'bun' },
-  wounded: { robe: [92, 108, 102], trim: [140, 40, 34], hair: 'bun', sword: true },
+  monk: { robe: [204, 160, 78], trim: [156, 74, 42], hair: 'bald', drape: [166, 62, 44], beads: true, stance: 'front' },
+  watchman: { robe: [92, 88, 82], trim: [62, 58, 52], hair: 'cap', short: true },
+  drunk: { robe: [152, 118, 84], trim: [104, 72, 52], hair: 'bun', hem: false },
+  wounded: { robe: [100, 118, 110], trim: [150, 42, 36], hair: 'bun', sword: true, hem: false },
   // (2.1) a 天驕 the 命簿 wrote: white, gold at the hem, a sword on the back
-  tianjiao: { robe: [232, 228, 218], trim: [190, 156, 76], hair: 'topknot', sword: true },
+  tianjiao: { robe: [240, 236, 226], trim: [204, 168, 84], coat: [222, 216, 202], hair: 'long', crown: [226, 188, 98], sword: true, scabbard: [206, 170, 92], jade: true, stance: 'behind' },
   // (2.2) 海市之主: deep blue, a square cap, the trim of old gold (and the ones like him under every lantern)
-  haishi: { robe: [34, 52, 82], trim: [212, 178, 96], hair: 'cap', beard: true },
+  haishi: { robe: [36, 56, 90], trim: [216, 182, 100], coat: [26, 38, 66], hair: 'cap', capCol: [24, 32, 54], jadeCap: true, beard: true, stance: 'front', sleeve: 'wide' },
 };
 
 export function lookOf(key) {
@@ -2542,215 +2544,259 @@ export function drawSpeech(ctx, x, y, text, { font, size = 11, alpha = 1 } = {})
 }
 
 /** Draw one actor of a scene (or a wild creature) with its foot at (0, 0). */
-export function drawActor(ctx, ac, { t = 0, alpha = 1 } = {}) {
+export function drawActor(ctx, ac, { t = 0, alpha = 1, back = false, look = null } = {}) {
   ctx.save();
   ctx.globalAlpha *= alpha;
-  if (ac.a === 'person') drawPose(ctx, lookOf(ac.look), ac.pose || 'stand', { t: t + (ac.n || 0) * 0.7, face: ac.face || 1, moving: !!ac.moving });
+  if (ac.a === 'person') drawPose(ctx, look || lookOf(ac.look), ac.pose || 'stand', { t: t + (ac.n || 0) * 0.7, face: ac.face || 1, moving: !!ac.moving, back });
   else if (ac.a === 'beast') drawBeast(ctx, ac.beast, { t: t + (ac.n || 0), face: ac.face || 1, moving: !!ac.moving, fly: ac.fly || 0 });
   else drawProp(ctx, ac.prop, { t: t + (ac.n || 0) * 1.3, face: ac.face || 1 });
   ctx.restore();
 }
 
+/** A line with ink round it, for the things people hold. */
+function rod(c, col, w, ...pts) {
+  for (const [lw, st] of [[w + 0.8, rgba(INK, 0.85)], [w, col]]) {
+    c.strokeStyle = st;
+    c.lineWidth = lw;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (const q of pts.slice(1)) q.length === 2 ? c.lineTo(q[0], q[1]) : c.quadraticCurveTo(q[0], q[1], q[2], q[3]);
+    c.stroke();
+  }
+}
+const WOODEN = 'rgba(132,92,58,1)';
+
+/** What each pose holds, and where the hands go ((3.1) as if facing right: person.js turns it). */
+const DOING = {
+  drink: (t) => {
+    const up = Math.max(0, Math.sin(t * 0.8)) ** 3;
+    const near = [5.6 - up * 1.4, -11 - up * 5.4];
+    return {
+      near,
+      held: (c) => {
+        c.fillStyle = 'rgba(232,228,214,1)';
+        c.strokeStyle = rgba(INK, 0.75);
+        c.lineWidth = 0.4;
+        c.beginPath();
+        c.moveTo(near[0] - 0.8, near[1] - 2.6);
+        c.lineTo(near[0] + 3, near[1] - 2.6);
+        c.quadraticCurveTo(near[0] + 2.8, near[1] + 0.6, near[0] + 1.1, near[1] + 0.6);
+        c.quadraticCurveTo(near[0] - 0.6, near[1] + 0.6, near[0] - 0.8, near[1] - 2.6);
+        c.fill();
+        c.stroke();
+      },
+    };
+  },
+  stagger: () => ({
+    near: [7.4, -15],
+    held: (c) => {
+      c.fillStyle = 'rgba(206,156,74,1)';
+      c.strokeStyle = rgba(INK, 0.75);
+      c.lineWidth = 0.45;
+      c.beginPath();
+      c.ellipse(7.8, -10.4, 3, 2.8, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.ellipse(7.6, -14, 1.9, 1.8, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      rod(c, 'rgba(180,56,46,1)', 0.7, [5.9, -12.4], [9.4, -12.4]);
+    },
+  }),
+  fish: (t) => ({
+    near: [6.6, -9.6],
+    far: [3.6, -8.2],
+    held: (c) => {
+      rod(c, 'rgba(150,120,74,1)', 0.8, [1.6, -7.4], [16, -16, 27, -27]);
+      c.strokeStyle = 'rgba(240,240,236,0.75)';
+      c.lineWidth = 0.35;
+      c.beginPath();
+      c.moveTo(27, -27);
+      c.quadraticCurveTo(28.4, -14, 27.6, -2 + Math.sin(t * 1.2));
+      c.stroke();
+      c.fillStyle = 'rgba(204,58,48,1)';
+      c.beginPath();
+      c.arc(27.6, -2 + Math.sin(t * 1.2), 0.9, 0, Math.PI * 2);
+      c.fill();
+    },
+  }),
+  wave: (t) => ({ near: [8.6 + Math.sin(t * 6) * 1.7, -33] }),
+  sweep: (t) => {
+    const sw = Math.sin(t * 3) * 3.4;
+    return {
+      near: [6.4 + sw * 0.25, -18],
+      far: [3.4 + sw * 0.4, -12.6],
+      held: (c) => {
+        rod(c, WOODEN, 0.9, [5.4 - sw * 0.1, -23], [10.6 + sw, -3.6]);
+        c.fillStyle = 'rgba(198,166,102,1)';
+        c.strokeStyle = rgba(INK, 0.7);
+        c.lineWidth = 0.45;
+        c.beginPath();
+        c.moveTo(9.6 + sw, -4.4);
+        c.lineTo(11.6 + sw, -3.8);
+        c.quadraticCurveTo(14.4 + sw * 1.2, -1.4, 15 + sw * 1.3, 0.9);
+        c.lineTo(8 + sw * 1.3, 1);
+        c.quadraticCurveTo(8.4 + sw, -2, 9.6 + sw, -4.4);
+        c.fill();
+        c.stroke();
+        c.strokeStyle = 'rgba(120,90,48,0.8)';
+        c.lineWidth = 0.35;
+        c.beginPath();
+        for (const x of [9.4, 11.2, 13]) {
+          c.moveTo(10.6 + sw, -3.4);
+          c.lineTo(x + sw * 1.3, 0.6);
+        }
+        c.stroke();
+      },
+    };
+  },
+  tell: (t) => {
+    // a folding fan, flicked open and shut as the story goes
+    const open = 0.5 + 0.5 * Math.sin(t * 2.2);
+    const span = 0.25 + open * 1.5;
+    return {
+      near: [7.6, -19.5],
+      held: (c) => {
+        const base = -Math.PI / 2 + 0.7 - span * 0.6;
+        c.fillStyle = 'rgba(246,238,218,1)';
+        c.strokeStyle = rgba(INK, 0.75);
+        c.lineWidth = 0.45;
+        c.beginPath();
+        c.moveTo(7.6, -19.5);
+        c.arc(7.6, -19.5, 8.4, base, base + span);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.strokeStyle = 'rgba(120,96,70,0.6)';
+        c.lineWidth = 0.28;
+        c.beginPath();
+        for (let k = 1; k < 5; k++) {
+          c.moveTo(7.6, -19.5);
+          c.lineTo(7.6 + Math.cos(base + (span * k) / 5) * 8.4, -19.5 + Math.sin(base + (span * k) / 5) * 8.4);
+        }
+        c.stroke();
+      },
+    };
+  },
+};
+/** A lantern on a stick, held out before them. */
+const lantern = (t) => (c) => {
+  rod(c, WOODEN, 0.8, [6.4, -17.4], [13, -23.4]);
+  const w = Math.sin(t * 2.1) * 0.5;
+  c.strokeStyle = rgba(INK, 0.8);
+  c.lineWidth = 0.35;
+  c.beginPath();
+  c.moveTo(13, -23.4);
+  c.lineTo(13 + w, -20.4);
+  c.stroke();
+  const g = c.createRadialGradient(13 + w, -16.6, 0, 13 + w, -16.6, 9);
+  g.addColorStop(0, 'rgba(255,206,120,0.55)');
+  g.addColorStop(1, 'rgba(255,190,100,0)');
+  c.fillStyle = g;
+  c.fillRect(4 + w, -26, 18, 18);
+  c.fillStyle = 'rgba(250,186,92,1)';
+  c.strokeStyle = 'rgba(140,52,34,1)';
+  c.lineWidth = 0.5;
+  c.beginPath();
+  c.ellipse(13 + w, -16.8, 2.9, 3.5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.fillStyle = 'rgba(255,238,190,0.95)';
+  c.beginPath();
+  c.ellipse(13 + w, -16.4, 1.4, 2, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(150,58,40,1)';
+  c.fillRect(11.4 + w, -20.8, 3.2, 0.9);
+  c.fillRect(11.4 + w, -13.8, 3.2, 0.9);
+};
+
 /** A person in some pose: stand, sit, kneel, lie, wave, sword, fight, sweep, fish, lantern, drink. */
-export function drawPose(ctx, look, pose, { t = 0, face = 1, moving = false } = {}) {
+export function drawPose(ctx, look, pose, { t = 0, face = 1, moving = false, back = false } = {}) {
+  const k = look.child ? 0.7 : look.big ? 1.1 : 1;
   switch (pose) {
     case 'sit':
+      return drawPerson(ctx, 0, 0, look, { t, face, sit: true });
     case 'drink':
-      drawPerson(ctx, 0, 0, look, { t, face, sit: true });
-      if (pose === 'drink') {
-        ctx.fillStyle = rgba([220, 214, 200], 1);
-        ctx.fillRect(face * 6 - 1.5, -12 + Math.sin(t * 0.8) * 0.6, 3, 3);
-      }
-      return;
+    case 'fish':
+      return drawPerson(ctx, 0, 0, look, { t, face, sit: true, ...DOING[pose](t) });
     case 'kneel':
-      return kneel(ctx, look, t, face);
     case 'lie':
-      return lying(ctx, look, face);
-    case 'stagger': {
+      groundShadow(ctx, 0, 0, pose === 'lie' ? 14 : 9, 2.6);
+      ctx.save();
+      ctx.scale(k, k);
+      (pose === 'lie' ? paintLying : paintKneeling)(ctx, look, { t, face });
+      ctx.restore();
+      return;
+    case 'stagger':
       // one too many: the whole man sways from the feet up, a gourd in hand
       ctx.save();
       ctx.rotate(Math.sin(t * 1.7) * 0.13);
-      drawPerson(ctx, 0, 0, look, { t, face, moving });
-      ctx.fillStyle = 'rgba(196,150,70,1)';
-      ctx.strokeStyle = rgba(INK, 0.5);
-      ctx.lineWidth = 0.4;
-      ctx.beginPath();
-      ctx.arc(face * 7, -13, 2.4, 0, Math.PI * 2);
-      ctx.arc(face * 7, -17, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawPerson(ctx, 0, 0, look, { t, face, moving, ...DOING.stagger() });
       ctx.restore();
       return;
-    }
-    case 'fish': {
-      drawPerson(ctx, 0, 0, look, { t, face, sit: true });
-      ctx.strokeStyle = rgba(WOOD, 1);
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(face * 4, -10);
-      ctx.lineTo(face * 26, -26);
-      ctx.stroke();
-      ctx.strokeStyle = rgba(INK, 0.45);
-      ctx.lineWidth = 0.4;
-      ctx.beginPath();
-      ctx.moveTo(face * 26, -26);
-      ctx.lineTo(face * 27, -2 + Math.sin(t * 1.2));
-      ctx.stroke();
+    case 'sword':
+    case 'fight': {
+      // blade in hand: on guard; or at it, blow after blow
+      const arm = armOf(look.arm || 'qinggang_sword');
+      const f = (t * 0.8) % 1;
+      const style = Math.floor(t * 0.8) % 2 ? 'up' : 'down';
+      const P = pose === 'sword' ? guardPose(arm, t) : f < 0.35 ? raisedPose(arm, f / 0.35, t, style) : f < 0.45 ? swingPose(arm, (f - 0.35) / 0.1, 0, style, t) : swingPose(arm, 1, (f - 0.45) / 0.4, style, t);
+      drawPerson(ctx, 0, 0, look.sword ? drawnOf(look) : look, { t, face, moving, ...P, held: (c) => paintArm(c, arm, P, { t }) });
+      if (pose === 'fight' && f > 0.42 && f < 0.6) {
+        // the flash of a blow
+        const a = 1 - (f - 0.42) / 0.18;
+        ctx.strokeStyle = `rgba(255,250,226,${0.9 * a})`;
+        ctx.lineWidth = 2.2 * a;
+        ctx.beginPath();
+        if (face > 0) ctx.arc(4, -20, 23, -1.15, 0.62);
+        else ctx.arc(-4, -20, 23, Math.PI - 0.62, Math.PI + 1.15);
+        ctx.stroke();
+      }
       return;
     }
-    default:
-      break;
-  }
-  drawPerson(ctx, 0, 0, look, { t, face, moving });
-  if (pose === 'wave') {
-    // one arm up, waving
-    ctx.strokeStyle = rgba(look.robe, 1);
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(face * 4, -23);
-    ctx.lineTo(face * (8 + Math.sin(t * 6) * 1.5), -33);
-    ctx.stroke();
-    ctx.fillStyle = rgba(SKIN, 1);
-    ctx.beginPath();
-    ctx.arc(face * (8 + Math.sin(t * 6) * 1.5), -34.5, 1.6, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (pose === 'sword' || pose === 'fight') {
-    const swing = pose === 'fight' ? Math.sin(t * 5) : 0.2;
-    const a = -0.6 + swing * 0.9;
-    ctx.strokeStyle = 'rgba(214,222,230,1)';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(face * 6, -16);
-    ctx.lineTo(face * (6 + Math.cos(a) * 18), -16 + Math.sin(a) * 18);
-    ctx.stroke();
-    ctx.strokeStyle = rgba(INK, 0.6);
-    ctx.lineWidth = 0.4;
-    ctx.stroke();
-    if (pose === 'fight' && Math.sin(t * 5) > 0.75) {
-      // the flash of a blow
-      ctx.strokeStyle = 'rgba(255,250,220,0.85)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.arc(face * 8, -18, 14, -1.2, 0.4);
-      ctx.stroke();
-    }
-  } else if (pose === 'sweep') {
-    const sw = Math.sin(t * 3) * 4;
-    ctx.strokeStyle = rgba(WOOD, 1);
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(face * 5, -18);
-    ctx.lineTo(face * 9 + sw, 0);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(176,150,96,1)';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(face * 7 + sw, 0);
-    ctx.lineTo(face * 13 + sw, 1);
-    ctx.stroke();
-  } else if (pose === 'tell') {
-    // a folding fan, flicked open and shut as the story goes
-    const open = 0.5 + 0.5 * Math.sin(t * 2.2);
-    const span = 0.25 + open * 1.2;
-    const hx = face * 7;
-    const hy = -19;
-    const base = face > 0 ? -Math.PI / 2 + 0.25 : -Math.PI / 2 - 0.25 - span;
-    ctx.fillStyle = 'rgba(236,228,206,1)';
-    ctx.strokeStyle = rgba(INK, 0.7);
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(hx, hy);
-    ctx.arc(hx, hy, 7, base, base + span);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (pose === 'gong' || pose === 'lantern') {
-    if (pose === 'gong') {
-      // the watchman's bamboo clapper, struck now and then
+    case 'gong': {
+      // the watchman's bamboo clapper, struck now and then; the lantern in the other hand
       const hit = Math.sin(t * 1.3) > 0.93;
-      ctx.fillStyle = 'rgba(150,112,60,1)';
-      ctx.fillRect(-face * 8 - 1.5, -17, 3, 6);
-      ctx.strokeStyle = rgba(WOOD, 1);
-      ctx.lineWidth = 0.8;
+      drawPerson(ctx, 0, 0, look, { t, face, moving, near: [6.4, -17.4], far: [-7.4, -16], held: lantern(t) });
+      ctx.save();
+      ctx.scale(face, 1);
+      ctx.fillStyle = 'rgba(190,150,84,1)';
+      ctx.strokeStyle = rgba(INK, 0.8);
+      ctx.lineWidth = 0.45;
       ctx.beginPath();
-      ctx.moveTo(-face * 4, -15);
-      ctx.lineTo(-face * (hit ? 7 : 10), hit ? -14 : -20);
+      ctx.rect(-10.4, -20.4, 3, 7);
+      ctx.fill();
       ctx.stroke();
+      rod(ctx, WOODEN, 0.8, [-5.4, -14.6], [hit ? -7.6 : -5.8, hit ? -17.6 : -21]);
       if (hit) {
-        ctx.strokeStyle = 'rgba(80,70,60,0.6)';
-        ctx.lineWidth = 0.5;
+        ctx.strokeStyle = 'rgba(80,70,60,0.7)';
+        ctx.lineWidth = 0.55;
         for (const a of [-0.5, 0, 0.5]) {
           ctx.beginPath();
-          ctx.moveTo(-face * (11 + Math.cos(a) * 2), -14 + Math.sin(a) * 2);
-          ctx.lineTo(-face * (14 + Math.cos(a) * 4), -14 + Math.sin(a) * 4);
+          ctx.moveTo(-12.4 - Math.cos(a) * 1.4, -17 + Math.sin(a) * 2.4);
+          ctx.lineTo(-13.4 - Math.cos(a) * 4, -17 + Math.sin(a) * 5);
           ctx.stroke();
         }
       }
+      ctx.restore();
+      return;
     }
-    ctx.strokeStyle = rgba(WOOD, 1);
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(face * 6, -16);
-    ctx.lineTo(face * 12, -22);
-    ctx.lineTo(face * 12, -18);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(240,170,80,1)';
-    ctx.beginPath();
-    ctx.ellipse(face * 12, -15, 2.4, 3.2, 0, 0, Math.PI * 2);
-    ctx.fill();
+    case 'lantern':
+      return drawPerson(ctx, 0, 0, look, { t, face, moving, near: [6.4, -17.4], held: lantern(t) });
+    default:
+      break;
   }
+  const D = DOING[pose];
+  drawPerson(ctx, 0, 0, look, { t, face, moving, back: back && !D, ...(D ? D(t) : {}) });
 }
 
-function kneel(ctx, look, t, face) {
-  groundShadow(ctx, 0, 0, 9, 2.4);
-  ctx.fillStyle = rgba(look.robe, 1);
-  ctx.beginPath();
-  ctx.moveTo(-8, 0);
-  ctx.quadraticCurveTo(0, -2, 8, 0);
-  ctx.lineTo(face * 3, -13);
-  ctx.lineTo(-face * 4, -14);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = rgba(INK, 0.75);
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-  // bowed head
-  const bow = 2 + Math.sin(t * 2) * 0.8;
-  ctx.fillStyle = rgba(SKIN, 1);
-  ctx.beginPath();
-  ctx.arc(face * (4 + bow * 0.5), -14 + bow, 3.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = look.hair === 'straw' ? 'rgba(182,154,100,1)' : look.hair === 'topknot' ? 'rgba(220,220,214,1)' : rgba(INK, 0.95);
-  ctx.beginPath();
-  ctx.arc(face * (4 + bow * 0.5), -15 + bow, 3.7, Math.PI * 0.9, Math.PI * 0.1);
-  ctx.fill();
-}
-
-function lying(ctx, look, face) {
-  groundShadow(ctx, 0, 0, 14, 3);
-  ctx.save();
-  ctx.scale(face, 1);
-  ctx.fillStyle = rgba(look.robe, 1);
-  ctx.beginPath();
-  ctx.moveTo(-12, -1);
-  ctx.quadraticCurveTo(-2, -7, 9, -4);
-  ctx.lineTo(10, 0);
-  ctx.lineTo(-12, 1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = rgba(INK, 0.75);
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-  ctx.fillStyle = rgba([210, 196, 176], 1);
-  ctx.beginPath();
-  ctx.arc(13, -3.5, 3.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = rgba(INK, 0.95);
-  ctx.beginPath();
-  ctx.arc(14, -4.5, 3.5, Math.PI * 1.1, Math.PI * 1.9);
-  ctx.fill();
-  ctx.restore();
+/** The same look with the blade (or the bow) in hand: only the sheath left on the back. */
+const drawn = new WeakMap();
+export function drawnOf(look) {
+  if (!drawn.has(look)) drawn.set(look, { ...look, drawn: true });
+  return drawn.get(look);
 }
 
 // ── creatures ──

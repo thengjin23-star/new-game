@@ -2,64 +2,69 @@
 // All sizes in world units; (x, y) is where the feet touch the ground.
 
 import { INK, rgba } from './ink.js';
+import { paintStanding, paintSeated, paintMerfolk } from './person.js';
 
-const SKIN = [230, 210, 182];
-
-/** How each named person looks. */
+/**
+ * How each named person looks. robe, trim (collar, sash, cuffs, hem), inner (the under collar), coat (worn open over the
+ * robe), skirt; hair: bun, long, topknot (an old one's, white), twin (a child's), cap, straw, wrap, turban, bald; fem;
+ * crown, ribbon, pin; stance: how the hands are held (side, front: joined in the sleeves, behind); fur, armor, drape,
+ * beads, shawl, apron, strap (a satchel), pack, sword, bow; what is in the hand: cane, whisk, fan, lamp, basket.
+ */
 export const LOOKS = {
-  player: { robe: [52, 58, 74], trim: [196, 170, 120], hair: 'bun' },
-  lin_chen: { robe: [46, 58, 92], trim: [30, 30, 30], hair: 'bun', ring: true },
-  shen_qingge: { robe: [222, 176, 180], trim: [150, 60, 70], hair: 'long', pin: true },
-  song_he: { robe: [150, 150, 140], trim: [90, 90, 80], hair: 'topknot', beard: true, whisk: true },
-  wang_er: { robe: [128, 96, 64], trim: [80, 60, 40], hair: 'straw', short: true },
+  // ((3.1) dressed by what they have become: wardrobe.js heroLook)
+  player: { robe: [58, 70, 98], trim: [196, 170, 120], hair: 'bun', ribbon: [204, 54, 46], strap: [132, 96, 62] },
+  lin_chen: { robe: [44, 56, 94], trim: [34, 34, 42], inner: [196, 200, 212], hair: 'bun', ribbon: [70, 78, 108], ring: true, brow: 'fierce' },
+  shen_qingge: { robe: [240, 192, 196], trim: [156, 58, 72], skirt: [214, 128, 140], hair: 'long', pin: true, fem: true, shawl: [252, 232, 232], jade: true },
+  song_he: { robe: [158, 158, 146], trim: [76, 76, 72], hair: 'topknot', beard: true, whisk: true, hem: false },
+  wang_er: { robe: [142, 106, 68], trim: [84, 62, 42], legs: [104, 96, 82], hair: 'straw', short: true, sandals: true },
   // (1.3) 欽天監's 監正: a star officer's robe with nothing sewn on it, the hair gone white at the sides
-  wei_changgeng: { robe: [34, 40, 62], trim: [120, 130, 150], hair: 'bun', white: true },
-  sun_zg: { robe: [98, 72, 52], trim: [60, 44, 32], hair: 'cap', beard: true },
-  su_qingyao: { robe: [244, 244, 240], trim: [150, 170, 190], hair: 'long', sword: true },
-  hu_sanniang: { robe: [246, 244, 240], trim: [200, 70, 70], hair: 'long', tail: true },
-  qian_banxian: { robe: [120, 118, 110], trim: [60, 60, 56], hair: 'cap', beard: true, fan: true },
-  zhao_hu: { robe: [40, 38, 36], trim: [120, 40, 30], hair: 'bun', big: true },
-  stranger: { robe: [84, 104, 96], trim: [40, 50, 46], hair: 'bun', sword: true },
+  wei_changgeng: { robe: [40, 48, 78], trim: [138, 150, 176], coat: [30, 34, 58], hair: 'bun', hairCol: [128, 128, 134], crown: [204, 210, 222], stance: 'behind', sleeve: 'wide' },
+  sun_zg: { robe: [112, 80, 56], trim: [64, 46, 34], hair: 'cap', beard: true, stance: 'front', apron: [170, 150, 116] },
+  su_qingyao: { robe: [248, 248, 245], trim: [150, 176, 202], skirt: [226, 234, 242], hair: 'long', knot: true, ribbon: [166, 194, 218], fem: true, sword: true, scabbard: [206, 214, 222], shawl: [226, 236, 246], sleeve: 'wide' },
+  hu_sanniang: { robe: [250, 248, 244], trim: [204, 58, 56], skirt: [246, 236, 230], hair: 'long', pin: true, fem: true, tail: true, mole: true, sleeve: 'wide' },
+  qian_banxian: { robe: [132, 128, 116], trim: [66, 64, 60], hair: 'cap', beard: true, fan: true, capCol: [70, 66, 62] },
+  zhao_hu: { robe: [48, 44, 42], trim: [138, 44, 32], hair: 'bun', beard: 'short', big: true, brow: 'fierce', sleeve: 'narrow' },
+  stranger: { robe: [84, 108, 98], trim: [40, 50, 46], hair: 'bun', sword: true, strap: [120, 92, 62] },
   // 南嶺: indigo cloth, wound round the head
-  yan_bo: { robe: [44, 50, 78], trim: [170, 60, 50], hair: 'wrap', beard: true, white: true, cane: true },
-  a_luo: { robe: [36, 40, 66], trim: [150, 40, 50], hair: 'wrap', silver: true },
-  a_shan: { robe: [96, 84, 62], trim: [60, 52, 40], hair: 'wrap', wrapCol: [70, 60, 46], short: true },
-  han_san: { robe: [92, 96, 86], trim: [60, 60, 54], hair: 'bun', sword: true },
+  yan_bo: { robe: [48, 56, 92], trim: [176, 62, 50], hair: 'wrap', beard: true, white: true, cane: true, hemBand: 2.4 },
+  a_luo: { robe: [40, 46, 82], trim: [162, 44, 54], skirt: [52, 44, 84], hair: 'wrap', silver: true, fem: true, snake: true, hemBand: 2.8 },
+  a_shan: { robe: [104, 92, 66], trim: [64, 54, 40], legs: [66, 74, 92], hair: 'wrap', wrapCol: [74, 64, 50], short: true, bow: true },
+  han_san: { robe: [100, 106, 94], trim: [62, 62, 56], hair: 'bun', beard: 'short', sword: true, hem: false },
   // 西漠: faces the sun has darkened, cloth wound round the head against the sand
-  lao_qin: { robe: [104, 92, 72], trim: [150, 60, 44], hair: 'cap', beard: true, white: true, skin: [204, 166, 126] },
-  kang_tuotou: { robe: [150, 88, 54], trim: [214, 176, 96], hair: 'turban', wrapCol: [236, 228, 208], beard: true, skin: [196, 152, 110] },
-  yue_niang: { robe: [168, 70, 56], trim: [222, 190, 120], hair: 'long', pin: true, skin: [214, 178, 140] },
-  song_fuzi: { robe: [86, 94, 104], trim: [56, 60, 66], hair: 'topknot', beard: true },
-  liao_kong: { robe: [184, 140, 72], trim: [140, 64, 40], hair: 'bald', skin: [200, 164, 124] },
+  lao_qin: { robe: [116, 98, 74], trim: [160, 60, 44], hair: 'cap', capCol: [96, 56, 44], beard: true, white: true, armor: [120, 108, 94], skin: [210, 172, 132] },
+  kang_tuotou: { robe: [166, 96, 58], trim: [220, 182, 100], coat: [112, 66, 46], hair: 'turban', wrapCol: [240, 232, 212], beard: 'short', skin: [200, 156, 114], strap: [96, 66, 44] },
+  yue_niang: { robe: [182, 74, 58], trim: [226, 194, 124], skirt: [138, 52, 48], hair: 'long', pin: true, fem: true, apron: [232, 214, 180], skin: [220, 184, 146] },
+  song_fuzi: { robe: [92, 102, 114], trim: [58, 62, 70], hair: 'topknot', beard: true, stance: 'behind', sleeve: 'wide', hem: false },
+  liao_kong: { robe: [194, 150, 80], trim: [146, 68, 42], hair: 'bald', drape: [158, 58, 42], beads: true, stance: 'front', skin: [206, 170, 130] },
   // (3.0) those of 北原, 中州 and the sea, who until now had all been drawn as one stranger
   // 北原: leather and wolf fur; a 道姑 whose hair went white in a night
-  huo_bao: { robe: [92, 68, 50], trim: [186, 168, 140], hair: 'cap', beard: true, big: true, skin: [206, 170, 138] },
-  a_lan: { robe: [156, 134, 106], trim: [238, 234, 224], hair: 'long', short: true, bow: true, skin: [214, 180, 148] },
-  bing_sou: { robe: [108, 104, 98], trim: [214, 218, 220], hair: 'cap', beard: true, white: true },
-  han_yi: { robe: [142, 156, 172], trim: [84, 98, 118], hair: 'long', hairCol: [240, 240, 238], pin: true },
-  gu_yuan: { robe: [212, 222, 230], trim: [60, 100, 150], hair: 'bun', sword: true },
+  huo_bao: { robe: [102, 74, 54], trim: [190, 172, 144], coat: [72, 54, 46], hair: 'cap', capCol: [74, 58, 50], beard: 'short', big: true, fur: [186, 172, 152], skin: [212, 176, 144] },
+  a_lan: { robe: [168, 144, 114], trim: [240, 236, 226], legs: [104, 84, 68], hair: 'long', short: true, fem: true, bow: true, fur: [244, 240, 232], skin: [222, 188, 156] },
+  bing_sou: { robe: [118, 114, 108], trim: [214, 218, 220], hair: 'cap', capCol: [120, 112, 104], beard: true, white: true, fur: [214, 214, 210], stance: 'front' },
+  han_yi: { robe: [154, 170, 188], trim: [84, 98, 120], skirt: [176, 190, 206], coat: [112, 126, 148], hair: 'long', hairCol: [240, 240, 238], pin: true, pinCol: [150, 190, 220], fem: true },
+  gu_yuan: { robe: [216, 226, 234], trim: [60, 102, 156], hair: 'bun', ribbon: [60, 102, 156], sword: true },
   // 中州
-  ye_guhan: { robe: [236, 238, 240], trim: [96, 120, 150], hair: 'bun', sword: true },
-  xiao_qi: { robe: [86, 80, 72], trim: [50, 46, 42], hair: 'bun', hairCol: [138, 134, 128], empty: true },
-  shangguan_jin: { robe: [40, 92, 96], trim: [218, 190, 112], hair: 'long', pin: true },
-  ge_yunheng: { robe: [96, 122, 88], trim: [206, 214, 178], hair: 'long', hairCol: [240, 240, 236] },
-  xie_xuanlang: { robe: [132, 44, 70], trim: [230, 194, 108], hair: 'bun', fan: true },
+  ye_guhan: { robe: [240, 242, 245], trim: [98, 122, 154], coat: [206, 216, 228], hair: 'long', crown: [208, 216, 228], sword: true, scabbard: [54, 62, 78], brow: 'fierce', stance: 'behind' },
+  xiao_qi: { robe: [96, 90, 80], trim: [56, 52, 46], hair: 'bun', hairCol: [138, 134, 128], beard: 'short', empty: true, hem: false },
+  shangguan_jin: { robe: [44, 104, 108], trim: [222, 194, 116], skirt: [34, 72, 80], hair: 'long', pin: true, fem: true, jade: true, shawl: [198, 224, 214] },
+  ge_yunheng: { robe: [108, 138, 98], trim: [212, 220, 184], skirt: [84, 112, 80], hair: 'long', hairCol: [240, 240, 236], pin: true, pinCol: [128, 184, 120], fem: true, basket: true },
+  xie_xuanlang: { robe: [150, 48, 76], trim: [234, 198, 112], coat: [98, 30, 54], hair: 'bun', crown: [232, 194, 100], fan: true, jade: true, sleeve: 'wide' },
   // 無盡海: the one with no writing on her has a tail
-  deng_sou: { robe: [98, 86, 68], trim: [58, 50, 42], hair: 'topknot', hairCol: [232, 232, 226], beard: true, lamp: true },
-  chao_niang: { robe: [146, 148, 148], trim: [84, 98, 114], hair: 'long' },
-  a_lian: { robe: [70, 132, 142], trim: [186, 226, 216], hair: 'long', hairCol: [26, 56, 64], skin: [218, 228, 220], fish: true },
-  shigu: { robe: [124, 116, 100], trim: [82, 72, 58], hair: 'straw', beard: true, white: true, short: true },
+  deng_sou: { robe: [108, 94, 72], trim: [62, 54, 44], hair: 'topknot', hairCol: [232, 232, 226], beard: true, lamp: true, hem: false },
+  chao_niang: { robe: [168, 174, 180], trim: [78, 98, 122], skirt: [120, 134, 150], coat: [74, 90, 112], hair: 'long', crown: [206, 214, 222], fem: true },
+  a_lian: { robe: [70, 132, 142], trim: [186, 226, 216], hair: 'long', hairCol: [26, 56, 64], skin: [222, 232, 226], fish: true, fem: true, knot: false },
+  shigu: { robe: [134, 124, 106], trim: [84, 74, 60], hair: 'straw', beard: true, white: true, short: true, sandals: true },
   // (3.0) 候門坡: an emperor's robe gone the colour of dust; a sword with no scabbard; the one who boils the water
-  yan_jiu: { robe: [146, 130, 98], trim: [206, 172, 88], hair: 'topknot', hairCol: [138, 134, 126], beard: true },
-  bu_qiao: { robe: [84, 88, 96], trim: [44, 46, 52], hair: 'long', hairCol: [196, 196, 194], beard: true, white: true, bare: true },
-  yun_niang: { robe: [118, 138, 150], trim: [222, 212, 190], hair: 'long', pin: true },
+  yan_jiu: { robe: [158, 140, 104], trim: [212, 178, 92], coat: [122, 104, 78], hair: 'topknot', hairCol: [138, 134, 126], crown: [190, 156, 84], beard: true, stance: 'behind', sleeve: 'wide' },
+  bu_qiao: { robe: [92, 98, 108], trim: [48, 50, 58], hair: 'long', hairCol: [196, 196, 194], beard: true, white: true, bare: true, hem: false },
+  yun_niang: { robe: [128, 150, 164], trim: [226, 216, 194], skirt: [98, 118, 134], hair: 'long', pin: true, fem: true, apron: [222, 212, 190] },
 };
 
 /**
  * (3.1) Those who keep a place after them (world/heirs.js): three of each line, the clothes of the work and a face of their
  * own. The fourth has none here: that one is drawn as the first was, to the last thread.
  */
-const HEIR_LOOKS = {
+export const HEIR_LOOKS = {
   h_ming: [
     { robe: [126, 112, 104], trim: [222, 226, 228], hair: 'bun', short: true, skin: [220, 188, 160] },
     { robe: [104, 100, 98], trim: [204, 210, 214], hair: 'cap', skin: [212, 178, 148] },
@@ -81,7 +86,7 @@ const HEIR_LOOKS = {
     { robe: [120, 104, 82], trim: [150, 60, 44], hair: 'long', skin: [206, 168, 130] },
   ],
   h_bei: [
-    { robe: [98, 110, 124], trim: [58, 62, 70], hair: 'topknot' },
+    { robe: [98, 110, 124], trim: [58, 62, 70], hair: 'topknot', dark: true },
     { robe: [92, 104, 100], trim: [60, 64, 62], hair: 'long', pin: true },
     { robe: [112, 108, 100], trim: [66, 62, 58], hair: 'bun', short: true },
   ],
@@ -125,11 +130,11 @@ const HEIR_LOOKS = {
     { robe: [116, 94, 88], trim: [74, 54, 48], hair: 'long', pin: true },
     { robe: [104, 92, 70], trim: [62, 54, 40], hair: 'cap' },
   ],
-  a_tu: [{ robe: [132, 126, 112], trim: [88, 82, 70], hair: 'topknot', short: true, skin: [188, 144, 104] }],
+  a_tu: [{ robe: [132, 126, 112], trim: [88, 82, 70], hair: 'topknot', hairCol: [112, 106, 100], short: true, skin: [188, 144, 104] }],
   h_guan: [
-    { robe: [152, 156, 150], trim: [92, 96, 90], hair: 'topknot' },
-    { robe: [166, 164, 152], trim: [104, 98, 86], hair: 'topknot', whisk: true },
-    { robe: [142, 150, 156], trim: [86, 92, 98], hair: 'topknot', beard: true },
+    { robe: [152, 156, 150], trim: [92, 96, 90], hair: 'topknot', dark: true },
+    { robe: [166, 164, 152], trim: [104, 98, 86], hair: 'topknot', dark: true, whisk: true },
+    { robe: [142, 150, 156], trim: [86, 92, 98], hair: 'topknot', dark: true, beard: true },
   ],
   h_sg: [
     { robe: [46, 88, 104], trim: [214, 188, 116], hair: 'bun' },
@@ -139,7 +144,7 @@ const HEIR_LOOKS = {
   h_xie: [
     { robe: [112, 62, 78], trim: [190, 166, 110], hair: 'bun' },
     { robe: [140, 56, 76], trim: [226, 192, 112], hair: 'long', pin: true },
-    { robe: [104, 48, 66], trim: [206, 176, 110], hair: 'topknot', fan: true },
+    { robe: [104, 48, 66], trim: [206, 176, 110], hair: 'topknot', dark: true, fan: true },
   ],
   h_mao: [
     { robe: [120, 116, 106], trim: [84, 76, 62], hair: 'bun', short: true, skin: [204, 166, 130] },
@@ -153,30 +158,14 @@ const HEIR_LOOKS = {
   ],
 };
 
-/** How someone of the story is drawn (n: their record): their own look, or the next in line's; a child is small. */
-export function lookFor(n) {
-  if (!n) return LOOKS.stranger;
-  if (!n.heir) return LOOKS[n.id] || LOOKS.stranger;
-  const kin = HEIR_LOOKS[n.id];
-  return kin?.[kin.length === 1 ? 0 : (n.gen - 1) % 4] || LOOKS[n.of] || LOOKS.stranger;
-}
-const small = new Map();
-/** …as old as they are: under fourteen, drawn as a child. */
-export function lookOfAge(n, day) {
-  const look = lookFor(n);
-  if (!n?.heir || (day - n.born) / 360 >= 14) return look;
-  if (!small.has(look)) small.set(look, { ...look, child: true });
-  return small.get(look);
-}
-
-/** Townsfolk: farmer, woman, elder, child, cultivator, disciple. */
+/** Townsfolk: farmer, woman, elder, child, cultivator, disciple ((3.1) each of them dressed a little their own way: wardrobe.js folkLook). */
 export const FOLK_LOOKS = [
-  { robe: [140, 112, 76], trim: [90, 70, 50], hair: 'straw', short: true },
-  { robe: [90, 110, 140], trim: [170, 80, 70], hair: 'long' },
-  { robe: [110, 104, 96], trim: [70, 66, 60], hair: 'topknot', beard: true, cane: true },
-  { robe: [170, 96, 70], trim: [90, 60, 40], hair: 'bun', child: true },
-  { robe: [76, 96, 90], trim: [40, 50, 46], hair: 'bun', sword: true },
-  { robe: [212, 222, 230], trim: [60, 100, 150], hair: 'bun', sword: true },
+  { robe: [154, 122, 82], trim: [92, 72, 52], legs: [112, 102, 86], hair: 'straw', short: true, sandals: true },
+  { robe: [98, 122, 154], trim: [176, 82, 72], skirt: [150, 166, 184], hair: 'long', knot: true, fem: true },
+  { robe: [122, 114, 104], trim: [72, 68, 62], hair: 'topknot', beard: true, cane: true, hem: false },
+  { robe: [188, 104, 74], trim: [96, 62, 42], hair: 'twin', child: true, short: true },
+  { robe: [82, 106, 98], trim: [42, 52, 48], hair: 'bun', sword: true, strap: [120, 92, 62] },
+  { robe: [216, 226, 234], trim: [60, 102, 156], hair: 'bun', ribbon: [60, 102, 156], sword: true },
 ];
 
 /**
@@ -212,327 +201,31 @@ export function groundShadow(ctx, x, y, rx, ry, a = 0.22) {
 }
 
 /**
- * A person. opts: { t (seconds), moving, face (-1|1), sit, alpha, scale, hurt (0..1: (0.24) struck — thrown back
- * from the feet up, the sleeves flung out) }.
+ * A person ((3.1) painted in person.js). opts: { t (seconds), moving, face (-1|1), back (seen from behind: walking away
+ * up the picture), sit, calm (eyes shut), alpha, scale, hurt (0..1: (0.24) struck — thrown back from the feet up, the
+ * sleeves flung out), near, far (where a hand is held, [x, y] as if facing right: the arm goes there), lean, held (paints
+ * what is in the near hand), behind }.
  */
 export function drawPerson(ctx, x, y, look, opts = {}) {
   const { t = 0, moving = false, face = 1, sit = false, alpha = 1 } = opts;
-  const k = (opts.scale || 1) * (look.child ? 0.7 : look.big ? 1.15 : 1);
+  const k = (opts.scale || 1) * (look.child ? 0.7 : look.big ? 1.1 : 1);
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y);
   ctx.scale(k, k);
-  const ph = moving ? Math.sin(t * 11) : 0;
-  const bob = moving ? Math.abs(Math.sin(t * 11)) * 1.2 : Math.sin(t * 1.6) * 0.25;
-  groundShadow(ctx, 0, 0, sit ? 10 : 7.5, 2.6);
-  if (sit) return seated(ctx, look, t), ctx.restore();
-  if (look.fish) return merfolk(ctx, look, t, face, moving), ctx.restore();
-  ctx.translate(0, -bob);
-  const hurt = opts.hurt || 0;
-  if (hurt) ctx.rotate(-face * 0.34 * hurt);
-  // legs
-  ctx.strokeStyle = rgba(INK, 0.9);
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(-2, -6);
-  ctx.lineTo(-2 + ph * 2.6, 0);
-  ctx.moveTo(2, -6);
-  ctx.lineTo(2 - ph * 2.6, 0);
-  ctx.stroke();
-  // fox tail
-  if (look.tail) {
-    ctx.fillStyle = 'rgba(250,250,248,0.95)';
-    ctx.beginPath();
-    ctx.moveTo(-face * 3, -8);
-    ctx.quadraticCurveTo(-face * 14, -6 + Math.sin(t * 2) * 2, -face * 12, -18);
-    ctx.quadraticCurveTo(-face * 8, -10, -face * 3, -12);
-    ctx.fill();
-    ctx.strokeStyle = rgba(INK, 0.5);
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
+  groundShadow(ctx, 0, 0, sit ? 11 : 7.5, 2.6);
+  if (sit) {
+    paintSeated(ctx, look, { ...opts, t, face });
+    // (the sword that has no scabbard, laid across his knees)
+    if (look.bare) blade(ctx, -19 * face, -5.5, 21 * face, -8);
+  } else if (look.fish) paintMerfolk(ctx, look, { t, face, moving });
+  else {
+    // (3.0) a sword on the back with nothing over it: the steel itself
+    if (look.bare && !opts.back) blade(ctx, -face * 7, -5, face * 6, -40);
+    paintStanding(ctx, look, { ...opts, t, moving, face, hurt: opts.hurt || 0 });
+    if (look.bare && opts.back) blade(ctx, -face * 7, -5, face * 6, -40);
   }
-  // a hunter's bow slung on the back, taller than she is
-  if (look.bow) {
-    ctx.strokeStyle = 'rgba(92,60,38,1)';
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.moveTo(-face * 9, -3);
-    ctx.quadraticCurveTo(-face * 13, -24, 0, -43);
-    ctx.stroke();
-    ctx.strokeStyle = rgba(INK, 0.5);
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(-face * 9, -3);
-    ctx.lineTo(0, -43);
-    ctx.stroke();
-  }
-  // (3.0) a sword on the back with nothing over it: the steel itself
-  if (look.bare) blade(ctx, -face * 7, -5, face * 6, -40);
-  // sword on the back
-  if (look.sword) {
-    ctx.strokeStyle = rgba(INK, 0.9);
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-face * 5, -10);
-    ctx.lineTo(face * 4, -32);
-    ctx.stroke();
-  }
-  // robe
-  const hem = look.short ? -5 : -2;
-  ctx.fillStyle = rgba(look.robe, 1);
-  ctx.beginPath();
-  ctx.moveTo(-4, -25);
-  ctx.lineTo(4, -25);
-  ctx.quadraticCurveTo(6.5, -14, 7.5 + ph * 0.8, hem);
-  ctx.lineTo(-7.5 + ph * 0.8, hem);
-  ctx.quadraticCurveTo(-6.5, -14, -4, -25);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = rgba(INK, 0.75);
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-  // collar and sash
-  ctx.strokeStyle = rgba(look.trim, 0.95);
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(-3, -25);
-  ctx.lineTo(face * 1.5, -19);
-  ctx.moveTo(-5.2, -15);
-  ctx.lineTo(5.2, -15);
-  ctx.stroke();
-  // sleeves swing
-  ctx.fillStyle = rgba(look.robe, 1);
-  for (const s of [-1, 1]) {
-    ctx.save();
-    ctx.translate(s * 4.5, -23);
-    ctx.rotate(s * 0.15 + (moving ? -s * ph * 0.35 : 0) - s * 1.25 * hurt);
-    ctx.beginPath();
-    // (one arm gone: that sleeve flat, tied in a knot at its end)
-    if (look.empty && s === -face) ctx.ellipse(0, 3.6, 1.5, 4, 0, 0, Math.PI * 2);
-    else ctx.ellipse(0, 6, 2.6, 6.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = rgba(INK, 0.6);
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
-    if (look.empty && s === -face) {
-      ctx.fillStyle = rgba(look.trim, 1);
-      ctx.beginPath();
-      ctx.arc(0, 7.6, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-  if (look.cane) {
-    ctx.strokeStyle = rgba([96, 64, 42], 1);
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(face * 7, -16);
-    ctx.lineTo(face * 8, 0);
-    ctx.stroke();
-  }
-  // the glass of the lighthouse's lamp, which he is always wiping
-  if (look.lamp) {
-    const g = ctx.createRadialGradient(face * 8, -15, 0, face * 8, -15, 8);
-    g.addColorStop(0, 'rgba(255,224,150,0.75)');
-    g.addColorStop(1, 'rgba(255,214,130,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(face * 8, -15, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(250,240,206,0.95)';
-    ctx.strokeStyle = rgba(INK, 0.7);
-    ctx.lineWidth = 0.6;
-    ctx.beginPath();
-    ctx.ellipse(face * 8, -15, 2.4, 3.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  if (look.fan) {
-    ctx.fillStyle = 'rgba(240,236,224,0.95)';
-    ctx.beginPath();
-    ctx.moveTo(face * 6, -16);
-    ctx.arc(face * 6, -16, 6, face > 0 ? -1.4 : Math.PI + 0.4, face > 0 ? -0.4 : Math.PI + 1.4);
-    ctx.closePath();
-    ctx.fill();
-  }
-  if (look.whisk) {
-    ctx.strokeStyle = 'rgba(245,245,240,0.95)';
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    for (let i = 0; i < 5; i++) {
-      ctx.moveTo(face * 7, -18);
-      ctx.lineTo(face * (9 + i * 0.8), -8 + i * 0.6);
-    }
-    ctx.stroke();
-  }
-  head(ctx, look, face, t);
   ctx.restore();
-}
-
-function head(ctx, look, face, t, y0 = -29) {
-  ctx.fillStyle = rgba(look.skin || SKIN, 1);
-  ctx.beginPath();
-  ctx.arc(face * 0.5, y0, 3.8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = rgba(INK, 0.55);
-  ctx.lineWidth = 0.6;
-  ctx.stroke();
-  ctx.fillStyle = look.hairCol ? rgba(look.hairCol, 1) : rgba(INK, 0.95);
-  switch (look.hair) {
-    case 'straw':
-      ctx.fillStyle = 'rgba(182,154,100,1)';
-      ctx.beginPath();
-      ctx.moveTo(-7, y0 - 1);
-      ctx.lineTo(face * 0.5, y0 - 7);
-      ctx.lineTo(7, y0 - 1);
-      ctx.closePath();
-      ctx.fill();
-      break;
-    case 'cap':
-      ctx.beginPath();
-      ctx.arc(face * 0.5, y0 - 1.5, 3.9, Math.PI, 0);
-      ctx.fill();
-      break;
-    case 'topknot':
-      ctx.beginPath();
-      ctx.arc(face * 0.5, y0 - 1.2, 3.8, Math.PI, 0);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(220,220,214,1)';
-      ctx.beginPath();
-      ctx.arc(face * 0.3, y0 - 5.6, 1.9, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    case 'bald':
-      // a shaven head: just a hint of the scalp's shine
-      ctx.fillStyle = 'rgba(250,240,224,0.8)';
-      ctx.beginPath();
-      ctx.arc(face * 1.2, y0 - 2, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    case 'long':
-      ctx.beginPath();
-      ctx.arc(face * 0.5, y0 - 1, 4, Math.PI * 0.95, Math.PI * 0.05);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-face * 3.5, y0);
-      ctx.quadraticCurveTo(-face * 5, y0 + 8, -face * 3.5 + Math.sin(t * 1.5) * 0.6, y0 + 13);
-      ctx.lineTo(-face * 1, y0 + 4);
-      ctx.fill();
-      if (look.pin) {
-        ctx.fillStyle = 'rgba(200,160,80,1)';
-        ctx.fillRect(face * 2, y0 - 5, 3, 1);
-      }
-      break;
-    case 'wrap':
-      // a cloth wound high round the head (南嶺): indigo, or the color it is given; silver at its front
-      ctx.fillStyle = look.wrapCol ? rgba(look.wrapCol, 1) : 'rgba(40,46,74,1)';
-      ctx.beginPath();
-      ctx.ellipse(face * 0.5, y0 - 2.8, 4.7, 3.3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = rgba(INK, 0.5);
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.moveTo(face * 0.5 - 4.5, y0 - 2.2);
-      ctx.quadraticCurveTo(face * 0.5, y0 - 4.6, face * 0.5 + 4.5, y0 - 2.2);
-      ctx.stroke();
-      if (look.silver) {
-        ctx.fillStyle = 'rgba(226,228,232,1)';
-        for (const dx of [-2, 0, 2]) {
-          ctx.beginPath();
-          ctx.arc(face * (0.5 + dx), y0 - 4.6, 0.75, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.strokeStyle = 'rgba(226,228,232,0.95)';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.arc(face * 0.5, y0 + 2.6, 3.2, 0.3, Math.PI - 0.3);
-        ctx.stroke();
-      }
-      break;
-    case 'turban': {
-      // a long cloth wound round and round the head (西漠), its end hanging down behind: sand-white, or the color it is given
-      ctx.fillStyle = look.wrapCol ? rgba(look.wrapCol, 1) : 'rgba(226,218,196,1)';
-      ctx.beginPath();
-      ctx.ellipse(face * 0.3, y0 - 3.3, 5, 3.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-face * 3.4, y0 - 2);
-      ctx.quadraticCurveTo(-face * 6, y0 + 3, -face * 5 + Math.sin(t * 2) * 0.5, y0 + 8);
-      ctx.lineTo(-face * 2.8, y0 + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = rgba(INK, 0.5);
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.moveTo(face * 0.3 - 4.6, y0 - 1.6);
-      ctx.quadraticCurveTo(face * 0.3, y0 - 4.2, face * 0.3 + 4.6, y0 - 3.4);
-      ctx.moveTo(face * 0.3 - 4, y0 - 3.8);
-      ctx.quadraticCurveTo(face * 0.3, y0 - 6, face * 0.3 + 3.8, y0 - 5.2);
-      ctx.stroke();
-      break;
-    }
-    default:
-      ctx.beginPath();
-      ctx.arc(face * 0.5, y0 - 1.2, 3.8, Math.PI, 0);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(face * 0.2, y0 - 5.4, 1.9, 0, Math.PI * 2);
-      ctx.fill();
-  }
-  if (look.veil) {
-    // the face wrapped up to the eyes against the sand: only a slit between turban and veil, and the eyes in it
-    ctx.fillStyle = look.wrapCol ? rgba(look.wrapCol, 1) : 'rgba(226,218,196,1)';
-    ctx.beginPath();
-    ctx.moveTo(face * 0.5 - 3.9, y0 + 0.8);
-    ctx.lineTo(face * 0.5 + 3.9, y0 + 0.8);
-    ctx.quadraticCurveTo(face * 0.5 + 3.6, y0 + 4.6, face * 0.5, y0 + 4.5);
-    ctx.quadraticCurveTo(face * 0.5 - 3.6, y0 + 4.6, face * 0.5 - 3.9, y0 + 0.8);
-    ctx.fill();
-    ctx.strokeStyle = rgba(INK, 0.4);
-    ctx.lineWidth = 0.5;
-    ctx.stroke();
-    ctx.fillStyle = rgba(INK, 0.95);
-    ctx.fillRect(face * 1.3 - 0.35, y0 - 0.15, 0.7, 0.7);
-    ctx.fillRect(face * 3 - 0.35, y0 - 0.15, 0.7, 0.7);
-  }
-  if (look.beard) {
-    ctx.fillStyle = look.hair === 'topknot' || look.white ? 'rgba(236,236,230,1)' : 'rgba(60,54,48,0.95)';
-    ctx.beginPath();
-    ctx.moveTo(face * 0.5 - 2, y0 + 2);
-    ctx.quadraticCurveTo(face * 1, y0 + 9, face * 0.5 + 2, y0 + 2);
-    ctx.fill();
-  }
-  if (look.tail) {
-    ctx.fillStyle = 'rgba(200,40,40,1)';
-    ctx.beginPath();
-    ctx.arc(face * 2, y0 - 0.5, 0.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function seated(ctx, look, t) {
-  // cross-legged, hands folded, breath rising and falling
-  const breath = Math.sin(t * 1.3) * 0.5;
-  ctx.fillStyle = rgba(look.robe, 1);
-  ctx.beginPath();
-  ctx.moveTo(-11, 0);
-  ctx.quadraticCurveTo(0, -3, 11, 0);
-  ctx.lineTo(5, -16 - breath);
-  ctx.lineTo(-5, -16 - breath);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = rgba(INK, 0.75);
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-  ctx.strokeStyle = rgba(look.trim, 0.95);
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(-4, -16);
-  ctx.lineTo(0, -10);
-  ctx.stroke();
-  // (the sword that has no scabbard, laid across his knees)
-  if (look.bare) blade(ctx, -19, -5.5 - breath * 0.4, 21, -8 - breath * 0.4);
-  head(ctx, look, 1, t, -20 - breath);
 }
 
 /** (3.0) A long bare blade, hilt at (x0, y0), point at (x1, y1). */
@@ -558,79 +251,6 @@ function blade(ctx, x0, y0, x1, y1) {
   ctx.moveTo(gx - uy * 2.6, gy + ux * 2.6);
   ctx.lineTo(gx + uy * 2.6, gy - ux * 2.6);
   ctx.stroke();
-}
-
-/** (3.0) 鮫人: sitting up on the rock, scales down her back, the tail curled round before her, its fin stirring. */
-function merfolk(ctx, look, t, face, moving) {
-  const wag = Math.sin(t * (moving ? 6 : 1.7)) * 2.2;
-  ctx.lineJoin = 'round';
-  // the tail: thick at the hip, round to the front, tapering to the fin
-  const pts = [[-3 * face, -9], [7 * face, -7.5], [14 * face, -3.4], [20 * face, -4.4 + wag * 0.5]];
-  for (const [extra, col] of [[1.5, rgba(INK, 0.75)], [0, rgba(look.robe, 1)]]) {
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    for (let i = 0; i <= 22; i++) {
-      const q = i / 22;
-      const m = 1 - q;
-      const x = m * m * m * pts[0][0] + 3 * m * m * q * pts[1][0] + 3 * m * q * q * pts[2][0] + q * q * q * pts[3][0];
-      const y = m * m * m * pts[0][1] + 3 * m * m * q * pts[1][1] + 3 * m * q * q * pts[2][1] + q * q * q * pts[3][1];
-      ctx.moveTo(x + 6, y);
-      ctx.arc(x, y, 5.6 * (1 - q) + 1.3 + extra * 0.5, 0, Math.PI * 2);
-    }
-    ctx.fill();
-  }
-  // the fin
-  ctx.save();
-  ctx.translate(20 * face, -4.4 + wag * 0.5);
-  ctx.rotate(face * (-0.35 + wag * 0.08));
-  ctx.fillStyle = rgba(look.trim, 0.9);
-  ctx.strokeStyle = rgba(INK, 0.6);
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(face * 6, -7, face * 10, -7);
-  ctx.quadraticCurveTo(face * 7, -1, face * 10, 4);
-  ctx.quadraticCurveTo(face * 5, 3.4, 0, 0);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-  // the scales' shine along it
-  ctx.strokeStyle = rgba(look.trim, 0.85);
-  ctx.lineWidth = 0.7;
-  for (const [x, y] of [[0, -11], [4, -10], [8, -8.4], [2, -7.4], [6.4, -5.8], [11, -6]]) {
-    ctx.beginPath();
-    ctx.arc(x * face, y, 1.5, face > 0 ? -0.6 : Math.PI - 0.9, face > 0 ? 0.9 : Math.PI + 0.6);
-    ctx.stroke();
-  }
-  // above the hip, as anyone: a shift the colour of deep water, the arms
-  ctx.fillStyle = rgba(look.robe, 1);
-  ctx.beginPath();
-  ctx.moveTo(-3.6, -25);
-  ctx.lineTo(3.6, -25);
-  ctx.quadraticCurveTo(4.6, -17, 5.2, -9);
-  ctx.lineTo(-6.2, -9);
-  ctx.quadraticCurveTo(-5, -17, -3.6, -25);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = rgba(INK, 0.7);
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-  ctx.strokeStyle = rgba(look.trim, 0.95);
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(-3, -25);
-  ctx.lineTo(face * 1.4, -20);
-  ctx.stroke();
-  ctx.strokeStyle = rgba(look.skin, 1);
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-face * 4, -23);
-  ctx.lineTo(-face * 8, -8);
-  ctx.moveTo(face * 4, -23);
-  ctx.lineTo(face * 6.5, -14);
-  ctx.stroke();
-  head(ctx, look, face, t);
 }
 
 /** The faint glow of qi around a cultivator who sits. */
@@ -872,16 +492,10 @@ export function drawSnake(ctx, x, y, opts = {}) {
   ctx.restore();
 }
 
-const BANDIT = { robe: [36, 34, 32], trim: [110, 30, 26], hair: 'bun', sword: true, short: true };
+const BANDIT = { robe: [58, 50, 46], trim: [132, 42, 34], hair: 'bun', sword: true, short: true, brow: 'fierce', mask: [42, 38, 42] };
 
 export function drawBandit(ctx, x, y, opts = {}) {
   drawPerson(ctx, x, y, BANDIT, opts);
-  // the mask
-  ctx.save();
-  ctx.globalAlpha *= opts.alpha ?? 1;
-  ctx.fillStyle = 'rgba(30,28,26,1)';
-  ctx.fillRect(x - 3.5 + (opts.face || 1) * 0.5, y - 29, 7, 3);
-  ctx.restore();
 }
 
 export function drawGhost(ctx, x, y, opts = {}) {

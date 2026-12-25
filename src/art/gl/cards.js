@@ -5,7 +5,7 @@
 // up for the camera looking down on them.
 
 import * as THREE from './three.js';
-import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
+import { GLSL_COMMON, GLSL_LIGHT, GLSL_LIGHT_VERT } from './env.js';
 
 const VERT = /* glsl */ `
 ${GLSL_COMMON}
@@ -18,11 +18,21 @@ varying vec2 vUv;
 varying float vAlpha;
 varying vec3 vWorld;
 varying float vSeen;
+varying vec3 vFoot;
+varying vec2 vUnit;
 void main() {
   vec2 c = position.xy;
   vec3 p = aPos;
   p.x += (c.x - aSize.z) * aSize.x;
   p.y += (c.y - aSize.w) * aSize.y * uStretch;
+  // (3.1) seen from above, what stands up leans outward toward its top the further it is to the side: right for a house,
+  // wrong for a painted card. It is drawn standing straight on the screen
+  float d0 = -(viewMatrix * vec4(aPos, 1.0)).z;
+  float d1 = -(viewMatrix * vec4(aPos.x, p.y, aPos.z, 1.0)).z;
+  p.x += (aPos.x - cameraPosition.x) * (d1 / d0 - 1.0) * 0.9;
+  vFoot = aPos;
+  // how much of the atlas one step of the world is, on this card
+  vUnit = vec2((aRect.z - aRect.x) / aSize.x, (aRect.w - aRect.y) / aSize.y);
   vUv = vec2(mix(aRect.x, aRect.z, c.x), mix(aRect.y, aRect.w, c.y));
   vAlpha = aAlpha;
   vWorld = p;
@@ -36,14 +46,47 @@ ${GLSL_LIGHT}
 uniform sampler2D uAtlas;
 uniform float uGhost;
 uniform float uRim;
+uniform float uClipY;
 uniform vec2 uTexel;
 varying vec2 vUv;
 varying float vAlpha;
 varying vec3 vWorld;
 varying float vSeen;
+varying vec3 vFoot;
+varying vec2 vUnit;
+float inkAt(vec2 d) {
+  return texture2D(uAtlas, vUv + d * vUnit).a;
+}
+#ifdef FX
+/**
+ * (3.1) A painted card lit as if what is on it were round: which way it faces at each point is read off its own
+ * outline, near and a little wider; the side toward the light bright, the far side deep, a fine bright line along the
+ * edge the light comes over; it goes into the shadow of a wall or a tree from the feet up as you would.
+ */
+vec3 lightCard(vec3 col) {
+  vec2 g = vec2(inkAt(vec2(1.6, 0.0)) - inkAt(vec2(-1.6, 0.0)), inkAt(vec2(0.0, 1.6)) - inkAt(vec2(0.0, -1.6)));
+  g += vec2(inkAt(vec2(4.2, 0.0)) - inkAt(vec2(-4.2, 0.0)), inkAt(vec2(0.0, 4.2)) - inkAt(vec2(0.0, -4.2)));
+  vec3 n = normalize(vec3(-g.x * 0.85, 0.22 - g.y * 0.6, 0.95));
+  float up = max(0.0, vWorld.y - vFoot.y);
+  vec3 at = vec3(vFoot.x, vWorld.y, vFoot.z) + uSunDir * 9.0;
+  float sun = sunOnce(at) * cloudShade(vFoot);
+  float lit = smoothstep(-0.25, 0.85, dot(n, uSunDir));
+  vec2 to = normalize(vec2(uSunDir.x, abs(uSunDir.y) * 0.8) + 1e-4);
+  float rim = (1.0 - inkAt(to * 1.5)) * (1.0 - smoothstep(0.3, 0.9, inkAt(to * 3.4)) * 0.5);
+  vec3 amb = mix(uBounce, uAmbient, n.y * 0.5 + 0.5) * (0.86 + 0.14 * smoothstep(0.0, 9.0, up));
+  // lamplight from whichever side it falls
+  vec3 left = lampAt(vFoot.xz + vec2(-13.0, 5.0));
+  vec3 right = lampAt(vFoot.xz + vec2(13.0, 5.0));
+  vec3 lamp = mix(left, right, clamp(0.5 + n.x * 0.75, 0.0, 1.0)) * (1.0 - 0.75 * smoothstep(14.0, 95.0, up));
+  vec3 light = amb + uSunColor * sun * (lit + rim * 0.75) + lamp * (0.95 + rim * 0.5);
+  return col * light + uSunColor * rim * sun * 0.13;
+}
+#endif
 void main() {
+  if (vWorld.y < uClipY) discard;
+  // (the atlas keeps its colours already multiplied by how solid they are: no dark fringe where a figure ends)
   vec4 c = texture2D(uAtlas, vUv);
-  float a = c.a * vAlpha;
+  c.rgb /= max(c.a, 0.004);
   if (uGhost > 0.5) {
     // seen through whatever stands in front: a faint ink silhouette
     if (c.a < 0.35) discard;
@@ -65,36 +108,102 @@ void main() {
   }
   float cover = edge + rim * (1.0 - edge);
   if (cover < 0.03 || vSeen < 0.3) discard;
+#ifdef FX
+  vec3 col = lightCard(c.rgb);
+#else
   vec3 col = c.rgb * (uAmbient + uSunColor * 0.9);
+#endif
   col = (col * edge + vec3(0.17, 0.16, 0.16) * rim * (1.0 - edge)) / cover;
   gl_FragColor = vec4(haze(col, vWorld), cover);
 }
 `;
 
+// (3.1) the shadow a card throws: the same picture laid down on the ground away from the light, drawn out as the light is
+// low, soft toward its head. It only takes from the ground what the sun gave it: what is in the shade already gets none
+const CAST_VERT = /* glsl */ `
+${GLSL_COMMON}
+${GLSL_LIGHT_VERT}
+attribute vec3 aPos;
+attribute vec4 aSize;
+attribute vec4 aRect;
+attribute float aAlpha;
+varying vec2 vUv;
+varying float vDark;
+varying vec3 vLeft;
+varying vec2 vUnit;
+varying float vSoft;
+varying vec3 vAt;
+void main() {
+  vec2 c = position.xy;
+  float flat_ = max(uSunDir.y, 0.24);
+  vec2 away = -uSunDir.xz / flat_;
+  vec2 across = normalize(vec2(uSunDir.z, -uSunDir.x) + vec2(1e-5, 0.0));
+  float up = (c.y - aSize.w) * aSize.y * 1.1;
+  float lift = max(0.0, aPos.y - groundAt(aPos.xz));
+  vec2 g = aPos.xz + across * (c.x - aSize.z) * aSize.x + away * (up + lift);
+  vec3 p = vec3(g.x, groundAt(g) + 0.9, g.y);
+  vUv = vec2(mix(aRect.x, aRect.z, c.x), mix(aRect.y, aRect.w, c.y));
+  vUnit = vec2((aRect.z - aRect.x) / aSize.x, (aRect.w - aRect.y) / aSize.y);
+  vSoft = 0.35 + max(0.0, up + lift) * 0.03;
+  vec3 foot = vec3(aPos.x, aPos.y + 10.0, aPos.z);
+  vDark = aAlpha * uShadowOn * sunOnce(foot + uSunDir * 8.0) * cloudShade(aPos) * (1.0 - smoothstep(60.0, 260.0, lift)) * step(0.3, seenAt(aPos.xz));
+  vec3 full = uAmbient + uSunColor * smoothstep(-0.12, 0.72, uSunDir.y);
+  vLeft = uAmbient / full;
+  vAt = p;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}
+`;
+const CAST_FRAG = /* glsl */ `
+${GLSL_LIGHT}
+uniform sampler2D uAtlas;
+varying vec2 vUv;
+varying float vDark;
+varying vec3 vLeft;
+varying vec2 vUnit;
+varying float vSoft;
+varying vec3 vAt;
+void main() {
+  if (vDark < 0.02) discard;
+  vec2 r = vUnit * vSoft * 1.6;
+  float a = texture2D(uAtlas, vUv).a * 0.28 + (texture2D(uAtlas, vUv + r * vec2(1.0, 0.4)).a + texture2D(uAtlas, vUv + r * vec2(-1.0, -0.4)).a + texture2D(uAtlas, vUv + r * vec2(-0.4, 1.0)).a + texture2D(uAtlas, vUv + r * vec2(0.4, -1.0)).a) * 0.18;
+  a *= vDark;
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(mix(vec3(1.0), vLeft, a), 1.0);
+}
+`;
+
 /**
- * A layer of cards drawn from one atlas. Slots are slot×slot pixels; at
- * `res` pixels per world unit a slot holds (slot/res)² world units.
+ * A layer of cards drawn from one atlas: `per` × `rows` slots, each `unit`
+ * world units a side, painted at `res` pixels a unit ((3.1) and that can be
+ * changed: finer in the rich picture, coarser in the light one).
  */
-export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, res = 2, max = 64 } = {}) {
+export function createCards(env, renderer, { per = 12, rows = 11, unit = 64, res = 2, max = 64 } = {}) {
   // the atlas starts empty; each slot is painted on a small canvas of its
   // own and copied straight into the texture, so a moving figure costs one
   // small upload, not the whole atlas
-  const canvas = document.createElement('canvas');
-  // `size` wide; `rows` slots tall (or square)
-  const height = rows ? rows * slot : size;
-  canvas.width = size;
-  canvas.height = height;
+  let slot = 0;
+  let size = 0;
+  let height = 0;
   const slotCanvas = document.createElement('canvas');
-  slotCanvas.width = slotCanvas.height = slot;
   const ctx = slotCanvas.getContext('2d');
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.premultiplyAlpha = false;
-  tex.minFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  const per = Math.floor(size / slot);
-  const slotRows = Math.floor(height / slot);
-  const unit = slot / res; // world units per slot side
+  let tex = null;
+  const uAtlas = { value: null };
+  const uTexel = { value: new THREE.Vector2(1, 1) };
+  function measure(r) {
+    res = r;
+    slot = Math.round(unit * res);
+    size = per * slot;
+    height = rows * slot;
+    slotCanvas.width = slotCanvas.height = slot;
+    uTexel.value.set(1 / size, 1 / height);
+    tex?.dispose();
+    tex = new THREE.DataTexture(null, size, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    uAtlas.value = tex;
+  }
+  measure(res);
 
   const quad = new THREE.InstancedBufferGeometry();
   quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3));
@@ -110,10 +219,10 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   quad.setAttribute('aAlpha', aAlpha);
   quad.instanceCount = 0;
 
-  const material = new THREE.ShaderMaterial({
+  const material = env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { ...env.u, uAtlas: { value: tex }, uGhost: { value: 0 }, uTexel: { value: new THREE.Vector2(1 / size, 1 / height) } },
+    uniforms: { uAtlas, uGhost: { value: 0 }, uTexel },
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: true,
@@ -123,15 +232,49 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   mesh.renderOrder = 2;
 
   // the same cards again, drawn through anything in front of them
-  const ghostMat = new THREE.ShaderMaterial({
+  const ghostMat = env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { ...env.u, uAtlas: material.uniforms.uAtlas, uGhost: { value: 1 }, uTexel: material.uniforms.uTexel },
+    uniforms: { uAtlas, uGhost: { value: 1 }, uTexel },
     side: THREE.DoubleSide,
     transparent: true,
     depthTest: false,
     depthWrite: false,
   });
+  // what they cast: the same cards, on strips that follow the lie of the ground
+  const castGeo = new THREE.InstancedBufferGeometry();
+  {
+    const N = 6;
+    const pos = [];
+    const idx = [];
+    for (let k = 0; k <= N; k++) pos.push(0, k / N, 0, 1, k / N, 0);
+    for (let k = 0; k < N; k++) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 2, k * 2 + 1, k * 2 + 3);
+    castGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    castGeo.setIndex(idx);
+  }
+  for (const [name, a] of [['aPos', aPos], ['aSize', aSize], ['aRect', aRect], ['aAlpha', aAlpha]]) castGeo.setAttribute(name, a);
+  castGeo.instanceCount = 0;
+  const castMat = env.mat({
+    vertexShader: CAST_VERT,
+    fragmentShader: CAST_FRAG,
+    uniforms: { uAtlas },
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -8,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.ZeroFactor,
+    blendDst: THREE.SrcColorFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+  const cast = new THREE.Mesh(castGeo, castMat);
+  cast.frustumCulled = false;
+  cast.renderOrder = 0.3;
+  cast.visible = false;
+
   // (its own copy of the see-through few: the main draw goes far to near, whoever they are)
   const ghostGeo = new THREE.InstancedBufferGeometry();
   ghostGeo.index = quad.index;
@@ -151,23 +294,30 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   ghost.renderOrder = 50;
 
   const slots = new Map(); // key → { n, used, drawn }
-  const free = Array.from({ length: per * slotRows }, (_, n) => n);
+  const free = Array.from({ length: per * rows }, (_, n) => n);
   let frame = 0;
   let items = [];
-  let ready = false;
-  const pending = [];
+
+  /** The atlas itself, empty, on the GPU (its blank page is not kept). */
+  function open() {
+    tex.image.data = new Uint8Array(size * height * 4);
+    tex.needsUpdate = true;
+    renderer.initTexture(tex);
+    tex.image.data = null;
+    return renderer.properties.get(tex).__webglTexture;
+  }
 
   /** Copy the slot canvas into slot n of the texture. */
   function upload(n) {
     const gl = renderer.getContext();
-    const glTex = renderer.properties.get(tex).__webglTexture;
+    const glTex = renderer.properties.get(tex).__webglTexture || open();
     if (!glTex) return false;
     const sx = (n % per) * slot;
     const sy = Math.floor(n / per) * slot;
     renderer.state.activeTexture(gl.TEXTURE0);
     renderer.state.bindTexture(gl.TEXTURE_2D, glTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, sx, height - sy - slot, gl.RGBA, gl.UNSIGNED_BYTE, slotCanvas);
     return true;
   }
@@ -191,7 +341,15 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
   return {
     mesh,
     ghost,
+    /** What they cast on the ground (精細 only: shown by the view). */
+    cast,
     unit,
+    /** How finely they are painted: pixels a unit. All of them are painted again. */
+    setRes(r) {
+      if (r === res) return;
+      measure(r);
+      for (const sl of slots.values()) sl.drawn = false;
+    },
     begin() {
       frame++;
       items = [];
@@ -217,27 +375,16 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
         ctx.setTransform(res, 0, 0, res, slot / 2, slot - footPad * res);
         draw(ctx);
         ctx.restore();
-        // before the texture exists on the GPU, paint into the atlas itself
-        if (!ready || !upload(sl.n)) {
-          canvas.getContext('2d').clearRect((sl.n % per) * slot, Math.floor(sl.n / per) * slot, slot, slot);
-          canvas.getContext('2d').drawImage(slotCanvas, (sl.n % per) * slot, Math.floor(sl.n / per) * slot);
-          tex.needsUpdate = true;
-          pending.push(sl.n);
-        }
-        sl.drawn = true;
+        sl.drawn = upload(sl.n);
       }
       items.push({ sl, x, ground, y, alpha, seeThrough, w, h, footPad, scale });
     },
     /** After the GPU lost its memory: paint every card again from scratch. */
     reset() {
       for (const sl of slots.values()) sl.drawn = false;
-      ready = false;
     },
     /** Lay out this frame's cards (call once all are added). */
     end() {
-      // once the atlas is on the GPU, slots go up one by one
-      if (!ready && renderer.properties.get(tex).__webglTexture && !tex.needsUpdate) ready = true;
-      pending.length = 0;
       const n = Math.min(max, items.length);
       // far ones first (the camera looks north): a soft edge falls on what stands behind it
       // (more than the layer holds: the see-through ones — you, those beside you — are kept)
@@ -270,11 +417,14 @@ export function createCards(env, renderer, { size = 1024, rows = 0, slot = 128, 
       }
       for (const a of [aPos, aSize, aRect, aAlpha, gPos, gSize, gRect, gAlpha]) a.needsUpdate = true;
       quad.instanceCount = n;
+      castGeo.instanceCount = n;
       ghostGeo.instanceCount = ghosts;
     },
     dispose() {
       quad.dispose();
       ghostGeo.dispose();
+      castGeo.dispose();
+      castMat.dispose();
       material.dispose();
       ghostMat.dispose();
       tex.dispose();

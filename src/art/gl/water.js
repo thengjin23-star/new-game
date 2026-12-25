@@ -1,7 +1,9 @@
 // Water in its bed: the great river and the mist beyond it, the lakes, and
 // the stream ribboning down from 靈溪谷 to the lake. Clear in the shallows,
 // dark where deep, with short ink ripples drifting on it and white water
-// where the stream runs steep.
+// where the stream runs steep. (3.1) In the rich picture its face moves:
+// it shows the sky and what stands about it (gl/mirror.js), glints where
+// the sun catches it, and laps white along the shore.
 
 import * as THREE from './three.js';
 import { WORLD_W, WORLD_H, EDGE_RIVER, SEA_REGION, DEEP } from '../../world/geo.js';
@@ -28,6 +30,11 @@ uniform float uIce;
 uniform float uRunning;
 uniform vec2 uDrift;
 uniform vec4 uAbyss;
+#ifdef FX
+uniform sampler2D uMirror;
+uniform vec4 uMirrorOf;
+uniform float uSea;
+#endif
 varying vec3 vPos;
 varying vec3 vFlow;
 
@@ -72,6 +79,54 @@ void main() {
   }
   // along a stream the ripples run with the water; on still water they idle
   vec2 p = uRunning > 0.5 ? vec2(vFlow.x - uTime * 26.0, vFlow.y) : vPos.xz - uDrift * uTime;
+#ifdef FX
+  vec3 v = normalize(uCam - vPos);
+  float px = length(fwidth(vPos.xz));
+  // its small slopes: two sheets of waves crossing, a finer one over them (gone before it would only shimmer)
+  float calm = 1.0 - 0.8 * uIce;
+  vec2 lean = slopes(p * 0.021 + vec2(uTime * 0.05, uTime * 0.035)) * 0.6 + slopes(p.yx * 0.034 + vec2(-uTime * 0.045, uTime * 0.06)) * 0.4;
+  vec2 fine = slopes(p * 0.09 + vec2(uTime * 0.13, -uTime * 0.1)) * (1.0 - smoothstep(1.2, 3.0, px));
+  vec2 tilt = (lean * 0.8 + fine * 0.35) * calm;
+  float still = 1.0 - uRunning * 0.75;
+  // the light it takes in, and lets through to the bed
+  float shine = sunAt(vPos, vec3(0.0, 1.0, 0.0)) * cloudShade(vPos);
+  vec3 light = uAmbient * 0.95 + uSunColor * mix(0.55, 1.0, shine) * smoothstep(-0.12, 0.72, uSunDir.y) + lampAt(vPos.xz) * 0.45;
+  vec3 body = col * light * (0.93 + 0.12 * (lean.x + lean.y));
+  // the net of light on the bed where it is shallow
+  float net = (1.0 - abs(2.0 * vnoise(p * 0.13 + lean * 0.5) - 1.0)) * (1.0 - abs(2.0 * vnoise(p.yx * 0.1 + 9.0 - lean * 0.6 + uTime * 0.06) - 1.0));
+  body += uSunColor * smoothstep(0.5, 0.95, net) * 0.17 * shine * (1.0 - smoothstep(2.0, 9.0, depth)) * smoothstep(0.3, 1.6, depth) * calm;
+  // what it shows: the sky (paler toward the far side), and what stands about it, broken by the waves
+  float graze = 1.0 - max(v.y + (tilt.y * v.z + tilt.x * v.x) * 0.35, 0.0);
+  float fres = 0.16 + 0.84 * graze * graze * graze;
+  vec3 sky = mix(uAmbient * vec3(0.98, 1.06, 1.12) + uSunColor * 0.1, uHaze, smoothstep(0.2, 0.75, graze));
+  vec2 at = gl_FragCoord.xy * uMirrorOf.zw + tilt * vec2(0.012, 0.03) * smoothstep(0.0, 5.0, depth);
+  float level = uMirrorOf.y * (1.0 - smoothstep(1.5, 5.0, abs(vPos.y - uMirrorOf.x))) * still;
+  vec4 m = texture2D(uMirror, clamp(at, 0.001, 0.999)) * level;
+  col = mix(body, sky, clamp(fres * 1.05, 0.0, 0.85) * (1.0 - 0.35 * uRunning));
+  col = mix(col, m.rgb / max(m.a, 0.02), m.a * (0.4 + 0.45 * fres) * (1.0 - 0.45 * uIce));
+  // the sun caught on a thousand slopes
+  // (here thick, there none, as the breeze goes over)
+  vec3 h = normalize(normalize(v + uSunDir) * vec3(0.4, 1.0, 0.4) + vec3(tilt.x + fine.x * 0.5, 0.0, tilt.y + fine.y * 0.5) * 0.36);
+  float glint = pow(max(h.y, 0.0), 420.0) * shine * smoothstep(0.5, 4.0, depth) * smoothstep(0.42, 0.78, vnoise(vPos.xz * 0.0085 + vec2(uTime * 0.03, uTime * 0.02)));
+  col += uSunColor * glint * (1.5 + 1.2 * uSea) * calm;
+  // short strokes of ink on it, fainter than on the flat map: the light does the rest
+  col *= 1.0 - ripples(p, uTime) * 0.16 * (1.0 - uIce);
+  // white water where the stream runs steep
+  float steep = uRunning * smoothstep(0.04, 0.16, vFlow.z);
+  float froth = steep * smoothstep(0.32, 0.7, vnoise(vec2(vFlow.x * 0.09 - uTime * 2.4, vFlow.y * 0.25)) * 0.65 + vnoise(vec2(vFlow.x * 0.27 - uTime * 5.0, vFlow.y * 0.6)) * 0.35);
+  vec3 white = light * vec3(0.98, 1.0, 1.0);
+  col = mix(col, white, froth * 0.75);
+  // along the shore: a wet dark line, then white lapping in, broken, coming and going
+  float wob = vnoise(vPos.xz * 0.045) * 2.0 + vnoise(vPos.xz * 0.13 + uTime * 0.12);
+  float lap = sin(depth * (1.5 - 0.6 * uSea) + uTime * 1.15 + wob * 3.2);
+  float surf = smoothstep(0.62, 0.97, lap) * (1.0 - smoothstep(1.2, 5.5 + 9.0 * uSea, depth)) * smoothstep(0.25, 0.6, vnoise(vPos.xz * 0.07 - uTime * 0.09)) * calm;
+  float rim = 1.0 - smoothstep(0.15, 1.5, depth + (wob - 1.5) * 0.5);
+  col = mix(col, white, clamp(surf * 0.6 + rim * 0.55, 0.0, 0.85) * still);
+  col = mix(col, vec3(0.86, 0.9, 0.93) * light, uIce * 0.5);
+  float a = mix(0.62, 0.96, smoothstep(0.0, 9.0, depth));
+  a = max(a, max(rim, surf) * 0.8);
+  gl_FragColor = vec4(haze(col, vPos), a);
+#else
   float rip = ripples(p, uTime);
   col = mix(col, vec3(0.16, 0.17, 0.18), rip * 0.32 * (1.0 - uIce));
   // white water where the stream runs steep
@@ -88,25 +143,26 @@ void main() {
   col *= uAmbient + uSunColor * 0.9;
   float a = mix(0.55, 0.9, smoothstep(0.0, 10.0, depth));
   gl_FragColor = vec4(haze(col, vPos), a);
+#endif
 }
 `;
 
 function material(env, running, drift = [0, 0]) {
-  return new THREE.ShaderMaterial({
+  return env.mat({
     vertexShader: VERT,
     fragmentShader: FRAG,
     uniforms: {
-      ...env.u,
       uShallow: { value: new THREE.Color(0.56, 0.68, 0.7) },
       uDeep: { value: new THREE.Color(0.3, 0.42, 0.48) },
       uIce: { value: 0 },
       uRunning: { value: running ? 1 : 0 },
+      // (the open sea: longer waves, more surf)
+      uSea: { value: SEA_REGION && !running ? 1 : 0 },
       uDrift: { value: new THREE.Vector2(...drift) },
       uAbyss: { value: new THREE.Vector4(...(DEEP ? [DEEP.at[0], DEEP.at[1], DEEP.r[0], DEEP.r[1]] : [0, 0, 0, 0])) },
     },
     transparent: true,
     depthWrite: false,
-    extensions: { derivatives: true },
   });
 }
 
@@ -194,6 +250,10 @@ export function createWater(env) {
 
   return {
     group,
+    /** (3.1) The level the open water stands at now. */
+    get open() {
+      return wide ? LEVEL.river + wide.position.y : null;
+    },
     /** (2.0) How far above (or below) its level the tide has the open water. */
     tide(dy) {
       if (!wide || Math.abs(wide.position.y - dy) < 0.01) return;

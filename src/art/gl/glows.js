@@ -16,8 +16,10 @@ void main() {
   vCol = aCol;
   // face the camera: offset in view space
   vec4 mv = viewMatrix * vec4(aPos, 1.0);
-  mv.xy += position.xy * aSize;
-  gl_Position = projectionMatrix * mv;
+  // ((3.1) drawn at its place and size, but in depth a little nearer the eye: the ground it hangs over does not cut it)
+  vec4 at = projectionMatrix * vec4(mv.xy + position.xy * aSize, mv.zw);
+  vec4 near = projectionMatrix * vec4(mv.xy, mv.z + aSize * 0.8, 1.0);
+  gl_Position = vec4(at.xy, near.z / near.w * at.w, at.w);
 }
 `;
 

@@ -6,7 +6,7 @@
 // as the fallback where WebGL is not to be had.
 
 import * as THREE from './gl/three.js';
-import { WORLD_W, WORLD_H, CELL, COLS } from '../world/geo.js';
+import { WORLD_W, WORLD_H, CELL, COLS, ROWS, T } from '../world/geo.js';
 import { world, hash2 } from '../world/terrain.js';
 import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
@@ -33,14 +33,23 @@ import { createWater } from './gl/water.js';
 import { createClouds } from './gl/clouds.js';
 import { createBuildings } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
-import { drawPerson, aura, drawRide, drawGulls, LOOKS, FOLK_LOOKS, FIGURE, lookOfAge } from './figures.js';
+import { createPipeline, canPipe } from './gl/pipeline.js';
+import { createShadow } from './gl/shadow.js';
+import { createLamps } from './gl/lamps.js';
+import { createGrass, meadowMap, groundKinds } from './gl/grass.js';
+import { createMirror, IN_WATER } from './gl/mirror.js';
+import { createAir } from './gl/air.js';
+import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
+import { drawPerson, aura, drawRide, drawGulls, LOOKS, FIGURE } from './figures.js';
+import { heroLook, lookOfAge, folkLook, sceneLook } from './wardrobe.js';
+import { backOf, faceUs } from './facing.js';
 import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
 import { liveProp, isLive } from './skyprops.js';
 import { drawEye, eyeSpot, skyLamps, bolts, drawBolt, hemHaze, EYE_W, EYE_H } from './skylive.js';
 import { makeParticles, drawParticles } from './ink.js';
 import { seasonOf } from '../core/calendar.js';
 import { asset } from './assets.js';
-import { drawActor, drawPose, poseOf, lookOf, drawSpeech, LIVE_PROPS, drawSwordLight } from './scenery.js';
+import { drawActor, drawPose, poseOf, drawSpeech, LIVE_PROPS, drawSwordLight } from './scenery.js';
 import { swordLights } from '../world/skylanes.js';
 import * as CB from '../world/combat.js';
 import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay } from './combatfx.js';
@@ -48,7 +57,7 @@ import { stream } from '../core/rng.js';
 import { fallOf, skyLight, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
 import { drawNames } from './labels.js';
-import { arid } from '../world/weather.js';
+import { arid, still, weatherNow } from '../world/weather.js';
 
 const DEG = Math.PI / 180;
 /**
@@ -77,8 +86,8 @@ export function canDraw3D() {
 }
 
 export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow = null } = {}) {
-  // at high pixel densities the pixels are small enough without multisampling
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 1.8, powerPreference: 'high-performance' });
+  // (the rich picture is drawn into one of its own and smoothed there: gl/pipeline.js)
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low' && (window.devicePixelRatio || 1) < 1.8, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setClearColor(0xe9e5d4, 1);
 
@@ -90,11 +99,17 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   const octx = overlay.getContext('2d');
 
   const env = createEnv();
+  // (3.1) the rich picture (精細): shadows, lamplight, what shines and what is soft; the lighter one (省電): none of it
+  const able = canPipe(renderer);
+  const rich = () => q === 'high' && able;
+  let q = quality;
+  env.setFx(rich());
   env.u.uFine.value = quality === 'low' ? 0 : 1;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 30, 9000);
   const terrain = createTerrain(renderer, env);
   scene.add(terrain.group);
+  terrain.rich = rich();
   const water = createWater(env);
   scene.add(water.group);
   const buildings = createBuildings(env);
@@ -104,20 +119,52 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   const clouds = createClouds(env);
   scene.add(clouds.group);
   if (quality === 'low') clouds.group.children.forEach((m, n) => (m.visible = n === 0));
-  const cards = createCards(env, renderer, { size: 2048, rows: 8, slot: 128, res: 2, max: 128 });
-  scene.add(cards.mesh, cards.ghost);
+  const cards = createCards(env, renderer, { res: rich() ? 3 : 2, max: 128 });
+  scene.add(cards.mesh, cards.ghost, cards.cast);
   const glows = createGlows();
   scene.add(glows.lights.mesh, glows.mists.mesh, glows.shadows.mesh, glows.pools.mesh);
   const mood = { tint: [0, 0, 0], amount: 0, dim: 1, sun: 1 };
+  let pipe = null;
+  let shadow = null;
+  let lamps = null;
+  let grass = null;
+  let mirror = null;
+  let air = null;
+
+  /** What the rich picture needs, made when it is first wanted. */
+  function enrich() {
+    if (!rich() || pipe) return;
+    pipe = createPipeline(renderer);
+    lamps = createLamps(renderer, env);
+    shadow = createShadow(renderer, env, 2048);
+    const land = shadow.solid(sunkSamples() ? { SUNK: SUNK_FLOOR.toFixed(1) } : {});
+    for (const tl of terrain.tiles) shadow.add(tl.mesh.geometry, land, true);
+    const wall = shadow.solid();
+    for (const g of buildings.solid) shadow.add(g, wall, true);
+    shadow.add(decor.geo, shadow.card(decor.atlas, { leaves: true }));
+    env.u.uMeadow.value = meadowMap();
+    env.u.uKinds.value = groundKinds();
+    grass = createGrass(env, terrain.whole, env.u.uMeadow.value);
+    scene.add(grass.mesh);
+    mirror = createMirror(renderer, env);
+    if (!reduce) {
+      air = createAir(env);
+      scene.add(air.group);
+    }
+    cards.cast.visible = true;
+    decor.mesh.layers.enable(IN_WATER);
+    cards.mesh.layers.enable(IN_WATER);
+  }
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  enrich();
 
   // when the phone takes the GPU away and gives it back, the cards are painted again
   canvas.addEventListener('webglcontextrestored', () => cards.reset());
-  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let s = null;
   let W = 1;
   let H = 1;
   let dpr = 1;
-  let zoom = 0.82;
+  let zoom = 0.95;
   let season = 'spring';
   let raf = 0;
   let running = false;
@@ -136,9 +183,17 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   const ray = new THREE.Raycaster();
   const v3 = new THREE.Vector3();
 
-  let q = quality;
   let slowT = 0;
   let frameEMA = 16;
+  // (3.1) how fine the rich picture is drawn (1: every point of the screen): coarser, a step at a time, on a device that
+  // cannot keep up — before anything of it is given up (pace)
+  const STEPS = [1, 0.84, 0.7, 0.58];
+  let step = 0;
+  let scale = 1;
+  let tooFine = -1; // the finest step found too much for it
+  let before = 0; // how long a frame took, a step ago
+  let useless = 0;
+  let calm = 0;
 
   function resize() {
     // (the canvas's own size: the page may be turned a quarter round on the screen)
@@ -147,6 +202,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     dpr = q === 'low' ? 1 : Math.min(2, window.devicePixelRatio || 1);
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
+    pipe?.resize(W * dpr * scale, H * dpr * scale, dpr < 1.8 ? 4 : 0);
+    mirror?.resize(...pipe.size);
     overlay.width = Math.round(W * dpr);
     overlay.height = Math.round(H * dpr);
     camera.aspect = W / H;
@@ -159,22 +216,62 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   // ── the camera ──
 
   /**
-   * How much the camera takes in, top to bottom: about the same number of
-   * pixels to a degree on any screen, so a figure is the same size on a
-   * phone held sideways (short, wide) as upright or on a desk.
+   * How much the camera takes in, top to bottom. (3.1) The same on any screen — near things larger, far ones smaller,
+   * as on a stage; how far back it stands goes by the height of the screen instead, so a figure is still the same size
+   * on a phone held sideways (short, wide) as upright or on a desk.
    */
-  function fovFor(h) {
-    return Math.max(15, Math.min(40, h / 22.5));
+  const FOV = 33;
+  function fovFor() {
+    return FOV;
+  }
+
+  /** How far back the eye stands: at your distance, one step of the world is `zoom` points of the screen. */
+  function distance() {
+    return H / (2 * zoom * Math.tan((FOV / 2) * DEG));
   }
 
   function pitch() {
     const k = (zoom - ZMIN) / (ZMAX - ZMIN);
-    return (58 - 14 * k) * DEG;
+    return (47 - 13 * k + tip) * DEG;
+  }
+
+  // (3.1) a hill between you and the eye: the eye goes up until it sees over it
+  // (and in a wood it goes up a little, to look down between the crowns)
+  let tip = 0;
+  function overTheHill(dt, snap) {
+    const p0 = pitch() / DEG - tip;
+    const dist = distance();
+    let need = 9 * wooded(focus.x, focus.y);
+    for (; need < 22; need += 3) {
+      const a = (p0 + need) * DEG;
+      let clear = true;
+      for (let k = 60; k < Math.min(dist, 1100) && clear; k += 40) {
+        const y = focus.h + 26 + Math.sin(a) * k;
+        if (heightAt(focus.x, focus.y + Math.cos(a) * k) > y) clear = false;
+      }
+      if (clear) break;
+    }
+    tip += (need - tip) * (snap ? 1 : 1 - Math.exp(-dt * 2.5));
+  }
+
+  /** How much of the ground about a point is wood (0…1). */
+  function wooded(x, y) {
+    const { terr } = world();
+    let n = 0;
+    for (let j = -2; j <= 2; j++) {
+      for (let i = -2; i <= 2; i++) {
+        const c = Math.max(0, Math.min(COLS - 1, Math.floor(x / CELL) + i * 2));
+        const r = Math.max(0, Math.min(ROWS - 1, Math.floor(y / CELL) + j * 2));
+        const k = terr[r * COLS + c];
+        n += k === T.DEEP ? 1 : k === T.FOREST ? 0.6 : 0;
+      }
+    }
+    return n / 25;
   }
 
   function placeCamera() {
     const p = pitch();
-    const dist = 1250 / zoom;
+    const dist = distance();
     camera.position.set(focus.x, focus.h + Math.sin(p) * dist, focus.y + Math.cos(p) * dist);
     camera.lookAt(focus.x, focus.h, focus.y);
     camera.updateMatrixWorld();
@@ -182,7 +279,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // cards are drawn taller as the camera looks more steeply down
     env.u.uStretch.value = 1 + (1 / Math.cos(p) - 1) * 0.7;
     env.u.uCot.value = 1 / Math.tan(p);
-    env.u.uHazeRange.value.set(dist * 1.05, dist * 3.2);
+    env.u.uHazeRange.value.set(dist * 1.12, dist * 3.1);
+    camera.near = Math.max(20, dist * 0.25);
+    camera.updateProjectionMatrix();
   }
 
   // in a fight as you move, the camera comes in a little, and goes back after
@@ -262,6 +361,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       focus.y += (ty - focus.y) * k;
       focus.h += (th - focus.h) * (1 - Math.exp(-dt * 3));
     }
+    overTheHill(dt, snap);
     placeCamera();
   }
 
@@ -317,6 +417,23 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.fogTex.needsUpdate = true;
   }
 
+  /** Is there ground in this box you have not walked? (else no cloud need be drawn at all: looked at a few times a second) */
+  let cloudT = 0;
+  let cloudy = true;
+  function anyUnseen(dt, x0, z0, x1, z1) {
+    cloudT -= dt;
+    if (cloudT > 0 && dt) return cloudy;
+    cloudT = 0.2;
+    const { bits } = fogOf(s);
+    // (past the edge of the land there are always clouds: gl/clouds.js)
+    if (rich() && (x0 < 0 || z0 < 0 || x1 > WORLD_W || z1 > WORLD_H)) return (cloudy = true);
+    const at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v / CELL)));
+    const [i0, i1, j0, j1] = [at(x0, COLS), at(x1, COLS), at(z0, ROWS), at(z1, ROWS)];
+    cloudy = false;
+    for (let j = j0; j <= j1 && !cloudy; j++) for (let i = i0; i <= i1; i++) if (!bits[j * COLS + i]) { cloudy = true; break; }
+    return cloudy;
+  }
+
   // ── the people and things standing about ──
 
   /** A finished picture for a card's slot, drawn with its foot at the bottom middle. */
@@ -328,7 +445,16 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     return (c) => c.drawImage(img, -w / 2, -h, w, h);
   }
 
+  // (3.1) what ought to be seen though a wood stands over it: where, and how far from you (richPicture)
+  const show = [];
+  const reveal = (x, y) => {
+    const d = Math.hypot(x - s.world.x, y - s.world.y);
+    if (d > 55 && d < 470) show.push([x, y, d]);
+  };
+
   function standing() {
+    show.length = 0;
+    LOOKS.player = heroLook(s);
     cards.begin();
     const sh = glows.shadows;
     sh.begin();
@@ -351,6 +477,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     SPRITE.shadows = false;
     for (const p of POIS) {
       if (!near(p.x, p.y) || !E.poiVisible(s, p)) continue;
+      if (!p.hidden) reveal(p.x, p.y);
       const kind = E.poiSprite(s, p);
       const sp = kind && propSprite(kind);
       // ((2.2) wider or taller than a card — 海市's stalls: cut into strips side by side, each drawn smaller into its
@@ -410,7 +537,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         for (let n = 0; n < 9; n++) {
           const x = p.x + (hash2(n, 2, p.x) - 0.5) * 120;
           const y = p.y + 6 + hash2(n, 1, p.x) * 50;
-          cards.add(`crowd:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, FOLK_LOOKS[n % FOLK_LOOKS.length], { t: t + n, face: x < p.x ? 1 : -1 }), { animated: true, fps: 6 });
+          cards.add(`crowd:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 }), { animated: true, fps: 6 });
           foot(x, y, 8);
         }
       }
@@ -419,7 +546,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         for (let n = 0; n < 4; n++) {
           const x = p.x + (n - 1.5) * 46 + (hash2(n, 3, 1) - 0.5) * 16;
           const y = p.y + 40 + n * 12;
-          if (n % 2) cards.add(`camp:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, FOLK_LOOKS[4], { t: t + n, face: n < 2 ? 1 : -1 }), { animated: true, fps: 6 });
+          if (n % 2) cards.add(`camp:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `t${p.id}${n}`, look: 4 }), { t: t + n, face: n < 2 ? 1 : -1 }), { animated: true, fps: 6 });
           else cards.add('camp:tent', x, heightAt(x, y), y, tent);
           foot(x, y, n % 2 ? 8 : 15);
         }
@@ -461,18 +588,21 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // at home: they come to the door when you are close
       if (n.inside && dn > E.DOOR) continue;
       const look = lookOfAge(n.npc, s.day);
+      reveal(n.x, n.y);
       const pose = poseOf(n, night);
       // busy with something, they face their work; otherwise they turn to you
       const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;
       const pic = pose === 'stand' && !n.moving && picture(`npc:${n.id}`, look.big ? 58 : 50);
-      cards.add(`npc:${n.id}`, n.x, heightAt(n.x, n.y), n.y, pic || ((c) => drawPose(c, look, pose, { t: t + n.x * 0.01, face, moving: n.moving })), { animated: !pic, fps: n.moving ? 24 : 8 });
+      const back = backOf(n.id, n.x, n.y, n.moving);
+      cards.add(`npc:${n.id}`, n.x, heightAt(n.x, n.y), n.y, pic || ((c) => drawPose(c, look, pose, { t: t + n.x * 0.01, face, moving: n.moving, back })), { animated: !pic, fps: n.moving ? 24 : 8 });
       foot(n.x, n.y, look.big ? 11 : pose === 'sit' || pose === 'fish' ? 11 : 9);
     }
     for (const fk of E.folkInWorld(s)) {
       if (!near(fk.x, fk.y)) continue;
       const pose = poseOf(fk, night);
       const pic = pose === 'stand' && picture(`folk:${fk.look}`, 48);
-      cards.add(`folk:${fk.id}`, fk.x, heightAt(fk.x, fk.y), fk.y, pic || ((c) => drawPose(c, lookOf(fk.look), pose, { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face })), { animated: !pic, fps: fk.moving ? 24 : 8 });
+      const back = backOf(`f${fk.id}`, fk.x, fk.y, fk.moving);
+      cards.add(`folk:${fk.id}`, fk.x, heightAt(fk.x, fk.y), fk.y, pic || ((c) => drawPose(c, folkLook(fk), pose, { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back })), { animated: !pic, fps: fk.moving ? 24 : 8 });
       foot(fk.x, fk.y, pose === 'sit' ? 11 : 8.5);
     }
     // the small lives of the wild: grazing, hopping, taking wing
@@ -492,12 +622,14 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // scenes out in the world: who and what is there
     for (const sc of E.scenesInWorld(s)) {
       if (!near(sc.x, sc.y)) continue;
+      reveal(sc.x, sc.y);
       const alpha = Math.max(0, 1 - sc.fade);
       for (const ac of sc.actors) {
         // a scene that came to blows: its people are in the fight
         if (ac.fought) continue;
         const still = ac.a === 'prop' && !LIVE_PROPS.has(ac.prop);
-        cards.add(`scene:${sc.uid}:${ac.n}`, ac.x, heightAt(ac.x, ac.y), ac.y, (c) => drawActor(c, ac, { t }), { animated: !still, fps: ac.moving ? 24 : 8, alpha, ghost: sc.inWoods && (!still || ac.prop === 'ginseng') });
+        const back = ac.a === 'person' && backOf(`s${sc.uid}:${ac.n}`, ac.x, ac.y, ac.moving);
+        cards.add(`scene:${sc.uid}:${ac.n}`, ac.x, heightAt(ac.x, ac.y), ac.y, (c) => drawActor(c, ac, { t, back, look: sceneLook(ac, sc.uid) }), { animated: !still, fps: ac.moving ? 24 : 8, alpha, ghost: sc.inWoods && (!still || ac.prop === 'ginseng') });
         if (!still || ac.prop === 'mule' || ac.prop === 'crates') foot(ac.x, ac.y, ac.pose === 'lie' ? 15 : ac.prop === 'mule' ? 13 : 9, 0.28 * alpha);
       }
     }
@@ -506,6 +638,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // a snake in the grass is not seen until it moves (or your 神識 passes over it)
       // ((3.0) one that lies as a heap of stones is a heap of stones to see)
       if (!near(b.x, b.y) || (b.state === 'hide' && b.R.lair !== 'rubble' && !CB.sensed(s, b))) continue;
+      if (b.state !== 'dead') reveal(b.x, b.y);
       const pic = picture(`mob:${b.kind}`, b.R.tall + 6) || picture(`mob:${b.def.kind}`, b.R.tall + 6);
       const busy = b.moving || b.aggro || b.state === 'dead' || b.state === 'yield' || (b.fade || 0) > 0;
       // ((2.1) one of the sea's own: at the face of the water, not down on the sea floor; nothing under it but the sea)
@@ -522,12 +655,15 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const moving = E.liveOf(s).moving && !lift.by;
     const pic = !sit && picture('player', 50);
     const me = C.me;
+    const ready = C.on && !lift.by;
+    if (ready || sit || lift.by || me?.act || s.pending) faceUs('player');
+    const back = backOf('player', w.x, w.y, moving, true);
     cards.add('player', w.x, heightAt(w.x, w.y) + lift.z, w.y, (c) => {
       if (sit) aura(c, 0, 0, t, 1);
       if (lift.by) drawRide(c, 0, 0, lift.by, t, w.face || 1);
       if (pic) pic(c);
-      else if (me && !sit) paintHero(c, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: lift.by === 'sword' ? null : CB.weaponLook(s) }, t, C.t);
-      else drawPerson(c, 0, 0, LOOKS.player, { t, moving, face: w.face || 1, sit });
+      else if (me && !sit) paintHero(c, LOOKS.player, { act: me.act, dash: me.dash, flashT: me.flashT, face: w.face || 1, moving, weapon: lift.by === 'sword' ? null : s.player.weapon, ready, back }, t, C.t);
+      else drawPerson(c, 0, 0, LOOKS.player, { t, moving, face: w.face || 1, sit, back });
     }, { animated: true, fps: moving || sit || C.on || lift.z > 0 || lift.swim ? 30 : 10, ghost: true, alpha: me?.hidden > 0 ? 0.5 : 1, footPad: lift.by ? 9 : 6 });
     // ((2.1) the gulls that come after you over the sea: a card of their own, about your head — the one you stand in
     // has no room for them)
@@ -548,12 +684,24 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   function lightsAndMists() {
     const dark = E.darkOf(s);
-    const L = glows.lights;
     const M = glows.mists;
-    const P = glows.pools;
-    L.begin();
+    glows.lights.begin();
+    glows.pools.begin();
     M.begin();
-    P.begin();
+    // (3.1) in the rich picture a lamp lights what stands about it (gl/lamps.js), as well as shining itself; without it,
+    // only its shine is drawn, and a round of light laid on the ground
+    const lit3 = rich();
+    if (lit3) lamps.begin();
+    const shed = (x, y, r, red, green, blue, a) => lit3 && a > 0.01 && lamps.add(x, y, r, red * a, green * a, blue * a);
+    const L = !lit3 ? glows.lights : {
+      add(x, h, y, size, r, g, b, a) {
+        glows.lights.add(x, h, y, size, r, g, b, a * 0.62);
+        // (the higher it hangs, the less of it comes to the ground)
+        const up = h - heightAt(x, y);
+        if (up < 70) shed(x, y + 3, size * 2.7, r, g * 0.92, b * 0.86, a * (0.3 + 0.75 * dark) * (1 - Math.max(0, up) / 90));
+      },
+    };
+    const P = !lit3 ? glows.pools : { add: (x, h, y, r, red, green, blue, a) => shed(x, y, r * 1.15, red, green, blue, a * 1.25) };
     const bits = fogOf(s).bits;
     const near = (x, y, r = 1300) => Math.abs(x - focus.x) < r && y > focus.y - 1700 && y < focus.y + 800 && !!bits[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)];
     if (dark > 0.04) {
@@ -562,12 +710,21 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (!lit || !near(st.x, st.y)) continue;
         const g = heightAt(st.x, st.y);
         const fz = st.y + st.h / 2 + 3;
-        L.add(st.x, g + 9, fz, 18 + st.w * 0.12, 1, 0.62, 0.3, 0.5 * dark);
+        const flick = 0.94 + 0.06 * Math.sin(t * 5.3 + st.x) * Math.sin(t * 3.1 + st.y);
+        if (lit3) shed(st.x, fz + 14, 62 + st.w * 0.5, 1, 0.56, 0.24, 0.95 * dark * flick);
+        else L.add(st.x, g + 9, fz, 18 + st.w * 0.12, 1, 0.62, 0.3, 0.5 * dark);
         // ((3.0) 候門坡's stone houses: the light comes out at the east end, where the door is)
         if (st.sprite === 'stonehut') P.add(st.x + st.w / 2 + 10, g + 1, st.y + 2, 46, 1, 0.66, 0.36, 0.75 * dark);
-        if (lit > 1) for (const k of [-1, 1]) L.add(st.x + k * st.w * 0.28, g + 16, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark);
+        if (lit > 1) {
+          for (const k of [-1, 1]) {
+            L.add(st.x + k * st.w * 0.28, g + 16, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark * flick);
+          }
+        }
       }
-      for (const st of STRUCTURES) if (st.sprite === 'tent' && near(st.x, st.y)) L.add(st.x - st.w / 2 - 14, heightAt(st.x, st.y) + 4, st.y + st.h / 2 + 4, 34, 1, 0.55, 0.25, 0.7 * dark);
+      for (const st of STRUCTURES) {
+        if (st.sprite !== 'tent' || !near(st.x, st.y)) continue;
+        L.add(st.x - st.w / 2 - 14, heightAt(st.x, st.y) + 4, st.y + st.h / 2 + 4, 34, 1, 0.55, 0.25, (0.7 + (lit3 ? 0.2 + 0.1 * Math.sin(t * 8 + st.x) : 0)) * dark);
+      }
       // (2.0) a lighthouse's lamp high up, seen from far over the water, and its beam going round
       for (const st of STRUCTURES) {
         if (!st.beam || !near(st.x, st.y, 3200)) continue;
@@ -582,7 +739,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // (with a 星燈: whiter, and as wide as it keeps them off — world/dark.js)
       if (LAMP && hasLamp(s)) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 176, 0.82, 0.9, 1, 0.85 * dark);
       else if (LAMP) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 170, 1, 0.8, 0.52, 0.5 * dark);
-      else L.add(w.x, heightAt(w.x, w.y) + 14, w.y, 70 + 10 * Math.min(4, s.player.realm), 1, 0.86, 0.66, 0.2 * dark);
+      else {
+        const wide = 70 + 10 * Math.min(4, s.player.realm);
+        if (lit3) shed(w.x, w.y + 4, wide * 1.7, 1, 0.8, 0.55, 0.62 * dark);
+        else L.add(w.x, heightAt(w.x, w.y) + 14, w.y, wide, 1, 0.86, 0.66, 0.2 * dark);
+      }
     }
     // (3.0) 天傾: with the eye shut, the fire and the stars that have light in them yet, each a round of light on the
     // ground (as far as it keeps off what comes in the dark); by day a glint in each; the light before the eye; the haze
@@ -646,6 +807,32 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       if (c.kind === 'spirit_deer') L.add(c.x, heightAt(c.x, c.y) + 16, c.y, 34 + Math.sin(t * 2 + c.seed) * 3, 0.75, 1, 0.9, (0.3 + 0.35 * dark) * a);
       if (c.kind === 'fox') L.add(c.x + c.face * 13, heightAt(c.x, c.y) + 4, c.y, 24 + Math.sin(t * 5 + c.seed) * 3, 0.45, 0.7, 1, (0.4 + 0.4 * dark) * a);
     }
+    // (3.1) fireflies: over the grass of a warm night, each a spark with a round of light of its own under it
+    if (lit3 && !reduce && dark > 0.45 && (season === 'spring' || season === 'summer') && !LAMP && !arid(s.player.loc) && !['qingshi_town', 'luoxia_market', 'qingyun_sect'].includes(s.player.loc)) {
+      const wx = weatherNow(s);
+      const { terr } = world();
+      if (!wx.wet && !wx.snow && !wx.sand) {
+        const S = 118;
+        for (let j = Math.floor((focus.y - 760) / S); j <= (focus.y + 330) / S; j++) {
+          for (let i = Math.floor((focus.x - 700) / S); i <= (focus.x + 700) / S; i++) {
+            const h = hash2(i, j, 631);
+            if (h > 0.62) continue;
+            const q = hash2(i, j, 632);
+            const x = (i + 0.5) * S + Math.sin(t * 0.31 + h * 47) * 44 + Math.sin(t * 0.87 + q * 31) * 15;
+            const y = (j + 0.5) * S + Math.cos(t * 0.27 + q * 53) * 34 + Math.sin(t * 0.71 + h * 23) * 11;
+            const cell = terr[Math.max(0, Math.min(ROWS - 1, Math.floor(y / CELL))) * COLS + Math.max(0, Math.min(COLS - 1, Math.floor(x / CELL)))];
+            if (![T.GRASS, T.TALLGRASS, T.FOREST, T.DEEP, T.FARM, T.HILL].includes(cell) || !near(x, y)) continue;
+            const beat = Math.max(0, Math.sin(t * (0.7 + q * 0.6) + h * 60)) ** 1.6 * Math.min(1, (dark - 0.45) * 3);
+            if (beat < 0.02) continue;
+            const g = heightAt(x, y);
+            const up = 12 + 26 * q + Math.sin(t * 0.9 + h * 17) * 7;
+            glows.lights.add(x, g + up, y, 8, 0.72, 1, 0.3, 2.4 * beat);
+            glows.lights.add(x, g + up, y, 24, 0.5, 0.85, 0.2, 0.28 * beat);
+            lamps.add(x, y, 52, 0.3 * beat, 0.5 * beat, 0.12 * beat);
+          }
+        }
+      }
+    }
     // (2.2) 甲子七夕: river lanterns going up the great river, against its way (art/riverdrift.js)
     if (EDGE_RIVER && riverBackwards(s)) {
       for (const b of riverDrift(t)) {
@@ -695,9 +882,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         }
       }
     }
-    L.end();
+    if (lit3) lamps.end(focus.x, focus.y - 120);
+    glows.lights.end();
     M.end();
-    P.end();
+    glows.pools.end();
   }
 
 
@@ -722,6 +910,16 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     sky = skyLight(s);
     env.u.uAmbient.value.multiplyScalar(sky.amb);
     env.u.uSunColor.value.multiplyScalar(sky.sun);
+    if (rich() && !LAMP) {
+      // (3.1) under cloud the light comes from all of the sky: no edge to a shadow, what the sun had given given by the rest
+      const { dim } = weatherNow(s);
+      const grey = Math.min(0.9, dim * 2.5);
+      env.u.uShadowOn.value *= 1 - grey;
+      const [A, S] = [env.u.uAmbient.value, env.u.uSunColor.value];
+      const lum = (S.r + S.g + S.b) / 3;
+      A.setRGB(A.r + lum * 0.36 * grey, A.g + lum * 0.38 * grey, A.b + lum * 0.4 * grey);
+      S.multiplyScalar(1 - 0.55 * grey);
+    }
     const hz = env.u.uHaze.value;
     hz.setRGB(hz.r + (sky.haze[0] - hz.r) * sky.lean, hz.g + (sky.haze[1] - hz.g) * sky.lean, hz.b + (sky.haze[2] - hz.b) * sky.lean);
   }
@@ -831,6 +1029,90 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     paperAndWeather(dt);
   }
 
+  // ── the air (精細): wind, the clouds' shadows, what floats in it ──
+
+  /** How hard it blows, by the weather (1: a light breeze). */
+  const WINDS = { cloudy: 1.25, rain: 1.35, storm: 2.3, gale: 2.7, sandstorm: 2.4, blizzard: 2.4, snow: 0.8, fog: 0.45, heat: 0.5, chui: 0.9, hu: 0.6 };
+  const UNDER_CLOUD = { clear: [0.3, 0.57], heat: [0.12, 0.62], cloudy: [0.34, 0.44], snow: [0.14, 0.5] };
+  let wind = 1;
+  let shaftT = 0;
+  const shaftAt = { x: 1e9, y: 1e9 };
+
+  function airAndWind(dt) {
+    const w = weatherNow(s);
+    const under = (moodOf(s.player.loc).sun ?? 1) < 0.5;
+    const calm = LAMP || under;
+    const blows = under ? 0 : LAMP ? 0.25 : WINDS[w.id] ?? 1;
+    wind += (blows - wind) * (dt ? Math.min(1, dt * 0.5) : 1);
+    // the shadows of clouds going over (天傾 has no clouds: its sky is too low for any)
+    const [much, thick] = (!calm && UNDER_CLOUD[w.id]) || [0, 0.5];
+    const P = env.u.uPassing.value;
+    P.x -= 17 * wind * dt;
+    P.y -= 5 * wind * dt;
+    P.z += (much * (1 - 0.6 * env.u.uDark.value) - P.z) * (dt ? Math.min(1, dt * 0.4) : 1);
+    P.w = thick;
+    // the ground wet in the rain, and drying after it
+    const U = env.u.uWet;
+    U.value = !w.wet || under ? Math.max(0, dt ? U.value - dt * 0.02 : 0) : Math.min(1, dt ? U.value + dt * 0.12 : 1);
+    if (!air) return;
+    const [fall, count] = fallOf(s, season);
+    const pours = fall === 'rain' || fall === 'storm';
+    const hard = pours || fall === 'snow' || fall === 'sand' || fall === 'blizzard';
+    const falling = hard ? fall : motes || fall;
+    const day = 1 - Math.min(1, env.u.uDark.value * 1.8);
+    const woods = wooded(focus.x, focus.y - 80);
+    const clear = hard || w.fog ? 0 : 1 - Math.min(1, w.dim * 2.4);
+    // light comes down in shafts when it is low, and where there are leaves for it to come through
+    const low = 1 - Math.max(0, Math.min(1, (env.u.uSunDir.value.y - 0.4) / 0.4));
+    const shafts = calm || hard ? 0 : (0.1 + 0.25 * woods + 0.75 * low) * (day + 0.3 * env.u.uShadowOn.value * (1 - day)) * (w.fog ? 0.8 : 0.25 + 0.75 * clear) * 1.5;
+    const dist = distance();
+    air.update(dt, {
+      falling, much: falling === 'paper' ? count / 26 : falling === 'mote' ? 1 - 0.3 * day : falling === 'petal' || falling === 'leaf' ? treesAbout() : 1,
+      motes: under ? 0.5 : clear * day * (0.45 + 0.55 * woods),
+      rain: pours && !under ? (fall === 'storm' ? 1 : 0.6) : 0, shafts, wind,
+    }, { x: focus.x, z: focus.y, w: Math.max(700, (W / zoom) * 1.5), d: Math.max(700, (H / zoom) * 2.3), h: 320 * Math.max(1, Math.min(1.8, dist / 700)), eye: dist });
+    shaftT -= dt;
+    if (shafts > 0.01 && ((shaftT <= 0 && Math.hypot(shaftAt.x - focus.x, shaftAt.y - focus.y) > 80) || shaftAt.x > 1e8)) {
+      shaftT = 0.4;
+      shaftAt.x = focus.x;
+      shaftAt.y = focus.y;
+      air.light(shaftsAbout());
+    }
+  }
+
+  /** Petals and leaves come off trees: how many there are about (0.1…1). */
+  const treeAt = { x: 1e9, y: 1e9, k: 1 };
+  function treesAbout() {
+    if (Math.hypot(treeAt.x - focus.x, treeAt.y - focus.y) > 60) {
+      treeAt.x = focus.x;
+      treeAt.y = focus.y;
+      let n = 0;
+      for (const d of world().decor) if (Math.abs(d.x - focus.x) < 560 && Math.abs(d.y - focus.y) < 480 && (d.kind === 'leaf' || d.kind === 'willow' || d.kind === 'dark' || d.kind === 'poplar')) n++;
+      treeAt.k = Math.max(0.1, Math.min(1, n / 16));
+    }
+    return treeAt.k;
+  }
+
+  /** Where the light comes down through the leaves: always the same places, by the trees. */
+  function shaftsAbout() {
+    const { terr } = world();
+    const S = 128;
+    const list = [];
+    for (let j = Math.floor((focus.y - 1000) / S); j <= (focus.y + 380) / S; j++) {
+      for (let i = Math.floor((focus.x - 900) / S); i <= (focus.x + 900) / S; i++) {
+        const x = (i + hash2(i, j, 611)) * S;
+        const y = (j + hash2(i, j, 612)) * S;
+        const c = Math.floor(x / CELL);
+        const r = Math.floor(y / CELL);
+        if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+        const k = terr[r * COLS + c];
+        if (hash2(i, j, 613) > (k === T.DEEP ? 0.72 : k === T.FOREST ? 0.6 : k === T.GRASS || k === T.TALLGRASS ? 0.07 : 0)) continue;
+        list.push([x, heightAt(x, y) - 4, y, hash2(i, j, 614), 270 + 170 * hash2(i, j, 615), 22 + 58 * hash2(i, j, 616), Math.hypot(x - focus.x, y - focus.y)]);
+      }
+    }
+    return list.sort((a, b) => a[6] - b[6]);
+  }
+
   function paperAndWeather(dt) {
     // weather and paper; a region's own motes over the season's
     const dark = E.darkOf(s);
@@ -839,6 +1121,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const [fall, count] = fallOf(s, season);
     const wet = fall === 'rain' || fall === 'storm' || fall === 'snow' || fall === 'sand' || fall === 'blizzard';
     const kind = wet ? fall : motes || (fireflies ? 'firefly' : fall);
+    // (3.1) in the rich picture they are out in the world itself (airAndWind), and the paper's grain is the pipeline's
+    if (rich()) {
+      drawSkyVeil(octx, s, W, H, t);
+      return;
+    }
     if (!reduce && kind) {
       if (particleKind !== kind) {
         particleKind = kind;
@@ -996,25 +1283,200 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.u.uHazeRange.value.multiplyScalar(sky.reach);
     updateFog();
     terrain.update(focus.x, focus.y, season, dt, snap ? 12 : 1);
-    decor.update(season);
+    // (3.1) what the eye takes in, with room for what reaches or casts into it: only the trees of that go to the GPU
+    const v = inView();
+    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, , z] of v) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+    if (decor.update(season, x0 - 240, z0 - 320, x1 + 240, z1 + 240)) shadow?.stale();
     // ((2.2) on the night of 甲子七夕, a map the great river runs through: running backwards)
     water.update(season, !!EDGE_RIVER && riverBackwards(s));
     // (2.0) on the sea, the tide: up over the flats at high water (as high as they stand when they go under), down at low
     if (SEA_REGION) water.tide(TIDE_SWING * (tideAt(s.tod) - COVERS) + 1);
     // (2.2) and 海市's stones down under the sea, but on the night of the full moon
-    env.sink(sunkCovers(s));
+    if (env.sink(sunkCovers(s))) shadow?.stale();
     standing();
     lightsAndMists();
     // ((3.0) inside the pillar there is no cloud over what you have not walked: only the rock, and the dark)
-    clouds.group.visible = !rock;
-    renderer.render(scene, camera);
+    clouds.group.visible = !rock && anyUnseen(dt, x0 - 240, z0 - 320, x1 + 240, z1 + 240);
+    if (rich()) richPicture(dt);
+    else renderer.render(scene, camera);
     drawOverlay(dt);
+  }
+
+  // ── the rich picture ──
+
+  const corners = [];
+
+  /** The ground the eye takes in (its four corners, and the middle), and what stands over it: what the shadows are taken for. */
+  function inView() {
+    corners.length = 0;
+    const far = distance() * 2.1;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) {
+      ray.setFromCamera(new THREE.Vector2(sx, sy), camera);
+      const o = ray.ray.origin;
+      const d = ray.ray.direction;
+      const k = d.y < -0.02 ? Math.min(far, (focus.h - o.y) / d.y) : far;
+      const x = o.x + d.x * k;
+      const z = o.z + d.z * k;
+      corners.push([x, focus.h - 30, z], [x, focus.h + 70, z]);
+    }
+    return corners;
+  }
+
+  /** Is there a house between you and the eye? (0…1, coming and going softly) */
+  let hid = 0;
+  function hidden(x, y, z) {
+    const c = camera.position;
+    const d = [c.x - x, c.y - y, c.z - z];
+    const from = [x, y, z];
+    const through = (b) => {
+      let t0 = 0.004;
+      let t1 = 1;
+      for (let k = 0; k < 3 && t0 < t1; k++) {
+        const inv = 1 / (d[k] || 1e-6);
+        const a = (b[k] - from[k]) * inv;
+        const e = (b[k + 3] - from[k]) * inv;
+        t0 = Math.max(t0, Math.min(a, e));
+        t1 = Math.min(t1, Math.max(a, e));
+      }
+      return t0 < t1;
+    };
+    for (const b of buildings.boxes) {
+      if (b[5] < z - 4 || b[2] > z + 700 || b[3] < x - 300 || b[0] > x + 300) continue;
+      // (its walls, up to the eaves; its roof, narrower: behind the ridge with your head over it you are not hidden)
+      const w = (b[3] - b[0]) * 0.06;
+      const wd = b[5] - b[2];
+      const h = b[4] - b[1];
+      if (through([b[0] + w, b[1], b[2] + wd * 0.06, b[3] - w, b[1] + h * 0.52, b[5] - wd * 0.06])) return true;
+      if (through([b[0] + w * 2, b[1] + h * 0.52, b[2] + wd * 0.28, b[3] - w * 2, b[1] + h * 0.86, b[5] - wd * 0.28])) return true;
+    }
+    return false;
+  }
+
+  // still water in view, and which: a few looks over the ground the eye takes in, now and then
+  let wet = null;
+  let wetT = 0;
+  function waterInView(dt) {
+    wetT -= dt;
+    if (wetT > 0 && dt) return wet === 'open' ? water.open : wet;
+    wetT = 0.25;
+    const seen = new Map();
+    const far = distance() * 2.4;
+    for (let j = -5; j <= 5; j++) {
+      for (let i = -5; i <= 5; i++) {
+        ray.setFromCamera(new THREE.Vector2(i / 5, j / 5), camera);
+        const o = ray.ray.origin;
+        const d = ray.ray.direction;
+        if (d.y > -0.05) continue;
+        const k = Math.min(far, (focus.h - o.y) / d.y);
+        const x = o.x + d.x * k;
+        const z = o.z + d.z * k;
+        const l = waterAt(x, z);
+        if (l === null) continue;
+        const id = l === LEVEL.river ? 'open' : l;
+        seen.set(id, (seen.get(id) || 0) + 1 / (1 + Math.hypot(x - focus.x, z - focus.y) / 260));
+      }
+    }
+    wet = [...seen].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    return wet === 'open' ? water.open : wet;
+  }
+
+  function richPicture(dt) {
+    enrich();
+    const [pw, ph] = pipe.size;
+    if (!pipe.target) resize();
+    airAndWind(dt);
+    // (dry country has few flowers, 天傾 none, and little grass)
+    grass.update(focus.x, focus.y - 110 / zoom, season, wind, LAMP ? 0 : arid(s.player.loc) ? 0.45 : 1, LAMP ? 0.5 : 1);
+    if (env.u.uShadowOn.value > 0.01) shadow.render(corners);
+    // where you stand on the screen: what is between is thinned about it
+    const w = s.world;
+    const g = heightAt(w.x, w.y) + E.liftOf(s).z;
+    v3.set(w.x, g + 18, w.y);
+    const off = v3.distanceTo(camera.position);
+    // the leaves part about you, and about the nearest few things you ought to see
+    const part = env.u.uPart.value;
+    part[0].set(w.x, g + 12, w.y, CB.inCombat(s) ? 175 : 140);
+    show.sort((a, b) => a[2] - b[2]);
+    for (let k = 1; k < 4; k++) {
+      const q = show[k - 1];
+      if (q) part[k].set(q[0], heightAt(q[0], q[1]) + 8, q[1], 76 * Math.min(1, (470 - q[2]) / 130));
+      else part[k].w = 0;
+    }
+    v3.project(camera);
+    hid += ((hidden(w.x, g + 26, w.y) ? 1 : 0) - hid) * Math.min(1, dt * 7 + (dt ? 0 : 1));
+    env.u.uPeek.value.set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, hid < 0.02 ? 0 : 58 * hid * zoom * (ph / H), off - 14);
+    const level = waterInView(dt);
+    if (level === null) mirror.off();
+    else mirror.render(scene, camera, level);
+    renderer.setRenderTarget(pipe.target);
+    renderer.render(scene, camera);
+    grade();
+    pipe.finish(camera, W * dpr, H * dpr);
+  }
+
+  let inWoods = 0;
+  /** The hour's colours over the finished picture. */
+  function grade() {
+    const L = pipe.look;
+    const dist = distance();
+    const dark = env.u.uDark.value;
+    L.uFocus.value.set(dist, 210 / Math.sqrt(zoom), 380 / Math.sqrt(zoom));
+    L.uSoft.value = CB.inCombat(s) ? 0.45 : 0.9;
+    L.uGlow.value = 0.85;
+    // (the eye gets used to a wood's shade)
+    inWoods += (wooded(focus.x, focus.y) - inWoods) * 0.03;
+    const k = 1 + 0.2 * inWoods * (1 - dark);
+    L.uShadowTint.value.set((0.94 - 0.05 * dark) * k, 0.97 * k, (1.05 + 0.05 * dark) * k);
+    L.uLightTint.value.set(1.035 * k, 1.005 * k, 0.96 * k);
+    L.uGrade.value.set(1.07, 1.1, 0, 0.3);
   }
 
   function applyQuality() {
     // the lighter picture: fewer pixels, one layer of cloud
     clouds.group.children.forEach((m, n) => (m.visible = q === 'high' || n === 0));
     env.u.uFine.value = q === 'high' ? 1 : 0;
+    env.setFx(rich());
+    terrain.rich = rich();
+    enrich();
+    if (grass) grass.mesh.visible = rich();
+    if (air) air.group.visible = rich();
+    cards.cast.visible = rich();
+    cards.setRes(rich() ? 3 : 2);
+    resize();
+  }
+
+  /**
+   * (3.1) Drawn coarser when frames come late, finer again when they have long come on time (never back to what was too
+   * much). A phone saving its battery gives a frame every other turn whatever is asked of it: if fewer points win
+   * nothing, the picture goes back to its finest and is left alone.
+   */
+  let late = 0;
+  function pace(raw) {
+    if (useless > 1) return;
+    late = frameEMA > 23 ? late + raw : 0;
+    calm = frameEMA < 18 ? calm + raw : 0;
+    if (late > 1.6 && step < STEPS.length - 1) {
+      if (before && frameEMA > before * 0.93) useless++;
+      else useless = 0;
+      before = frameEMA;
+      tooFine = step;
+      setStep(useless > 1 ? 0 : step + 1);
+    } else if (calm > 25 && step > tooFine + 1) {
+      setStep(step - 1);
+    }
+  }
+
+  function setStep(next) {
+    step = next;
+    scale = STEPS[step];
+    late = 0;
+    calm = 0;
     resize();
   }
 
@@ -1023,10 +1485,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const raw = (now - (last || now)) / 1000;
     const dt = Math.min(0.1, raw);
     last = now;
-    // watch for a device that cannot keep up, and lighten the load once
-    if (raw > 0 && raw < 1 && !idle?.() && t > 6) {
+    // watch for a device that cannot keep up, and lighten the load
+    if (raw > 0 && raw < 1 && !idle?.() && t > 4) {
       frameEMA += (raw * 1000 - frameEMA) * 0.05;
-      slowT = frameEMA > 40 ? slowT + raw : 0;
+      if (rich()) pace(raw);
+      slowT = frameEMA > 40 && (!rich() || step === STEPS.length - 1 || useless > 1) ? slowT + raw : 0;
       if (slowT > 4 && q === 'high' && onSlow) {
         q = 'low';
         applyQuality();
@@ -1056,6 +1519,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         lastPos = null;
         fogFor = null;
         if (W > 1) followCamera(0, true);
+        inWoods = wooded(focus.x, focus.y);
       }
     },
     resize,
@@ -1109,6 +1573,14 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       glows.mists.dispose();
       glows.shadows.dispose();
       glows.pools.dispose();
+      pipe?.dispose();
+      shadow?.dispose();
+      lamps?.dispose();
+      grass?.dispose();
+      mirror?.dispose();
+      air?.dispose();
+      env.u.uMeadow.value?.dispose();
+      env.u.uKinds.value?.dispose();
       env.dispose();
       renderer.dispose();
       // (the canvas goes with this world: let its drawing context go now, not whenever the browser gets round to it —
