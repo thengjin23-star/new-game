@@ -5,7 +5,7 @@
 import * as THREE from './three.js';
 
 /** What a point is made of (the shader paints each its own way). */
-export const KIND = { CLOTH: 0, SKIN: 1, HAIR: 2, METAL: 3, FLAT: 4, GLOW: 5, SLEEVE: 6, FUR: 7, KNOT: 8, STRIPE: 9, SPOTS: 10, SCALE: 11, SNAKE: 12, PLATE: 13, STONE: 14, BARK: 15, SCRIPT: 16, FELL: 17, HIDE: 18 };
+export const KIND = { CLOTH: 0, SKIN: 1, HAIR: 2, METAL: 3, FLAT: 4, GLOW: 5, SLEEVE: 6, FUR: 7, KNOT: 8, STRIPE: 9, SPOTS: 10, SCALE: 11, SNAKE: 12, PLATE: 13, STONE: 14, BARK: 15, SCRIPT: 16, FELL: 17, HIDE: 18, FAWN: 19 };
 
 export const TAU = Math.PI * 2;
 export const lerp = (a, b, k) => a + (b - a) * k;

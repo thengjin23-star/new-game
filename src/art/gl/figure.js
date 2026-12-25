@@ -140,12 +140,13 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
   if (kind < 8.5 || down) return col * (0.8 + 0.4 * fur);
   if (kind < 9.5) {
     // a tiger's stripes: across the back, round the legs
-    float leg = 1.0 - smoothstep(8.0, 11.5, p.y);
+    float leg = (1.0 - smoothstep(8.6, 9.6, p.y)) * step(-11.4, p.z);
     float w = vnoise(vec2(p.y * 0.3 + 2.0, p.z * 0.16)) * 3.2;
-    float u = mix(p.z * 0.95 + w + abs(p.x) * 0.25, p.y * 1.25 + w * 0.5, leg);
-    float s = abs(fract(u * 0.33) - 0.5) * 2.0;
     float wide = 0.3 + 0.36 * vnoise(vec2(p.z * 0.4 + 7.0, p.y * 0.5));
-    return mix(col * (0.84 + 0.32 * fur), vec3(0.11, 0.08, 0.09), (1.0 - smoothstep(wide - 0.07, wide + 0.05, s)) * smoothstep(0.12, 0.3, wide - 0.2 + 0.2 * (1.0 - leg)));
+    float s = abs(fract((p.z * 0.95 + w + abs(p.x) * 0.25) * 0.33) - 0.5) * 2.0;
+    float r = abs(fract((p.y * 1.3 + vnoise(p.xz * 0.5) * 1.6) * 0.36) - 0.5) * 2.0;
+    float ink = mix(1.0 - smoothstep(wide - 0.07, wide + 0.05, s), (1.0 - smoothstep(wide - 0.12, wide, r)) * 0.9, leg);
+    return mix(col * (0.84 + 0.32 * fur), vec3(0.11, 0.08, 0.09), ink * smoothstep(0.3, 0.42, wide));
   }
   if (kind < 10.5) {
     // rings, broken, the middle of them darker (gold ones and snowy ones alike)
@@ -164,7 +165,7 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
   }
   if (kind < 11.5) {
     // scales, one row over the next
-    vec2 u = vec2(p.z, p.y * 1.15 + abs(p.x) * 0.55) / 1.35;
+    vec2 u = vec2(p.z, (3.2 - atan(abs(p.x), p.y - 13.4)) * 3.6) / 1.35;
     float r = floor(u.y);
     vec2 c = vec2(fract(u.x + 0.5 * mod(r, 2.0)) - 0.5, fract(u.y));
     float d = length(c * vec2(1.0, 0.92));
@@ -193,7 +194,7 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
     float s = vnoise(p.xy * 0.4 + p.z * 0.37);
     float k = abs(vnoise(p.xy * 0.24 + p.z * 0.21 + 3.0) - 0.5);
     col *= 0.76 + 0.3 * g + 0.22 * s;
-    return mix(col, col * 0.42, 1.0 - smoothstep(0.008, 0.028, k));
+    return mix(col, col * 0.42, (1.0 - smoothstep(0.008, 0.028, k)) * smoothstep(0.4, 0.55, vnoise(p.xz * 0.3 + p.y * 0.22 + 9.0)));
   }
   if (kind < 15.5) {
     // bark: ridges running up
@@ -209,6 +210,15 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
     vec2 f = fract(u) - 0.5;
     float ink = step(0.52, vnoise(u * vec2(3.2, 4.6) + c * 3.7)) * step(max(abs(f.x) * 1.3, abs(f.y) * 1.15), 0.44) * step(0.16, vnoise(c * 5.3));
     return mix(col * (0.9 + 0.2 * fur), vec3(0.16, 0.14, 0.17), ink * 0.8);
+  }
+  if (kind > 18.5) {
+    // a fawn's white flecks, along the back only
+    vec3 g = p / vec3(1.7, 1.7, 2.1);
+    vec3 c = floor(g);
+    vec2 h = c.xy * 1.7 + c.z * vec2(3.1, 5.3);
+    vec3 o = c + 0.5 + 0.4 * (vec3(vnoise(h), vnoise(h + 11.0), vnoise(h + 23.0)) - 0.5);
+    float d = distance(g, o);
+    return mix(col * (0.84 + 0.32 * fur), vec3(0.97, 0.94, 0.86), (1.0 - smoothstep(0.2, 0.32, d)) * smoothstep(13.4, 14.6, p.y) * (1.0 - smoothstep(17.0, 18.5, p.y)) * 0.85);
   }
   // a bare hide: a little mottled
   gloss = max(gloss, 0.35);
