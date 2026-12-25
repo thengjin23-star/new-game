@@ -19,7 +19,8 @@ import { armOf, guardPose, raisedPose, swingPose, castPose, dashPose, paintArm }
 import { INK, rgba } from './ink.js';
 import { BEAST_MOVES } from '../content/moves.js';
 import { SHENTONG } from '../content/shentong.js';
-import { rankOf, FAXIANG_FADE } from '../world/combat.js';
+import { FAXIANG_FADE } from '../world/combat.js';
+import { nameTag, drawTags, drawPops } from './tags.js';
 
 const RED = [168, 50, 42];
 const JADE = [59, 106, 91];
@@ -1436,36 +1437,20 @@ function hitFx(ctx, proj, px, f, p, k) {
   }
 }
 
-const POP = {
-  dmg: ['rgba(196,46,36,1)', 15, '700'],
-  heavy: ['rgba(176,30,22,1)', 18, '900'],
-  crit: ['rgba(220,36,28,1)', 21, '900'],
-  burn: ['rgba(214,110,40,1)', 12, '700'],
-  hurt: ['rgba(150,20,20,1)', 16, '800'],
-  miss: ['rgba(40,36,32,1)', 15, '700'],
-  block: ['rgba(60,120,180,1)', 13, '700'],
-  poison: ['rgba(64,128,58,1)', 14, '700'],
-  status: ['rgba(64,128,58,1)', 13, '800'],
-  heal: ['rgba(70,130,170,1)', 13, '700'],
-  ally: ['rgba(120,84,60,1)', 13, '700'],
-  weak: ['rgba(120,112,104,1)', 13, '700'],
-  // a blow of the element that overcomes it (五行相剋); a run of 相生 (木生火…) over you
-  ke: ['rgba(40,112,82,1)', 18, '900'],
-  sheng: ['rgba(170,112,24,1)', 14, '900'],
-};
-
 /**
  * Everything in the air. look: how you are drawn (for the after-images of a
- * dash). font: the family to write with.
+ * dash). font: the family to write with. ((3.1) lit: what is out in the world
+ * itself already, in the rich picture — gl/spells.js —: only names, bars,
+ * numbers and what it does not know are drawn here.)
  */
-export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
+export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font, lit = null) {
   const now = C.t;
   const w = s.world;
   const me = C.me;
   ctx.save();
   ctx.lineCap = 'round';
   // after-images of a dash
-  if (me?.trail?.length) {
+  if (!lit && me?.trail?.length) {
     for (const tp of me.trail) {
       const age = (now - tp.t0) / 0.3;
       if (age >= 1) continue;
@@ -1480,7 +1465,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     }
   }
   // (2.1) 法相: a figure of you, three times your height, in gold light behind you while it lasts (in, and out again)
-  if (me?.faxiang) {
+  if (!lit && me?.faxiang) {
     const left = me.faxiang.left;
     const a = Math.max(0, Math.min(1, (FAXIANG_LAST - left) / 0.6, left / FAXIANG_FADE));
     const [bx, by] = proj(w.x, w.y - 6, 0);
@@ -1515,9 +1500,9 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     ctx.stroke();
   }
   // what flies
-  for (const sh of C.shots) drawShot(ctx, proj, px, sh, now);
+  if (!lit) for (const sh of C.shots) drawShot(ctx, proj, px, sh, now);
   // blows, bursts, cries
-  for (const f of C.fx) drawFx(ctx, proj, px, f, now);
+  for (const f of C.fx) if (!lit?.knows(f.kind)) drawFx(ctx, proj, px, f, now);
   // (1.3) whose door each ring of the red brush is on
   if (C.night?.strokes?.length) {
     ctx.textAlign = 'center';
@@ -1529,7 +1514,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     }
   }
   // your shield, a pale bubble
-  if (me?.shield > 0) {
+  if (!lit && me?.shield > 0) {
     const [cx, cy] = proj(w.x, w.y, 17);
     const k = unitAt(proj, w.x, w.y);
     ctx.strokeStyle = `rgba(120,175,235,${0.6 + 0.15 * Math.sin(now * 6)})`;
@@ -1541,7 +1526,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     ctx.stroke();
   }
   // 劍陣: the blades going round you, and the faint circle they cut
-  if (me?.array) {
+  if (!lit && me?.array) {
     const A = me.array;
     const k = unitAt(proj, w.x, w.y);
     const fade = Math.min(1, A.left / 0.4);
@@ -1563,7 +1548,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     }
   }
   // 金剛: gold about you; 回春: green motes rising off you
-  if (me?.ward) {
+  if (!lit && me?.ward) {
     const [cx, cy] = proj(w.x, w.y, 17);
     const k = unitAt(proj, w.x, w.y);
     ctx.strokeStyle = rgba(GOLD, 0.55 + 0.2 * Math.sin(now * 8));
@@ -1572,7 +1557,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
     ctx.ellipse(cx, cy, 14 * k, 21 * k, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-  if (me?.regen) {
+  if (!lit && me?.regen) {
     const k = unitAt(proj, w.x, w.y);
     for (let n = 0; n < 7; n++) {
       const q = (now * 0.9 + n / 7) % 1;
@@ -1585,7 +1570,9 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
   }
   // coiled about you: loops of the snake's body, tightening (or vines, out of the ground, round your
   // legs; or a spider's web, pale and sticky, round the whole of you; or an ice silkworm's frozen silk)
-  if (me?.held?.ice) {
+  if (lit) {
+    // (out in the world: gl/spells.js)
+  } else if (me?.held?.ice) {
     // frozen silk from the ground to your knees: a crust of ice, white-blue, glinting, cracking as you pull
     const k = unitAt(proj, w.x, w.y);
     const H = me.held;
@@ -1650,7 +1637,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
   }
   // flames dancing off the ground where it burns
   for (const pl of C.pools || []) {
-    if (pl.kind !== 'fire') continue;
+    if (lit || pl.kind !== 'fire') continue;
     const fade = Math.max(0, Math.min(1, (pl.until - now) / 0.6));
     for (let n = 0; n < 3; n++) {
       const q = (now * 1.3 + n / 3 + pl.x * 0.01) % 1;
@@ -1666,6 +1653,7 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
   // over each of them: what it is, its realm, its blood
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  const tags = [];
   for (const b of C.beasts || []) {
     if (b.state === 'gone' || b.state === 'vanished' || b.state === 'dead' || (b.fade || 0) > 0.5) continue;
     // (1.3) the book open across the sky: its bar is the one at the top of the screen, not a thing in the street
@@ -1680,86 +1668,30 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font) {
       continue;
     }
     if (near > 520) continue;
-    const [sx, sy] = proj(b.x, b.y, b.R.tall + 9 + (b.K.spirit ? 6 : 0));
-    if (b.state === 'stun') reel(ctx, sx, sy + 14 * px, px, now);
+    // ((3.1) in the round they are no taller than they stand: gl/figure.js; a card is drawn taller, to be seen from above)
+    const [sx, sy] = proj(b.x, b.y, lit && b.R.person ? (b.R.tall + 9) * 0.74 : b.R.tall + 9 + (b.K.spirit ? 6 : 0));
+    if (b.state === 'stun' && !lit) reel(ctx, sx, sy + 14 * px, px, now);
     if (b.side === 'ally') {
       // one at your side: name and blood in jade
-      if (b.state === 'down') {
-        nameTag(ctx, sx, sy + 18 * px, `${b.name}（倒地）`, 'rgba(90,86,78,0.9)', px, font);
-        continue;
-      }
-      if (!b.armed || b.state === 'leave') continue;
-      const bw = 38 * px;
-      const bh = 4 * px;
-      ctx.fillStyle = 'rgba(30,26,22,0.5)';
-      ctx.fillRect(sx - bw / 2 - px, sy - bh / 2 - px, bw + 2 * px, bh + 2 * px);
-      ctx.fillStyle = 'rgba(59,106,91,0.95)';
-      ctx.fillRect(sx - bw / 2, sy - bh / 2, bw * Math.max(0, Math.min(1, b.hp / b.maxHp)), bh);
-      nameTag(ctx, sx, sy - 9 * px, b.name, 'rgba(46,96,80,1)', px, font);
+      if (b.state === 'down') nameTag(ctx, sx, sy + 18 * px, `${b.name}（倒地）`, 'rgba(90,86,78,0.9)', px, font);
+      else if (b.armed && b.state !== 'leave') tags.push({ b, x: sx, y: sy, ally: true });
       continue;
     }
     if (b.state === 'notice') mark(ctx, sx, sy - 4 * px, '？', 'rgba(35,32,27,0.9)', px, font);
     else if (b.state === 'yield') say(ctx, sx, sy - 4 * px, b.def.spar ? '承讓。' : '饒命！', px, font);
     else if (b.state === 'approach' || b.state === 'talk') nameTag(ctx, sx, sy, b.name, 'rgba(35,32,27,0.92)', px, font);
-    else if (b.aggro && b.armed) {
-      const bw = 44 * px;
-      const bh = 5 * px;
-      const frac = Math.max(0, Math.min(1, b.hp / b.maxHp));
-      ctx.fillStyle = 'rgba(30,26,22,0.6)';
-      ctx.fillRect(sx - bw / 2 - px, sy - bh / 2 - px, bw + 2 * px, bh + 2 * px);
-      ctx.fillStyle = 'rgba(186,52,40,0.95)';
-      ctx.fillRect(sx - bw / 2, sy - bh / 2, bw * frac, bh);
-      const rank = rankOf(b);
-      nameTag(ctx, sx, sy - 10 * px, rank ? `${b.name}・${rank}` : b.name, b.gap > 0 ? 'rgba(170,30,24,1)' : 'rgba(110,34,26,1)', px, font);
-      let bx = sx + bw / 2 + 8 * px;
-      for (const [on, ch, col] of [[b.burn, '灼', 'rgba(214,110,40,1)'], [b.chill, '凍', 'rgba(70,130,190,1)'], [b.enraged, '怒', 'rgba(190,40,30,1)']]) {
-        if (!on) continue;
-        ctx.fillStyle = 'rgba(250,246,236,0.92)';
-        ctx.beginPath();
-        ctx.arc(bx, sy, 6 * px, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = col;
-        ctx.font = `700 ${9 * px}px ${font}`;
-        ctx.fillText(ch, bx, sy + 0.5 * px);
-        bx += 13 * px;
-      }
-    } else if (b.state === 'flee') mark(ctx, sx, sy, '…', 'rgba(35,32,27,0.7)', px, font);
+    else if (b.aggro && b.armed) tags.push({ b, x: sx, y: sy });
+    else if (b.state === 'flee') mark(ctx, sx, sy, '…', 'rgba(35,32,27,0.7)', px, font);
   }
-  // numbers rising off whoever took them (several at once stack)
-  C.pops.forEach((pp, i) => {
-    const age = now - pp.t0;
-    let k = 0;
-    for (let j = 0; j < i; j++) if (Math.abs(C.pops[j].x - pp.x) < 4 && Math.abs(C.pops[j].t0 - pp.t0) < 0.15) k++;
-    // rising from just over the name
-    const [sx, sy0] = proj(pp.x, pp.y, pp.up + 9);
-    const lift = 24;
-    const [col, size, weight] = POP[pp.kind] || POP.dmg;
-    const grow = pp.kind === 'crit' ? 1 + Math.max(0, 0.3 - age) * 1.8 : pp.kind === 'heavy' ? 1 + Math.max(0, 0.2 - age) * 1.5 : 1;
-    ctx.globalAlpha = Math.max(0, Math.min(1, (1.1 - age) / 0.4));
-    ctx.font = `${weight} ${size * grow * px}px ${font}`;
-    const y = sy0 - (lift + age * 34 + k * 16) * px;
-    const text = pp.kind === 'crit' ? `暴擊 ${pp.text}!` : pp.kind === 'heal' ? `+${pp.text}` : MINUS.has(pp.kind) ? `-${pp.text}` : pp.text;
-    ctx.lineWidth = 3.2 * px;
-    ctx.strokeStyle = 'rgba(250,246,236,0.95)';
-    ctx.strokeText(text, sx, y);
-    ctx.fillStyle = col;
-    ctx.fillText(text, sx, y);
-    ctx.globalAlpha = 1;
-  });
+  // (numbers under names: a name stands still and is read, a number is seen as it goes)
+  drawPops(ctx, proj, px, C.pops, now, font, w);
+  if (tags.length) {
+    // (you, from the feet to the crown: nothing lies over you)
+    const [fx, fy] = proj(w.x, w.y, 0);
+    const [, ty] = proj(w.x, w.y, 40);
+    drawTags(ctx, tags, { px, font, now, target: me?.target ?? null, you: { x: fx, y: (fy + ty) / 2, w: 20 * unitAt(proj, w.x, w.y), h: Math.max(8 * px, fy - ty) } });
+  }
   ctx.restore();
-}
-
-/** Numbers that are blood lost. */
-const MINUS = new Set(['dmg', 'heavy', 'burn', 'hurt', 'poison', 'weak', 'ally', 'ke']);
-
-/** A name over someone's head. */
-function nameTag(ctx, x, y, text, col, px, font) {
-  ctx.font = `700 ${11 * px}px ${font}`;
-  ctx.lineWidth = 3 * px;
-  ctx.strokeStyle = 'rgba(250,246,236,0.9)';
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = col;
-  ctx.fillText(text, x, y);
 }
 
 /** A few words said aloud, in a bubble. */

@@ -14,7 +14,7 @@ import { POSE, Q, stand, ease, walk, sit, strideOf, solve, CARRIES, DOES } from 
 const TEXELS = 64; // three to a bone, and four more of what else is to be known of them
 const MORE = BONES * 3;
 /** How big they stand beside the houses. */
-const SIZE = 0.88;
+const SIZE = 0.82;
 
 const SKIN = /* glsl */ `
 ${GLSL_COMMON}
@@ -202,25 +202,67 @@ void main() {
 }
 `;
 
-// Behind a house, a tree, a hill: the shape of them only, washed over what hides them (only what stands well before them
-// counts, not the grass they stand in), each point of the picture once however many lie on it.
+// Someone made of light (法相; what a dash leaves behind it): no ink, no shadow; the edge of them the brightest, and light
+// running up over them as smoke does.
+const LIGHT = /* glsl */ `
+${GLSL_LIGHT}
+uniform float uTime;
+varying vec3 vN;
+varying vec3 vWorld;
+varying vec4 vCol;
+varying vec3 vRest;
+varying vec4 vWho;
+varying vec4 vTint;
+varying vec3 vFoot;
+varying float vInk;
+void main() {
+  vec3 n = normalize(vN);
+  vec3 v = normalize(uCam - vWorld);
+  float nv = clamp(dot(n, v), 0.0, 1.0);
+  float rim = pow(1.0 - nv, 1.6);
+  float flow = vnoise(vec2(vRest.x * 0.3 + vRest.z * 0.26, vRest.y * 0.15 - uTime * 0.7)) * 0.65 + vnoise(vec2(vRest.x * 0.9 + 5.0, vRest.y * 0.5 - uTime * 1.6)) * 0.35;
+  float folds = 0.72 + 0.4 * smoothstep(-0.2, 0.8, dot(n, normalize(vec3(-0.4, 0.8, 0.5))));
+  float a = min(1.0, (0.42 + 0.62 * rim) * (0.62 + 0.6 * flow)) * vTint.a * vWho.y;
+  // (its feet are hardly there)
+  a *= smoothstep(-2.0, 20.0, vRest.y);
+  // (what is dark on them is dark in the light too: a face, folds, hair)
+  float ink = dot(vCol.rgb, vec3(0.33));
+  vec3 c = mix(vTint.rgb * mix(0.42, 1.05, smoothstep(0.1, 0.75, ink)) * mix(0.8, 1.0, uDark), vec3(1.0, 0.98, 0.9), rim * mix(0.35, 0.45, uDark)) * folds * (0.95 + 0.45 * rim);
+  if (vInk > 0.5) {
+    // their lines: by day drawn in the deep of their own colour, by night in light
+    c = mix(vTint.rgb * vec3(0.5, 0.34, 0.3), vTint.rgb * 0.7 + 0.45, uDark);
+    a = min(1.0, vTint.a * 1.15) * vWho.y;
+  }
+  gl_FragColor = vec4(c * a, a * mix(0.92, 0.62, uDark));
+}
+`;
+
+// Behind a house, a tree, a hill: the shape of them only, washed thin over what hides them (only what stands well before
+// them counts, not the grass they stand in), each point of the picture once however many lie on it; and round it, drawn
+// after, one line.
 const GHOST_VERT = /* glsl */ `
 ${SKIN}
 varying float vA;
+varying float vFoe;
 varying vec3 vFoot;
+varying float vEdge;
 void main() {
   int row = rowOf();
   vec3 p, n;
   float full;
   pose(row, p, n, full);
   vec3 foot = modelMatrix[3].xyz;
+  vEdge = step(0.5, aNor.w);
+  if (vEdge > 0.5) p += n * clamp(0.0011 * distance(cameraPosition, foot), 0.5, 1.5) * min(1.0, full * 1.4);
   vec4 at = viewMatrix * vec4(foot, 1.0);
   p.x += p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0) * projectionMatrix[2][3];
   vec4 v = viewMatrix * vec4(p + foot, 1.0);
   vec4 q = projectionMatrix * v;
   vec4 near = projectionMatrix * vec4(v.xy, min(v.z + 30.0, -1.0), 1.0);
   q.z = near.z / near.w * q.w;
-  vA = texelFetch(uBones, ivec2(${MORE}, row), 0).y * texelFetch(uBones, ivec2(${MORE + 3}, row), 0).x;
+  vec4 how = texelFetch(uBones, ivec2(${MORE + 3}, row), 0);
+  vA = texelFetch(uBones, ivec2(${MORE}, row), 0).y * how.x;
+  vFoe = how.y;
   vFoot = foot;
   gl_Position = q;
 }
@@ -228,10 +270,14 @@ void main() {
 const GHOST_FRAG = /* glsl */ `
 ${GLSL_LIGHT}
 varying float vA;
+varying float vFoe;
 varying vec3 vFoot;
+varying float vEdge;
 void main() {
   if (vA < 0.01) discard;
-  gl_FragColor = vec4((uAmbient * 1.05 + uSunColor * 0.4 + lampAt(vFoot.xz) * 0.4) * vec3(0.9, 0.96, 1.06) + 0.06, vA);
+  vec3 c = (uAmbient * 1.05 + uSunColor * 0.4 + lampAt(vFoot.xz) * 0.4) * vec3(0.94, 0.98, 1.05) + 0.06;
+  c = mix(c, vec3(0.9, 0.27, 0.19) * (0.55 + 0.6 * max(c.r, c.g)), vFoe * 0.85);
+  gl_FragColor = vec4(c * (0.95 + 0.15 * vEdge), vA * mix(0.42, 1.3, vEdge));
 }
 `;
 
@@ -278,6 +324,10 @@ export function createFigures(env, { max = 56 } = {}) {
     depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp,
   });
+  const lit = env.mat({
+    vertexShader: VERT, fragmentShader: LIGHT, uniforms: { uBones, uLine }, side: THREE.FrontSide, transparent: true,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
 
@@ -314,13 +364,19 @@ export function createFigures(env, { max = 56 } = {}) {
       for (const [name, a] of Object.entries(geo.attributes)) bare.setAttribute(name, a);
       bare.setIndex(geo.index);
       bare.setDrawRange(0, geo.userData.solid);
-      g = { geo, bare, frame, key };
+      // (… and the ink alone, for the line about that)
+      const line = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(geo.attributes)) line.setAttribute(name, a);
+      line.setIndex(geo.index);
+      line.setDrawRange(geo.userData.solid, Infinity);
+      g = { geo, bare, line, frame, key };
       shapes.set(key, g);
       if (shapes.size > 140) {
         // (the one longest unused goes)
         for (const [k, v] of shapes) if (!v.used || v.used < frame_ - 600) {
           v.geo.dispose();
           v.bare.dispose();
+          v.line.dispose();
           shapes.delete(k);
           break;
         }
@@ -352,10 +408,11 @@ export function createFigures(env, { max = 56 } = {}) {
       m = mesh(body, 2);
       m.layers.enable(IN_WATER);
       m.ghost = mesh(ghostly, 1.9);
+      m.edge = mesh(ghostly, 1.91);
       m.shade = mesh(flat, 0);
-      m.ghost.matrixWorld = m.shade.matrixWorld = m.matrixWorld;
+      m.ghost.matrixWorld = m.edge.matrixWorld = m.shade.matrixWorld = m.matrixWorld;
     }
-    group.add(m, m.ghost);
+    group.add(m, m.ghost, m.edge);
     shades.add(m.shade);
     const st = { key, mesh: m, q: new Float32Array(POSE), old: new Float32Array(POSE), want: new Float32Array(POSE), mix: 1, over: 0.2, doing: null, head: null, x: 0, y: 0, v: 0, ph: 0, lag: [0, 0], lagV: [0, 0], seed: ((nil += 0.618) % 1) * 10, blink: 0, seen: frame_, born: all ? 1 : 0 };
     people.set(key, st);
@@ -382,7 +439,8 @@ export function createFigures(env, { max = 56 } = {}) {
     /**
      * Someone this frame. o: { t, dt, pose, moving, heading (or null: by the way they go), sit, scale, alpha, hurt, tint, wind,
      * arm (the weapon in hand), nock, tool, toolL, drawn, ride, lift (how high above the ground), ghost (how clearly they show
-     * through what hides them, 0…1), act(q, F, st): a last word on how they hold themselves }.
+     * through what hides them, 0…1), act(q, F, st): a last word on how they hold themselves, light: made of light (of the
+     * colour of tint), not of flesh }.
      */
     add(key, x, ground, y, look, o = {}) {
       if (n >= max) return null;
@@ -399,7 +457,10 @@ export function createFigures(env, { max = 56 } = {}) {
       if (st.mesh.geometry !== g.geo) {
         st.mesh.geometry = g.geo;
         st.mesh.ghost.geometry = st.mesh.shade.geometry = g.bare;
+        st.mesh.edge.geometry = g.line;
       }
+      st.mesh.material = o.light ? lit : body;
+      st.mesh.renderOrder = o.light ? 19 : 2;
       const size = SIZE * F.scale * (o.scale || 1);
       st.born = Math.min(1, st.born + dt * 4);
       // how fast they go, which way
@@ -506,7 +567,8 @@ export function createFigures(env, { max = 56 } = {}) {
       data[o4 + 9] = T ? T[1] / 255 : 0;
       data[o4 + 10] = T ? T[2] / 255 : 0;
       data[o4 + 11] = T ? T[3] ?? 1 : 0;
-      data[o4 + 12] = (o.ghost ?? 0.4) * (st.born < 1 ? st.born : 1);
+      data[o4 + 12] = (o.ghost ?? 0) * (st.born < 1 ? st.born : 1);
+      data[o4 + 13] = o.foe ? 1 : 0;
       const e = st.mesh.matrixWorld.elements;
       e.fill(0);
       e[0] = n + 1;
@@ -514,7 +576,9 @@ export function createFigures(env, { max = 56 } = {}) {
       e[12] = x;
       e[13] = ground + (o.lift || 0);
       e[14] = y;
-      st.mesh.visible = st.mesh.ghost.visible = st.mesh.shade.visible = true;
+      st.mesh.visible = true;
+      st.mesh.shade.visible = !o.light;
+      st.mesh.ghost.visible = st.mesh.edge.visible = !o.light && o.ghost > 0.01;
       st.row = n++;
       st.frame = F;
       return st;
@@ -528,9 +592,9 @@ export function createFigures(env, { max = 56 } = {}) {
     end() {
       for (const [k, st] of people) {
         if (st.seen === frame_) continue;
-        st.mesh.visible = st.mesh.ghost.visible = st.mesh.shade.visible = false;
+        st.mesh.visible = st.mesh.ghost.visible = st.mesh.edge.visible = st.mesh.shade.visible = false;
         if (st.seen < frame_ - 90) {
-          group.remove(st.mesh, st.mesh.ghost);
+          group.remove(st.mesh, st.mesh.ghost, st.mesh.edge);
           shades.remove(st.mesh.shade);
           spare.push(st.mesh);
           people.delete(k);
@@ -570,17 +634,19 @@ export function createFigures(env, { max = 56 } = {}) {
     },
     /** Seen in the water, left and right change places: what faced the eye faces away. */
     mirrored(on) {
-      body.side = on ? THREE.BackSide : THREE.FrontSide;
+      body.side = lit.side = on ? THREE.BackSide : THREE.FrontSide;
     },
     dispose() {
       for (const g of shapes.values()) {
         g.geo.dispose();
         g.bare.dispose();
+        g.line.dispose();
       }
       shapes.clear();
       tex.dispose();
       body.dispose();
       ghostly.dispose();
+      lit.dispose();
       flat.dispose();
       rt?.dispose();
       env.u.uFolkRect.value.w = 0;

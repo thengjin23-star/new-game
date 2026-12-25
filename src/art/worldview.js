@@ -1441,7 +1441,11 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
   }
 
   /** Names, a fight's blows and numbers: over the dark, not under it (as in the other view), so you can read them at night. */
+  let hush = 0; // ((3.1) how far the world's own words have stepped back for a fight)
+  let hushT = 0;
   function drawOver() {
+    hush += ((CB.inCombat(s) ? 1 : 0) - hush) * Math.max(0, Math.min(1, (t - hushT) * 4));
+    hushT = t;
     drawLabels();
     const C = CB.combatOf(s);
     if (C.beasts?.length || C.shots.length || C.fx.length || C.pops.length) drawCombatOverlay(ctx, (x, y, up) => [x, y - up], 1 / zoom, s, C, LOOKS.player, t, FONT);
@@ -1741,7 +1745,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
     const said = [];
     // ((3.0) whoever is fighting has a name of their own over them, and is not where they would be)
     const inFight = CB.fightingPeople(s);
-    const name = (x, y, text, a, kind) => labels.push({ x, y, text, a, kind });
+    const name = (x, y, text, a, kind) => labels.push({ x, y, text, a: a * (1 - (kind === 'who' || kind === 'this' ? 0.6 : 0.85) * hush), kind });
     for (const n of E.peopleInWorld(s)) {
       const d = Math.hypot(n.x - w.x, n.y - w.y);
       if ((n.inside && d > E.DOOR) || inFight.has(n.id)) continue;

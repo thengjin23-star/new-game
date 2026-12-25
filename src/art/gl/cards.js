@@ -13,9 +13,11 @@ attribute vec3 aPos;
 attribute vec4 aSize;
 attribute vec4 aRect;
 attribute float aAlpha;
+attribute float aMark;
 uniform float uStretch;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vMark;
 varying vec3 vWorld;
 varying float vSeen;
 varying vec3 vFoot;
@@ -35,6 +37,7 @@ void main() {
   vUnit = vec2((aRect.z - aRect.x) / aSize.x, (aRect.w - aRect.y) / aSize.y);
   vUv = vec2(mix(aRect.x, aRect.z, c.x), mix(aRect.y, aRect.w, c.y));
   vAlpha = aAlpha;
+  vMark = aMark;
   vWorld = p;
   vSeen = seenAt(aPos.xz);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -50,6 +53,7 @@ uniform float uClipY;
 uniform vec2 uTexel;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vMark;
 varying vec3 vWorld;
 varying float vSeen;
 varying vec3 vFoot;
@@ -100,11 +104,13 @@ void main() {
   float body = smoothstep(0.42, 0.42 + 1.5 * w, c.a);
   float edge = body * vAlpha;
   // (0.24) on snow, an ink rim just outside each figure, so a white wolf is not lost on white ground
+  // ((3.1) and round whatever is after you, a pale one: a grey wolf in a dark wood)
   float rim = 0.0;
-  if (uRim > 0.0) {
-    vec2 o = uTexel * 1.6;
+  float line = max(uRim, vMark);
+  if (line > 0.0) {
+    vec2 o = uTexel * mix(1.6, 2.2, vMark);
     float nb = max(max(texture2D(uAtlas, vUv + vec2(o.x, 0.0)).a, texture2D(uAtlas, vUv - vec2(o.x, 0.0)).a), max(texture2D(uAtlas, vUv + vec2(0.0, o.y)).a, texture2D(uAtlas, vUv - vec2(0.0, o.y)).a));
-    rim = smoothstep(0.35, 0.7, nb) * (1.0 - body) * vAlpha * uRim;
+    rim = smoothstep(0.35, 0.7, nb) * (1.0 - body) * vAlpha * line;
   }
   float cover = edge + rim * (1.0 - edge);
   if (cover < 0.03 || vSeen < 0.3) discard;
@@ -113,7 +119,9 @@ void main() {
 #else
   vec3 col = c.rgb * (uAmbient + uSunColor * 0.9);
 #endif
-  col = (col * edge + vec3(0.17, 0.16, 0.16) * rim * (1.0 - edge)) / cover;
+  col *= 1.0 + 0.32 * vMark;
+  vec3 pale = max((uAmbient + uSunColor * 0.5) * vec3(1.0, 0.95, 0.84), vec3(0.42, 0.42, 0.44));
+  col = (col * edge + mix(vec3(0.17, 0.16, 0.16), pale, vMark) * rim * (1.0 - edge)) / cover;
   gl_FragColor = vec4(haze(col, vWorld), cover);
 }
 `;
@@ -212,11 +220,13 @@ export function createCards(env, renderer, { per = 12, rows = 11, unit = 64, res
   const aSize = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
   const aRect = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
   const aAlpha = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
-  for (const a of [aPos, aSize, aRect, aAlpha]) a.setUsage(THREE.DynamicDrawUsage);
+  const aMark = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
+  for (const a of [aPos, aSize, aRect, aAlpha, aMark]) a.setUsage(THREE.DynamicDrawUsage);
   quad.setAttribute('aPos', aPos);
   quad.setAttribute('aSize', aSize);
   quad.setAttribute('aRect', aRect);
   quad.setAttribute('aAlpha', aAlpha);
+  quad.setAttribute('aMark', aMark);
   quad.instanceCount = 0;
 
   const material = env.mat({
@@ -359,9 +369,10 @@ export function createCards(env, renderer, { per = 12, rows = 11, unit = 64, res
      * world units (the slot is `unit` wide; the foot sits at its bottom
      * middle, `footPad` units up). animated: repaint every frame. scale:
      * shown that much larger than its slot ((2.1) for one too big for it,
-     * drawn that much smaller into it: as large as it is, nothing cut off).
+     * drawn that much smaller into it: as large as it is, nothing cut off). mark: 0…1, a pale line about it ((3.1)
+     * whatever is after you).
      */
-    add(key, x, ground, y, draw, { animated = false, fps = 30, alpha = 1, ghost: seeThrough = false, w = unit, h = unit, footPad = 6, scale = 1 } = {}) {
+    add(key, x, ground, y, draw, { animated = false, fps = 30, alpha = 1, ghost: seeThrough = false, w = unit, h = unit, footPad = 6, scale = 1, mark = 0 } = {}) {
       const sl = slotFor(key);
       if (!sl) return;
       sl.used = frame;
@@ -377,7 +388,7 @@ export function createCards(env, renderer, { per = 12, rows = 11, unit = 64, res
         ctx.restore();
         sl.drawn = upload(sl.n);
       }
-      items.push({ sl, x, ground, y, alpha, seeThrough, w, h, footPad, scale });
+      items.push({ sl, x, ground, y, alpha, seeThrough, w, h, footPad, scale, mark });
     },
     /** After the GPU lost its memory: paint every card again from scratch. */
     reset() {
@@ -407,6 +418,7 @@ export function createCards(env, renderer, { per = 12, rows = 11, unit = 64, res
         aSize.setXYZW(k, unit * it.scale, unit * it.scale, 0.5, it.footPad / unit);
         aRect.setXYZW(k, r0, r1, r2, r3);
         aAlpha.setX(k, it.alpha);
+        aMark.setX(k, it.mark);
         if (it.seeThrough) {
           gPos.setXYZ(ghosts, it.x, it.ground, it.y);
           gSize.setXYZW(ghosts, unit * it.scale, unit * it.scale, 0.5, it.footPad / unit);
@@ -415,7 +427,7 @@ export function createCards(env, renderer, { per = 12, rows = 11, unit = 64, res
           ghosts++;
         }
       }
-      for (const a of [aPos, aSize, aRect, aAlpha, gPos, gSize, gRect, gAlpha]) a.needsUpdate = true;
+      for (const a of [aPos, aSize, aRect, aAlpha, aMark, gPos, gSize, gRect, gAlpha]) a.needsUpdate = true;
       quad.instanceCount = n;
       castGeo.instanceCount = n;
       ghostGeo.instanceCount = ghosts;

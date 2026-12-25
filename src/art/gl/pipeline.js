@@ -101,7 +101,7 @@ void main() {
     float r = length(d);
     float band = exp(-pow((r - w.z) / (0.018 + w.z * 0.09), 2.0));
     vec2 dir = d / max(r, 1e-4);
-    uv -= dir * vec2(1.0 / aspect, 0.7) * band * w.w * 0.028;
+    uv -= dir * vec2(1.0 / aspect, 0.7) * band * w.w * 0.017 * smoothstep(0.0, 0.05, w.z);
     ring += band * w.w;
   }
   vec3 c = texture2D(uTex, uv).rgb;
@@ -126,7 +126,7 @@ void main() {
     c = mix(c, q, smoothstep(0.35, 1.0, blur) * 0.85);
   }
   c += texture2D(uBloom, uv).rgb * uGlow;
-  c += ring * 0.1;
+  c += ring * 0.07;
   // the hour's colours: what is dark leans one way, what is light another
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, uGrade.y);

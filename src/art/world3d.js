@@ -31,7 +31,7 @@ import { createCards } from './gl/cards.js';
 import { createDecor } from './gl/decor.js';
 import { createWater } from './gl/water.js';
 import { createClouds } from './gl/clouds.js';
-import { createBuildings } from './gl/buildings.js';
+import { createBuildings, upOn } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
 import { createPipeline, canPipe } from './gl/pipeline.js';
 import { createShadow } from './gl/shadow.js';
@@ -41,6 +41,7 @@ import { createMirror, IN_WATER } from './gl/mirror.js';
 import { createAir } from './gl/air.js';
 import { createFigures } from './gl/figure.js';
 import { createPeople } from './gl/people.js';
+import { createSpells } from './gl/spells.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FIGURE } from './figures.js';
 import { heroLook, lookOfAge, folkLook, sceneLook } from './wardrobe.js';
@@ -54,6 +55,7 @@ import { asset } from './assets.js';
 import { drawActor, drawPose, poseOf, drawSpeech, LIVE_PROPS, drawSwordLight } from './scenery.js';
 import { swordLights } from '../world/skylanes.js';
 import * as CB from '../world/combat.js';
+import { SHENTONG } from '../content/shentong.js';
 import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay } from './combatfx.js';
 import { stream } from '../core/rng.js';
 import { fallOf, skyLight, drawSkyVeil } from './sky.js';
@@ -134,6 +136,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let air = null;
   let figs = null;
   let people = null;
+  let spells = null;
 
   /** What the rich picture needs, made when it is first wanted. */
   function enrich() {
@@ -155,6 +158,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     figs = createFigures(env);
     scene.add(figs.group);
     people = createPeople(figs);
+    spells = createSpells(env, { still: reduce });
+    scene.add(spells.group);
     if (!reduce) {
       air = createAir(env);
       scene.add(air.group);
@@ -172,7 +177,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let W = 1;
   let H = 1;
   let dpr = 1;
-  let zoom = 0.95;
+  let zoom = 1.05;
   let season = 'spring';
   let raf = 0;
   let running = false;
@@ -210,7 +215,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     dpr = q === 'low' ? 1 : Math.min(2, window.devicePixelRatio || 1);
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
-    pipe?.resize(W * dpr * scale, H * dpr * scale, dpr < 1.8 ? 4 : 0);
+    // (each point looked at four times over: a figure is small on a phone, and its line must not break into steps)
+    pipe?.resize(W * dpr * scale, H * dpr * scale, 4);
     mirror?.resize(...pipe.size);
     overlay.width = Math.round(W * dpr);
     overlay.height = Math.round(H * dpr);
@@ -307,7 +313,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         cbtZoomT = 0;
       }
       cbtZoomT += dt;
-      if (cbtZoomT < 1.5) zoom += (Math.max(cbtZoomFrom, 1.05) - zoom) * (1 - Math.exp(-dt * 4));
+      if (cbtZoomT < 1.5) zoom += (Math.max(cbtZoomFrom, 1.15) - zoom) * (1 - Math.exp(-dt * 4));
     } else if (cbtZoomFrom !== null) {
       zoom += (cbtZoomFrom - zoom) * (1 - Math.exp(-dt * 3));
       if (Math.abs(zoom - cbtZoomFrom) < 0.01) {
@@ -612,7 +618,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;
       const pic = pose === 'stand' && !n.moving && picture(`npc:${n.id}`, look.big ? 58 : 50);
       const back = backOf(n.id, n.x, n.y, n.moving);
-      if (round && !pic) put(`npc:${n.id}`, n.x, n.y, look, { t: t + n.x * 0.01, pose, moving: n.moving, face, to: !n.fixed && dn < 260 ? [w.x, w.y] : null });
+      // (one with a name, close by, is seen through whatever hides them; the rest of a town may well be behind its houses)
+      if (round && !pic) put(`npc:${n.id}`, n.x, n.y, look, { t: t + n.x * 0.01, pose, moving: n.moving, face, to: !n.fixed && dn < 260 ? [w.x, w.y] : null, ghost: 0.4 * Math.max(0, Math.min(1, (280 - dn) / 60)) });
       else cards.add(`npc:${n.id}`, n.x, heightAt(n.x, n.y), n.y, pic || ((c) => drawPose(c, look, pose, { t: t + n.x * 0.01, face, moving: n.moving, back })), { animated: !pic, fps: n.moving ? 24 : 8 });
       foot(n.x, n.y, look.big ? 11 : pose === 'sit' || pose === 'fish' ? 11 : 9);
     }
@@ -649,7 +656,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (ac.fought) continue;
         const still = ac.a === 'prop' && !LIVE_PROPS.has(ac.prop);
         const back = ac.a === 'person' && backOf(`s${sc.uid}:${ac.n}`, ac.x, ac.y, ac.moving);
-        if (round && ac.a === 'person') put(`scene:${sc.uid}:${ac.n}`, ac.x, ac.y, sceneLook(ac, sc.uid), { t: t + (ac.n || 0) * 0.7, pose: ac.pose || 'stand', moving: !!ac.moving, face: ac.face || 1, alpha });
+        if (round && ac.a === 'person') put(`scene:${sc.uid}:${ac.n}`, ac.x, ac.y, sceneLook(ac, sc.uid), { t: t + (ac.n || 0) * 0.7, pose: ac.pose || 'stand', moving: !!ac.moving, face: ac.face || 1, alpha, ghost: 0.4 });
         else cards.add(`scene:${sc.uid}:${ac.n}`, ac.x, heightAt(ac.x, ac.y), ac.y, (c) => drawActor(c, ac, { t, back, look: sceneLook(ac, sc.uid) }), { animated: !still, fps: ac.moving ? 24 : 8, alpha, ghost: sc.inWoods && (!still || ac.prop === 'ginseng') });
         if (!still || ac.prop === 'mule' || ac.prop === 'crates') foot(ac.x, ac.y, ac.pose === 'lie' ? 15 : ac.prop === 'mule' ? 13 : 9, 0.28 * alpha);
       }
@@ -677,7 +684,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
       const paint = fit < 1 ? (c) => { c.scale(fit, fit); paintBeast(c, b, t, C.t, { pic }); } : (c) => paintBeast(c, b, t, C.t, { pic });
       if (round && b.R.person && !pic) people.foe(b, bz, w, { t, dt, now: C.t, wind: wind * 0.45 });
-      else cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit });
+      else cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit, mark: rich() && b.aggro && b.side !== 'ally' && b.state !== 'dead' && b.state !== 'yield' ? 0.85 : 0 });
       if (b.state !== 'dead' && !b.K.spirit && !b.R.sea && !((b.fade || 0) > 0.5)) foot(b.x, b.y, b.R.body + 3, 0.3);
     }
     const sit = !!s.secl;
@@ -691,7 +698,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const back = backOf('player', w.x, w.y, moving, true);
     if (round && !pic) {
       const g = heightAt(w.x, w.y);
-      people.you(LOOKS.player, { x: w.x, y: w.y, ground: g, lift, moving: E.liveOf(s).moving, sit, me, ready, weapon: s.player.weapon, target: foeAt, face: w.face || 1, alpha: me?.hidden > 0 ? 0.5 : 1 }, { t, dt, now: C.t, wind: wind * 0.45 });
+      const you = { x: w.x, y: w.y, ground: g, lift, moving: E.liveOf(s).moving, sit, me, ready, weapon: s.player.weapon, target: foeAt, face: w.face || 1, alpha: me?.hidden > 0 ? 0.5 : 1, at: heightAt };
+      const clock = { t, dt, now: C.t, wind: wind * 0.45 };
+      people.you(LOOKS.player, you, clock);
+      if (me?.trail?.length) people.wake(LOOKS.player, you, clock);
+      if (me?.faxiang) people.giant(LOOKS.player, you, Math.max(0, Math.min(1, (SHENTONG.faxiang.last - me.faxiang.left) / 0.6, me.faxiang.left / CB.FAXIANG_FADE)), clock);
       // (the light about one who sits, the wind under one it carries)
       if (sit) cards.add('aura', w.x, g, w.y - 5, (c) => aura(c, 0, 0, t, 1), { animated: true, fps: 20 });
       else if (lift.by && lift.by !== 'sword' && lift.by !== 'boat') cards.add('player', w.x, g + lift.z, w.y - 3, (c) => drawRide(c, 0, 0, lift.by, t, w.face || 1), { animated: true, fps: 30, footPad: 9 });
@@ -720,7 +731,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   /** Doors whose lamps are lit at night: how many lights, by kind of building. */
   const LIT = { mansion: 2, teahouse: 2, auction: 3, shop: 1, house: 1, farmhouse: 1, hall: 1, bighall: 2, tower: 1, teashed: 1, hut: 1, pavilion: 1, cabin: 1, smithy: 2, yurt: 1, stonehut: 1 };
 
-  function lightsAndMists() {
+  function lightsAndMists(frameDt) {
     const dark = E.darkOf(s);
     const M = glows.mists;
     glows.lights.begin();
@@ -755,7 +766,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (st.sprite === 'stonehut') P.add(st.x + st.w / 2 + 10, g + 1, st.y + 2, 46, 1, 0.66, 0.36, 0.75 * dark);
         if (lit > 1) {
           for (const k of [-1, 1]) {
-            L.add(st.x + k * st.w * 0.28, g + 21, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark * flick);
+            L.add(st.x + k * st.w * 0.28, g + upOn(st.sprite, 17), fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark * flick);
           }
         }
       }
@@ -931,6 +942,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         }
       }
     }
+    // a fight: blades, fire, lightning, and the light they throw on what stands about (gl/spells.js)
+    if (lit3) spells.frame({ s, C: CB.combatOf(s), camera, dt: frameDt, dark, ground: heightAt, shed, lift: E.liftOf(s).z, much: 1 - 0.18 * step });
     if (lit3) lamps.end(focus.x, focus.y - 120);
     glows.lights.end();
     M.end();
@@ -1067,12 +1080,13 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       groundRing(tapMark.x, tapMark.y, 6 + k * 18, `rgba(168,50,42,${0.6 * (1 - k)})`, 1.6);
     }
     groundRing(w.x, w.y, 11, 'rgba(168,50,42,0.3)', 2);
+    hush += ((CB.inCombat(s) ? 1 : 0) - hush) * (dt ? Math.min(1, dt * 4) : 1);
     drawLabels();
     drawSceneBubbles();
     drawSpeechBubbles();
     drawPlaceNames();
     const C = CB.combatOf(s);
-    if (C.beasts?.length || C.shots.length || C.fx.length || C.pops.length) drawCombatOverlay(octx, worldToScreen, 1, s, C, LOOKS.player, t, FONT);
+    if (C.beasts?.length || C.shots.length || C.fx.length || C.pops.length) drawCombatOverlay(octx, worldToScreen, 1, s, C, LOOKS.player, t, FONT, rich() ? spells : null);
     // (3.0) the lightning over 雷澤
     if (SKY) for (const b of bolts(t, w.x, w.y, 1000)) drawBolt(octx, worldToScreen, 1, b, 300);
     paperAndWeather(dt);
@@ -1207,13 +1221,17 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   function overHead(x, y, up) {
     const [sx, sy] = worldToScreen(x, y, up);
     if (!rich()) return [sx, sy];
-    return [worldToScreen(x, y)[0] * 0.82 + sx * 0.18, sy - 4 * zoom];
+    return [worldToScreen(x, y)[0] * 0.82 + sx * 0.18, worldToScreen(x, y, up * 0.86)[1] - 3 * zoom];
   }
+
+  /** ((3.1) 0 … 1: how far the world's own words have stepped back for a fight.) */
+  let hush = 0;
 
   function drawLabels() {
     const w = s.world;
     const labels = [];
     const label = (x, y, up, text, a, kind) => {
+      a *= 1 - (kind === 'who' || kind === 'this' ? 0.6 : 0.85) * hush;
       const [sx, sy] = kind === 'who' ? overHead(x, y, up) : worldToScreen(x, y, up);
       if (sx < -60 || sx > W + 60 || sy < -20 || sy > H + 20) return;
       labels.push({ x: sx, y: sy, text, a, kind });
@@ -1360,7 +1378,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // (2.2) and 海市's stones down under the sea, but on the night of the full moon
     if (env.sink(sunkCovers(s))) shadow?.stale();
     standing(dt, snap);
-    lightsAndMists();
+    lightsAndMists(dt);
     // ((3.0) inside the pillar there is no cloud over what you have not walked: only the rock, and the dark)
     clouds.group.visible = !rock && anyUnseen(dt, x0 - 240, z0 - 320, x1 + 240, z1 + 240);
     if (rich()) richPicture(dt);
@@ -1500,6 +1518,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     L.uShadowTint.value.set((0.94 - 0.05 * dark) * k, 0.97 * k, (1.05 + 0.05 * dark) * k);
     L.uLightTint.value.set(1.035 * k, 1.005 * k, 0.96 * k);
     L.uGrade.value.set(1.07, 1.1, 0, 0.3);
+    // what a heavy blow, a bolt, a star come down does to the picture itself
+    spells.look(L, (x, h, y) => {
+      v3.set(x, h, y).project(camera);
+      return [(v3.x + 1) * 0.5, (v3.y + 1) * 0.5];
+    }, zoom / H);
   }
 
   function applyQuality() {
@@ -1511,6 +1534,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     enrich();
     if (grass) grass.mesh.visible = rich();
     if (air) air.group.visible = rich();
+    if (spells) {
+      spells.group.visible = rich();
+      spells.clear();
+    }
     cards.cast.visible = rich();
     cards.setRes(rich() ? 3 : 2);
     resize();
@@ -1522,16 +1549,20 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
    * nothing, the picture goes back to its finest and is left alone.
    */
   let late = 0;
+  let seen = 0; // frames since it last changed, and how long they took together (the first few are not like the rest)
+  let spent = 0;
   function pace(raw) {
     if (useless > 1) return;
+    if (++seen > 4) spent += raw * 1000;
+    const each = seen > 4 ? spent / (seen - 4) : frameEMA;
     late = frameEMA > 23 ? late + raw : 0;
     calm = frameEMA < 18 ? calm + raw : 0;
-    if (late > 1.6 && step < STEPS.length - 1) {
-      if (before && frameEMA > before * 0.93) useless++;
+    if (late > 1.6 && seen > 14 && step < STEPS.length - 1) {
+      if (before && each > before * 0.93) useless++;
       else useless = 0;
-      before = frameEMA;
+      before = each;
       tooFine = step;
-      setStep(useless > 1 ? 0 : step + 1);
+      setStep(useless > 1 ? 0 : each > 75 ? STEPS.length - 1 : step + 1);
     } else if (calm > 25 && step > tooFine + 1) {
       setStep(step - 1);
     }
@@ -1542,6 +1573,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     scale = STEPS[step];
     late = 0;
     calm = 0;
+    seen = 0;
+    spent = 0;
     resize();
   }
 
@@ -1617,6 +1650,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     setQuality(next) {
       q = next;
       onSlow = null;
+      // (asked for: from the finest again, and as fine as it can keep up with)
+      step = 0;
+      scale = 1;
+      tooFine = -1;
+      before = useless = late = calm = seen = spent = 0;
       applyQuality();
     },
     markTap(x, y) {
@@ -1645,6 +1683,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       mirror?.dispose();
       air?.dispose();
       figs?.dispose();
+      spells?.dispose();
       env.u.uMeadow.value?.dispose();
       env.u.uKinds.value?.dispose();
       env.dispose();
