@@ -1032,7 +1032,7 @@ function inHand({ k, F, look, o }) {
   if (o.arm && armOf(o.arm).kind !== 'fists') {
     const bow = armOf(o.arm).kind === 'bow';
     const r = F.rest[B.HAND_R];
-    putWeapon(k, o.arm, bow ? B.TOOL_L : B.TOOL_R, o.nock ? { nock: { bone: B.HAND_R, at: [r[0], r[1] - 1.5, r[2] + 0.6] } } : {});
+    putWeapon(k, o.arm, bow ? B.TOOL_L : B.TOOL_R, { blade: o.blade, nock: o.nock ? { bone: B.HAND_R, at: [r[0], r[1] - 1.5, r[2] + 0.6] } : null });
   } else if (o.tool) putTool(k, o.tool, B.TOOL_R, look);
   if (o.toolL) putTool(k, o.toolL, B.TOOL_L, look);
   if (o.ride) putRide(k, o.ride, B.SPARE);

@@ -160,7 +160,8 @@ const IN_HAND = { bu_qiao: { ...LOOKS.bu_qiao, bare: false } };
 // ((2.3) and the other you, at night on land at 墨 9)
 export const mirrorOf = (b) => b.kind === 'xinmo' || b.kind === 'xinmo_shade' || b.kind === 'moxin' || b.kind === 'moxin_shade' || b.kind === 'moxin_night';
 
-function personLook(b) {
+/** Who a foe is to look at, and what is in their hand. */
+export function personLook(b) {
   if (mirrorOf(b)) return { look: LOOKS.player, weapon: b.weaponSet || b.master?.weaponSet || 'qinggang_sword' };
   const P = PEOPLE[b.kind];
   if (P) return P.bared && b.enraged ? P.bared : P;
@@ -368,7 +369,7 @@ function inkBlob(ctx, t, face, gen, reach, moving, flat) {
 
 /** Which way each one's blade goes this time: a heavy blow brought down with both hands, the others down and up by turns. */
 const cuts = new WeakMap();
-function cutOf(b, M, now, fresh) {
+export function cutOf(b, M, now, fresh) {
   let k = cuts.get(b);
   if (!k) cuts.set(b, (k = { at: -9, n: 0, style: 'down' }));
   // (a blow is told from the one before by when it began)
@@ -478,7 +479,7 @@ function shellAbacus(ctx, face) {
 }
 
 /** Which way your blade goes: down, then up again, and the third of a run brought down with both hands. */
-const styleOf = (a) => (a.heavy ? 'heavy' : a.run === 2 ? 'up' : 'down');
+export const styleOf = (a) => (a.heavy ? 'heavy' : a.run === 2 ? 'up' : 'down');
 
 /**
  * You, foot at (0, 0): walking as ever, but swinging, casting, leaning into a

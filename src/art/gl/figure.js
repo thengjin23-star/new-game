@@ -8,10 +8,13 @@
 import * as THREE from './three.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
 import { shapeBody, B, BONES } from './body.js';
+import { IN_WATER } from './mirror.js';
 import { POSE, Q, stand, ease, walk, sit, strideOf, solve, CARRIES, DOES } from './motions.js';
 
 const TEXELS = 64; // three to a bone, and four more of what else is to be known of them
 const MORE = BONES * 3;
+/** How big they stand beside the houses. */
+const SIZE = 0.88;
 
 const SKIN = /* glsl */ `
 ${GLSL_COMMON}
@@ -85,6 +88,10 @@ void main() {
   float full;
   pose(row, p, n, full);
   vec3 foot = modelMatrix[3].xyz;
+  // (toward the sides of the picture everything upright leans outward: a house may, but someone standing would look about
+  // to fall. They are held nearly straight.)
+  vec4 at = viewMatrix * vec4(foot, 1.0);
+  p.x -= p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0);
   vec3 w = p + foot;
   vInk = aNor.w;
   if (vInk > 0.5) {
@@ -183,12 +190,78 @@ void main() {
     c += (uSunColor * sun * 1.2 + uAmbient * 0.35) * s * (0.4 + col);
     c += col * uAmbient * smoothstep(0.55, 0.95, n.y * 0.6 + nv * 0.5) * 0.35;
   } else if (kind > 4.5 && kind < 5.5) c = col * 1.7;
+  // (white hair, a white robe in the sun: as white as paper, and no whiter)
+  if (kind < 2.5 || kind > 5.5) {
+    float m = max(c.r, max(c.g, c.b));
+    if (m > 0.78) c *= (0.78 + 0.2 * (1.0 - exp((0.78 - m) / 0.2))) / m;
+  }
   c = mix(c, vTint.rgb * (0.55 + 0.45 * light), vTint.a);
   // (struck: red for a moment)
   c = mix(c, vec3(1.0, 0.36, 0.28) * (0.5 + 0.7 * light), vWho.z);
   gl_FragColor = vec4(haze(c, vWorld), 1.0);
 }
 `;
+
+// Behind a house, a tree, a hill: the shape of them only, washed over what hides them (only what stands well before them
+// counts, not the grass they stand in), each point of the picture once however many lie on it.
+const GHOST_VERT = /* glsl */ `
+${SKIN}
+varying float vA;
+varying vec3 vFoot;
+void main() {
+  int row = rowOf();
+  vec3 p, n;
+  float full;
+  pose(row, p, n, full);
+  vec3 foot = modelMatrix[3].xyz;
+  vec4 at = viewMatrix * vec4(foot, 1.0);
+  p.x -= p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0);
+  vec4 v = viewMatrix * vec4(p + foot, 1.0);
+  vec4 q = projectionMatrix * v;
+  vec4 near = projectionMatrix * vec4(v.xy, min(v.z + 30.0, -1.0), 1.0);
+  q.z = near.z / near.w * q.w;
+  vA = texelFetch(uBones, ivec2(${MORE}, row), 0).y * texelFetch(uBones, ivec2(${MORE + 3}, row), 0).x;
+  vFoot = foot;
+  gl_Position = q;
+}
+`;
+const GHOST_FRAG = /* glsl */ `
+${GLSL_LIGHT}
+varying float vA;
+varying vec3 vFoot;
+void main() {
+  if (vA < 0.01) discard;
+  gl_FragColor = vec4((uAmbient * 1.05 + uSunColor * 0.4 + lampAt(vFoot.xz) * 0.4) * vec3(0.9, 0.96, 1.06) + 0.06, vA);
+}
+`;
+
+// Their shadows on the ground: each laid flat along the light into one picture of the ground from above, which the
+// ground (and the grass) reads. The darkest where they stand.
+const SHADE_VERT = /* glsl */ `
+${SKIN}
+uniform vec3 uShadeRect;
+uniform vec2 uLay;
+varying float vK;
+void main() {
+  int row = rowOf();
+  vec3 p, n;
+  float full;
+  pose(row, p, n, full);
+  vec4 L = texelFetch(uBones, ivec2(${MORE + 1}, row), 0);
+  float h = max(0.0, p.y) + L.w;
+  vec2 g = modelMatrix[3].xz + p.xz - uLay * h;
+  vK = (1.0 - 0.34 * smoothstep(4.0, 58.0, h)) * texelFetch(uBones, ivec2(${MORE}, row), 0).y * (1.0 - smoothstep(30.0, 230.0, L.w));
+  gl_Position = vec4((g - uShadeRect.xy) / uShadeRect.z * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+const SHADE_FRAG = /* glsl */ `
+varying float vK;
+void main() {
+  gl_FragColor = vec4(vK, 0.0, 0.0, 1.0);
+}
+`;
+const SHADE = 1024; // points across
+const SHADE_SPAN = 1536; // … so much ground
 
 let nil = 0;
 
@@ -200,8 +273,24 @@ export function createFigures(env, { max = 56 } = {}) {
   const uBones = { value: tex };
   const uLine = { value: 0.00072 };
   const body = env.mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uBones, uLine }, side: THREE.FrontSide });
+  const ghostly = env.mat({
+    vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, uniforms: { uBones }, side: THREE.FrontSide,
+    depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp,
+  });
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
+
+  // their shadows' own picture
+  const uShadeRect = { value: new THREE.Vector3(0, 0, SHADE_SPAN) };
+  const uLay = { value: new THREE.Vector2(0, 0) };
+  const flat = env.mat({ vertexShader: SHADE_VERT, fragmentShader: SHADE_FRAG, uniforms: { uBones, uShadeRect, uLay }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+  const shades = new THREE.Scene();
+  shades.matrixWorldAutoUpdate = false;
+  const over = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const black = new THREE.Color(0, 0, 0);
+  const oldColour = new THREE.Color();
+  let rt = null;
 
   // how each of them is dressed: shaped once, kept while there is room
   const shapes = new Map();
@@ -212,16 +301,26 @@ export function createFigures(env, { max = 56 } = {}) {
     return named.get(look);
   };
   function shape(look, o) {
-    const key = `${nameOf(look)}|${o.sit ? 's' : ''}|${o.arm || ''}${o.nock ? '!' : ''}|${o.tool || ''}|${o.toolL || ''}|${o.drawn ? 'd' : ''}|${o.ride || ''}`;
+    const key = `${nameOf(look)}|${o.sit ? 's' : ''}|${o.arm || ''}${o.nock ? '!' : ''}${o.blade || ''}|${o.tool || ''}|${o.toolL || ''}|${o.drawn ? 'd' : ''}|${o.ride || ''}`;
     let g = shapes.get(key);
     if (!g) {
+      // (a crowd coming into view is shaped one or two at a time: no frame waits for all of them)
+      if (made > 0 && !o.now && !all) return null;
+      made++;
       const { clay, frame } = shapeBody(look, o);
-      g = { geo: clay.done(), frame, key };
+      const geo = clay.done();
+      // (the body alone, without its ink: for the shadow, and for what shows through a roof)
+      const bare = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(geo.attributes)) bare.setAttribute(name, a);
+      bare.setIndex(geo.index);
+      bare.setDrawRange(0, geo.userData.solid);
+      g = { geo, bare, frame, key };
       shapes.set(key, g);
       if (shapes.size > 140) {
         // (the one longest unused goes)
         for (const [k, v] of shapes) if (!v.used || v.used < frame_ - 600) {
           v.geo.dispose();
+          v.bare.dispose();
           shapes.delete(k);
           break;
         }
@@ -235,16 +334,30 @@ export function createFigures(env, { max = 56 } = {}) {
   const spare = [];
   let frame_ = 0;
   let n = 0;
+  let made = 0;
+  let all = false;
 
-  function meet(key) {
-    const m = spare.pop() || new THREE.Mesh(undefined, body);
+  function mesh(mat, order) {
+    const m = new THREE.Mesh(undefined, mat);
     m.matrixAutoUpdate = false;
     // (what would be its place in the world carries which row is its own instead: set in add, left alone by the scene)
     m.updateMatrixWorld = () => {};
     m.frustumCulled = false;
-    m.renderOrder = 2;
-    group.add(m);
-    const st = { key, mesh: m, q: new Float32Array(POSE), old: new Float32Array(POSE), want: new Float32Array(POSE), mix: 1, over: 0.2, doing: null, head: null, x: 0, y: 0, v: 0, ph: 0, lag: [0, 0], lagV: [0, 0], seed: ((nil += 0.618) % 1) * 10, blink: 0, seen: frame_ };
+    m.renderOrder = order;
+    return m;
+  }
+  function meet(key) {
+    let m = spare.pop();
+    if (!m) {
+      m = mesh(body, 2);
+      m.layers.enable(IN_WATER);
+      m.ghost = mesh(ghostly, 1.9);
+      m.shade = mesh(flat, 0);
+      m.ghost.matrixWorld = m.shade.matrixWorld = m.matrixWorld;
+    }
+    group.add(m, m.ghost);
+    shades.add(m.shade);
+    const st = { key, mesh: m, q: new Float32Array(POSE), old: new Float32Array(POSE), want: new Float32Array(POSE), mix: 1, over: 0.2, doing: null, head: null, x: 0, y: 0, v: 0, ph: 0, lag: [0, 0], lagV: [0, 0], seed: ((nil += 0.618) % 1) * 10, blink: 0, seen: frame_, born: all ? 1 : 0 };
     people.set(key, st);
     return st;
   }
@@ -259,13 +372,17 @@ export function createFigures(env, { max = 56 } = {}) {
     mat: body,
     uLine,
     shapes,
-    begin() {
+    /** at_once: everyone shaped in this frame, however long it takes (coming into the world). */
+    begin(at_once = false) {
       frame_++;
       n = 0;
+      made = 0;
+      all = at_once;
     },
     /**
      * Someone this frame. o: { t, dt, pose, moving, heading (or null: by the way they go), sit, scale, alpha, hurt, tint, wind,
-     * arm (the weapon in hand), nock, tool, toolL, drawn, ride, act(q, F, st): a last word on how they hold themselves }.
+     * arm (the weapon in hand), nock, tool, toolL, drawn, ride, lift (how high above the ground), ghost (how clearly they show
+     * through what hides them, 0…1), act(q, F, st): a last word on how they hold themselves }.
      */
     add(key, x, ground, y, look, o = {}) {
       if (n >= max) return null;
@@ -276,10 +393,15 @@ export function createFigures(env, { max = 56 } = {}) {
       // what they carry about, if their hands are not busy
       const bears = D?.tool || o.arm || o.tool || seated || o.free ? null : look.cane ? 'cane' : look.lamp ? 'lamp' : look.fan ? 'fan' : look.whisk ? 'whisk' : null;
       const bare = look.bare && !o.arm && !D && !seated;
-      const g = shape(look, { sit: seated, arm: o.arm || (bare ? 'long_sword' : null), nock: o.nock, tool: o.tool || D?.tool || bears, toolL: o.toolL || D?.toolL, drawn: o.drawn, ride: o.ride });
+      const g = shape(look, { sit: seated, arm: o.arm || (bare ? 'long_sword' : null), nock: o.nock, tool: o.tool || D?.tool || bears, toolL: o.toolL || D?.toolL, drawn: o.drawn, ride: o.ride, blade: o.blade, now: o.now });
+      if (!g) return null;
       const F = g.frame;
-      if (st.mesh.geometry !== g.geo) st.mesh.geometry = g.geo;
-      const size = F.scale * (o.scale || 1);
+      if (st.mesh.geometry !== g.geo) {
+        st.mesh.geometry = g.geo;
+        st.mesh.ghost.geometry = st.mesh.shade.geometry = g.bare;
+      }
+      const size = SIZE * F.scale * (o.scale || 1);
+      st.born = Math.min(1, st.born + dt * 4);
       // how fast they go, which way
       const fresh = st.seen < frame_ - 1 || st.head === null;
       const [dx, dy] = fresh ? [0, 0] : [x - st.x, y - st.y];
@@ -294,8 +416,17 @@ export function createFigures(env, { max = 56 } = {}) {
       const turn = wrap(want - st.head);
       const step = turn * (1 - Math.exp(-dt * (o.turn || 11)));
       st.head = wrap(st.head + step);
-      // the stride goes by the ground covered
-      if (!jump) st.ph = (st.ph + gone / size / strideOf(st.v / size)) % 1;
+      // the stride goes by the ground covered (backward, if they give ground with their face to you); the feet the way
+      // they go, whichever way the breast is turned
+      if (gone > 0.05 && !jump) st.way = Math.atan2(dx, dy);
+      let rel = o.heading != null && st.way !== undefined ? wrap(st.way - st.head) : 0;
+      let fro = 1;
+      if (Math.abs(rel) > 1.9) {
+        fro = -1;
+        rel = wrap(rel - Math.PI);
+      }
+      st.rel = (st.rel || 0) + (rel - (st.rel || 0)) * (1 - Math.exp(-dt * 10));
+      if (!jump) st.ph = (st.ph + (fro * gone) / size / strideOf(st.v / size) + 1) % 1;
       // the pose wanted
       const q = st.want;
       const moving = o.moving && st.v > 4;
@@ -304,7 +435,21 @@ export function createFigures(env, { max = 56 } = {}) {
       else {
         stand(q, F, look, t, st.seed);
         const stance = o.stance ?? look.stance ?? (F.fem ? 'front' : 'side');
-        if (moving) walk(q, F, st.ph, st.v / size, { stance: stance === 'side' || stance === 'pray' ? null : stance });
+        if (moving) {
+          walk(q, F, st.ph, st.v / size, { stance: stance === 'side' || stance === 'pray' ? null : stance });
+          if (Math.abs(st.rel) > 0.04) {
+            const [c, s] = [Math.cos(st.rel), Math.sin(st.rel)];
+            for (const f of [Q.FOOT_L, Q.FOOT_R]) {
+              const [fx, fz] = [q[f], q[f + 2]];
+              q[f] = fx * c + fz * s;
+              q[f + 2] = fz * c - fx * s;
+            }
+            q[Q.OUT_L] += st.rel;
+            q[Q.OUT_R] += st.rel;
+            q[Q.HIP_YAW] += st.rel * 0.6;
+            q[Q.CHEST_YAW] -= st.rel * 0.6;
+          }
+        }
         else ease(q, F, stance, t, st.seed);
       }
       if (bears) CARRIES[bears](q, F, t + st.seed, moving ? st.ph : 0);
@@ -314,7 +459,11 @@ export function createFigures(env, { max = 56 } = {}) {
         q[Q.TOOL_R + 2] = -0.88;
       }
       if (D?.pose) D.pose(q, F, t + st.seed);
-      const named_ = o.act?.(q, F, st, t) || doing;
+      const named_ = o.act?.(q, F, st, t, moving) || doing;
+      // the eyes follow whom they are turned to
+      const look_ = o.gaze != null && !moving ? Math.max(-1, Math.min(1, wrap(o.gaze - st.head - q[Q.HIP_YAW] - q[Q.CHEST_YAW]))) : 0;
+      st.gaze = (st.gaze || 0) + (look_ - (st.gaze || 0)) * (1 - Math.exp(-dt * 5));
+      q[Q.HEAD_YAW] += st.gaze * 0.85;
       // from what they were doing into this
       if (st.doing !== named_) {
         if (st.doing !== null && !fresh) {
@@ -346,17 +495,18 @@ export function createFigures(env, { max = 56 } = {}) {
       const o4 = (n * TEXELS + MORE) * 4;
       const T = o.tint;
       data[o4] = size;
-      data[o4 + 1] = o.alpha ?? 1;
+      data[o4 + 1] = (o.alpha ?? 1) * st.born;
       data[o4 + 2] = o.hurt || 0;
       data[o4 + 3] = st.seed;
       data[o4 + 4] = st.lag[0];
       data[o4 + 5] = st.lag[1];
       data[o4 + 6] = o.wind || 0;
-      data[o4 + 7] = 0;
+      data[o4 + 7] = o.lift || 0;
       data[o4 + 8] = T ? T[0] / 255 : 0;
       data[o4 + 9] = T ? T[1] / 255 : 0;
       data[o4 + 10] = T ? T[2] / 255 : 0;
       data[o4 + 11] = T ? T[3] ?? 1 : 0;
+      data[o4 + 12] = (o.ghost ?? 0.4) * (st.born < 1 ? st.born : 1);
       const e = st.mesh.matrixWorld.elements;
       e.fill(0);
       e[0] = n + 1;
@@ -364,7 +514,7 @@ export function createFigures(env, { max = 56 } = {}) {
       e[12] = x;
       e[13] = ground + (o.lift || 0);
       e[14] = y;
-      st.mesh.visible = true;
+      st.mesh.visible = st.mesh.ghost.visible = st.mesh.shade.visible = true;
       st.row = n++;
       st.frame = F;
       return st;
@@ -372,20 +522,63 @@ export function createFigures(env, { max = 56 } = {}) {
     end() {
       for (const [k, st] of people) {
         if (st.seen === frame_) continue;
-        st.mesh.visible = false;
+        st.mesh.visible = st.mesh.ghost.visible = st.mesh.shade.visible = false;
         if (st.seen < frame_ - 90) {
-          group.remove(st.mesh);
+          group.remove(st.mesh, st.mesh.ghost);
+          shades.remove(st.mesh.shade);
           spare.push(st.mesh);
           people.delete(k);
         }
       }
       tex.needsUpdate = true;
     },
+    /** Their shadows laid on the ground about (x, z). */
+    shade(renderer, x, z) {
+      const F = env.u.uFolkRect.value;
+      const on = env.u.uShadowOn.value;
+      F.w = 0;
+      if (!n || on < 0.02) return;
+      if (!rt) {
+        rt = new THREE.WebGLRenderTarget(SHADE, SHADE, { depthBuffer: false, stencilBuffer: false, type: THREE.UnsignedByteType, format: THREE.RedFormat, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+        rt.texture.colorSpace = THREE.NoColorSpace;
+        env.u.uFolk.value = rt.texture;
+      }
+      const g = SHADE_SPAN / SHADE;
+      const x0 = Math.round((x - SHADE_SPAN / 2) / g) * g;
+      const z0 = Math.round((z - SHADE_SPAN / 2) / g) * g;
+      uShadeRect.value.set(x0, z0, SHADE_SPAN);
+      const S = env.u.uSunDir.value;
+      let [lx, lz] = [S.x / Math.max(S.y, 0.2), S.z / Math.max(S.y, 0.2)];
+      const l = Math.hypot(lx, lz);
+      if (l > 2.4) [lx, lz] = [(lx / l) * 2.4, (lz / l) * 2.4];
+      uLay.value.set(lx, lz);
+      const was = renderer.getRenderTarget();
+      renderer.getClearColor(oldColour);
+      const alpha = renderer.getClearAlpha();
+      renderer.setClearColor(black, 1);
+      renderer.setRenderTarget(rt);
+      renderer.render(shades, over);
+      renderer.setRenderTarget(was);
+      renderer.setClearColor(oldColour, alpha);
+      F.set(x0, z0, 1 / SHADE_SPAN, on);
+    },
+    /** Seen in the water, left and right change places: what faced the eye faces away. */
+    mirrored(on) {
+      body.side = on ? THREE.BackSide : THREE.FrontSide;
+    },
     dispose() {
-      for (const g of shapes.values()) g.geo.dispose();
+      for (const g of shapes.values()) {
+        g.geo.dispose();
+        g.bare.dispose();
+      }
       shapes.clear();
       tex.dispose();
       body.dispose();
+      ghostly.dispose();
+      flat.dispose();
+      rt?.dispose();
+      env.u.uFolkRect.value.w = 0;
+      env.u.uFolk.value = null;
     },
   };
 }

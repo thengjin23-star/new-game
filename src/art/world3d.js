@@ -39,6 +39,8 @@ import { createLamps } from './gl/lamps.js';
 import { createGrass, meadowMap, groundKinds } from './gl/grass.js';
 import { createMirror, IN_WATER } from './gl/mirror.js';
 import { createAir } from './gl/air.js';
+import { createFigures } from './gl/figure.js';
+import { createPeople } from './gl/people.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FIGURE } from './figures.js';
 import { heroLook, strangerLook, folkLook, sceneLook } from './wardrobe.js';
@@ -130,6 +132,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let grass = null;
   let mirror = null;
   let air = null;
+  let figs = null;
+  let people = null;
 
   /** What the rich picture needs, made when it is first wanted. */
   function enrich() {
@@ -147,6 +151,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     grass = createGrass(env, terrain.whole, env.u.uMeadow.value);
     scene.add(grass.mesh);
     mirror = createMirror(renderer, env);
+    // (people in the round: gl/figure.js; in the lighter picture, and on the flat map, they stay painted cards)
+    figs = createFigures(env);
+    scene.add(figs.group);
+    people = createPeople(figs);
     if (!reduce) {
       air = createAir(env);
       scene.add(air.group);
@@ -452,8 +460,13 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     if (d > 55 && d < 470) show.push([x, y, d]);
   };
 
-  function standing() {
+  function standing(dt, snap) {
     show.length = 0;
+    const round = rich() && !!figs;
+    if (figs) figs.group.visible = round;
+    if (round) figs.begin(snap);
+    // (someone at peace, in the round, where they stand)
+    const put = (key, x, y, look, o) => people.person(key, x, heightAt(x, y), y, look, { t, dt, wind: wind * 0.45, ...o });
     LOOKS.player = heroLook(s);
     cards.begin();
     const sh = glows.shadows;
@@ -537,7 +550,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         for (let n = 0; n < 9; n++) {
           const x = p.x + (hash2(n, 2, p.x) - 0.5) * 120;
           const y = p.y + 6 + hash2(n, 1, p.x) * 50;
-          cards.add(`crowd:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 }), { animated: true, fps: 6 });
+          if (round) put(`crowd:${p.id}:${n}`, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 });
+          else cards.add(`crowd:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 }), { animated: true, fps: 6 });
           foot(x, y, 8);
         }
       }
@@ -546,7 +560,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         for (let n = 0; n < 4; n++) {
           const x = p.x + (n - 1.5) * 46 + (hash2(n, 3, 1) - 0.5) * 16;
           const y = p.y + 40 + n * 12;
-          if (n % 2) cards.add(`camp:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `t${p.id}${n}`, look: 4 }), { t: t + n, face: n < 2 ? 1 : -1 }), { animated: true, fps: 6 });
+          if (n % 2 && round) put(`camp:${p.id}:${n}`, x, y, folkLook({ id: `t${p.id}${n}`, look: 4 }), { t: t + n, face: n < 2 ? 1 : -1 });
+          else if (n % 2) cards.add(`camp:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `t${p.id}${n}`, look: 4 }), { t: t + n, face: n < 2 ? 1 : -1 }), { animated: true, fps: 6 });
           else cards.add('camp:tent', x, heightAt(x, y), y, tent);
           foot(x, y, n % 2 ? 8 : 15);
         }
@@ -594,7 +609,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;
       const pic = pose === 'stand' && !n.moving && picture(`npc:${n.id}`, look.big ? 58 : 50);
       const back = backOf(n.id, n.x, n.y, n.moving);
-      cards.add(`npc:${n.id}`, n.x, heightAt(n.x, n.y), n.y, pic || ((c) => drawPose(c, look, pose, { t: t + n.x * 0.01, face, moving: n.moving, back })), { animated: !pic, fps: n.moving ? 24 : 8 });
+      if (round && !pic) put(`npc:${n.id}`, n.x, n.y, look, { t: t + n.x * 0.01, pose, moving: n.moving, face, to: !n.fixed && dn < 260 ? [w.x, w.y] : null });
+      else cards.add(`npc:${n.id}`, n.x, heightAt(n.x, n.y), n.y, pic || ((c) => drawPose(c, look, pose, { t: t + n.x * 0.01, face, moving: n.moving, back })), { animated: !pic, fps: n.moving ? 24 : 8 });
       foot(n.x, n.y, look.big ? 11 : pose === 'sit' || pose === 'fish' ? 11 : 9);
     }
     for (const fk of E.folkInWorld(s)) {
@@ -602,7 +618,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const pose = poseOf(fk, night);
       const pic = pose === 'stand' && picture(`folk:${fk.look}`, 48);
       const back = backOf(`f${fk.id}`, fk.x, fk.y, fk.moving);
-      cards.add(`folk:${fk.id}`, fk.x, heightAt(fk.x, fk.y), fk.y, pic || ((c) => drawPose(c, folkLook(fk), pose, { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back })), { animated: !pic, fps: fk.moving ? 24 : 8 });
+      if (round && !pic) put(`folk:${fk.id}`, fk.x, fk.y, folkLook(fk), { t: t + fk.line + fk.x * 0.01, pose, moving: fk.moving, face: fk.face });
+      else cards.add(`folk:${fk.id}`, fk.x, heightAt(fk.x, fk.y), fk.y, pic || ((c) => drawPose(c, folkLook(fk), pose, { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back })), { animated: !pic, fps: fk.moving ? 24 : 8 });
       foot(fk.x, fk.y, pose === 'sit' ? 11 : 8.5);
     }
     // the small lives of the wild: grazing, hopping, taking wing
@@ -629,11 +646,14 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (ac.fought) continue;
         const still = ac.a === 'prop' && !LIVE_PROPS.has(ac.prop);
         const back = ac.a === 'person' && backOf(`s${sc.uid}:${ac.n}`, ac.x, ac.y, ac.moving);
-        cards.add(`scene:${sc.uid}:${ac.n}`, ac.x, heightAt(ac.x, ac.y), ac.y, (c) => drawActor(c, ac, { t, back, look: sceneLook(ac, sc.uid) }), { animated: !still, fps: ac.moving ? 24 : 8, alpha, ghost: sc.inWoods && (!still || ac.prop === 'ginseng') });
+        if (round && ac.a === 'person') put(`scene:${sc.uid}:${ac.n}`, ac.x, ac.y, sceneLook(ac, sc.uid), { t: t + (ac.n || 0) * 0.7, pose: ac.pose || 'stand', moving: !!ac.moving, face: ac.face || 1, alpha });
+        else cards.add(`scene:${sc.uid}:${ac.n}`, ac.x, heightAt(ac.x, ac.y), ac.y, (c) => drawActor(c, ac, { t, back, look: sceneLook(ac, sc.uid) }), { animated: !still, fps: ac.moving ? 24 : 8, alpha, ghost: sc.inWoods && (!still || ac.prop === 'ginseng') });
         if (!still || ac.prop === 'mule' || ac.prop === 'crates') foot(ac.x, ac.y, ac.pose === 'lie' ? 15 : ac.prop === 'mule' ? 13 : 9, 0.28 * alpha);
       }
     }
     const C = CB.combatOf(s);
+    let foeAt = null; // the nearest who is after you
+    let foeD = 420;
     for (const b of CB.beastsInWorld(s)) {
       // a snake in the grass is not seen until it moves (or your 神識 passes over it)
       // ((3.0) one that lies as a heap of stones is a heap of stones to see)
@@ -645,8 +665,16 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const bz = b.R.sea ? Math.max(heightAt(b.x, b.y), LEVEL.river + 2) : heightAt(b.x, b.y);
       // ((2.1) one too big for its card: drawn smaller into it, and the card shown that much larger)
       const fit = pic ? 1 : CARD_FIT[b.kind] || 1;
+      if (b.side !== 'ally' && b.aggro && b.state !== 'dead' && b.state !== 'yield') {
+        const d = Math.hypot(b.x - w.x, b.y - w.y);
+        if (d < foeD) {
+          foeD = d;
+          foeAt = [b.x, b.y];
+        }
+      }
       const paint = fit < 1 ? (c) => { c.scale(fit, fit); paintBeast(c, b, t, C.t, { pic }); } : (c) => paintBeast(c, b, t, C.t, { pic });
-      cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit });
+      if (round && b.R.person && !pic) people.foe(b, bz, w, { t, dt, now: C.t, wind: wind * 0.45 });
+      else cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit });
       if (b.state !== 'dead' && !b.K.spirit && !b.R.sea && !((b.fade || 0) > 0.5)) foot(b.x, b.y, b.R.body + 3, 0.3);
     }
     const sit = !!s.secl;
@@ -658,7 +686,13 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const ready = C.on && !lift.by;
     if (ready || sit || lift.by || me?.act || s.pending) faceUs('player');
     const back = backOf('player', w.x, w.y, moving, true);
-    cards.add('player', w.x, heightAt(w.x, w.y) + lift.z, w.y, (c) => {
+    if (round && !pic) {
+      const g = heightAt(w.x, w.y);
+      people.you(LOOKS.player, { x: w.x, y: w.y, ground: g, lift, moving: E.liveOf(s).moving, sit, me, ready, weapon: s.player.weapon, target: foeAt, face: w.face || 1, alpha: me?.hidden > 0 ? 0.5 : 1 }, { t, dt, now: C.t, wind: wind * 0.45 });
+      // (the light about one who sits, the wind under one it carries)
+      if (sit) cards.add('aura', w.x, g, w.y - 5, (c) => aura(c, 0, 0, t, 1), { animated: true, fps: 20 });
+      else if (lift.by && lift.by !== 'sword' && lift.by !== 'boat') cards.add('player', w.x, g + lift.z, w.y - 3, (c) => drawRide(c, 0, 0, lift.by, t, w.face || 1), { animated: true, fps: 30, footPad: 9 });
+    } else cards.add('player', w.x, heightAt(w.x, w.y) + lift.z, w.y, (c) => {
       if (sit) aura(c, 0, 0, t, 1);
       if (lift.by) drawRide(c, 0, 0, lift.by, t, w.face || 1);
       if (pic) pic(c);
@@ -675,6 +709,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     FIGURE.shadows = true;
     SPRITE.shadows = true;
     cards.end();
+    if (round) figs.end();
   }
 
   // ── light after dark, and the mists ──
@@ -717,7 +752,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (st.sprite === 'stonehut') P.add(st.x + st.w / 2 + 10, g + 1, st.y + 2, 46, 1, 0.66, 0.36, 0.75 * dark);
         if (lit > 1) {
           for (const k of [-1, 1]) {
-            L.add(st.x + k * st.w * 0.28, g + 16, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark * flick);
+            L.add(st.x + k * st.w * 0.28, g + 21, fz + 2, 12, 1, 0.5, 0.24, 0.55 * dark * flick);
           }
         }
       }
@@ -1154,11 +1189,18 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     octx.fillRect(0, 0, W, H);
   }
 
+  /** Over someone's head. (In the round they stand straight up at the sides of the picture as well: gl/figure.js.) */
+  function overHead(x, y, up) {
+    const [sx, sy] = worldToScreen(x, y, up);
+    if (!rich()) return [sx, sy];
+    return [worldToScreen(x, y)[0] * 0.82 + sx * 0.18, sy - 4 * zoom];
+  }
+
   function drawLabels() {
     const w = s.world;
     const labels = [];
     const label = (x, y, up, text, a, kind) => {
-      const [sx, sy] = worldToScreen(x, y, up);
+      const [sx, sy] = kind === 'who' ? overHead(x, y, up) : worldToScreen(x, y, up);
       if (sx < -60 || sx > W + 60 || sy < -20 || sy > H + 20) return;
       labels.push({ x: sx, y: sy, text, a, kind });
     };
@@ -1167,7 +1209,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     for (const n of E.peopleInWorld(s)) {
       const d = Math.hypot(n.x - w.x, n.y - w.y);
       if ((n.inside && d > E.DOOR) || inFight.has(n.id)) continue;
-      if (d < 260) label(n.x, n.y, 46, n.name, n.named ? 1 : 0.8, 'who');
+      if (d < 260) label(n.x, n.y, 47, n.name, n.named ? 1 : 0.8, 'who');
     }
     if (highlight && highlight.kind !== 'npc' && highlight.kind !== 'folk') label(highlight.x, highlight.y, highlight.kind === 'herb' ? 28 : 50, highlight.name, 1, 'this');
     for (const p of POIS) {
@@ -1198,7 +1240,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       if (say) said.push([fk.x, fk.y, say]);
     }
     for (const [x, y, text] of said) {
-      const [sx, sy] = worldToScreen(x, y, 64);
+      const [sx, sy] = overHead(x, y, 64);
       if (sx < -90 || sx > W + 90 || sy < -10 || sy > H + 60) continue;
       drawSpeech(octx, sx, sy, text, { font: FONT, size: 11 });
     }
@@ -1213,7 +1255,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const lead = leadOf(sc);
       // close enough to read what it is: its name (drawLabels); further off, only that something is there
       if (!sc.def.bubble || nameShown(sc) || d > 520 || d < 70) continue;
-      const [bx, by0] = worldToScreen(lead.x, lead.y, 50);
+      const [bx, by0] = overHead(lead.x, lead.y, 50);
       const by = by0 + Math.sin(t * 3 + sc.uid) * 2;
       if (bx < -20 || bx > W + 20 || by < -20 || by > H + 20) continue;
       octx.fillStyle = 'rgba(250,246,236,0.95)';
@@ -1299,7 +1341,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     if (SEA_REGION) water.tide(TIDE_SWING * (tideAt(s.tod) - COVERS) + 1);
     // (2.2) and 海市's stones down under the sea, but on the night of the full moon
     if (env.sink(sunkCovers(s))) shadow?.stale();
-    standing();
+    standing(dt, snap);
     lightsAndMists();
     // ((3.0) inside the pillar there is no cloud over what you have not walked: only the rock, and the dark)
     clouds.group.visible = !rock && anyUnseen(dt, x0 - 240, z0 - 320, x1 + 240, z1 + 240);
@@ -1394,6 +1436,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // (dry country has few flowers, 天傾 none, and little grass)
     grass.update(focus.x, focus.y - 110 / zoom, season, wind, LAMP ? 0 : arid(s.player.loc) ? 0.45 : 1, LAMP ? 0.5 : 1);
     if (env.u.uShadowOn.value > 0.01) shadow.render(corners);
+    figs.shade(renderer, focus.x, focus.y - 160);
     // where you stand on the screen: what is between is thinned about it
     const w = s.world;
     const g = heightAt(w.x, w.y) + E.liftOf(s).z;
@@ -1413,7 +1456,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     env.u.uPeek.value.set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, hid < 0.02 ? 0 : 58 * hid * zoom * (ph / H), off - 14);
     const level = waterInView(dt);
     if (level === null) mirror.off();
-    else mirror.render(scene, camera, level);
+    else {
+      figs.mirrored(true);
+      mirror.render(scene, camera, level);
+      figs.mirrored(false);
+    }
     renderer.setRenderTarget(pipe.target);
     renderer.render(scene, camera);
     grade();
@@ -1579,6 +1626,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       grass?.dispose();
       mirror?.dispose();
       air?.dispose();
+      figs?.dispose();
       env.u.uMeadow.value?.dispose();
       env.u.uKinds.value?.dispose();
       env.dispose();

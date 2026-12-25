@@ -46,7 +46,7 @@ function blade(k, rows, A, w, { back = false, glow = null } = {}) {
 export function putWeapon(k, id, bone, o = {}) {
   const A = armOf(id);
   const w = only(bone);
-  const L = (A.len || 0) * BIG;
+  const L = (o.blade || A.len || 0) * BIG;
   const grip = A.grip || [80, 56, 48];
   const guard = A.guard || [120, 104, 80];
   const hilt = (long, r = 0.62) => {

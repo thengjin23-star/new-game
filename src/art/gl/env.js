@@ -54,6 +54,16 @@ uniform float uShadowOn;
 uniform sampler2D uLamps;
 uniform vec3 uLampRect;
 uniform vec4 uPassing;
+uniform sampler2D uFolk;
+uniform vec4 uFolkRect;
+/** The shadows of people on the ground (gl/figure.js lays them there): 0 none … 1 all of it. */
+float folkAt(vec2 xz) {
+  if (uFolkRect.w <= 0.0) return 0.0;
+  vec2 q = (xz - uFolkRect.xy) * uFolkRect.z;
+  vec2 e = min(q, 1.0 - q);
+  if (min(e.x, e.y) <= 0.0) return 0.0;
+  return textureLod(uFolk, q, 0.9).r * uFolkRect.w;
+}
 /** The shadow of the clouds going over (uPassing: which way they have drifted, how much, how thick). */
 float cloudShade(vec3 p) {
   if (uPassing.z <= 0.0) return 1.0;
@@ -106,7 +116,7 @@ vec3 paintLight(vec3 col, vec3 n, vec3 p, float up) {
   float ndl = dot(n, uSunDir);
 #ifdef FX
   float lit = smoothstep(-0.12, 0.72, ndl);
-  if (lit > 0.0) lit *= sunAt(p, n) * cloudShade(p);
+  if (lit > 0.0) lit *= sunAt(p, n) * cloudShade(p) * (1.0 - folkAt(p.xz) * (1.0 - smoothstep(3.0, 14.0, up)));
   vec3 amb = mix(uBounce, uAmbient, n.y * 0.5 + 0.5);
   vec3 lamp = lampAt(p.xz) * (1.0 - smoothstep(16.0, 92.0, up)) * (0.55 + 0.45 * abs(n.y - 0.2));
   return col * (amb + uSunColor * lit + lamp);
@@ -243,6 +253,9 @@ export function createEnv() {
     uLamps: { value: null },
     uLampRect: { value: new THREE.Vector3(0, 0, 1) },
     uPassing: { value: new THREE.Vector4(0, 0, 0, 0.5) },
+    // the shadows of people: their picture, and where it lies (x0, z0, 1 / span, how strong)
+    uFolk: { value: null },
+    uFolkRect: { value: new THREE.Vector4(0, 0, 1, 0) },
     // how wet the ground is (0…1): darker, and water standing in its low places
     uWet: { value: 0 },
     uPeek: { value: new THREE.Vector4(0, 0, 0, 0) },
