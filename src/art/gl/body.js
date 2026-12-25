@@ -133,7 +133,8 @@ export function shapeBody(look, o = {}) {
   const P = palette(look);
   const ctx = { k, F, P, look, o };
   const T = trunk(ctx);
-  if (o.sit) lap(ctx, T);
+  if (look.fish) fishTail(ctx, T);
+  else if (o.sit) lap(ctx, T);
   else {
     legs(ctx);
     skirt(ctx, T);
@@ -366,6 +367,38 @@ function lap({ k, F, P, look }, T) {
   for (const dx of [-0.7, 0.8]) ribbon(k, [[kx, ky - 0.4, kz, 0.5], [kx + dx, ky - 3.6, kz + 1, 0.8], [kx + dx * 2.2, ky - 6, kz + 3.6, 0.9]], P.sash, only(B.HIPS), { soft: [0, 0.2] });
 }
 
+/**
+ * One of the sea's people, up on a rock: from the hips down a fish's tail, laid round to the side of them, its fin
+ * lifted. (Let down like someone sitting.)
+ */
+function fishTail({ k, P, look }, T) {
+  const base = 13.6;
+  const way = [[0, 9.6, 0, 4.5], [0.2, 7.2, 1.6, 5.3], [1.2, 5.2, 5, 5.2], [4.2, 4, 8.2, 4.5], [8.6, 3.2, 9, 3.7], [12.8, 2.6, 7, 3], [16, 2.2, 3.4, 2.35], [17.8, 2.4, -0.8, 1.8], [18.4, 3.6, -4.6, 1.35], [18.6, 5.4, -7.2, 1]];
+  const pale_ = mix(P.robe, look.trim || [190, 230, 220], 0.62);
+  k.rope(
+    way.map(([x, y, z, r], i) => ({
+      c: [x, base + y, z],
+      r: [r, r * 0.94],
+      // (the belly pale, the back dark, bands of scale between)
+      col: (a, p) => {
+        const up = smooth(base + 0.4, base + 6, p[1]);
+        return mix(mix(pale_, P.robe, 0.25 + 0.75 * up), deep(P.robe, 0.45), 0.34 * (i % 2) * up);
+      },
+      w: only(B.HIPS),
+      soft: 0.35 * smooth(6, 9, i),
+    })),
+    { x: [1, 0, 0], sides: 14, kind: KIND.SKIN },
+  );
+  const fin = look.trim || [186, 226, 216];
+  for (const [dx, dy, dz] of [[4.6, 5.4, -4.2], [-3.4, 6.6, -4.8]]) {
+    ribbon(k, [[18.6, base + 5, -7, 0.7], [18.6 + dx * 0.4, base + 5.4 + dy * 0.45, -7 + dz * 0.45, 2.1], [18.6 + dx * 0.8, base + 5.4 + dy * 0.85, -7 + dz * 0.85, 2.3], [18.6 + dx * 1.1, base + 5.4 + dy * 1.15, -7 + dz * 1.15, 0.5]], fin, only(B.HIPS), { soft: [0.25, 0.8], thick: 0.34, x: [0.8, 0.1, -0.6], tip: mix(fin, P.robe, 0.3) });
+  }
+  // small fins at the hips, where the skin turns to scale
+  for (const s of [-1, 1]) ribbon(k, [[s * 4.6, base + 9.4, 0.4, 1.4], [s * 7, base + 7.6, -0.6, 1.7], [s * 8.8, base + 5, -1.4, 0.4]], fin, only(B.HIPS), { soft: [0, 0.5], thick: 0.3, x: [0, 0.4, 1] });
+  const W = T.waist;
+  k.loft([W - 2.4, W - 1.2, W + 0.2].map((y, i) => ({ at: (a) => T.S(a, y, 0.5 - i * 0.12), col: [P.robe, mix(P.robe, fin, 0.5), fin][i], w: T.on })), { sides: 18 });
+}
+
 // ── arms ──
 
 /** How wide the sleeves are cut. */
@@ -479,6 +512,18 @@ function over({ k, F, P, look, o }, T) {
     const w = thighs(0.35);
     k.loft([[19.4, 0.2, 0.5], [19.2, 1.2, 2.5], [16.6, 1.5, 2.9], [14.4, 1.4, 2.7], [13.9, 0.4, 1]].map(([y, rx, rz], i) => ({ at: (a) => [-(P.coat ? 7.6 : 6.4) - Math.sin(a) * rx, y, 0.6 + Math.cos(a) * rz], col: i < 3 ? C : deep(C, 0.2), w, soft: 0.25 })), { sides: 10 });
     strap(k, (a, y) => [-(P.coat ? 9.2 : 8) - (a - 0) * 0, y, 0.6 + a], [[-2.2, 17.4], [0, 16.4], [2.2, 17.4]], { w: 0.4, col: deep(C, 0.4), lift: 0, on: w, rim: 0.1 });
+  }
+  if (look.abacus) {
+    // hung at the hip away from the sword hand: a dark frame, three rods of beads cut from shell
+    const w = thighs(0.35);
+    const D = [58, 48, 40];
+    const [x, y, z] = [8.4, 16.6, 3.4];
+    const bar = (a, b, r, col) => k.rope([a, b].map((c) => ({ c, r: [r, r], col, w, soft: 0.2 })), { x: [1, 0, 0], sides: 5 });
+    bar([x - 0.6, 22.4, z - 0.6], [x, y + 3, z], 0.16, D);
+    for (const dy of [-2.8, 2.8]) bar([x, y + dy, z - 3.4], [x, y + dy, z + 3.4], 0.45, D);
+    for (const dz of [-3.4, 3.4]) bar([x, y - 2.8, z + dz], [x, y + 2.8, z + dz], 0.45, D);
+    bar([x, y + 1, z - 3.3], [x, y + 1, z + 3.3], 0.26, [212, 178, 96]);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) k.ball([x, y - 2 + c * 1.35 + (c > 1 ? 0.7 : 0), z - 2.4 + r * 1.6], [0.62, 0.5, 0.62], [238, 228, 212], w, { sides: 6, rows: 3, ink: false, soft: 0.2 });
   }
   if (look.beads) {
     const C = typeof look.beads === 'object' ? look.beads : [104, 62, 44];

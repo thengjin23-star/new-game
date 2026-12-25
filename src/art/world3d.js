@@ -464,7 +464,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     show.length = 0;
     const round = rich() && !!figs;
     if (figs) figs.group.visible = round;
-    if (round) figs.begin(snap);
+    if (round) {
+      figs.begin(snap);
+      people.begin();
+    }
     // (someone at peace, in the round, where they stand)
     const put = (key, x, y, look, o) => people.person(key, x, heightAt(x, y), y, look, { t, dt, wind: wind * 0.45, ...o });
     LOOKS.player = heroLook(s);
@@ -825,14 +828,25 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       if (!near(h.x, h.y, 700) || !E.herbReady(s, h)) continue;
       L.add(h.x, heightAt(h.x, h.y) + 12, h.y, 9 + 2 * Math.sin(t * 3 + h.id), 0.85, 1, 0.85, 0.25 + 0.35 * dark);
     }
+    // (3.1) what people in the round have in their hands that shines: lanterns once it is dark, 靈力 gathering in a palm
+    if (lit3) {
+      for (const l of people.lights) {
+        const [r, g, b] = l.col.map((v) => v / 255);
+        const a = l.a * (l.cast ? 1 : dark * (0.94 + 0.06 * Math.sin(t * 5 + l.x)));
+        if (a < 0.03) continue;
+        glows.lights.add(l.x, l.h, l.y + 1, l.size, r, g, b, a * 0.8);
+        if (l.cast) glows.lights.add(l.x, l.h, l.y + 2, l.size * 0.42, 0.6 + 0.4 * r, 0.6 + 0.4 * g, 0.6 + 0.4 * b, a);
+        shed(l.x, l.y + 2, l.cast ? 60 : 92, r, g, b, a * (l.cast ? 0.55 : 0.95));
+      }
+    }
     // lamps carried at night: the watchman's, and whoever comes to the door
     if (dark > 0.04) {
       const w = s.world;
       for (const fk of E.folkInWorld(s)) {
-        if (fk.act === 'gong' && near(fk.x, fk.y)) L.add(fk.x + fk.face * 12, heightAt(fk.x, fk.y) + 14, fk.y, 32 + Math.sin(t * 4) * 2, 1, 0.62, 0.3, 0.75 * dark);
+        if (!lit3 && fk.act === 'gong' && near(fk.x, fk.y)) L.add(fk.x + fk.face * 12, heightAt(fk.x, fk.y) + 14, fk.y, 32 + Math.sin(t * 4) * 2, 1, 0.62, 0.3, 0.75 * dark);
       }
       for (const n of E.peopleInWorld(s)) {
-        if (!n.inside || Math.hypot(n.x - w.x, n.y - w.y) > E.DOOR) continue;
+        if (lit3 || !n.inside || Math.hypot(n.x - w.x, n.y - w.y) > E.DOOR) continue;
         L.add(n.x + (n.x > w.x ? -12 : 12), heightAt(n.x, n.y) + 14, n.y, 30, 1, 0.62, 0.3, 0.7 * dark);
       }
     }
@@ -1319,7 +1333,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const C = CB.combatOf(s);
     const me = C.me;
     const marks = C.on || C.preview || C.fx.length || C.pools.length || C.bursts?.length || (me && (me.shield > 0 || me.target || me.ward || me.regen)) || (C.beasts || []).some((b) => b.state === 'windup' || b.state === 'leap');
-    env.groundMarks(s.world.x, s.world.y, marks ? (g, k) => drawGroundMarks(g, s, C, CB.kitOf(s), k) : null);
+    env.groundMarks(s.world.x, s.world.y, marks ? (g, k) => drawGroundMarks(g, s, C, CB.kitOf(s), k, { round: rich() }) : null);
     followCamera(dt, snap);
     // in fog (and a little in rain) the haze comes closer
     env.u.uHazeRange.value.multiplyScalar(sky.reach);

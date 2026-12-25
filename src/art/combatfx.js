@@ -107,7 +107,7 @@ const MO = [20, 16, 28];
 const SILVER = [200, 214, 238];
 const BOLT_DEEP = [86, 118, 210];
 /** The light a move gathers into as you cast it. */
-const GLOW = { fire: FIRE, shield: [120, 170, 230], foeqi: FOE_QI, foxfire: FOX, mend: LEAF, iron: GOLD, sweep: GOLD, charge: GOLD, bloodqi: BLOOD, bloodring: BLOOD, blink: FOX, mirror: [246, 232, 170], bell: GOLD, feijian: QI, jianzhen: QI, vine: LEAF, frost: ICE, thunder: BOLT_DEEP, spikes: DUST, sandring: [196, 164, 110], sun: [250, 200, 90], icespike: ICE };
+export const GLOW = { fire: FIRE, shield: [120, 170, 230], foeqi: FOE_QI, foxfire: FOX, mend: LEAF, iron: GOLD, sweep: GOLD, charge: GOLD, bloodqi: BLOOD, bloodring: BLOOD, blink: FOX, mirror: [246, 232, 170], bell: GOLD, feijian: QI, jianzhen: QI, vine: LEAF, frost: ICE, thunder: BOLT_DEEP, spikes: DUST, sandring: [196, 164, 110], sun: [250, 200, 90], icespike: ICE };
 /** 西漠's: sand flung and whirled; the gold of a dead abbot's palm and beads; starlight from a stone guard's eyes. */
 const SAND = [196, 164, 110];
 const STAR = [196, 214, 255];
@@ -120,7 +120,7 @@ const SNOW = [238, 244, 250];
  * How the people you fight look: 山賊 masked, 獨眼龍 big and patched; the rest by their kind's look (or the person they
  * are). blade: how long theirs is, if not the usual. unveil: the face wrapped up, until he goes all in.
  */
-const PEOPLE = {
+export const PEOPLE = {
   bandit: { look: { robe: [66, 54, 48], trim: [140, 46, 36], legs: [58, 50, 46], hair: 'bun', short: true, brow: 'fierce', mask: [44, 38, 42] }, weapon: 'chaidao' },
   bandit_chief: { look: { robe: [92, 62, 46], trim: [186, 146, 70], legs: [62, 48, 42], armor: [112, 84, 60], fur: [120, 98, 78], hair: 'bun', beard: 'short', big: true, short: true, patch: true, brow: 'fierce' }, weapon: 'iron_saber', blade: 22 },
   // 西漠: 沙盜 in sand-colored cloth, the faces veiled; 禿鷲 big, black-turbaned, a great curved blade (the veil torn off when he goes all in)
@@ -595,10 +595,23 @@ function ring(g, x, y, r) {
  * units to its pixels). u: one world unit's width in g's pixels — for strokes
  * that should look the same at any scale.
  */
-export function drawGroundMarks(g, s, C, kit, u = 1) {
+export function drawGroundMarks(g, s, C, kit, u = 1, { round = false } = {}) {
   const now = C.t;
   const w = s.world;
   const lw = (n) => n / u;
+  // ((3.1) people in the round: the rings about 海市之主's feet lie on the ground itself)
+  if (round) {
+    g.lineWidth = lw(1.5);
+    for (const b of C.beasts || []) {
+      if (b.R.look !== 'haishi' || b.state === 'dead') continue;
+      for (let k = 0; k < 2; k++) {
+        const f = (now * 0.6 + b.home[0] * 0.006 + k * 0.5) % 1;
+        g.strokeStyle = `rgba(150,200,210,${0.6 * (1 - f)})`;
+        ring(g, b.x, b.y, 9 + f * 22);
+        g.stroke();
+      }
+    }
+  }
   // (1.3) where the red brush will come down: a ring reddening, faint to deep, until the stroke falls
   for (const k of C.night?.strokes || []) {
     if (k.done) continue;

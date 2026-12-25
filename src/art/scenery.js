@@ -37,7 +37,7 @@ export const SCENE_LOOKS = {
   // (2.1) a 天驕 the 命簿 wrote: white, gold at the hem, a sword on the back
   tianjiao: { robe: [240, 236, 226], trim: [204, 168, 84], coat: [222, 216, 202], hair: 'long', crown: [226, 188, 98], sword: true, scabbard: [206, 170, 92], jade: true, stance: 'behind' },
   // (2.2) 海市之主: deep blue, a square cap, the trim of old gold (and the ones like him under every lantern)
-  haishi: { robe: [36, 56, 90], trim: [216, 182, 100], coat: [26, 38, 66], hair: 'cap', capCol: [24, 32, 54], jadeCap: true, beard: true, stance: 'front', sleeve: 'wide' },
+  haishi: { robe: [36, 56, 90], trim: [216, 182, 100], coat: [26, 38, 66], hair: 'cap', capCol: [24, 32, 54], jadeCap: true, beard: true, stance: 'front', sleeve: 'wide', abacus: true },
 };
 
 export function lookOf(key) {

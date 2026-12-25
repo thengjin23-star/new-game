@@ -91,7 +91,7 @@ void main() {
   // (toward the sides of the picture everything upright leans outward: a house may, but someone standing would look about
   // to fall. They are held nearly straight.)
   vec4 at = viewMatrix * vec4(foot, 1.0);
-  p.x -= p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0);
+  p.x += p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0) * projectionMatrix[2][3];
   vec3 w = p + foot;
   vInk = aNor.w;
   if (vInk > 0.5) {
@@ -215,7 +215,7 @@ void main() {
   pose(row, p, n, full);
   vec3 foot = modelMatrix[3].xyz;
   vec4 at = viewMatrix * vec4(foot, 1.0);
-  p.x -= p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0);
+  p.x += p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0) * projectionMatrix[2][3];
   vec4 v = viewMatrix * vec4(p + foot, 1.0);
   vec4 q = projectionMatrix * v;
   vec4 near = projectionMatrix * vec4(v.xy, min(v.z + 30.0, -1.0), 1.0);
@@ -389,7 +389,7 @@ export function createFigures(env, { max = 56 } = {}) {
       const st = people.get(key) || meet(key);
       const { t = 0, dt = 0.016 } = o;
       const D = DOES[o.pose];
-      const seated = o.sit || !!D?.sit;
+      const seated = o.sit || !!D?.sit || !!look.fish;
       // what they carry about, if their hands are not busy
       const bears = D?.tool || o.arm || o.tool || seated || o.free ? null : look.cane ? 'cane' : look.lamp ? 'lamp' : look.fan ? 'fan' : look.whisk ? 'whisk' : null;
       const bare = look.bare && !o.arm && !D && !seated;
@@ -518,6 +518,12 @@ export function createFigures(env, { max = 56 } = {}) {
       st.row = n++;
       st.frame = F;
       return st;
+    },
+    /** Where something about a figure is in the world this frame: p, a point of a bone (as the body is shaped). */
+    at(st, bone, p = st.frame.rest[bone]) {
+      const o = (st.row * TEXELS + bone * 3) * 4;
+      const e = st.mesh.matrixWorld.elements;
+      return [0, 1, 2].map((k) => data[o + k * 4] * p[0] + data[o + k * 4 + 1] * p[1] + data[o + k * 4 + 2] * p[2] + data[o + k * 4 + 3] + e[12 + k]);
     },
     end() {
       for (const [k, st] of people) {

@@ -1,11 +1,11 @@
 // (3.1) Everyone to be seen, as figures in the round (gl/figure.js): what the world says of each of them — where they are,
 // which way they go, what they are at — put as a heading, a way of holding themselves and a thing in the hand.
 
-import { LOOKS } from '../figures.js';
 import { armOf } from '../arms.js';
 import { drawnOf } from '../scenery.js';
-import { personLook, mirrorOf, styleOf, cutOf } from '../combatfx.js';
+import { personLook, mirrorOf, styleOf, cutOf, GLOW } from '../combatfx.js';
 import { BEAST_MOVES } from '../../content/moves.js';
+import { B } from './body.js';
 import { Q, guard, swing, raised, cast, dash, reel, dazed, fallen, ride, swim, BOTH } from './motions.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -15,7 +15,27 @@ const ASIDE = 0.85;
 const most = (a, m = 1.9) => clamp(a, -m, m);
 const way = (dx, dy) => Math.atan2(dx, dy);
 
+/** What holds a light, and where on it the light is (as gl/arms3d.js makes them). */
+const FLAME = { lantern: [0, 9.4, 5.6], lamp: [0, -7, 0] };
+
 export function createPeople(fig) {
+  // lights they hold this frame: { x, h, y (as the map lies), size, col, a, cast? }
+  const lights = [];
+  const holds = (st, tool) => {
+    if (!st || !FLAME[tool]) return st;
+    const [x, h, y] = fig.at(st, B.TOOL_R, FLAME[tool]);
+    lights.push({ x, h, y, size: 30, col: [255, 158, 78], a: 0.75 });
+    return st;
+  };
+  /** 靈力 gathering in the palm (both: between the two), then let go. */
+  const gathers = (st, fx, both, p, after) => {
+    const a = p < 1 ? p : 1 - after;
+    if (!st || a < 0.03) return;
+    const L = fig.at(st, B.HAND_L);
+    const R = both ? fig.at(st, B.HAND_R) : L;
+    lights.push({ x: (L[0] + R[0]) / 2, h: (L[1] + R[1]) / 2 + 1, y: (L[2] + R[2]) / 2, size: 9 + 15 * a, col: GLOW[fx] || [150, 225, 235], a: 0.35 + 0.65 * a, cast: true });
+  };
+
   // (which way each was last turned in a fight, so that they do not spin about as it ends)
   const was = new Map();
 
@@ -47,7 +67,7 @@ export function createPeople(fig) {
         },
       });
     }
-    return fig.add(key, x, ground, y, look, base);
+    return holds(fig.add(key, x, ground, y, look, base), pose === 'lantern' || pose === 'gong' ? 'lantern' : look.lamp && !moving ? 'lamp' : look.lamp ? 'lamp' : null);
   }
 
   /** One of those you fight (or who fights beside you). at: where you are. */
@@ -143,6 +163,8 @@ export function createPeople(fig) {
         return does === 'windup' || does === 'recover' || does === 'leap' || does === 'roar' ? does : fights ? 'guard' : does === 'flinch' ? 'guard' : 0;
       },
     });
+    if (st === 'windup' && throws(M)) gathers(s, GLOW[fxOf(M)] ? fxOf(M) : 'foeqi', BOTH.has(fxOf(M)), p, 0);
+    else if (st === 'recover' && throws(last)) gathers(s, GLOW[fxOf(last)] ? fxOf(last) : 'foeqi', BOTH.has(fxOf(last)), 1, Math.min(1, b.st / 0.34));
     return s;
   }
 
@@ -164,7 +186,7 @@ export function createPeople(fig) {
     else if (h.sit) heading = h.face * 0.35;
     const p = a ? (a.at > 0 ? Math.min(1, a.t / a.at) : 1) : 0;
     const after = a ? Math.max(0, (a.t - a.at) / Math.max(0.05, a.dur - a.at)) : 0;
-    return fig.add('player', h.x, h.ground, h.y, wields ? drawnOf(look) : look, {
+    const s = fig.add('player', h.x, h.ground, h.y, wields ? drawnOf(look) : look, {
       t,
       dt,
       now: true,
@@ -213,7 +235,9 @@ export function createPeople(fig) {
         return does;
       },
     });
+    if (a && a.kind !== 'strike') gathers(s, a.k?.fx, BOTH.has(a.k?.fx), p, after);
+    return s;
   }
 
-  return { person, foe, you, mine: () => LOOKS.player };
+  return { person, foe, you, lights, begin: () => (lights.length = 0) };
 }
