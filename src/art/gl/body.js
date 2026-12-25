@@ -5,6 +5,8 @@
 // Robes close left over right: the long band comes from their left shoulder down to the right of the waist.
 
 import { Clay, KIND, TAU, lerp, clamp, smooth, mix, add, sub, norm, cross, dot, curve, curve1 } from './clay.js';
+import { putWeapon, putTool, putBasket, putSnake, putTail, putRide } from './arms3d.js';
+import { armOf } from '../arms.js';
 
 export const B = { HIPS: 0, CHEST: 1, HEAD: 2, EYES: 3, ARM_L: 4, FORE_L: 5, HAND_L: 6, ARM_R: 7, FORE_R: 8, HAND_R: 9, THIGH_L: 10, SHIN_L: 11, FOOT_L: 12, THIGH_R: 13, SHIN_R: 14, FOOT_R: 15, TOOL_R: 16, TOOL_L: 17, SPARE: 18, TAIL: 19 };
 export const BONES = 20;
@@ -123,7 +125,7 @@ function ribbon(k, pts, col, on, { soft = [0, 1], thick = 0.3, x = [1, 0, 0], ti
   );
 }
 
-/** Everything a person is made of. o: { sit, arm: what is in the right hand (gl/arms3d), tool, bare: no weapon on the back… } */
+/** Everything a person is made of. o: { sit, arm: the weapon in hand, nock: its string drawn, tool, toolL: what else is held, drawn: no blade left on the back } */
 export function shapeBody(look, o = {}) {
   const k = new Clay();
   const F = frameOf(look);
@@ -140,6 +142,7 @@ export function shapeBody(look, o = {}) {
   over(ctx, T);
   head(ctx);
   onTheBack(ctx);
+  inHand(ctx);
   return { clay: k, frame: F };
 }
 
@@ -1017,6 +1020,23 @@ function onTheBack({ k, F, P, look, o }) {
     for (const y of [22, 28.6]) k.loft([y - 0.4, y + 0.4].map((yy) => ({ at: (a) => { const [s, c] = [Math.sin(a), Math.cos(a)]; return [Math.sign(s) * Math.abs(s) ** 0.7 * 6.5, yy, back - 2.6 + Math.sign(c) * Math.abs(c) ** 0.7 * 4.1]; }, col: deep(C, 0.5), w: on })), { sides: 16, ink: false });
     k.rope([-7, 7].map((x) => ({ c: [x, 35, back - 2.8], r: [1.5, 1.5], col: [198, 176, 130], w: on })), { x: [0, 1, 0], sides: 9 });
   }
+}
+
+function inHand({ k, F, look, o }) {
+  if (look.tail) putTail(k, B.TAIL);
+  if (look.snake) putSnake(k, F, B.CHEST, B.ARM_R);
+  if (look.basket && !o.arm) putBasket(k, F, B.ARM_L, F.sx + 1.6, F.sy - F.upper + 0.6);
+  // (what is held is made about the hand itself)
+  const [warp] = [k.warp];
+  k.warp = null;
+  if (o.arm && armOf(o.arm).kind !== 'fists') {
+    const bow = armOf(o.arm).kind === 'bow';
+    const r = F.rest[B.HAND_R];
+    putWeapon(k, o.arm, bow ? B.TOOL_L : B.TOOL_R, o.nock ? { nock: { bone: B.HAND_R, at: [r[0], r[1] - 1.5, r[2] + 0.6] } } : {});
+  } else if (o.tool) putTool(k, o.tool, B.TOOL_R, look);
+  if (o.toolL) putTool(k, o.toolL, B.TOOL_L, look);
+  if (o.ride) putRide(k, o.ride, B.SPARE);
+  k.warp = warp;
 }
 void dot;
 void curve;

@@ -8,7 +8,7 @@
 import * as THREE from './three.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
 import { shapeBody, B, BONES } from './body.js';
-import { POSE, Q, stand, ease, walk, sit, strideOf, solve } from './motions.js';
+import { POSE, Q, stand, ease, walk, sit, strideOf, solve, CARRIES, DOES } from './motions.js';
 
 const TEXELS = 64; // three to a bone, and four more of what else is to be known of them
 const MORE = BONES * 3;
@@ -212,7 +212,7 @@ export function createFigures(env, { max = 56 } = {}) {
     return named.get(look);
   };
   function shape(look, o) {
-    const key = `${nameOf(look)}|${o.sit ? 's' : ''}|${o.arm || ''}|${o.tool || ''}|${o.toolL || ''}|${o.drawn ? 'd' : ''}`;
+    const key = `${nameOf(look)}|${o.sit ? 's' : ''}|${o.arm || ''}${o.nock ? '!' : ''}|${o.tool || ''}|${o.toolL || ''}|${o.drawn ? 'd' : ''}|${o.ride || ''}`;
     let g = shapes.get(key);
     if (!g) {
       const { clay, frame } = shapeBody(look, o);
@@ -265,13 +265,18 @@ export function createFigures(env, { max = 56 } = {}) {
     },
     /**
      * Someone this frame. o: { t, dt, pose, moving, heading (or null: by the way they go), sit, scale, alpha, hurt, tint, wind,
-     * arm, tool, toolL, drawn, act(q, F, st): a last word on how they hold themselves }.
+     * arm (the weapon in hand), nock, tool, toolL, drawn, ride, act(q, F, st): a last word on how they hold themselves }.
      */
     add(key, x, ground, y, look, o = {}) {
       if (n >= max) return null;
       const st = people.get(key) || meet(key);
       const { t = 0, dt = 0.016 } = o;
-      const g = shape(look, o);
+      const D = DOES[o.pose];
+      const seated = o.sit || !!D?.sit;
+      // what they carry about, if their hands are not busy
+      const bears = D?.tool || o.arm || o.tool || seated || o.free ? null : look.cane ? 'cane' : look.lamp ? 'lamp' : look.fan ? 'fan' : look.whisk ? 'whisk' : null;
+      const bare = look.bare && !o.arm && !D && !seated;
+      const g = shape(look, { sit: seated, arm: o.arm || (bare ? 'long_sword' : null), nock: o.nock, tool: o.tool || D?.tool || bears, toolL: o.toolL || D?.toolL, drawn: o.drawn, ride: o.ride });
       const F = g.frame;
       if (st.mesh.geometry !== g.geo) st.mesh.geometry = g.geo;
       const size = F.scale * (o.scale || 1);
@@ -294,14 +299,21 @@ export function createFigures(env, { max = 56 } = {}) {
       // the pose wanted
       const q = st.want;
       const moving = o.moving && st.v > 4;
-      const doing = o.sit ? 'sit' : moving ? 'go' : o.pose || 'stand';
-      if (o.sit) sit(q, F, t, st.seed, { calm: o.calm });
+      const doing = seated ? o.pose || 'sit' : moving ? 'go' : o.pose || 'stand';
+      if (seated) sit(q, F, t, st.seed, { calm: o.calm });
       else {
         stand(q, F, look, t, st.seed);
         const stance = o.stance ?? look.stance ?? (F.fem ? 'front' : 'side');
         if (moving) walk(q, F, st.ph, st.v / size, { stance: stance === 'side' || stance === 'pray' ? null : stance });
         else ease(q, F, stance, t, st.seed);
       }
+      if (bears) CARRIES[bears](q, F, t + st.seed, moving ? st.ph : 0);
+      else if (bare) {
+        q[Q.TOOL_R] = -0.12;
+        q[Q.TOOL_R + 1] = -0.45;
+        q[Q.TOOL_R + 2] = -0.88;
+      }
+      if (D?.pose) D.pose(q, F, t + st.seed);
       const named_ = o.act?.(q, F, st, t) || doing;
       // from what they were doing into this
       if (st.doing !== named_) {
