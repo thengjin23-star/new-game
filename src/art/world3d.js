@@ -1549,16 +1549,20 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
    * nothing, the picture goes back to its finest and is left alone.
    */
   let late = 0;
+  let seen = 0; // frames since it last changed, and how long they took together (the first few are not like the rest)
+  let spent = 0;
   function pace(raw) {
     if (useless > 1) return;
+    if (++seen > 4) spent += raw * 1000;
+    const each = seen > 4 ? spent / (seen - 4) : frameEMA;
     late = frameEMA > 23 ? late + raw : 0;
     calm = frameEMA < 18 ? calm + raw : 0;
-    if (late > 1.6 && step < STEPS.length - 1) {
-      if (before && frameEMA > before * 0.93) useless++;
+    if (late > 1.6 && seen > 14 && step < STEPS.length - 1) {
+      if (before && each > before * 0.93) useless++;
       else useless = 0;
-      before = frameEMA;
+      before = each;
       tooFine = step;
-      setStep(useless > 1 ? 0 : step + 1);
+      setStep(useless > 1 ? 0 : each > 75 ? STEPS.length - 1 : step + 1);
     } else if (calm > 25 && step > tooFine + 1) {
       setStep(step - 1);
     }
@@ -1569,6 +1573,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     scale = STEPS[step];
     late = 0;
     calm = 0;
+    seen = 0;
+    spent = 0;
     resize();
   }
 
@@ -1644,6 +1650,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     setQuality(next) {
       q = next;
       onSlow = null;
+      // (asked for: from the finest again, and as fine as it can keep up with)
+      step = 0;
+      scale = 1;
+      tooFine = -1;
+      before = useless = late = calm = seen = spent = 0;
       applyQuality();
     },
     markTap(x, y) {

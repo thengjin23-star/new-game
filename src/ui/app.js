@@ -64,7 +64,7 @@ import { SHENTONG } from '../content/shentong.js';
 /** A chapter's ending is up: the world waits (world/ending.js). */
 const endingOn = END.endingOpen;
 
-const VERSION = '3.0';
+const VERSION = '3.0.1';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
 const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去', ship: '坐樓船過去', fly: '自己飛過去' };
@@ -507,6 +507,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     ui.view.resize();
     ui.view.setState(ui.s);
     ui.view.start();
+    tellOfPicture();
     bindPointer(shell.querySelector('canvas.world-canvas'));
     // 手感: the world (and what is drawn over it) shakes as blows land; the buttons never do
     let shaking = null;
@@ -607,6 +608,18 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       }
     }
     return createWorldView(canvas, opts);
+  }
+
+  /** (3.0.1) The picture was made anew: whoever has chosen a lighter one is told, once, where the new one is. */
+  function tellOfPicture() {
+    try {
+      if (localStorage.getItem('yijie-picture')) return;
+      localStorage.setItem('yijie-picture', '3.0.1');
+    } catch {
+      return;
+    }
+    if (!canDraw3D() || (viewMode() === '3d' && quality() === 'high')) return;
+    setTimeout(() => ui.shell && toast('畫面重做過了。想看新的樣子：「系統 → 畫面」選「立體」和「畫質・精細」。'), 2500);
   }
 
   /** Switch between the 3D world and the flat map (rebuilds the world screen). */
@@ -3041,7 +3054,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       blinkCard(),
       h('section.card',
         h('h3', '畫面'),
-        h('p.muted.small', canDraw3D() ? '立體：有山有水、有房有雲海的世界。平面：手繪地圖的畫法，最省電。' : '這台裝置無法顯示立體畫面，目前使用平面地圖。'),
+        h('p.muted.small', canDraw3D() ? '立體・精細：立體的人物，有影子、燈火、倒影與法術的光。立體・省電：光影減到最少。平面：手繪地圖的畫法，最省電。' : '這台裝置無法顯示立體畫面，目前使用平面地圖。'),
         canDraw3D()
           ? h('div.btn-row',
               h('button.btn.small' + (viewMode() === '3d' ? '.on' : ''), { onclick: () => setView('3d') }, '立體'),
