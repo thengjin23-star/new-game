@@ -41,6 +41,7 @@ import { createMirror, IN_WATER } from './gl/mirror.js';
 import { createAir } from './gl/air.js';
 import { createFigures } from './gl/figure.js';
 import { createPeople } from './gl/people.js';
+import { createCreatures } from './gl/creatures.js';
 import { createSpells } from './gl/spells.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FIGURE } from './figures.js';
@@ -136,6 +137,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let air = null;
   let figs = null;
   let people = null;
+  let beasts = null;
   let spells = null;
 
   /** What the rich picture needs, made when it is first wanted. */
@@ -158,7 +160,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     figs = createFigures(env);
     scene.add(figs.group);
     people = createPeople(figs);
-    spells = createSpells(env, { still: reduce });
+    beasts = createCreatures(figs, heightAt);
+    // (how high something in the round stands: a painted one is drawn taller, to be seen from above)
+    spells = createSpells(env, { still: reduce, topOf: (b) => (b.R.person ? null : beasts.topOf(b.kind, b)) });
     scene.add(spells.group);
     if (!reduce) {
       air = createAir(env);
@@ -636,6 +640,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     for (const c of E.wildInWorld(s)) {
       if (!near(c.x, c.y)) continue;
       const alpha = 1 - c.fade;
+      if (round && beasts.has(c.kind)) {
+        beasts.wild(c, w, { t, dt, wind: wind * 0.45 });
+        if (!c.fly) foot(c.x, c.y, c.kind === 'deer' || c.kind === 'spirit_deer' ? 10 : 5.5, 0.2 * alpha);
+        continue;
+      }
       cards.add(`wild:${c.id}`, c.x, heightAt(c.x, c.y) + c.fly * 46, c.y, (cx) => drawActor(cx, { a: 'beast', beast: c.kind, face: c.face, moving: c.moving, fly: c.fly, n: c.seed }, { t }), { animated: true, fps: c.moving || c.fly ? 20 : 6, alpha });
       if (!c.fly) foot(c.x, c.y, c.kind === 'deer' || c.kind === 'spirit_deer' ? 11 : 6, 0.24 * alpha);
     }
@@ -656,6 +665,12 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (ac.fought) continue;
         const still = ac.a === 'prop' && !LIVE_PROPS.has(ac.prop);
         const back = ac.a === 'person' && backOf(`s${sc.uid}:${ac.n}`, ac.x, ac.y, ac.moving);
+        const kin = round && (ac.a === 'beast' ? ac.beast : ac.a === 'prop' ? ac.prop : null);
+        if (kin && beasts.has(kin)) {
+          beasts.still(`scene:${sc.uid}:${ac.n}`, kin, ac.x, ac.y, { face: ac.face || 1, moving: !!ac.moving, alpha, ghost: 0.4 }, { t: t + (ac.n || 0) * 0.7, dt, wind: wind * 0.45 });
+          foot(ac.x, ac.y, beasts.footOf(kin), 0.26 * alpha);
+          continue;
+        }
         if (round && ac.a === 'person') put(`scene:${sc.uid}:${ac.n}`, ac.x, ac.y, sceneLook(ac, sc.uid), { t: t + (ac.n || 0) * 0.7, pose: ac.pose || 'stand', moving: !!ac.moving, face: ac.face || 1, alpha, ghost: 0.4 });
         else cards.add(`scene:${sc.uid}:${ac.n}`, ac.x, heightAt(ac.x, ac.y), ac.y, (c) => drawActor(c, ac, { t, back, look: sceneLook(ac, sc.uid) }), { animated: !still, fps: ac.moving ? 24 : 8, alpha, ghost: sc.inWoods && (!still || ac.prop === 'ginseng') });
         if (!still || ac.prop === 'mule' || ac.prop === 'crates') foot(ac.x, ac.y, ac.pose === 'lie' ? 15 : ac.prop === 'mule' ? 13 : 9, 0.28 * alpha);
@@ -684,6 +699,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
       const paint = fit < 1 ? (c) => { c.scale(fit, fit); paintBeast(c, b, t, C.t, { pic }); } : (c) => paintBeast(c, b, t, C.t, { pic });
       if (round && b.R.person && !pic) people.foe(b, bz, w, { t, dt, now: C.t, wind: wind * 0.45 });
+      else if (round && !pic && beasts.has(b.kind)) beasts.foe(b, bz, w, { t, dt, now: C.t, wind: wind * 0.45 });
       else cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit, mark: rich() && b.aggro && b.side !== 'ally' && b.state !== 'dead' && b.state !== 'yield' ? 0.85 : 0 });
       if (b.state !== 'dead' && !b.K.spirit && !b.R.sea && !((b.fade || 0) > 0.5)) foot(b.x, b.y, b.R.body + 3, 0.3);
     }

@@ -1669,7 +1669,8 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font, lit = null
     }
     if (near > 520) continue;
     // ((3.1) in the round they are no taller than they stand: gl/figure.js; a card is drawn taller, to be seen from above)
-    const [sx, sy] = proj(b.x, b.y, lit && b.R.person ? (b.R.tall + 9) * 0.74 : b.R.tall + 9 + (b.K.spirit ? 6 : 0));
+    const top = lit?.topOf?.(b);
+    const [sx, sy] = proj(b.x, b.y, top ? top + 7 : lit && b.R.person ? (b.R.tall + 9) * 0.74 : b.R.tall + 9 + (b.K.spirit ? 6 : 0));
     if (b.state === 'stun' && !lit) reel(ctx, sx, sy + 14 * px, px, now);
     if (b.side === 'ally') {
       // one at your side: name and blood in jade

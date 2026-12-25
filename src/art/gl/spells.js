@@ -56,7 +56,15 @@ const OF = { swordqi: QI, qi: QI, feijian: QI, foeqi: FOE, bloodqi: BLOOD, soul:
 /** Moves of the sword: what they strike shows a cut across it. */
 const CUTS = new Set(['swordqi', 'swordstep', 'jianzhen', 'feijian']);
 
-export function createSpells(env, { still = false } = {}) {
+export function createSpells(env, { still = false, topOf = () => null } = {}) {
+  // how high whatever was struck stands: known by where it was (and kept, for it may be thrown back)
+  const highOf = (f) => {
+    if (f.high === undefined) {
+      const b = C?.beasts?.find((q) => Math.abs(q.x - f.x) < 4 && Math.abs(q.y - f.y) < 4);
+      f.high = (b && topOf(b)) || (f.tall || 20) * TALL;
+    }
+    return f.high;
+  };
   const K = createSparks(env);
   const { toss, face, along, plane } = K;
 
@@ -346,7 +354,7 @@ export function createSpells(env, { still = false } = {}) {
       dur: () => 0.26,
       born(a, f) {
         const g = G(f.x, f.y);
-        const h = g + (f.tall || 20) * 0.55 * TALL;
+        const h = g + highOf(f) * 0.55;
         const x = f.x;
         const y = f.y + 2;
         const big = f.crit ? 1.7 : f.blow === 'heavy' ? 1.35 : f.blow === 'ally' || f.blow === 'array' ? 0.7 : 1;
@@ -377,7 +385,7 @@ export function createSpells(env, { still = false } = {}) {
         else if (f.blow === 'heavy') ring(x, h, y, 80, 0.3, 0.3);
       },
       draw(a, p, f, age) {
-        const h = G(f.x, f.y) + (f.tall || 20) * 0.55 * TALL;
+        const h = G(f.x, f.y) + highOf(f) * 0.55;
         shed(f.x, f.y, 84 * a.big, a.c, 0.7 * a.big * (1 - p) ** 2);
         if (CUTS.has(f.of) || f.of === 'strike') {
           // the cut itself, across it at a slant
@@ -435,7 +443,7 @@ export function createSpells(env, { still = false } = {}) {
       dur: (f) => (f.boss ? 1.8 : 0.5),
       born(a, f) {
         const g = G(f.x, f.y);
-        const h = g + (f.tall || 20) * 0.5 * TALL;
+        const h = g + highOf(f) * 0.5;
         const c = f.spirit ? SOUL : [1, 0.88, 0.62];
         if (f.spirit) spray(10, f.x, h, f.y, { v: [10, 60], rise: [20, 70], drag: 1.5, life: [0.6, 1.2], r: [6, 11], to: 20, shape: S.PUFF, c: SOUL, a: 0.6, add: 0.4, soft: 0.1 });
         else inkOf(f.boss ? 24 : 12, f.x, h, f.y, { v: [40, 190], rise: [40, 210], life: [0.5, 1] });
@@ -1509,7 +1517,7 @@ export function createSpells(env, { still = false } = {}) {
   function theirs(b) {
     if (b.state === 'gone' || b.state === 'vanished' || b.state === 'hide' || (b.fade || 0) > 0.6) return;
     const g = G(b.x, b.y);
-    const tall = b.R.tall * TALL;
+    const tall = topOf(b) || b.R.tall * TALL;
     const wide = Math.max(8, b.R.body);
     if (b.state === 'dead') return;
     if (b.burn) {
@@ -1691,6 +1699,8 @@ export function createSpells(env, { still = false } = {}) {
       }
     },
     clear,
+    /** How high the head of one that is in the round stands (null: a card). */
+    topOf: (b) => topOf(b),
     get count() {
       return [...K.count, acts.length];
     },

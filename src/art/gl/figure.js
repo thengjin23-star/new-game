@@ -10,6 +10,8 @@ import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
 import { shapeBody, B, BONES } from './body.js';
 import { IN_WATER } from './mirror.js';
 import { POSE, Q, stand, ease, walk, sit, strideOf, solve, CARRIES, DOES } from './motions.js';
+import { shapeBeast } from './beasts.js';
+import { BEAST_POSE, GAITS, solveBeast } from './gaits.js';
 
 const TEXELS = 64; // three to a bone, and four more of what else is to be known of them
 const MORE = BONES * 3;
@@ -128,6 +130,91 @@ varying float vInk;
 float position1(vec3 p) {
   return p.x * 0.5 + p.y * 0.3;
 }
+#ifdef BEAST
+/** What is painted on a hide (KIND, gl/clay.js): p, where on it, as it was shaped; col: its colour there. fur: how the strokes of the hair lie. */
+vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
+  bool down = kind > 16.5 && kind < 17.5;
+  // the hair: long strokes the way it lies (back along the body, down the legs)
+  vec2 q = down ? vec2(p.x * 1.3 + p.z * 1.5, p.y * 0.26) : vec2(p.x * 1.1 + p.y * 1.4, p.z * 0.24);
+  fur = vnoise(q) * 0.62 + vnoise(q * 2.3 + 5.0) * 0.38;
+  if (kind < 8.5 || down) return col * (0.8 + 0.4 * fur);
+  if (kind < 9.5) {
+    // a tiger's stripes: across the back, round the legs
+    float leg = 1.0 - smoothstep(8.0, 11.5, p.y);
+    float w = vnoise(vec2(p.y * 0.3 + 2.0, p.z * 0.16)) * 3.2;
+    float u = mix(p.z * 0.95 + w + abs(p.x) * 0.25, p.y * 1.25 + w * 0.5, leg);
+    float s = abs(fract(u * 0.33) - 0.5) * 2.0;
+    float wide = 0.3 + 0.36 * vnoise(vec2(p.z * 0.4 + 7.0, p.y * 0.5));
+    return mix(col * (0.84 + 0.32 * fur), vec3(0.11, 0.08, 0.09), (1.0 - smoothstep(wide - 0.07, wide + 0.05, s)) * smoothstep(0.12, 0.3, wide - 0.2 + 0.2 * (1.0 - leg)));
+  }
+  if (kind < 10.5) {
+    // rings, broken, the middle of them darker (gold ones and snowy ones alike)
+    vec3 g = p / 2.5;
+    vec3 c = floor(g - 0.5);
+    float d = 9.0;
+    for (int i = 0; i < 8; i++) {
+      vec3 e = c + vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2));
+      vec2 h = e.xy * 1.7 + e.z * vec2(3.1, 5.3);
+      vec3 o = e + 0.5 + 0.5 * (vec3(vnoise(h), vnoise(h + 11.0), vnoise(h + 23.0)) - 0.5);
+      d = min(d, distance(g, o));
+    }
+    float ring = smoothstep(0.17, 0.23, d) * (1.0 - smoothstep(0.34, 0.41, d)) * smoothstep(0.28, 0.45, vnoise(p.xz * 1.3 + p.y));
+    vec3 b = mix(col, col * vec3(0.84, 0.74, 0.62), 1.0 - smoothstep(0.17, 0.23, d));
+    return mix(b * (0.86 + 0.28 * fur), vec3(0.14, 0.11, 0.12), ring * 0.92);
+  }
+  if (kind < 11.5) {
+    // scales, one row over the next
+    vec2 u = vec2(p.z, p.y * 1.15 + abs(p.x) * 0.55) / 1.35;
+    float r = floor(u.y);
+    vec2 c = vec2(fract(u.x + 0.5 * mod(r, 2.0)) - 0.5, fract(u.y));
+    float d = length(c * vec2(1.0, 0.92));
+    gloss = max(gloss, 0.5);
+    return col * (0.84 + 0.3 * smoothstep(0.62, 0.1, d)) * (1.0 - 0.42 * smoothstep(0.42, 0.5, d) * (1.0 - smoothstep(0.52, 0.66, d)));
+  }
+  if (kind < 12.5) {
+    // a snake: its scales lie slantwise; the body is shaped about the line y = 0, along z
+    float a = atan(p.x, p.y);
+    float r = length(p.xy);
+    vec2 u = vec2(p.z * 0.95, a * max(r, 1.0) * 1.1);
+    vec2 c = abs(fract(vec2(u.x + u.y, u.x - u.y) * 0.5) - 0.5);
+    float e = max(c.x, c.y);
+    gloss = max(gloss, 0.8);
+    return col * (1.06 - 0.34 * smoothstep(0.34, 0.48, e));
+  }
+  if (kind < 13.5) {
+    // shell and horn: long scratches, worn at the edges
+    float s = vnoise(vec2(p.x * 0.9 + p.y * 0.7, p.z * 0.9)) * 0.6 + vnoise(p.xz * 2.6 + p.y) * 0.4;
+    gloss = max(gloss, 0.7);
+    return col * (0.8 + 0.4 * s);
+  }
+  if (kind < 14.5) {
+    // stone: speckled, chipped, cracked
+    float g = vnoise(p.xy * 1.6 + p.z * 1.3);
+    float s = vnoise(p.xy * 0.4 + p.z * 0.37);
+    float k = abs(vnoise(p.xy * 0.24 + p.z * 0.21 + 3.0) - 0.5);
+    col *= 0.76 + 0.3 * g + 0.22 * s;
+    return mix(col, col * 0.42, 1.0 - smoothstep(0.008, 0.028, k));
+  }
+  if (kind < 15.5) {
+    // bark: ridges running up
+    float a = atan(p.x, p.z);
+    float s = vnoise(vec2(a * 5.0 + vnoise(p.xy * 0.2) * 2.0, p.y * 0.16));
+    float t = vnoise(vec2(a * 11.0, p.y * 0.34 + 4.0));
+    return mix(col * (0.72 + 0.5 * s + 0.16 * t), col * 0.36, smoothstep(0.36, 0.24, s));
+  }
+  if (kind < 16.5) {
+    // written over, column by column
+    vec2 u = vec2((p.x + p.z) * 0.9, p.y * 0.9);
+    vec2 c = floor(u);
+    vec2 f = fract(u) - 0.5;
+    float ink = step(0.52, vnoise(u * vec2(3.2, 4.6) + c * 3.7)) * step(max(abs(f.x) * 1.3, abs(f.y) * 1.15), 0.44) * step(0.16, vnoise(c * 5.3));
+    return mix(col * (0.9 + 0.2 * fur), vec3(0.16, 0.14, 0.17), ink * 0.8);
+  }
+  // a bare hide: a little mottled
+  gloss = max(gloss, 0.35);
+  return col * (0.86 + 0.28 * vnoise(p.xy * 0.7 + p.z * 0.6));
+}
+#endif
 void main() {
   if (vWorld.y < uClipY) discard;
   if (vWho.y < 0.995 && scatter() > vWho.y) discard;
@@ -147,6 +234,14 @@ void main() {
   // the wash: pigment lies unevenly, and gathers toward the edge of what it fills
   float wash = vnoise(vRest.xy * 0.42 + vRest.z * 0.31);
   float fine = vnoise(vRest.xy * 1.5 + vRest.z * 1.1 + 3.7);
+  float gloss = 0.0;
+  float fur = 0.5;
+#ifdef BEAST
+  if (kind > 6.5) {
+    col = painted(kind, vRest, col, gloss, fur);
+    kind = 7.0;
+  }
+#endif
   bool cloth = kind < 0.5 || (kind > 5.5 && kind < 7.5);
   if (cloth) {
     col *= 0.93 + 0.13 * wash;
@@ -157,6 +252,10 @@ void main() {
   float sun = sunAt(vWorld + uSunDir * 3.0, n) * cloudShade(vWorld);
   // (the edge between the tones brushed downward, as folds fall)
   float brush = cloth ? (vnoise(vec2(vRest.x * 0.55 + vRest.z * 0.5, vRest.y * 0.1)) - 0.5) * 0.2 + (fine - 0.5) * 0.08 : 0.0;
+#ifdef BEAST
+  // (on fur: broken along the hairs)
+  brush = (fur - 0.5) * 0.7 * (1.0 - gloss) + (fine - 0.5) * 0.1;
+#endif
   float lit = smoothstep(-0.02, 0.2, ndl + brush) * 0.84 + smoothstep(0.5, 0.86, ndl + brush * 0.6) * 0.2;
   vec3 amb = mix(uBounce, uAmbient, n.y * 0.5 + 0.5);
   if (kind > 0.5 && kind < 1.5) {
@@ -190,6 +289,13 @@ void main() {
     c += (uSunColor * sun * 1.2 + uAmbient * 0.35) * s * (0.4 + col);
     c += col * uAmbient * smoothstep(0.55, 0.95, n.y * 0.6 + nv * 0.5) * 0.35;
   } else if (kind > 4.5 && kind < 5.5) c = col * 1.7;
+#ifdef BEAST
+  if (gloss > 0.0) {
+    // wet, or hard and smooth: a band of light along the top of it
+    float h = pow(max(dot(n, normalize(v + uSunDir)), 0.0), 22.0);
+    c += (uSunColor * sun * 0.7 + uAmbient * 0.16) * h * gloss * (0.35 + 0.65 * col);
+  }
+#endif
   // (white hair, a white robe in the sun: as white as paper, and no whiter)
   if (kind < 2.5 || kind > 5.5) {
     float m = max(c.r, max(c.g, c.b));
@@ -311,7 +417,7 @@ const SHADE_SPAN = 1536; // … so much ground
 
 let nil = 0;
 
-export function createFigures(env, { max = 56 } = {}) {
+export function createFigures(env, { max = 72 } = {}) {
   const data = new Float32Array(TEXELS * 4 * max);
   const tex = new THREE.DataTexture(data, TEXELS, max, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
@@ -319,6 +425,8 @@ export function createFigures(env, { max = 56 } = {}) {
   const uBones = { value: tex };
   const uLine = { value: 0.00072 };
   const body = env.mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uBones, uLine }, side: THREE.FrontSide });
+  // (beasts: the same, with what is painted on a hide)
+  const hide = env.mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uBones, uLine }, side: THREE.FrontSide, defines: { BEAST: 1 } });
   const ghostly = env.mat({
     vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, uniforms: { uBones }, side: THREE.FrontSide,
     depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -350,14 +458,14 @@ export function createFigures(env, { max = 56 } = {}) {
     if (!named.has(look)) named.set(look, ++ids);
     return named.get(look);
   };
-  function shape(look, o) {
-    const key = `${nameOf(look)}|${o.sit ? 's' : ''}|${o.arm || ''}${o.nock ? '!' : ''}${o.blade || ''}|${o.tool || ''}|${o.toolL || ''}|${o.drawn ? 'd' : ''}|${o.ride || ''}`;
+  const dressed = (look, o) => shape(`${nameOf(look)}|${o.sit ? 's' : ''}|${o.arm || ''}${o.nock ? '!' : ''}${o.blade || ''}|${o.tool || ''}|${o.toolL || ''}|${o.drawn ? 'd' : ''}|${o.ride || ''}`, () => shapeBody(look, o), o.now);
+  function shape(key, make, now) {
     let g = shapes.get(key);
     if (!g) {
       // (a crowd coming into view is shaped one or two at a time: no frame waits for all of them)
-      if (made > 0 && !o.now && !all) return null;
+      if (made > 0 && !now && !all) return null;
       made++;
-      const { clay, frame } = shapeBody(look, o);
+      const { clay, frame } = make();
       const geo = clay.done();
       // (the body alone, without its ink: for the shadow, and for what shows through a roof)
       const bare = new THREE.BufferGeometry();
@@ -402,7 +510,7 @@ export function createFigures(env, { max = 56 } = {}) {
     m.renderOrder = order;
     return m;
   }
-  function meet(key) {
+  function meet(key, size) {
     let m = spare.pop();
     if (!m) {
       m = mesh(body, 2);
@@ -414,7 +522,7 @@ export function createFigures(env, { max = 56 } = {}) {
     }
     group.add(m, m.ghost, m.edge);
     shades.add(m.shade);
-    const st = { key, mesh: m, q: new Float32Array(POSE), old: new Float32Array(POSE), want: new Float32Array(POSE), mix: 1, over: 0.2, doing: null, head: null, x: 0, y: 0, v: 0, ph: 0, lag: [0, 0], lagV: [0, 0], seed: ((nil += 0.618) % 1) * 10, blink: 0, seen: frame_, born: all ? 1 : 0 };
+    const st = { key, mesh: m, q: new Float32Array(size), old: new Float32Array(size), want: new Float32Array(size), mix: 1, over: 0.2, doing: null, head: null, x: 0, y: 0, v: 0, ph: 0, lag: [0, 0], lagV: [0, 0], seed: ((nil += 0.618) % 1) * 10, blink: 0, seen: frame_, born: all ? 1 : 0 };
     people.set(key, st);
     return st;
   }
@@ -423,6 +531,112 @@ export function createFigures(env, { max = 56 } = {}) {
     a = (a + Math.PI) % (Math.PI * 2);
     return (a < 0 ? a + Math.PI * 2 : a) - Math.PI;
   };
+  /** Put a shape on one of them. */
+  function wear(st, g, o, mat) {
+    if (st.mesh.geometry !== g.geo) {
+      st.mesh.geometry = g.geo;
+      st.mesh.ghost.geometry = st.mesh.shade.geometry = g.bare;
+      st.mesh.edge.geometry = g.line;
+    }
+    st.mesh.material = o.light ? lit : mat;
+    st.mesh.renderOrder = o.light ? 19 : 2;
+  }
+  /** Where one of them has gone since the last frame, how fast, and which way they are turned. size: how large. stride: the ground a whole stride covers. */
+  const M = { fresh: false, dx: 0, dy: 0, gone: 0, jump: false, step: 0 };
+  function follow(st, x, y, o, size, stride) {
+    const { dt = 0.016 } = o;
+    st.born = Math.min(1, st.born + dt * 4);
+    const fresh = st.seen < frame_ - 1 || st.head === null;
+    const [dx, dy] = fresh ? [0, 0] : [x - st.x, y - st.y];
+    const gone = Math.hypot(dx, dy);
+    const jump = gone > 60;
+    if (dt > 0) st.v += ((jump ? 0 : gone / dt) - st.v) * (1 - Math.exp(-dt * 12));
+    st.x = x;
+    st.y = y;
+    st.seen = frame_;
+    const want = o.heading ?? (gone > 0.05 && !jump ? Math.atan2(dx, dy) : st.head ?? 0);
+    if (st.head === null) st.head = want;
+    const step = wrap(want - st.head) * (1 - Math.exp(-dt * (o.turn || 11)));
+    st.head = wrap(st.head + step);
+    // the stride goes by the ground covered (backward, if they give ground with their face to you); the feet the way
+    // they go, whichever way the breast is turned
+    if (gone > 0.05 && !jump) st.way = Math.atan2(dx, dy);
+    let rel = o.heading != null && st.way !== undefined ? wrap(st.way - st.head) : 0;
+    let fro = 1;
+    if (Math.abs(rel) > 1.9) {
+      fro = -1;
+      rel = wrap(rel - Math.PI);
+    }
+    st.rel = (st.rel || 0) + (rel - (st.rel || 0)) * (1 - Math.exp(-dt * 10));
+    if (!jump) st.ph = (st.ph + (fro * gone) / size / stride(st.v / size) + 1) % 1;
+    M.fresh = fresh;
+    M.dx = dx;
+    M.dy = dy;
+    M.jump = jump;
+    M.step = step;
+    return M;
+  }
+  /** From what they were doing into what they do now: st.want into st.q. */
+  function settle(st, named_, fresh, over_, dt) {
+    const q = st.want;
+    if (st.doing !== named_) {
+      if (st.doing !== null && !fresh) {
+        st.old.set(st.q);
+        st.mix = 0;
+        st.over = over_;
+      } else st.mix = 1;
+      st.doing = named_;
+    }
+    if (st.mix < 1) {
+      st.mix = Math.min(1, st.mix + dt / st.over);
+      const k = st.mix * st.mix * (3 - 2 * st.mix);
+      for (let i = 0; i < q.length; i++) st.q[i] = st.old[i] + (q[i] - st.old[i]) * k;
+    } else st.q.set(q);
+  }
+  /** What else the GPU is to know of one of them, and where they are. */
+  function write(st, F, size, x, ground, y, o, m) {
+    const { dt = 0.016 } = o;
+    // what hangs loose: pulled back as they go, thrown outward as they turn, swinging to rest
+    const [vx, vy] = dt > 0 && !m.jump ? [m.dx / dt, m.dy / dt] : [0, 0];
+    const pull = Math.min(1, 7.5 / Math.max(1, Math.hypot(vx, vy) * 0.052));
+    const side = dt > 0 ? Math.max(-3, Math.min(3, m.step / dt)) * 1.1 : 0;
+    const to = [-vx * 0.052 * pull - Math.cos(st.head) * side, -vy * 0.052 * pull + Math.sin(st.head) * side];
+    const h = Math.min(dt, 0.033);
+    for (let i = 0; i < 2; i++) {
+      st.lagV[i] += ((to[i] - st.lag[i]) * 120 - st.lagV[i] * 13) * h;
+      st.lag[i] += st.lagV[i] * h;
+    }
+    const o4 = (n * TEXELS + MORE) * 4;
+    const T = o.tint;
+    data[o4] = size;
+    data[o4 + 1] = (o.alpha ?? 1) * st.born;
+    data[o4 + 2] = o.hurt || 0;
+    data[o4 + 3] = st.seed;
+    data[o4 + 4] = st.lag[0];
+    data[o4 + 5] = st.lag[1];
+    data[o4 + 6] = o.wind || 0;
+    data[o4 + 7] = o.lift || 0;
+    data[o4 + 8] = T ? T[0] / 255 : 0;
+    data[o4 + 9] = T ? T[1] / 255 : 0;
+    data[o4 + 10] = T ? T[2] / 255 : 0;
+    data[o4 + 11] = T ? T[3] ?? 1 : 0;
+    data[o4 + 12] = (o.ghost ?? 0) * (st.born < 1 ? st.born : 1);
+    data[o4 + 13] = o.foe ? 1 : 0;
+    const e = st.mesh.matrixWorld.elements;
+    e.fill(0);
+    e[0] = n + 1;
+    e[5] = e[10] = e[15] = 1;
+    e[12] = x;
+    e[13] = ground + (o.lift || 0);
+    e[14] = y;
+    st.mesh.visible = true;
+    st.mesh.shade.visible = !o.light;
+    st.mesh.ghost.visible = st.mesh.edge.visible = !o.light && o.ghost > 0.01;
+    st.row = n++;
+    st.frame = F;
+    st.size = size;
+    return st;
+  }
 
   return {
     group,
@@ -444,50 +658,19 @@ export function createFigures(env, { max = 56 } = {}) {
      */
     add(key, x, ground, y, look, o = {}) {
       if (n >= max) return null;
-      const st = people.get(key) || meet(key);
+      const st = people.get(key) || meet(key, POSE);
       const { t = 0, dt = 0.016 } = o;
       const D = DOES[o.pose];
       const seated = o.sit || !!D?.sit || !!look.fish;
       // what they carry about, if their hands are not busy
       const bears = D?.tool || o.arm || o.tool || seated || o.free ? null : look.cane ? 'cane' : look.lamp ? 'lamp' : look.fan ? 'fan' : look.whisk ? 'whisk' : null;
       const bare = look.bare && !o.arm && !D && !seated;
-      const g = shape(look, { sit: seated, arm: o.arm || (bare ? 'long_sword' : null), nock: o.nock, tool: o.tool || D?.tool || bears, toolL: o.toolL || D?.toolL, drawn: o.drawn, ride: o.ride, blade: o.blade, now: o.now });
+      const g = dressed(look, { sit: seated, arm: o.arm || (bare ? 'long_sword' : null), nock: o.nock, tool: o.tool || D?.tool || bears, toolL: o.toolL || D?.toolL, drawn: o.drawn, ride: o.ride, blade: o.blade, now: o.now });
       if (!g) return null;
       const F = g.frame;
-      if (st.mesh.geometry !== g.geo) {
-        st.mesh.geometry = g.geo;
-        st.mesh.ghost.geometry = st.mesh.shade.geometry = g.bare;
-        st.mesh.edge.geometry = g.line;
-      }
-      st.mesh.material = o.light ? lit : body;
-      st.mesh.renderOrder = o.light ? 19 : 2;
+      wear(st, g, o, body);
       const size = SIZE * F.scale * (o.scale || 1);
-      st.born = Math.min(1, st.born + dt * 4);
-      // how fast they go, which way
-      const fresh = st.seen < frame_ - 1 || st.head === null;
-      const [dx, dy] = fresh ? [0, 0] : [x - st.x, y - st.y];
-      const gone = Math.hypot(dx, dy);
-      const jump = gone > 60;
-      if (dt > 0) st.v += ((jump ? 0 : gone / dt) - st.v) * (1 - Math.exp(-dt * 12));
-      st.x = x;
-      st.y = y;
-      st.seen = frame_;
-      let want = o.heading ?? (gone > 0.05 && !jump ? Math.atan2(dx, dy) : st.head ?? 0);
-      if (st.head === null) st.head = want;
-      const turn = wrap(want - st.head);
-      const step = turn * (1 - Math.exp(-dt * (o.turn || 11)));
-      st.head = wrap(st.head + step);
-      // the stride goes by the ground covered (backward, if they give ground with their face to you); the feet the way
-      // they go, whichever way the breast is turned
-      if (gone > 0.05 && !jump) st.way = Math.atan2(dx, dy);
-      let rel = o.heading != null && st.way !== undefined ? wrap(st.way - st.head) : 0;
-      let fro = 1;
-      if (Math.abs(rel) > 1.9) {
-        fro = -1;
-        rel = wrap(rel - Math.PI);
-      }
-      st.rel = (st.rel || 0) + (rel - (st.rel || 0)) * (1 - Math.exp(-dt * 10));
-      if (!jump) st.ph = (st.ph + (fro * gone) / size / strideOf(st.v / size) + 1) % 1;
+      const m = follow(st, x, y, o, size, strideOf);
       // the pose wanted
       const q = st.want;
       const moving = o.moving && st.v > 4;
@@ -525,63 +708,45 @@ export function createFigures(env, { max = 56 } = {}) {
       const look_ = o.gaze != null && !moving ? Math.max(-1, Math.min(1, wrap(o.gaze - st.head - q[Q.HIP_YAW] - q[Q.CHEST_YAW]))) : 0;
       st.gaze = (st.gaze || 0) + (look_ - (st.gaze || 0)) * (1 - Math.exp(-dt * 5));
       q[Q.HEAD_YAW] += st.gaze * 0.85;
-      // from what they were doing into this
-      if (st.doing !== named_) {
-        if (st.doing !== null && !fresh) {
-          st.old.set(st.q);
-          st.mix = 0;
-          st.over = o.over ?? (doing === 'go' ? 0.16 : 0.24);
-        } else st.mix = 1;
-        st.doing = named_;
-      }
-      if (st.mix < 1) {
-        st.mix = Math.min(1, st.mix + dt / st.over);
-        const k = st.mix * st.mix * (3 - 2 * st.mix);
-        for (let i = 0; i < POSE; i++) st.q[i] = st.old[i] + (q[i] - st.old[i]) * k;
-      } else st.q.set(q);
+      settle(st, named_, m.fresh, o.over ?? (doing === 'go' ? 0.16 : 0.24), dt);
       // a blink now and then
       const bl = (t * 0.27 + st.seed) % 1;
       if (bl < 0.035) st.q[Q.SHUT] = Math.max(st.q[Q.SHUT], Math.sin((bl / 0.035) * Math.PI));
       solve(st.q, F, st.head, size, data, n * TEXELS * 4);
-      // what hangs loose: pulled back as they go, thrown outward as they turn, swinging to rest
-      const [vx, vy] = dt > 0 && !jump ? [dx / dt, dy / dt] : [0, 0];
-      const pull = Math.min(1, 7.5 / Math.max(1, Math.hypot(vx, vy) * 0.052));
-      const side = dt > 0 ? Math.max(-3, Math.min(3, step / dt)) * 1.1 : 0;
-      const to = [-vx * 0.052 * pull - Math.cos(st.head) * side, -vy * 0.052 * pull + Math.sin(st.head) * side];
-      const h = Math.min(dt, 0.033);
-      for (let i = 0; i < 2; i++) {
-        st.lagV[i] += ((to[i] - st.lag[i]) * 120 - st.lagV[i] * 13) * h;
-        st.lag[i] += st.lagV[i] * h;
-      }
-      const o4 = (n * TEXELS + MORE) * 4;
-      const T = o.tint;
-      data[o4] = size;
-      data[o4 + 1] = (o.alpha ?? 1) * st.born;
-      data[o4 + 2] = o.hurt || 0;
-      data[o4 + 3] = st.seed;
-      data[o4 + 4] = st.lag[0];
-      data[o4 + 5] = st.lag[1];
-      data[o4 + 6] = o.wind || 0;
-      data[o4 + 7] = o.lift || 0;
-      data[o4 + 8] = T ? T[0] / 255 : 0;
-      data[o4 + 9] = T ? T[1] / 255 : 0;
-      data[o4 + 10] = T ? T[2] / 255 : 0;
-      data[o4 + 11] = T ? T[3] ?? 1 : 0;
-      data[o4 + 12] = (o.ghost ?? 0) * (st.born < 1 ? st.born : 1);
-      data[o4 + 13] = o.foe ? 1 : 0;
-      const e = st.mesh.matrixWorld.elements;
-      e.fill(0);
-      e[0] = n + 1;
-      e[5] = e[10] = e[15] = 1;
-      e[12] = x;
-      e[13] = ground + (o.lift || 0);
-      e[14] = y;
-      st.mesh.visible = true;
-      st.mesh.shade.visible = !o.light;
-      st.mesh.ghost.visible = st.mesh.edge.visible = !o.light && o.ghost > 0.01;
-      st.row = n++;
-      st.frame = F;
-      return st;
+      return write(st, F, size, x, ground, y, o, m);
+    },
+    /**
+     * A beast this frame. S: what it is (gl/beasts.js SPECIES); o as for a person, and: gaze (whom its head is turned to),
+     * slope (how the ground rises the way it faces), rest ('graze'), act(q, F, st, t, moving): what it does besides standing
+     * and going, by name.
+     */
+    beast(key, x, ground, y, S, o = {}) {
+      if (n >= max) return null;
+      const g = shape(`beast|${nameOf(S)}`, () => shapeBeast(S), o.now);
+      if (!g) return null;
+      const st = people.get(key) || meet(key, BEAST_POSE);
+      const { t = 0, dt = 0.016 } = o;
+      const F = g.frame;
+      const G = GAITS[F.plan];
+      wear(st, g, o, hide);
+      const size = F.scale * (o.scale || 1);
+      const m = follow(st, x, y, o, size, (v) => G.stride(F, v));
+      const q = st.want;
+      q.fill(0);
+      const moving = !!o.moving && st.v > 3;
+      const v = st.v / size;
+      const gait = moving ? G.gait(F, v) : null;
+      if (moving) G.go(q, F, st.ph, v, gait, t, st);
+      else (o.rest && G[o.rest] ? G[o.rest] : G.rest)(q, F, t + st.seed, st.seed);
+      const named_ = o.act?.(q, F, st, t, moving) || gait || o.rest || 'rest';
+      const look_ = o.gaze != null ? Math.max(-1.25, Math.min(1.25, wrap(o.gaze - st.head))) : 0;
+      st.gaze = (st.gaze || 0) + (look_ - (st.gaze || 0)) * (1 - Math.exp(-dt * 6));
+      if (Math.abs(st.gaze) > 0.01) G.gaze?.(q, F, st.gaze);
+      settle(st, named_, m.fresh, o.over ?? (moving ? 0.18 : 0.2), dt);
+      const lean = Math.max(-0.6, Math.min(0.6, o.slope || 0));
+      st.lean = m.fresh ? lean : (st.lean || 0) + (lean - (st.lean || 0)) * (1 - Math.exp(-dt * 8));
+      solveBeast(st.q, F, st.head, st.lean, size, data, n * TEXELS * 4);
+      return write(st, F, size, x, ground, y, o, m);
     },
     /** Where something about a figure is in the world this frame: p, a point of a bone (as the body is shaped). */
     at(st, bone, p = st.frame.rest[bone]) {
@@ -634,7 +799,7 @@ export function createFigures(env, { max = 56 } = {}) {
     },
     /** Seen in the water, left and right change places: what faced the eye faces away. */
     mirrored(on) {
-      body.side = lit.side = on ? THREE.BackSide : THREE.FrontSide;
+      body.side = hide.side = lit.side = on ? THREE.BackSide : THREE.FrontSide;
     },
     dispose() {
       for (const g of shapes.values()) {
@@ -645,6 +810,7 @@ export function createFigures(env, { max = 56 } = {}) {
       shapes.clear();
       tex.dispose();
       body.dispose();
+      hide.dispose();
       ghostly.dispose();
       lit.dispose();
       flat.dispose();
