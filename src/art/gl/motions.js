@@ -645,8 +645,9 @@ export function solve(q, F, heading, size, out, at) {
     const [E, W, d1, d2] = [V[7], V[8], V[9], V[10]];
     reach(S, T, pole, F.upper, F.fore, E, W, d1, d2);
     const down = put(V[11], mc, 0, -1, 0);
-    const ma = mul(M[5], between(M[6], down, d1), mc);
-    const mf = mul(M[7], between(M[8], d1, d2), ma);
+    const fore = put(V[5], mc, 0, 0, 1);
+    const ma = mul(M[5], between(M[6], down, d1, fore), mc);
+    const mf = mul(M[7], between(M[8], d1, d2, fore), ma);
     keep(b, ma, S);
     keep(b + 1, mf, E);
     keep(b + 2, mf, W, 1, 1 - 0.98 * clamp(q[Q.TUCK] * 1.6 - 0.3));

@@ -33,9 +33,22 @@ export function put(o, m, x, y, z) {
   o[2] = m[6] * x + m[7] * y + m[8] * z;
   return o;
 }
-/** The shortest turn that brings the way a to the way b (both of length 1). */
-export function between(o, a, b) {
-  const c = Math.max(-0.985, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
+const [HALF, REST, MID] = [new Float64Array(9), new Float64Array(9), new Float64Array(3)];
+/**
+ * The shortest turn that brings the way a to the way b (both of length 1). via: the way round, when they are all but opposite
+ * (an arm that hung, flung up over the head).
+ */
+export function between(o, a, b, via = null) {
+  let c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  if (via && c < -0.94) {
+    const s = via[0] * a[0] + via[1] * a[1] + via[2] * a[2];
+    for (let i = 0; i < 3; i++) MID[i] = via[i] - a[i] * s;
+    if (Math.hypot(MID[0], MID[1], MID[2]) > 0.05) {
+      unit(MID);
+      return mul(o, between(REST, MID, b), between(HALF, a, MID));
+    }
+  }
+  c = Math.max(-0.985, c);
   const x = a[1] * b[2] - a[2] * b[1];
   const y = a[2] * b[0] - a[0] * b[2];
   const z = a[0] * b[1] - a[1] * b[0];

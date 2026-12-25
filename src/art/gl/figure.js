@@ -131,8 +131,9 @@ float position1(vec3 p) {
   return p.x * 0.5 + p.y * 0.3;
 }
 #ifdef BEAST
+uniform float uTime;
 /** What is painted on a hide (KIND, gl/clay.js): p, where on it, as it was shaped; col: its colour there. fur: how the strokes of the hair lie. */
-vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
+vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, inout float glow, out float fur) {
   bool down = kind > 16.5 && kind < 17.5;
   // the hair: long strokes the way it lies (back along the body, down the legs)
   vec2 q = down ? vec2(p.x * 1.3 + p.z * 1.5, p.y * 0.26) : vec2(p.x * 1.1 + p.y * 1.4, p.z * 0.24);
@@ -216,6 +217,28 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, out float fur) {
     float ink = step(0.52, vnoise(u * vec2(3.2, 4.6) + c * 3.7)) * step(max(abs(f.x) * 1.3, abs(f.y) * 1.15), 0.44) * step(0.16, vnoise(c * 5.3));
     return mix(col * (0.9 + 0.2 * fur), vec3(0.16, 0.14, 0.17), ink * 0.8);
   }
+  if (kind > 21.5) {
+    // dark stone, light in its cracks (the colour given is the light's)
+    float g = vnoise(p.xy * 1.6 + p.z * 1.3);
+    float k = abs(vnoise(p.xy * 0.3 + p.z * 0.27 + 3.0) - 0.5);
+    float j = abs(vnoise(p.zy * 0.34 + p.x * 0.23 + 8.0) - 0.5);
+    float lit = max(1.0 - smoothstep(0.012, 0.05, k), (1.0 - smoothstep(0.01, 0.035, j)) * 0.7);
+    glow = lit * (0.8 + 0.35 * sin(uTime * 1.7 + p.y * 0.4));
+    return mix(vec3(0.27, 0.26, 0.33) * (0.7 + 0.5 * g), col, lit);
+  }
+  if (kind > 20.5) {
+    // a turtle's back: plates with six sides, each with the rings of its years
+    vec2 h = p.xz / 4.7;
+    vec2 r = vec2(1.0, 1.7320508);
+    vec2 a = mod(h + 0.5 * r, r) - 0.5 * r;
+    vec2 b = mod(h, r) - 0.5 * r;
+    vec2 g = dot(a, a) < dot(b, b) ? a : b;
+    float d = max(dot(abs(g), vec2(0.5, 0.8660254)), abs(g.x));
+    gloss = max(gloss, 0.75);
+    col *= 0.9 + 0.16 * sin(d * 46.0) * smoothstep(0.1, 0.3, d) + 0.24 * (vnoise(p.xz * 1.1 + p.y) - 0.5);
+    col = mix(col * 1.2, col, smoothstep(0.0, 0.34, d));
+    return mix(col, col * 0.34, smoothstep(0.425, 0.465, d));
+  }
   if (kind > 19.5) {
     // a dragon's: rows of scales one over the next, broad plates across the belly; the body lies about y = 0, along z
     float a = atan(p.x, p.y);
@@ -264,10 +287,12 @@ void main() {
   float wash = vnoise(vRest.xy * 0.42 + vRest.z * 0.31);
   float fine = vnoise(vRest.xy * 1.5 + vRest.z * 1.1 + 3.7);
   float gloss = 0.0;
+  float glow = 0.0;
   float fur = 0.5;
+  vec3 raw = col;
 #ifdef BEAST
   if (kind > 6.5) {
-    col = painted(kind, vRest, col, gloss, fur);
+    col = painted(kind, vRest, col, gloss, glow, fur);
     kind = 7.0;
   }
 #endif
@@ -319,6 +344,7 @@ void main() {
     c += col * uAmbient * smoothstep(0.55, 0.95, n.y * 0.6 + nv * 0.5) * 0.35;
   } else if (kind > 4.5 && kind < 5.5) c = col * 1.7;
 #ifdef BEAST
+  c = mix(c, raw * 1.7, min(glow, 1.0));
   if (gloss > 0.0) {
     // wet, or hard and smooth: a band of light along the top of it
     float h = pow(max(dot(n, normalize(v + uSunDir)), 0.0), 22.0);

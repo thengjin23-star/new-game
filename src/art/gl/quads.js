@@ -3,7 +3,7 @@
 
 import { Clay, TAU, lerp, clamp, smooth, mix, add, sub, norm, cross, curve } from './clay.js';
 import { boned, MOST } from './gaits.js';
-import { FUR, FELL, HIDE, FLAT, GLOW, METAL, CLOTH, HAIR, SKIN, STRIPE, SPOTS, SCALE, PLATE, STONE, BARK, SCRIPT, SNAKE, FAWN, DARK, WHITE, MOUTH, only, deep, pale, along, tube, spike, eye } from './beastkit.js';
+import { FUR, FELL, HIDE, FLAT, GLOW, METAL, CLOTH, HAIR, SKIN, STRIPE, SPOTS, SCALE, PLATE, STONE, BARK, SCRIPT, SNAKE, FAWN, SHELL, DARK, WHITE, MOUTH, only, deep, pale, along, tube, spike, eye } from './beastkit.js';
 
 const [BELLY, CHEST, HIPS, NECK, HEAD, JAW, TAIL, TAIL2] = [0, 1, 2, 3, 4, 5, 6, 7];
 /** The bones of the legs: before and behind, left and right. */
@@ -164,6 +164,63 @@ const BUILD = {
     gait: { hops: true, pace: [30, 80], lift: 1, flex: 1, stream: 0, wag: 3, breath: 4, low: 0, stoop: 0.1, graze: [0.55, 0.3, 0.12] },
     lies: 1.8,
   },
+  // broad, warty, all mouth; its hind legs folded under it
+  toad: {
+    trunk: [[-8.6, 4.0, 0.8, 0.7, 0.8], [-7.2, 4.5, 4.2, 2.3, 3.2], [-3.6, 5.6, 6.3, 3.8, 4.4], [0.4, 6.5, 6.7, 4.2, 4.9], [3.4, 6.8, 6.0, 3.7, 4.5]],
+    neck: [[7.0, 5.0, 5.5, 3.2, 4.0]],
+    head: [0, 7.1, 5.2],
+    skull: [[-1.2, 0.2, 4.4, 2.5, 2.4], [0.6, 0.5, 5.2, 2.8, 1.8], [2.6, 0.2, 4.9, 2.3, 1.2], [4.4, -0.4, 3.7, 1.6, 0.8], [5.7, -0.8, 2.0, 0.9, 0.5], [6.2, -0.9, 0.6, 0.35, 0.3]],
+    jaw: { at: [0, -0.9, 0.2], rows: [[0, -1.5, -0.4, 4.6, 0.3, 2.2], [1, -1.5, 2.2, 4.7, 0.3, 2.0], [2, -1.5, 5.4, 2.4, 0.3, 0.9]] },
+    muzzle: 9,
+    toothless: true,
+    eye: [3.25, 2.95, 1.5, 1.05],
+    eyeWay: [0.72, 0.42, 0.55],
+    nose: null,
+    front: { at: [[4.8, 5.6, 3.8], [7.2, 4.0, 1.8], [6.7, 1.4, 4.2], [7.0, 0.6, 5.2]], r: [[1.6, 1.7, 1.7], [1.3, 1.35, 1.35], [0.85, 0.85, 0.85], [0.75, 0.75, 0.75]] },
+    hind: { at: [[4.2, 5.2, -4.6], [8.4, 5.6, -0.4], [6.6, 1.6, -5.4], [7.8, 0.6, -2.4]], r: [[2.4, 2.7, 2.7], [2.0, 2.1, 2.1], [1.0, 1.0, 1.05], [0.85, 0.85, 0.85]] },
+    paw: [1.8, 2.6],
+    ears: null,
+    gait: { hops: true, pace: [30, 80], lift: 1, flex: 0.7, stream: 0, wag: 0, breath: 3.1, low: 0, stoop: 0.05, throat: 0.16, graze: [0.1, 0, 0] },
+    lies: 5,
+  },
+  // what goes under a shell (the shell itself: `shell`)
+  turtle: {
+    trunk: [[-9.5, 6.4, 1, 1, 1], [-8.0, 6.6, 6.0, 2.6, 3.2], [-3, 6.8, 7.6, 3.4, 4.2], [3, 6.8, 7.6, 3.4, 4.2], [8.0, 7.2, 4.6, 2.6, 3.0]],
+    neck: [[8.6, 11.0, 2.7, 2.5, 2.6], [10.8, 13.6, 2.3, 2.1, 2.2]],
+    head: [0, 12.6, 15.6],
+    skull: [[-1.7, 0, 1.7, 1.4, 1.5], [-0.3, 0.3, 2.45, 1.9, 1.6], [1.4, 0.35, 2.5, 1.85, 1.3], [3.0, -0.05, 1.95, 1.4, 0.9], [4.4, -0.5, 1.15, 0.95, 0.6], [5.1, -1.0, 0.4, 0.5, 0.35]],
+    jaw: { at: [0, -0.8, 0.8], rows: [[0, -1.3, 0, 1.8, 0.3, 0.8], [1, -1.35, 1.8, 1.5, 0.3, 0.7], [2, -1.35, 3.4, 0.7, 0.25, 0.4]] },
+    muzzle: 9,
+    toothless: true,
+    eye: [1.72, 0.9, 2.3, 0.5],
+    eyeWay: [0.78, 0.4, 0.45],
+    nose: null,
+    front: { at: [[6.2, 6.0, 6.0], [8.4, 4.8, 4.8], [8.2, 2.2, 6.6], [8.4, 0.8, 7.2]], r: [[2.4, 2.4, 2.4], [2.1, 2.1, 2.1], [1.7, 1.7, 1.7], [1.6, 1.6, 1.6]] },
+    hind: { at: [[6.0, 6.0, -6.0], [8.0, 4.8, -4.6], [7.8, 2.2, -7.0], [8.0, 0.8, -6.4]], r: [[2.4, 2.4, 2.4], [2.1, 2.1, 2.1], [1.6, 1.6, 1.6], [1.55, 1.55, 1.55]] },
+    paw: [1.9, 1.7],
+    tail: { at: [0, 6.0, -9.4], rows: [[0, 0, 0, 1.3, 1.2], [0.5, -1.6, -2.6, 0.9, 0.8], [1, -3.4, -5.0, 0.12, 0.12]] },
+    ears: null,
+    gait: { pace: [900, 1800], long: 6, lift: 0.8, flex: 0.2, stream: 0, wag: 0.8, breath: 1.2, low: 0, stoop: 0.1, graze: [0.5, 0.2, 0] },
+    lies: 7,
+  },
+  // on its knuckles, the shoulders high
+  ape: {
+    trunk: [[-6.4, 9.2, 0.8, 0.8, 0.8], [-5.4, 9.8, 3.6, 2.4, 3.2], [-2.8, 12.2, 4.6, 3.2, 3.7], [0.2, 15.4, 5.3, 3.9, 4.3], [2.8, 18.4, 5.7, 3.9, 4.7], [4.4, 20.2, 4.8, 3.1, 4.3]],
+    neck: [[21.4, 5.8, 3.4, 2.7, 3.3]],
+    head: [0, 22.2, 6.8],
+    skull: [[-2.1, 0.6, 1.6, 1.4, 1.6], [-0.9, 1.0, 2.9, 2.5, 2.4], [0.8, 1.0, 3.05, 2.5, 2.2], [2.0, 0.35, 2.6, 1.9, 1.6], [3.1, -0.6, 2.15, 1.3, 1.1], [4.1, -0.95, 1.6, 0.9, 0.7], [4.6, -1.1, 0.5, 0.4, 0.3]],
+    jaw: { at: [0, -1.3, 0.8], rows: [[0, -2.0, 0, 1.95, 0.3, 0.9], [1, -2.05, 1.7, 1.85, 0.3, 0.95], [2, -1.95, 3.3, 1.2, 0.3, 0.6]] },
+    muzzle: 1.5,
+    chin: 0.5,
+    eyeOn: [1.75, 0.52, 0.56],
+    nose: [0, -0.35, 4.45, 0.5],
+    front: { at: [[5.0, 19.2, 3.4], [7.6, 11.2, 1.8], [6.6, 3.2, 7.0], [6.6, 1.3, 7.7]], r: [[2.2, 2.5, 2.5], [1.8, 1.9, 1.9], [1.45, 1.5, 1.5], [1.25, 1.3, 1.3]] },
+    hind: { at: [[2.8, 9.4, -3.8], [4.8, 6.4, 0.8], [4.0, 2.0, -3.4], [4.2, 0.8, -1.6]], r: [[2.1, 2.5, 2.5], [1.8, 1.9, 1.9], [1.15, 1.2, 1.25], [1.05, 1.05, 1.05]] },
+    paw: [1.5, 1.7],
+    ears: { at: [2.75, 1.0, 0.1], way: [1, 0.25, -0.35], len: 1.15, r: 0.85, thick: 0.45, blunt: 0.62 },
+    gait: { ape: true, arm: 19.2, pace: [34, 84], lift: 1, flex: 0.5, stream: 0, wag: 0, breath: 1.8, low: 0, stoop: 0.12, graze: [0.4, 0.1, 0.1] },
+    lies: 5,
+  },
 };
 
 /** Everything of a beast on four legs. S: the kind (SPECIES), D: how it is built. */
@@ -185,10 +242,15 @@ function quad(S, D) {
   const n0 = T[T.length - 1];
   joint(NECK, [0, n0[1], n0[0] - span * 0.03], CHEST);
   joint(HEAD, H, NECK);
-  const at = (x, y, z) => [H[0] + x * big, H[1] + y * big, H[2] + z * big];
+  // (chin: how far the head is tipped up)
+  const [cc, cs] = [Math.cos(D.chin || 0), Math.sin(D.chin || 0)];
+  const tip_ = (x, y, z) => [x, y * cc + z * cs, z * cc - y * cs];
+  const at = (x, y, z) => add(H, tip_(x, y, z), big);
   joint(JAW, at(...D.jaw.at), HEAD);
-  joint(TAIL, D.tail.at, HIPS);
-  const tail = D.tail.rows.map((r) => [r[0], 0, D.tail.at[1] + r[1] * (S.tail || 1), D.tail.at[2] + r[2] * (S.tail || 1), r[3] * (S.brush || 1), r[4] * (S.brush || 1), r[4] * (S.brush || 1)]);
+  const stub = { at: [0, T[1][1], T[0][0]], rows: [[0, 0, 0, 0.1, 0.1], [1, 0, -0.1, 0.1, 0.1]] };
+  const Tl = D.tail || stub;
+  joint(TAIL, Tl.at, HIPS);
+  const tail = Tl.rows.map((r) => [r[0], 0, Tl.at[1] + r[1] * (S.tail || 1), Tl.at[2] + r[2] * (S.tail || 1), r[3] * (S.brush || 1), r[4] * (S.brush || 1), r[4] * (S.brush || 1)]);
   const mid = curve(tail)(0.45);
   joint(TAIL2, mid, TAIL);
   const legs = [];
@@ -271,7 +333,7 @@ function quad(S, D) {
 
   // the tail
   const tip = C.tip || C.dark;
-  tube(k, tail, {
+  if (D.tail) tube(k, tail, {
     steps: S.tail > 1.2 ? 11 : 8, sides: 8, kind: S.kind || FUR, soft: (t) => 0.5 * t * (S.brush > 1.2 ? 1.2 : 1),
     col: (t, a, p) => {
       const c = Math.cos(a);
@@ -284,7 +346,7 @@ function quad(S, D) {
 
   // the head
   const f = [];
-  f.push(...D.skull.map((r) => [r[0], 0, H[1] + r[1] * big, H[2] + r[0] * big, r[2] * big * (S.jowl || 1), r[3] * big, r[4] * big]));
+  f.push(...D.skull.map((r) => [r[0], ...at(0, r[1], r[0]), r[2] * big * (S.jowl || 1), r[3] * big, r[4] * big]));
   const [z0, z1] = [f[0][0], f[f.length - 1][0]];
   const muzzle = D.muzzle ?? 3.0;
   tube(k, f, {
@@ -294,27 +356,46 @@ function quad(S, D) {
       let col = mix(C.face || C.side, C.crown || C.back, smooth(0.35, 0.9, c) * (1 - smooth(muzzle, muzzle + 1.6, z) * 0.55));
       col = mix(col, C.cheek || C.belly, smooth(0.15, -0.45, c) * (1 - 0.2 * smooth(muzzle, z1, z)));
       // (the inside of the mouth, seen when it opens)
-      if (c < -0.88 && z > D.jaw.at[2] - 0.2) col = [122, 38, 42];
+      // (a bare face)
+      if (C.mask) col = mix(col, C.mask, smooth(0.7, 1.3, z) * smooth(1.02, 0.86, c * (1.2 - 0.1 * z)));
+      if (c < -0.88 && z > D.jaw.at[2] - 0.2) col = MOUTH;
       return C.paint && z < muzzle ? C.paint(col, p, c, 99) : col;
     },
     w: () => only(HEAD),
   });
-  const jaw = D.jaw.rows.map((r) => [r[0], 0, H[1] + r[1] * big, H[2] + (r[2] + D.jaw.at[2]) * big, r[3] * big, r[4] * big, r[5] * big]);
-  tube(k, jaw, { steps: 5, sides: 8, col: (t, a) => (Math.cos(a) > 0.86 ? [122, 38, 42] : C.chin || C.cheek || C.belly), w: () => only(JAW) });
+  const jaw = D.jaw.rows.map((r) => [r[0], ...at(0, r[1], r[2] + D.jaw.at[2]), r[3] * big, r[4] * big, r[5] * big]);
+  tube(k, jaw, { steps: 5, sides: 8, col: (t, a) => (Math.cos(a) > 0.86 ? MOUTH : C.chin || C.cheek || C.belly), w: () => only(JAW) });
   if (!D.toothless) {
-    const top = jaw[jaw.length - 1];
     for (const s of [1, -1]) {
       // (the long ones, above and below)
-      spike(k, [s * top[4] * 0.95, H[1] + D.skull[D.skull.length - 2][1] * big - 0.35 * big, top[3] + 0.1 * big], [0, -1, 0.1], 1.15 * big, 0.26 * big, WHITE, only(HEAD), { kind: FLAT, thick: 0.26 * big, steps: 1, sides: 4, ink: false });
-      spike(k, [s * top[4] * 0.8, top[2] + 0.1, top[3] - 0.3 * big], [0, 1, 0.1], 0.95 * big, 0.22 * big, WHITE, only(JAW), { kind: FLAT, thick: 0.22 * big, steps: 1, sides: 4, ink: false });
+      const e = D.jaw.rows[D.jaw.rows.length - 1];
+      spike(k, at(s * e[3] * 0.95, D.skull[D.skull.length - 2][1] - 0.35, e[2] + D.jaw.at[2] + 0.1), tip_(0, -1, 0.1), 1.15 * big, 0.26 * big, WHITE, only(HEAD), { kind: FLAT, thick: 0.26 * big, steps: 1, sides: 4, ink: false });
+      spike(k, at(s * e[3] * 0.8, e[1] + 0.1, e[2] + D.jaw.at[2] - 0.3), tip_(0, 1, 0.1), 0.95 * big, 0.22 * big, WHITE, only(JAW), { kind: FLAT, thick: 0.22 * big, steps: 1, sides: 4, ink: false });
     }
   }
   if (D.nose) {
     const [x, y, z, r] = D.nose;
     k.ball(at(x, y, z), [r * 1.1 * big, r * 0.8 * big, r * 0.7 * big], C.nose || [34, 28, 32], only(HEAD), { sides: 8, rows: 4, kind: FLAT, ink: false });
   }
-  const [ex, ey, ez, er] = D.eye;
-  for (const s of [1, -1]) eye(k, at(s * ex, ey, ez), D.eyeWay ? [s * D.eyeWay[0], D.eyeWay[1], D.eyeWay[2]] : [s * 0.78, 0.34, 0.62], er * big * (S.eyes || 1), C.eye, only(HEAD), { slit: S.slit === undefined ? true : S.slit, glow: S.glow, lid: S.fierce ? mix(C.crown || C.back, C.dark, 0.35) : null });
+  // (eyeOn: [how far forward, how far round from the top, how large]: set in the skin just there)
+  let [ex, ey, ez, er] = D.eye || [];
+  let out = D.eyeWay;
+  if (D.eyeOn) {
+    const [z, a, r] = D.eyeOn;
+    const sk = curve(D.skull);
+    const on = (zz, aa) => {
+      // (the skin stands square to the way the skull runs, as `tube` lays it)
+      const [y, x, u, d] = sk(zz);
+      const dir = norm([0, sk(zz + 0.05)[0] - sk(zz - 0.05)[0], 0.1]);
+      const h = Math.cos(aa) * (Math.cos(aa) > 0 ? u : d);
+      return [Math.sin(aa) * x, y + dir[2] * h, zz - dir[1] * h];
+    };
+    out = norm(cross(sub(on(z + 0.1, a), on(z - 0.1, a)), sub(on(z, a + 0.05), on(z, a - 0.05))));
+    if (out[1] < 0) out = out.map((v) => -v);
+    [ex, ey, ez] = add(on(z, a), out, r * 0.1);
+    er = r;
+  }
+  for (const s of [1, -1]) eye(k, at(s * ex, ey, ez), out ? tip_(s * out[0], out[1], out[2]) : [s * 0.78, 0.34, 0.62], er * big * (S.eyes || 1), C.eye, only(HEAD), { slit: S.slit === undefined ? true : S.slit, glow: S.glow, lid: S.fierce ? mix(C.crown || C.back, C.dark, 0.35) : null });
   if (D.ears) {
     const E = D.ears;
     const len = E.len * (S.ears || 1);
@@ -394,7 +475,7 @@ const jowls = (len = 1.7) => ({ k, C, at, big }) => {
 };
 /** An old cut down over one eye. */
 const scar = (col = [150, 40, 38]) => ({ k, D, at, big }) => {
-  const [x, y, z, r] = D.eye;
+  const [x, y, z, r] = D.eye || [1.3, 1.6, 2.2, 0.5];
   spike(k, at(x * 0.72, y + 1.5, z - 0.3), [0.36, -0.9, 0.24], 3.4 * big, r * 0.36 * big, col, only(HEAD), { thick: r * 0.5 * big, kind: FLAT, ink: false, blunt: 0.6 });
 };
 
@@ -528,6 +609,54 @@ const fox = (side, more = {}) => ({
 });
 const qilin = (more) => ({ like: 'qilin', size: 1.25, kind: SCALE, legKind: HIDE, headKind: HIDE, slit: true, rings: 26, foot: 10, ...more });
 
+/** Warts, or whatever stands in lumps on a back. */
+const warts = ({ n = 16, r = 0.7, col, span = 1.1 }) => ({ k, D, S, carry }) => {
+  const T = D.trunk;
+  const f = curve(T);
+  for (let i = 0; i < n; i++) {
+    const u = (i * 0.618034) % 1;
+    const z = lerp(T[1][0] + 0.6, T[T.length - 1][0], (i + 0.5) / n);
+    const a = (u * 2 - 1) * span;
+    const [y, x, up] = f(z);
+    const s = r * (0.6 + 0.8 * ((i * 0.37) % 1));
+    k.ball([Math.sin(a) * x * 0.97 * (S.fat || 1), y + Math.cos(a) * up * 0.97, z], [s, s * 0.7, s], Array.isArray(col[0]) ? col[i % col.length] : col, carry(z), { sides: 7, rows: 4, kind: HIDE, ink: r > 1 });
+  }
+};
+/** The bulges the eyes of a toad sit in. */
+const bulges = ({ r = 1.5, col = null }) => ({ k, D, C, at, big }) => {
+  for (const s of [1, -1]) k.ball(at(s * (D.eye[0] - 0.55), D.eye[1] - 0.35, D.eye[2] - 0.7), [r * big, r * 0.95 * big, r * big], col || C.back, only(HEAD), { sides: 9, rows: 6, kind: HIDE });
+};
+/** A shell over the back. at y, so long, wide, high; rim: how it stands out. */
+const shell = ({ y = 6.2, long = 10.6, wide = 9.4, high = 7.6, col, rim, kind = SHELL, knob = 0 }) => ({ k }) => {
+  const w = only(BELLY);
+  const ring = (f, h, c) => ({ at: (a) => [Math.sin(a) * wide * f, y + h, Math.cos(a) * long * f], col: c, w });
+  const rows = [ring(0.72, -2.4, rim), ring(0.98, -1.5, rim), ring(1.1, -0.5, rim), ring(1.08, 0.35, rim), ring(1.0, 0.7, rim), ring(1.0, 0.7, col)];
+  for (const e of [0.2, 0.42, 0.66, 0.9, 1.14, 1.36, 1.5707]) rows.push(ring(Math.cos(e) ** 0.86, 0.7 + Math.sin(e) * high, (a, p) => mix(col, rim, 0.25 * Math.sin(p[0] * 1.3 + p[2]))));
+  k.loft(rows, { sides: 22, kind });
+  for (let i = 0; i < knob; i++) {
+    const z = lerp(-long * 0.7, long * 0.6, i / (knob - 1));
+    const h = Math.sqrt(1 - (z / long) ** 2) * high;
+    spike(k, [0, y + 0.4 + h, z], [0, 1, -0.5], 2.0, 1.1, rim, w, { thick: 1.1, kind: PLATE, steps: 2, sides: 5 });
+  }
+};
+/** The stone a 贔屭 bears: nothing has been written on it. */
+const stele = ({ col, top = 34, wide = 6.4, thick: d = 1.9, y = 12 }) => ({ k }) => {
+  const w = only(BELLY);
+  const box = (h0, h1, x, z, c, round_ = 0) => {
+    const sq = (h, fx, fz) => ({ at: (a) => {
+      const [s, o] = [Math.sin(a), Math.cos(a)];
+      const m = Math.max(Math.abs(s), Math.abs(o));
+      return [(s / m) * x * fx, h, (o / m) * z * fz];
+    }, col: c, w });
+    const rows = [sq(h0, 1e-3, 1e-3), sq(h0, 1, 1), sq(h1, 1, 1)];
+    if (round_) for (const e of [0.4, 0.8, 1.2]) rows.push(sq(h1 + Math.sin(e) * round_, Math.cos(e), 1));
+    rows.push(sq(h1 + (round_ ? round_ : 0), 1e-3, round_ ? 1 : 1e-3));
+    k.loft(rows, { sides: 8, angles: [0.785, 2.356, 3.927, 5.498].flatMap((a) => [a - 0.0001, a + 0.0001]), kind: STONE });
+  };
+  box(y, y + 2.4, wide * 1.3, d * 2.1, mix(col, [40, 38, 44], 0.2));
+  box(y + 2.4, top, wide, d, col, 3.4);
+};
+
 export const QUADS = {
   wolf: wolf([152, 147, 138], [64, 62, 68], [240, 194, 84]),
   demon_wolf: wolf([82, 66, 64], [34, 27, 32], [255, 74, 44], { size: 1.34, glow: true, neck: 1.1, more: [jowls(2), mane({ rows: 2, long: 4.4 })], coat: { belly: [104, 82, 74], cheek: [112, 88, 80] } }),
@@ -590,6 +719,38 @@ export const QUADS = {
     size: 1.42, stout: 1.15, fat: 1.08, neck: 1.1, fierce: true, more: [horns({ at: [0, 1.7, 1.0], way: [0, 1, 0.42], len: 7.6, r: 0.72, bend: [0, 0.1, 0.2], col: [214, 220, 236], tip: [255, 255, 255], ridges: 4 }), crest({ col: [150, 176, 224], tip: [236, 244, 255], n: 9, len: 5.4 }), legtufts({ col: [120, 146, 204], tip: [226, 238, 255], len: 3 })],
     coat: { ...coat([74, 82, 128], [30, 32, 62], [255, 224, 110]), back: [48, 54, 94], belly: [116, 126, 172], leg: [58, 64, 106], sock: [44, 48, 84], hoof: [30, 32, 60], tip: [206, 224, 250], tipFrom: 0.6, face: [80, 90, 138], cheek: [128, 138, 186] },
   }),
+  toad: {
+    like: 'toad', size: 1.12, kind: HIDE, headKind: HIDE, legKind: HIDE, slit: true, foot: 9, level: true, more: [bulges({}), warts({ n: 18, r: 0.75, col: [118, 130, 62] })],
+    coat: { ...coat([112, 122, 62], [62, 70, 40], [238, 192, 74]), back: [84, 96, 48], belly: [214, 206, 158], cheek: [186, 184, 128], leg: [104, 114, 58], chin: [214, 206, 158] },
+  },
+  toad_king: {
+    like: 'toad', size: 1.95, fat: 1.08, kind: HIDE, headKind: HIDE, legKind: HIDE, slit: true, glow: true, foot: 10, level: true, eyes: 1.15, more: [bulges({ r: 1.7 }), warts({ n: 15, r: 1.35, col: [[232, 190, 74], [214, 158, 60]] })],
+    coat: { ...coat([104, 66, 118], [50, 32, 62], [255, 116, 52]), back: [78, 46, 94], belly: [214, 186, 206], cheek: [172, 132, 168], leg: [96, 60, 110], chin: [214, 186, 206] },
+  },
+  xuan_turtle: {
+    like: 'turtle', size: 1.55, kind: HIDE, headKind: HIDE, legKind: HIDE, claws: 1.2, foot: 13, level: true, slit: true, more: [shell({ col: [58, 84, 78], rim: [34, 50, 52] })],
+    coat: { ...coat([84, 104, 92], [40, 54, 54], [250, 206, 84]), back: [64, 84, 76], belly: [170, 176, 146], cheek: [138, 150, 124], leg: [76, 96, 86], claw: [206, 200, 176] },
+  },
+  bixi: {
+    like: 'turtle', size: 1.75, kind: STONE, headKind: STONE, legKind: STONE, foot: 14, level: true, slit: null, head: 1.15, more: [shell({ col: [150, 148, 144], rim: [116, 114, 114], kind: STONE }), stele({ col: [168, 166, 162] })],
+    coat: { ...coat([146, 144, 140], [96, 94, 96], [46, 44, 48]), back: [128, 126, 124], belly: [160, 158, 152], cheek: [154, 152, 146], leg: [140, 138, 134], chin: [150, 148, 142] },
+  },
+  shanxiao: {
+    like: 'ape', size: 0.98, fierce: true, foot: 9, slit: null,
+    coat: { ...coat([124, 96, 68], [58, 44, 38], [250, 214, 90]), back: [92, 68, 50], belly: [176, 148, 110], leg: [110, 84, 60], sock: [70, 54, 48], cheek: [214, 176, 96], mask: [198, 52, 48], nose: [70, 120, 206], ear: [124, 96, 68], chin: [222, 186, 110] },
+  },
+  snow_ape: {
+    like: 'ape', size: 1.18, fierce: true, foot: 10, slit: null, more: [mane({ rows: 1, long: 3, out: 0.6, from: 0.05, points: 11 })],
+    coat: { ...coat([236, 238, 242], [120, 134, 158], [110, 196, 246]), back: [214, 220, 230], belly: [248, 249, 250], leg: [226, 230, 238], sock: [120, 128, 146], cheek: [244, 246, 250], mask: [122, 128, 144], nose: [70, 72, 84], ear: [190, 198, 212], chin: [150, 156, 170] },
+  },
+  cangwu_ape: {
+    like: 'ape', size: 1.1, fierce: true, foot: 10, slit: null,
+    coat: { ...coat([104, 72, 50], [50, 34, 30], [246, 190, 78]), back: [80, 54, 40], belly: [138, 100, 70], leg: [92, 62, 46], sock: [48, 36, 34], cheek: [124, 88, 62], mask: [60, 44, 42], nose: [32, 26, 28], ear: [80, 56, 44], chin: [74, 54, 48] },
+  },
+  ape_king: {
+    like: 'ape', size: 1.72, stout: 1.12, fat: 1.08, fierce: true, glow: true, foot: 11, slit: null, more: [mane({ rows: 2, long: 4.4, out: 1.1, from: 0.05, points: 11 }), scar([96, 190, 250])],
+    coat: { ...coat([232, 235, 242], [96, 112, 142], [90, 200, 255]), back: [156, 168, 190], belly: [246, 248, 250], leg: [214, 220, 232], sock: [96, 106, 128], cheek: [240, 244, 250], mask: [96, 104, 126], nose: [54, 58, 74], ear: [170, 180, 200], chin: [130, 138, 158] },
+  },
   star_beast: {
     like: 'cat', size: 1.62, stout: 1.4, fat: 1.2, neck: 1.25, head: 1.36, kind: STONE, headKind: STONE, legKind: STONE, glow: true, slit: null, ears: 0.9, foot: 12, level: true, eyes: 1.1, more: [curls({ col: [142, 140, 134] })],
     coat: { ...coat([156, 153, 145], [92, 90, 88], [168, 216, 255]), back: [138, 136, 130], belly: [170, 167, 158], leg: [150, 147, 140], tip: [168, 164, 154], nose: [96, 94, 92], cheek: [166, 163, 154], inner: [100, 98, 96] },

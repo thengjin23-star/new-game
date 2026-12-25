@@ -76,6 +76,8 @@ const QUAD = {
     const s = Math.sin(t * F.wag + seed);
     turn(q, TAIL, 0.16 * s, 0.03 * b);
     turn(q, TAIL2, 0.24 * Math.sin(t * F.wag + seed - 0.9));
+    // (a toad's throat)
+    if (F.throat) swell(q, JAW, F.throat * (0.5 + 0.5 * Math.sin(t * 6 + seed)) * smooth(-0.4, 0.2, Math.sin(t * 0.7 + seed)));
   },
   /** Head down in the grass, and up again now and then to look. */
   graze(q, F, t, seed) {
@@ -148,9 +150,8 @@ const QUAD = {
 /** By leaps, both hind feet together (a hare). */
 function bound(q, F, ph, L) {
   const h = F.leg;
-  const up = Math.max(0, Math.sin((ph - 0.12) * TAU * 0.5 / 0.44)) * (ph > 0.12 && ph < 1 ? 1 : 0);
   const air = ph > 0.18 && ph < 0.72 ? Math.sin(((ph - 0.18) / 0.54) * Math.PI) : 0;
-  body(q, 0, h * 0.75 * air + 0.05 * h * up * 0, 0, 0, -0.32 * Math.cos(clamp((ph - 0.1) / 0.7) * Math.PI) * (air > 0 ? 1 : 0.5));
+  body(q, 0, h * 0.75 * air, 0, 0, -0.32 * Math.cos(clamp((ph - 0.1) / 0.7) * Math.PI) * (air > 0 ? 1 : 0.5));
   q[LOOSE] = clamp(air * 2.4);
   for (const n of [BL, BR]) step(q, n, 0, 0, lerp(0.34, -0.36, smooth(0, 0.3, ph)) * L * 0.4 + (ph > 0.7 ? smooth(0.7, 1, ph) * L * 0.28 : 0), ph < 0.3 ? ph * 2.4 : 0);
   for (const n of [FL, FR]) step(q, n, 0, h * 0.2 * air, lerp(-0.1, 0.3, smooth(0.2, 0.7, ph)) * L * 0.4);
@@ -163,6 +164,7 @@ function bound(q, F, ph, L) {
  * shape, fx (of the move it is at, or has just made), left (which paw), q (0…1 through a leap), struck (1…0), low, moving }
  */
 function quadAct(q, F, o) {
+  if (F.ape && apeAct(q, F, o)) return;
   const h = F.leg;
   const { state, t, p = 0, after = 0, shape, fx } = o;
   const tremble = p > 0.72 ? Math.sin(t * 62) * 0.16 : 0;
@@ -180,7 +182,7 @@ function quadAct(q, F, o) {
     turn(q, JAW, 0, (0.14 + 0.05 * Math.sin(t * 7)) * k);
     turn(q, TAIL, 0.1 * Math.sin(t * 5) * k, 0.18 * k);
   };
-  const paws = fx === 'claw';
+  const paws = fx === 'claw' && !F.horned;
   switch (state) {
     case 'windup': {
       const k = eased(clamp(p / 0.6));
@@ -240,6 +242,15 @@ function quadAct(q, F, o) {
       turn(q, HEAD, 0, lerp(0.1, -0.2, u));
       turn(q, JAW, 0, F.horned ? 0.1 : 0.62);
       turn(q, TAIL, 0, F.stream);
+      break;
+    }
+    case 'hop': {
+      // a short leap to one side, or back
+      const up = Math.sin((o.q ?? 0.5) * Math.PI);
+      q[LOOSE] = clamp(up * 2);
+      body(q, 0, h * 0.3 * up, 0, 0, -0.08 * up);
+      for (const n of [FL, FR, BL, BR]) step(q, n, 0, h * 0.16 * up, (n < 2 ? 0.1 : -0.1) * h * up, 0.4 * up);
+      guard(0.6);
       break;
     }
     case 'recover': {
@@ -315,6 +326,64 @@ function quadAct(q, F, o) {
     turn(q, HEAD, 0, -0.2 * hit, 0.2 * hit);
     turn(q, JAW, 0, 0.3 * hit);
   }
+}
+/**
+ * What an ape does its own way: it gets up on its hind legs, swings an arm, beats its breast. (Its arms are the first two of
+ * its legs.) True: this was all.
+ */
+function apeAct(q, F, o) {
+  const { state, t, p = 0, after = 0, shape, fx } = o;
+  const [h, A] = [F.leg, F.arm];
+  const s = o.left ? 1 : -1;
+  const n = o.left ? FL : FR;
+  const other = o.left ? FR : FL;
+  const stand = (k) => {
+    body(q, 0, h * 0.22 * k, h * 0.1 * k, 0, -0.72 * k);
+    turn(q, NECK, 0, 0.3 * k);
+    turn(q, HEAD, 0, 0.36 * k);
+  };
+  const hang = (m, k, sw = 0) => step(q, m, (m === FL ? 1 : -1) * A * 0.06 * k, A * 0.42 * k, (-0.16 + sw) * A * k, 0.7 * k);
+  if ((state === 'windup' && shape === 'ring' && fx === 'roar') || state === 'roar' || state === 'howl' || (state === 'recover' && shape === 'ring' && fx === 'roar')) {
+    const k = state === 'windup' ? eased(clamp(p / 0.35)) : state === 'recover' ? 1 - eased(clamp((after - 0.3) / 0.7)) : eased(clamp(o.st / 0.2));
+    stand(k);
+    for (const [m, e] of [[FL, 1], [FR, -1]]) {
+      const b = Math.max(0, Math.sin(t * 17 + (e > 0 ? 0 : Math.PI)));
+      step(q, m, -e * A * (0.2 + 0.05 * b) * k, A * (0.92 - 0.06 * b) * k, A * (-0.02 + 0.2 * (1 - b)) * k, 1.3 * k);
+    }
+    turn(q, HEAD, 0, -0.45 * k);
+    turn(q, JAW, 0, 0.8 * k);
+    swell(q, CHEST, 0.05 * k);
+    return true;
+  }
+  const arm = shape === 'fan' || shape === 'shot';
+  if (state === 'windup' && (arm || shape === 'zone' || shape === 'ring' || shape === 'call')) {
+    const k = eased(clamp(p / 0.6));
+    stand(arm ? 0.6 * k : k);
+    const shake = p > 0.72 ? Math.sin(t * 60) * 0.2 : 0;
+    if (arm) {
+      // one arm up and back over the shoulder
+      step(q, n, s * A * 0.1 * k + shake, A * (fx === 'claw' ? 1.02 : 1.24) * k, -A * 0.34 * k, 0.6 * k);
+      hang(other, 0.3 * k, 0.5);
+      turn(q, CHEST, s * 0.34 * k, 0, 0);
+    } else for (const m of [FL, FR]) step(q, m, (m === FL ? -1 : 1) * A * 0.12 * k + shake, A * 1.36 * k, -A * 0.12 * k, 0.5 * k);
+    turn(q, JAW, 0, 0.4 * k);
+    return true;
+  }
+  if (state === 'recover' && (arm || shape === 'zone' || shape === 'ring' || shape === 'call')) {
+    const back = 1 - eased(clamp((after - 0.3) / 0.7));
+    const cut = 1 - (1 - clamp(after * 6)) ** 2;
+    if (arm) {
+      body(q, 0, -h * 0.14 * back, h * 0.3 * back * cut, 0, 0.12 * back * cut);
+      turn(q, CHEST, -s * 0.36 * back * cut);
+      step(q, n, -s * A * (fx === 'claw' ? 0.5 : 0.16) * back * cut, A * lerp(1.1, 0.02, cut) * back, A * lerp(-0.2, 0.46, cut) * back, 0.5 * (1 - cut) * back);
+    } else {
+      body(q, 0, -h * 0.2 * back * cut, h * 0.14 * back, 0, lerp(-0.6, 0.16, cut) * back);
+      for (const m of [FL, FR]) step(q, m, (m === FL ? -1 : 1) * A * 0.1 * back, A * lerp(1.3, 0, cut) * back, A * lerp(0, 0.3, cut) * back);
+    }
+    turn(q, JAW, 0, 0.6 * back);
+    return true;
+  }
+  return false;
 }
 function howl(q, F, k, t) {
   const h = F.leg;
@@ -400,10 +469,10 @@ export function solveBeast(q, F, heading, slope, size, out, at) {
     const pole = put(V[7], M[a], g.pole[0], g.pole[1], g.pole[2]);
     reach(S, T, pole, g.l1, g.l2, E, Z, d1, d2);
     const w1 = put(V[8], M[a], g.d1[0], g.d1[1], g.d1[2]);
-    const ma = mul(M[g.up], between(W[3], w1, d1), M[a]);
+    const ma = mul(M[g.up], between(W[3], w1, d1, pole), M[a]);
     keep(g.up, ma, S);
     const w2 = put(V[9], ma, g.d2[0], g.d2[1], g.d2[2]);
-    const mf = mul(M[g.lo], between(W[4], w2, d2), ma);
+    const mf = mul(M[g.lo], between(W[4], w2, d2, pole), ma);
     keep(g.lo, mf, E);
     if (g.foot >= 0) {
       euler(W[5], 0, toe, 0);
@@ -432,6 +501,187 @@ export function boned(F) {
   }
   return F;
 }
+
+// ── on many legs ── (spiders, scorpions, crabs)
+//
+// F.many: 'spider' | 'scorpion' | 'crab'. The feet of F.legs find the ground as a wolf's do; those of F.sticks are stiff, one
+// bone each, and swing about where they are set in. F.arms: a crab's or a scorpion's [arm, hand, finger] ×2; F.tail: the joints of one.
+const MANY = {
+  stride: (F) => F.pace_,
+  gait: () => 'go',
+  rest(q, F, t, seed) {
+    const b = Math.sin(t * 1.6 + seed);
+    body(q, 0, 0.12 * b, 0);
+    if (F.many === 'spider') {
+      swell(q, 1, 0.03 * b);
+      // a foot lifted to feel the air
+      const w = (t * 0.23 + seed) % 1;
+      if (w < 0.12) step(q, w < 0.06 ? 0 : 1, 0, 2.6 * Math.sin((w % 0.06) / 0.06 * Math.PI), 1.2);
+    }
+    arms(q, F, { open: 0.12 + 0.08 * b, sway: 0.05 * Math.sin(t * 0.9 + seed) });
+    curl(q, F, 0.03 * b, 0.05 * Math.sin(t * 0.7 + seed));
+  },
+  go(q, F, ph, v, gait, t, st) {
+    // two sets of feet, one on the ground while the other goes forward: along the way it goes, whichever way it faces
+    const [dx, dz] = [Math.sin(st?.rel || 0), Math.cos(st?.rel || 0)];
+    const duty = 0.58;
+    const r = (F.pace_ * duty) / 2;
+    const swing = (n) => {
+      const p = (ph + ((n >> 1) + (n & 1)) * 0.5 + (n >> 1) * 0.07) % 1;
+      if (p < duty) return [r - (2 * r * p) / duty, 0];
+      const u = (p - duty) / (1 - duty);
+      return [-r + 2 * r * u * u * (3 - 2 * u), Math.sin(u * Math.PI)];
+    };
+    F.legs.forEach((g, n) => {
+      const [a, up] = swing(n);
+      step(q, n, a * dx, up * F.leg * 0.42, a * dz);
+    });
+    (F.sticks || []).forEach((g, n) => {
+      const [a, up] = swing(n);
+      const s = n % 2 ? -1 : 1;
+      turn(q, g.b, (-s * a * dz) / g.r, 0, s * (0.34 * up + (a * dx) / g.r * 0.4));
+    });
+    const c = Math.sin(ph * TAU * 2);
+    body(q, 0, 0.16 * c, 0, 0.03 * Math.sin(ph * TAU), 0.02 * c);
+    arms(q, F, { open: 0.15, sway: 0.08 * Math.sin(ph * TAU) });
+    curl(q, F, 0.05 * c, 0.1 * Math.sin(ph * TAU));
+  },
+  gaze(q, F, a) {
+    if (F.legs.length < 8) return;
+    q[3] += 0.2 * a;
+  },
+  act(q, F, o) {
+    const { state, t, p = 0, after = 0, shape, fx } = o;
+    const h = F.leg;
+    const s = o.left ? 1 : -1;
+    const spider = F.many === 'spider';
+    // (its first pair of legs, held up)
+    const threaten = (k, wide = 0.2) => {
+      if (spider) for (const [n, e] of [[0, 1], [1, -1]]) step(q, n, e * h * wide * k, h * (1.5 + 0.1 * Math.sin(t * 9 + n * 2)) * k, h * 0.1 * k);
+    };
+    const guard = (k = 1) => {
+      if (!o.moving) threaten(0.55 * k);
+      body(q, 0, h * 0.06 * k, 0, 0, -0.12 * k);
+      arms(q, F, { up: 0.3 * k, open: (0.4 + 0.12 * Math.sin(t * 5)) * k, wide: 0.12 * k });
+      curl(q, F, 0.08 * k + 0.03 * Math.sin(t * 6), 0.08 * Math.sin(t * 3));
+    };
+    switch (state) {
+      case 'windup': {
+        const k = eased(clamp(p / 0.6));
+        const shake = p > 0.72 ? Math.sin(t * 62) * 0.14 : 0;
+        if (shape === 'leap') {
+          body(q, shake, -h * 0.34 * k, -h * 0.2 * k, 0, 0.06 * k);
+          arms(q, F, { up: 0.1 * k, open: 0.5 * k, wide: -0.2 * k });
+          curl(q, F, 0.1 * k);
+        } else if (shape === 'fan' && fx === 'sting') {
+          // the tail drawn back
+          body(q, shake, 0, -h * 0.1 * k, 0, 0.1 * k);
+          curl(q, F, -0.42 * k);
+          arms(q, F, { up: 0.3 * k, open: 0.7 * k, wide: 0.3 * k });
+        } else if (shape === 'fan') {
+          body(q, shake, h * 0.16 * k, -h * 0.24 * k, 0, -0.34 * k);
+          threaten(k, 0.3);
+          jaws(q, F, 0.6 * k);
+          arms(q, F, { up: 0.55 * k, open: 0.95 * k, wide: 0.45 * k, one: s, back: 0.4 * k });
+          curl(q, F, 0.1 * k);
+        } else {
+          // (a web, a brood, a shake of the ground) down before, up behind
+          body(q, shake, h * 0.1 * k, 0, 0, (spider ? 0.3 : -0.2) * k);
+          if (spider) turn(q, 1, 0, 0.5 * k);
+          arms(q, F, { up: 0.8 * k, open: 0.8 * k, wide: 0.4 * k });
+          curl(q, F, -0.2 * k);
+        }
+        break;
+      }
+      case 'leap': {
+        const u = o.q ?? 0.5;
+        const up = Math.sin(u * Math.PI);
+        q[LOOSE] = clamp(up * 3);
+        body(q, 0, h * 0.7 * up, 0, 0, lerp(-0.24, 0.26, u));
+        for (let n = 0; n < F.legs.length; n++) step(q, n, 0, h * 0.24 * up, (n < 4 ? 0.3 : -0.35) * h * up);
+        (F.sticks || []).forEach((g, n) => turn(q, g.b, 0, 0, (n % 2 ? -1 : 1) * 0.3 * up));
+        jaws(q, F, 0.7);
+        arms(q, F, { up: 0.3, open: 0.8, wide: 0.1 });
+        curl(q, F, 0.2 * up);
+        break;
+      }
+      case 'recover': {
+        const back = 1 - eased(clamp((after - 0.2) / 0.8));
+        const snap = 1 - (1 - clamp(after * 6)) ** 2;
+        if (shape === 'fan' && fx === 'sting') {
+          body(q, 0, h * 0.1 * back, h * 0.2 * back, 0, 0.2 * back * snap);
+          curl(q, F, -0.42 * (1 - snap) * back, 0, snap * back);
+          arms(q, F, { open: 0.5 * back, wide: 0.3 * back });
+        } else if (shape === 'fan') {
+          body(q, 0, -h * 0.06 * back, h * 0.44 * back * snap, 0, 0.18 * back * snap);
+          jaws(q, F, lerp(0.6, -0.1, clamp(after * 7)) * back);
+          arms(q, F, { up: 0.16 * back, open: lerp(0.95, -0.12, clamp(after * 7)) * back, wide: lerp(0.4, -0.3, snap) * back, one: s, back: lerp(0.4, -0.5, snap) * back });
+          curl(q, F, 0.16 * back);
+        } else if (shape === 'leap') {
+          body(q, 0, -h * 0.3 * back, 0, 0, 0.05 * back);
+          arms(q, F, { open: 0.2 * back });
+        } else {
+          body(q, 0, -h * 0.16 * back * snap, 0, 0, (spider ? 0.12 : 0.06) * back);
+          if (spider) turn(q, 1, 0, 0.6 * back);
+          arms(q, F, { up: lerp(0.8, -0.1, snap) * back, open: 0.3 * back });
+          curl(q, F, 0.2 * back);
+        }
+        break;
+      }
+      case 'howl':
+      case 'roar': {
+        const k = eased(clamp(o.st / 0.2));
+        body(q, Math.sin(t * 50) * 0.16 * k, h * 0.2 * k, 0, 0, -0.4 * k);
+        threaten(k, 0.5);
+        jaws(q, F, 0.7 * k);
+        arms(q, F, { up: 0.9 * k, open: k * (0.6 + 0.4 * Math.sin(t * 24)), wide: 0.5 * k });
+        curl(q, F, -0.2 * k);
+        break;
+      }
+      case 'stun': {
+        const w = Math.sin(t * 9);
+        body(q, 0.3 * w, -h * 0.2, 0, 0.1 * w, 0, 0.12 * w);
+        arms(q, F, { up: -0.1, open: 0.3 });
+        curl(q, F, -0.3, 0.2 * w);
+        break;
+      }
+      case 'dead': {
+        // on its back, the legs drawn in
+        const k = eased(clamp(o.st / 0.45));
+        q[LOOSE] = k;
+        body(q, 0, (F.lies - F.bones[0][1]) * k + Math.sin(k * Math.PI) * h * 0.4, 0, 0, 0, s * Math.PI * 0.94 * k);
+        F.legs.forEach((g, n) => step(q, n, -g.ball[0] * 0.62 * k, h * (0.1 + 0.06 * (n % 3)) * k, -g.ball[2] * 0.4 * k));
+        (F.sticks || []).forEach((g, n) => turn(q, g.b, 0, 0, (n % 2 ? 1 : -1) * 0.7 * k));
+        arms(q, F, { up: -0.2 * k, wide: -0.4 * k });
+        curl(q, F, -0.3 * k, 0.4 * k);
+        break;
+      }
+      default:
+        if (o.guard) guard();
+    }
+    const hit = o.struck || 0;
+    if (hit > 0 && state !== 'dead') body(q, 0, -h * 0.12 * hit, -h * 0.3 * hit, s * 0.2 * hit, -0.16 * hit, s * 0.1 * hit);
+  },
+};
+/** What a crab or a scorpion does with its claws. up: raised, wide: held apart, open: the finger, back: the one of them drawn back. */
+function arms(q, F, { up = 0, open = 0, wide = 0, sway = 0, one = 0, back = 0 }) {
+  if (!F.arms) return;
+  F.arms.forEach(([a, b, c], i) => {
+    const s = i ? -1 : 1;
+    const k = !one || one === s ? 1 : 0.4;
+    turn(q, a, s * (wide * k) + sway - s * back * k * 0.5, -up * 0.7 * k);
+    turn(q, b, -s * wide * 0.4 * k, -up * 0.2 * k);
+    turn(q, c, -s * open * 0.7 * k);
+  });
+}
+/** A scorpion's tail: + over the back and forward, - drawn back. */
+function curl(q, F, k, side = 0, lash = 0) {
+  if (F.tail) F.tail.forEach((b, i) => turn(q, b, side * 0.3, k * (0.7 + i * 0.25) + lash * [0.95, 0.5, -0.3, -0.75][i]));
+}
+function jaws(q, F, k) {
+  if (F.fangs) for (const [b, s] of [[F.fangs[0], 1], [F.fangs[1], -1]]) turn(q, b, s * 0.4 * k, -0.7 * k);
+}
+GAITS.many = MANY;
 
 // ── long, along the ground ── (snakes, 蛟, centipedes, silkworms)
 //
