@@ -1,0 +1,591 @@
+// (3.1) People as they stand in the world: round, turned whichever way they go, the light on them and their shadow on the
+// ground. Each has a body shaped once for how they are dressed (gl/body.js), hung on bones moved each frame
+// (gl/motions.js); all the bones of all of them go to the GPU in one small picture, a row for each.
+//
+// Painted, not modelled, to look at: two tones with a brushed edge between them, the pigment gathered darker toward the
+// outline, and round the outline a line of ink — the same skin turned inside out and pushed a little outward.
+
+import * as THREE from './three.js';
+import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
+import { shapeBody, B, BONES } from './body.js';
+import { IN_WATER } from './mirror.js';
+import { POSE, Q, stand, ease, walk, sit, strideOf, solve, CARRIES, DOES } from './motions.js';
+
+const TEXELS = 64; // three to a bone, and four more of what else is to be known of them
+const MORE = BONES * 3;
+/** How big they stand beside the houses. */
+const SIZE = 0.88;
+
+const SKIN = /* glsl */ `
+${GLSL_COMMON}
+uniform highp sampler2D uBones;
+attribute vec4 aNor;
+attribute vec4 aCol;
+attribute vec4 aBone;
+attribute vec4 aWt;
+int rowOf() {
+  return int(modelMatrix[0][0] + 0.5) - 1;
+}
+/** Where a point of the body is (about the feet), and which way it faces. */
+void pose(int row, out vec3 p, out vec3 n, out float full) {
+  vec4 q = vec4(position, 1.0);
+  p = vec3(0.0);
+  n = vec3(0.0);
+  float level = 0.0;
+  full = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float w = i == 0 ? aWt.x : i == 1 ? aWt.y : aWt.z;
+    if (w < 0.002) continue;
+    int b = int((i == 0 ? aBone.x : i == 1 ? aBone.y : aBone.z) + 0.5) * 3;
+    vec4 r0 = texelFetch(uBones, ivec2(b, row), 0);
+    vec4 r1 = texelFetch(uBones, ivec2(b + 1, row), 0);
+    vec4 r2 = texelFetch(uBones, ivec2(b + 2, row), 0);
+    p += w * vec3(dot(r0, q), dot(r1, q), dot(r2, q));
+    n += w * vec3(dot(r0.xyz, aNor.xyz), dot(r1.xyz, aNor.xyz), dot(r2.xyz, aNor.xyz));
+    // (how level the forearm is, for the sleeve that hangs from it)
+    float l = length(vec3(r0.y, r1.y, r2.y));
+    full += w * l;
+    if (i == 1) level = 1.0 - abs(r1.y) / max(l, 0.001);
+  }
+  n = normalize(n);
+  float loose = aWt.w;
+  if (loose > 0.003) {
+    vec4 A = texelFetch(uBones, ivec2(${MORE}, row), 0);
+    vec4 L = texelFetch(uBones, ivec2(${MORE + 1}, row), 0);
+    float size = A.x;
+    if (aCol.w > 5.5 && aCol.w < 6.5) {
+      // a wide sleeve: its lower side falls from a forearm held level
+      float under = smoothstep(0.45, -0.75, aNor.w < -0.5 ? -n.y : n.y);
+      p.y -= loose * level * under * 9.0 * size;
+      p.xz += L.xy * loose * 0.45;
+      p.xz += loose * 0.35 * size * vec2(sin(uTime * 1.9 + A.w), cos(uTime * 1.6 + A.w)) * under;
+    } else {
+      // what hangs loose trails behind, and stirs in the air
+      float k = loose * loose;
+      p.xz += L.xy * k;
+      p.y += dot(L.xy, L.xy) * 0.02 * k;
+      float f = sin(uTime * (2.1 + L.z * 2.0) + position.y * 0.32 + position.x * 0.2 + A.w * 6.0);
+      p.xz += vec2(0.55, 0.3) * f * k * (0.5 + L.z) * size;
+    }
+  }
+}
+`;
+
+const VERT = /* glsl */ `
+${SKIN}
+uniform float uLine;
+varying vec3 vN;
+varying vec3 vWorld;
+varying vec4 vCol;
+varying vec3 vRest;
+varying vec4 vWho;
+varying vec4 vTint;
+varying vec3 vFoot;
+varying float vInk;
+void main() {
+  int row = rowOf();
+  vec3 p, n;
+  float full;
+  pose(row, p, n, full);
+  vec3 foot = modelMatrix[3].xyz;
+  // (toward the sides of the picture everything upright leans outward: a house may, but someone standing would look about
+  // to fall. They are held nearly straight.)
+  vec4 at = viewMatrix * vec4(foot, 1.0);
+  p.x += p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0) * projectionMatrix[2][3];
+  vec3 w = p + foot;
+  vInk = aNor.w;
+  if (vInk > 0.5) {
+    // the brush line: as wide on the screen near and far, a little uneven along its way
+    float d = distance(cameraPosition, w);
+    float wide = clamp(uLine * d, 0.26, 0.95) * (0.55 + 0.9 * vnoise(position.xy * 0.33 + position.z * 0.27));
+    w += n * wide * min(1.0, full * 1.4);
+  }
+  vec4 v = viewMatrix * vec4(w, 1.0);
+  // (set back a little: a line where one thing stands before another, not in every crease)
+  if (vInk > 0.5) v.xyz *= 1.0 + 0.7 / max(-v.z, 1.0);
+  vN = n;
+  vWorld = w;
+  vCol = vec4(aCol.rgb / 255.0, aCol.w);
+  vRest = position;
+  vFoot = foot;
+  vWho = texelFetch(uBones, ivec2(${MORE}, row), 0);
+  vTint = texelFetch(uBones, ivec2(${MORE + 2}, row), 0);
+  gl_Position = projectionMatrix * v;
+}
+`;
+
+const FRAG = /* glsl */ `
+${GLSL_LIGHT}
+uniform float uClipY;
+varying vec3 vN;
+varying vec3 vWorld;
+varying vec4 vCol;
+varying vec3 vRest;
+varying vec4 vWho;
+varying vec4 vTint;
+varying vec3 vFoot;
+varying float vInk;
+float position1(vec3 p) {
+  return p.x * 0.5 + p.y * 0.3;
+}
+void main() {
+  if (vWorld.y < uClipY) discard;
+  if (vWho.y < 0.995 && scatter() > vWho.y) discard;
+  vec3 col = vCol.rgb;
+  float kind = floor(vCol.w + 0.5);
+  float up = max(0.0, vWorld.y - vFoot.y);
+  vec3 full = uAmbient + uSunColor * 0.8;
+  if (vInk > 0.5) {
+    vec3 ink = mix(col * 0.2, vec3(0.13, 0.11, 0.15), 0.62);
+    ink = mix(ink, vTint.rgb * 0.35, vTint.a);
+    gl_FragColor = vec4(haze(ink * full + lampAt(vFoot.xz) * 0.05, vWorld), 1.0);
+    return;
+  }
+  vec3 n = normalize(vN);
+  vec3 v = normalize(uCam - vWorld);
+  float nv = clamp(dot(n, v), 0.0, 1.0);
+  // the wash: pigment lies unevenly, and gathers toward the edge of what it fills
+  float wash = vnoise(vRest.xy * 0.42 + vRest.z * 0.31);
+  float fine = vnoise(vRest.xy * 1.5 + vRest.z * 1.1 + 3.7);
+  bool cloth = kind < 0.5 || (kind > 5.5 && kind < 7.5);
+  if (cloth) {
+    col *= 0.93 + 0.13 * wash;
+    float edge = pow(1.0 - nv, 2.2);
+    col = mix(col, col * mix(vec3(0.62, 0.6, 0.72), col, 0.4), 0.55 * edge);
+  }
+  float ndl = dot(n, uSunDir);
+  float sun = sunAt(vWorld + uSunDir * 3.0, n) * cloudShade(vWorld);
+  // (the edge between the tones brushed downward, as folds fall)
+  float brush = cloth ? (vnoise(vec2(vRest.x * 0.55 + vRest.z * 0.5, vRest.y * 0.1)) - 0.5) * 0.2 + (fine - 0.5) * 0.08 : 0.0;
+  float lit = smoothstep(-0.02, 0.2, ndl + brush) * 0.84 + smoothstep(0.5, 0.86, ndl + brush * 0.6) * 0.2;
+  vec3 amb = mix(uBounce, uAmbient, n.y * 0.5 + 0.5);
+  if (kind > 0.5 && kind < 1.5) {
+    // skin: never harsh; the shade on it warm
+    lit = mix(lit, 0.86, 0.42);
+    col = mix(col * vec3(1.0, 0.9, 0.87), col, smoothstep(0.0, 1.0, lit));
+    amb *= 1.12;
+  } else if (kind > 3.5 && kind < 4.5) {
+    lit = 0.85;
+    amb = uAmbient * 1.1;
+  }
+  vec3 light = amb + uSunColor * lit * sun;
+  // lamplight from whichever side it falls
+  vec3 lamp = lampAt(vFoot.xz + n.xz * 11.0);
+  light += lamp * (1.0 - 0.7 * smoothstep(18.0, 90.0, up)) * (0.7 + 0.3 * n.z);
+  vec3 c = col * light;
+  // a fine bright edge on the side the light comes over
+  float rim = pow(1.0 - nv, 3.0) * smoothstep(0.0, 0.55, ndl + 0.25) * sun;
+  c += uSunColor * rim * (0.28 + 0.4 * col);
+  if ((kind > 1.5 && kind < 2.5) || kind > 7.5) {
+    // hair: light lies on it in a band, broken by the strands
+    float round_ = kind > 7.5 ? position1(vRest) : atan(vRest.x, vRest.z);
+    float b = dot(n, normalize(v * 0.9 + vec3(0.0, 1.0, 0.0)));
+    float strand = smoothstep(0.3, 0.75, vnoise(vec2(round_ * 9.0, vRest.y * 0.1 + 2.0)));
+    float at = 0.8 + 0.045 * (vnoise(vec2(round_ * 5.0, 4.0)) - 0.5);
+    float sheen = kind > 7.5 ? smoothstep(0.8, 1.0, b) * 0.4 : smoothstep(at - 0.055, at, b) * (1.0 - smoothstep(at + 0.05, at + 0.1, b));
+    c += sheen * strand * (uAmbient * 0.34 + uSunColor * sun * 0.42) * mix(vec3(0.42, 0.46, 0.62), vec3(1.0), dot(col, vec3(0.4)));
+  } else if (kind > 2.5 && kind < 3.5) {
+    vec3 h = normalize(v + uSunDir);
+    float s = pow(max(dot(n, h), 0.0), 30.0);
+    c += (uSunColor * sun * 1.2 + uAmbient * 0.35) * s * (0.4 + col);
+    c += col * uAmbient * smoothstep(0.55, 0.95, n.y * 0.6 + nv * 0.5) * 0.35;
+  } else if (kind > 4.5 && kind < 5.5) c = col * 1.7;
+  // (white hair, a white robe in the sun: as white as paper, and no whiter)
+  if (kind < 2.5 || kind > 5.5) {
+    float m = max(c.r, max(c.g, c.b));
+    if (m > 0.78) c *= (0.78 + 0.2 * (1.0 - exp((0.78 - m) / 0.2))) / m;
+  }
+  c = mix(c, vTint.rgb * (0.55 + 0.45 * light), vTint.a);
+  // (struck: red for a moment)
+  c = mix(c, vec3(1.0, 0.36, 0.28) * (0.5 + 0.7 * light), vWho.z);
+  gl_FragColor = vec4(haze(c, vWorld), 1.0);
+}
+`;
+
+// Behind a house, a tree, a hill: the shape of them only, washed over what hides them (only what stands well before them
+// counts, not the grass they stand in), each point of the picture once however many lie on it.
+const GHOST_VERT = /* glsl */ `
+${SKIN}
+varying float vA;
+varying vec3 vFoot;
+void main() {
+  int row = rowOf();
+  vec3 p, n;
+  float full;
+  pose(row, p, n, full);
+  vec3 foot = modelMatrix[3].xyz;
+  vec4 at = viewMatrix * vec4(foot, 1.0);
+  p.x += p.y * 0.82 * viewMatrix[1][2] * at.x / max(-at.z, 1.0) * projectionMatrix[2][3];
+  vec4 v = viewMatrix * vec4(p + foot, 1.0);
+  vec4 q = projectionMatrix * v;
+  vec4 near = projectionMatrix * vec4(v.xy, min(v.z + 30.0, -1.0), 1.0);
+  q.z = near.z / near.w * q.w;
+  vA = texelFetch(uBones, ivec2(${MORE}, row), 0).y * texelFetch(uBones, ivec2(${MORE + 3}, row), 0).x;
+  vFoot = foot;
+  gl_Position = q;
+}
+`;
+const GHOST_FRAG = /* glsl */ `
+${GLSL_LIGHT}
+varying float vA;
+varying vec3 vFoot;
+void main() {
+  if (vA < 0.01) discard;
+  gl_FragColor = vec4((uAmbient * 1.05 + uSunColor * 0.4 + lampAt(vFoot.xz) * 0.4) * vec3(0.9, 0.96, 1.06) + 0.06, vA);
+}
+`;
+
+// Their shadows on the ground: each laid flat along the light into one picture of the ground from above, which the
+// ground (and the grass) reads. The darkest where they stand.
+const SHADE_VERT = /* glsl */ `
+${SKIN}
+uniform vec3 uShadeRect;
+uniform vec2 uLay;
+varying float vK;
+void main() {
+  int row = rowOf();
+  vec3 p, n;
+  float full;
+  pose(row, p, n, full);
+  vec4 L = texelFetch(uBones, ivec2(${MORE + 1}, row), 0);
+  float h = max(0.0, p.y) + L.w;
+  vec2 g = modelMatrix[3].xz + p.xz - uLay * h;
+  vK = (1.0 - 0.34 * smoothstep(4.0, 58.0, h)) * texelFetch(uBones, ivec2(${MORE}, row), 0).y * (1.0 - smoothstep(30.0, 230.0, L.w));
+  gl_Position = vec4((g - uShadeRect.xy) / uShadeRect.z * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+const SHADE_FRAG = /* glsl */ `
+varying float vK;
+void main() {
+  gl_FragColor = vec4(vK, 0.0, 0.0, 1.0);
+}
+`;
+const SHADE = 1024; // points across
+const SHADE_SPAN = 1536; // … so much ground
+
+let nil = 0;
+
+export function createFigures(env, { max = 56 } = {}) {
+  const data = new Float32Array(TEXELS * 4 * max);
+  const tex = new THREE.DataTexture(data, TEXELS, max, THREE.RGBAFormat, THREE.FloatType);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  const uBones = { value: tex };
+  const uLine = { value: 0.00072 };
+  const body = env.mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uBones, uLine }, side: THREE.FrontSide });
+  const ghostly = env.mat({
+    vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, uniforms: { uBones }, side: THREE.FrontSide,
+    depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp,
+  });
+  const group = new THREE.Group();
+  group.matrixAutoUpdate = false;
+
+  // their shadows' own picture
+  const uShadeRect = { value: new THREE.Vector3(0, 0, SHADE_SPAN) };
+  const uLay = { value: new THREE.Vector2(0, 0) };
+  const flat = env.mat({ vertexShader: SHADE_VERT, fragmentShader: SHADE_FRAG, uniforms: { uBones, uShadeRect, uLay }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+  const shades = new THREE.Scene();
+  shades.matrixWorldAutoUpdate = false;
+  const over = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const black = new THREE.Color(0, 0, 0);
+  const oldColour = new THREE.Color();
+  let rt = null;
+
+  // how each of them is dressed: shaped once, kept while there is room
+  const shapes = new Map();
+  let ids = 0;
+  const named = new WeakMap();
+  const nameOf = (look) => {
+    if (!named.has(look)) named.set(look, ++ids);
+    return named.get(look);
+  };
+  function shape(look, o) {
+    const key = `${nameOf(look)}|${o.sit ? 's' : ''}|${o.arm || ''}${o.nock ? '!' : ''}${o.blade || ''}|${o.tool || ''}|${o.toolL || ''}|${o.drawn ? 'd' : ''}|${o.ride || ''}`;
+    let g = shapes.get(key);
+    if (!g) {
+      // (a crowd coming into view is shaped one or two at a time: no frame waits for all of them)
+      if (made > 0 && !o.now && !all) return null;
+      made++;
+      const { clay, frame } = shapeBody(look, o);
+      const geo = clay.done();
+      // (the body alone, without its ink: for the shadow, and for what shows through a roof)
+      const bare = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(geo.attributes)) bare.setAttribute(name, a);
+      bare.setIndex(geo.index);
+      bare.setDrawRange(0, geo.userData.solid);
+      g = { geo, bare, frame, key };
+      shapes.set(key, g);
+      if (shapes.size > 140) {
+        // (the one longest unused goes)
+        for (const [k, v] of shapes) if (!v.used || v.used < frame_ - 600) {
+          v.geo.dispose();
+          v.bare.dispose();
+          shapes.delete(k);
+          break;
+        }
+      }
+    }
+    g.used = frame_;
+    return g;
+  }
+
+  const people = new Map();
+  const spare = [];
+  let frame_ = 0;
+  let n = 0;
+  let made = 0;
+  let all = false;
+
+  function mesh(mat, order) {
+    const m = new THREE.Mesh(undefined, mat);
+    m.matrixAutoUpdate = false;
+    // (what would be its place in the world carries which row is its own instead: set in add, left alone by the scene)
+    m.updateMatrixWorld = () => {};
+    m.frustumCulled = false;
+    m.renderOrder = order;
+    return m;
+  }
+  function meet(key) {
+    let m = spare.pop();
+    if (!m) {
+      m = mesh(body, 2);
+      m.layers.enable(IN_WATER);
+      m.ghost = mesh(ghostly, 1.9);
+      m.shade = mesh(flat, 0);
+      m.ghost.matrixWorld = m.shade.matrixWorld = m.matrixWorld;
+    }
+    group.add(m, m.ghost);
+    shades.add(m.shade);
+    const st = { key, mesh: m, q: new Float32Array(POSE), old: new Float32Array(POSE), want: new Float32Array(POSE), mix: 1, over: 0.2, doing: null, head: null, x: 0, y: 0, v: 0, ph: 0, lag: [0, 0], lagV: [0, 0], seed: ((nil += 0.618) % 1) * 10, blink: 0, seen: frame_, born: all ? 1 : 0 };
+    people.set(key, st);
+    return st;
+  }
+
+  const wrap = (a) => {
+    a = (a + Math.PI) % (Math.PI * 2);
+    return (a < 0 ? a + Math.PI * 2 : a) - Math.PI;
+  };
+
+  return {
+    group,
+    mat: body,
+    uLine,
+    shapes,
+    /** at_once: everyone shaped in this frame, however long it takes (coming into the world). */
+    begin(at_once = false) {
+      frame_++;
+      n = 0;
+      made = 0;
+      all = at_once;
+    },
+    /**
+     * Someone this frame. o: { t, dt, pose, moving, heading (or null: by the way they go), sit, scale, alpha, hurt, tint, wind,
+     * arm (the weapon in hand), nock, tool, toolL, drawn, ride, lift (how high above the ground), ghost (how clearly they show
+     * through what hides them, 0…1), act(q, F, st): a last word on how they hold themselves }.
+     */
+    add(key, x, ground, y, look, o = {}) {
+      if (n >= max) return null;
+      const st = people.get(key) || meet(key);
+      const { t = 0, dt = 0.016 } = o;
+      const D = DOES[o.pose];
+      const seated = o.sit || !!D?.sit || !!look.fish;
+      // what they carry about, if their hands are not busy
+      const bears = D?.tool || o.arm || o.tool || seated || o.free ? null : look.cane ? 'cane' : look.lamp ? 'lamp' : look.fan ? 'fan' : look.whisk ? 'whisk' : null;
+      const bare = look.bare && !o.arm && !D && !seated;
+      const g = shape(look, { sit: seated, arm: o.arm || (bare ? 'long_sword' : null), nock: o.nock, tool: o.tool || D?.tool || bears, toolL: o.toolL || D?.toolL, drawn: o.drawn, ride: o.ride, blade: o.blade, now: o.now });
+      if (!g) return null;
+      const F = g.frame;
+      if (st.mesh.geometry !== g.geo) {
+        st.mesh.geometry = g.geo;
+        st.mesh.ghost.geometry = st.mesh.shade.geometry = g.bare;
+      }
+      const size = SIZE * F.scale * (o.scale || 1);
+      st.born = Math.min(1, st.born + dt * 4);
+      // how fast they go, which way
+      const fresh = st.seen < frame_ - 1 || st.head === null;
+      const [dx, dy] = fresh ? [0, 0] : [x - st.x, y - st.y];
+      const gone = Math.hypot(dx, dy);
+      const jump = gone > 60;
+      if (dt > 0) st.v += ((jump ? 0 : gone / dt) - st.v) * (1 - Math.exp(-dt * 12));
+      st.x = x;
+      st.y = y;
+      st.seen = frame_;
+      let want = o.heading ?? (gone > 0.05 && !jump ? Math.atan2(dx, dy) : st.head ?? 0);
+      if (st.head === null) st.head = want;
+      const turn = wrap(want - st.head);
+      const step = turn * (1 - Math.exp(-dt * (o.turn || 11)));
+      st.head = wrap(st.head + step);
+      // the stride goes by the ground covered (backward, if they give ground with their face to you); the feet the way
+      // they go, whichever way the breast is turned
+      if (gone > 0.05 && !jump) st.way = Math.atan2(dx, dy);
+      let rel = o.heading != null && st.way !== undefined ? wrap(st.way - st.head) : 0;
+      let fro = 1;
+      if (Math.abs(rel) > 1.9) {
+        fro = -1;
+        rel = wrap(rel - Math.PI);
+      }
+      st.rel = (st.rel || 0) + (rel - (st.rel || 0)) * (1 - Math.exp(-dt * 10));
+      if (!jump) st.ph = (st.ph + (fro * gone) / size / strideOf(st.v / size) + 1) % 1;
+      // the pose wanted
+      const q = st.want;
+      const moving = o.moving && st.v > 4;
+      const doing = seated ? o.pose || 'sit' : moving ? 'go' : o.pose || 'stand';
+      if (seated) sit(q, F, t, st.seed, { calm: o.calm });
+      else {
+        stand(q, F, look, t, st.seed);
+        const stance = o.stance ?? look.stance ?? (F.fem ? 'front' : 'side');
+        if (moving) {
+          walk(q, F, st.ph, st.v / size, { stance: stance === 'side' || stance === 'pray' ? null : stance });
+          if (Math.abs(st.rel) > 0.04) {
+            const [c, s] = [Math.cos(st.rel), Math.sin(st.rel)];
+            for (const f of [Q.FOOT_L, Q.FOOT_R]) {
+              const [fx, fz] = [q[f], q[f + 2]];
+              q[f] = fx * c + fz * s;
+              q[f + 2] = fz * c - fx * s;
+            }
+            q[Q.OUT_L] += st.rel;
+            q[Q.OUT_R] += st.rel;
+            q[Q.HIP_YAW] += st.rel * 0.6;
+            q[Q.CHEST_YAW] -= st.rel * 0.6;
+          }
+        }
+        else ease(q, F, stance, t, st.seed);
+      }
+      if (bears) CARRIES[bears](q, F, t + st.seed, moving ? st.ph : 0);
+      else if (bare) {
+        q[Q.TOOL_R] = -0.12;
+        q[Q.TOOL_R + 1] = -0.45;
+        q[Q.TOOL_R + 2] = -0.88;
+      }
+      if (D?.pose) D.pose(q, F, t + st.seed);
+      const named_ = o.act?.(q, F, st, t, moving) || doing;
+      // the eyes follow whom they are turned to
+      const look_ = o.gaze != null && !moving ? Math.max(-1, Math.min(1, wrap(o.gaze - st.head - q[Q.HIP_YAW] - q[Q.CHEST_YAW]))) : 0;
+      st.gaze = (st.gaze || 0) + (look_ - (st.gaze || 0)) * (1 - Math.exp(-dt * 5));
+      q[Q.HEAD_YAW] += st.gaze * 0.85;
+      // from what they were doing into this
+      if (st.doing !== named_) {
+        if (st.doing !== null && !fresh) {
+          st.old.set(st.q);
+          st.mix = 0;
+          st.over = o.over ?? (doing === 'go' ? 0.16 : 0.24);
+        } else st.mix = 1;
+        st.doing = named_;
+      }
+      if (st.mix < 1) {
+        st.mix = Math.min(1, st.mix + dt / st.over);
+        const k = st.mix * st.mix * (3 - 2 * st.mix);
+        for (let i = 0; i < POSE; i++) st.q[i] = st.old[i] + (q[i] - st.old[i]) * k;
+      } else st.q.set(q);
+      // a blink now and then
+      const bl = (t * 0.27 + st.seed) % 1;
+      if (bl < 0.035) st.q[Q.SHUT] = Math.max(st.q[Q.SHUT], Math.sin((bl / 0.035) * Math.PI));
+      solve(st.q, F, st.head, size, data, n * TEXELS * 4);
+      // what hangs loose: pulled back as they go, thrown outward as they turn, swinging to rest
+      const [vx, vy] = dt > 0 && !jump ? [dx / dt, dy / dt] : [0, 0];
+      const pull = Math.min(1, 7.5 / Math.max(1, Math.hypot(vx, vy) * 0.052));
+      const side = dt > 0 ? Math.max(-3, Math.min(3, step / dt)) * 1.1 : 0;
+      const to = [-vx * 0.052 * pull - Math.cos(st.head) * side, -vy * 0.052 * pull + Math.sin(st.head) * side];
+      const h = Math.min(dt, 0.033);
+      for (let i = 0; i < 2; i++) {
+        st.lagV[i] += ((to[i] - st.lag[i]) * 120 - st.lagV[i] * 13) * h;
+        st.lag[i] += st.lagV[i] * h;
+      }
+      const o4 = (n * TEXELS + MORE) * 4;
+      const T = o.tint;
+      data[o4] = size;
+      data[o4 + 1] = (o.alpha ?? 1) * st.born;
+      data[o4 + 2] = o.hurt || 0;
+      data[o4 + 3] = st.seed;
+      data[o4 + 4] = st.lag[0];
+      data[o4 + 5] = st.lag[1];
+      data[o4 + 6] = o.wind || 0;
+      data[o4 + 7] = o.lift || 0;
+      data[o4 + 8] = T ? T[0] / 255 : 0;
+      data[o4 + 9] = T ? T[1] / 255 : 0;
+      data[o4 + 10] = T ? T[2] / 255 : 0;
+      data[o4 + 11] = T ? T[3] ?? 1 : 0;
+      data[o4 + 12] = (o.ghost ?? 0.4) * (st.born < 1 ? st.born : 1);
+      const e = st.mesh.matrixWorld.elements;
+      e.fill(0);
+      e[0] = n + 1;
+      e[5] = e[10] = e[15] = 1;
+      e[12] = x;
+      e[13] = ground + (o.lift || 0);
+      e[14] = y;
+      st.mesh.visible = st.mesh.ghost.visible = st.mesh.shade.visible = true;
+      st.row = n++;
+      st.frame = F;
+      return st;
+    },
+    /** Where something about a figure is in the world this frame: p, a point of a bone (as the body is shaped). */
+    at(st, bone, p = st.frame.rest[bone]) {
+      const o = (st.row * TEXELS + bone * 3) * 4;
+      const e = st.mesh.matrixWorld.elements;
+      return [0, 1, 2].map((k) => data[o + k * 4] * p[0] + data[o + k * 4 + 1] * p[1] + data[o + k * 4 + 2] * p[2] + data[o + k * 4 + 3] + e[12 + k]);
+    },
+    end() {
+      for (const [k, st] of people) {
+        if (st.seen === frame_) continue;
+        st.mesh.visible = st.mesh.ghost.visible = st.mesh.shade.visible = false;
+        if (st.seen < frame_ - 90) {
+          group.remove(st.mesh, st.mesh.ghost);
+          shades.remove(st.mesh.shade);
+          spare.push(st.mesh);
+          people.delete(k);
+        }
+      }
+      tex.needsUpdate = true;
+    },
+    /** Their shadows laid on the ground about (x, z). */
+    shade(renderer, x, z) {
+      const F = env.u.uFolkRect.value;
+      const on = env.u.uShadowOn.value;
+      F.w = 0;
+      if (!n || on < 0.02) return;
+      if (!rt) {
+        rt = new THREE.WebGLRenderTarget(SHADE, SHADE, { depthBuffer: false, stencilBuffer: false, type: THREE.UnsignedByteType, format: THREE.RedFormat, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+        rt.texture.colorSpace = THREE.NoColorSpace;
+        env.u.uFolk.value = rt.texture;
+      }
+      const g = SHADE_SPAN / SHADE;
+      const x0 = Math.round((x - SHADE_SPAN / 2) / g) * g;
+      const z0 = Math.round((z - SHADE_SPAN / 2) / g) * g;
+      uShadeRect.value.set(x0, z0, SHADE_SPAN);
+      const S = env.u.uSunDir.value;
+      let [lx, lz] = [S.x / Math.max(S.y, 0.2), S.z / Math.max(S.y, 0.2)];
+      const l = Math.hypot(lx, lz);
+      if (l > 2.4) [lx, lz] = [(lx / l) * 2.4, (lz / l) * 2.4];
+      uLay.value.set(lx, lz);
+      const was = renderer.getRenderTarget();
+      renderer.getClearColor(oldColour);
+      const alpha = renderer.getClearAlpha();
+      renderer.setClearColor(black, 1);
+      renderer.setRenderTarget(rt);
+      renderer.render(shades, over);
+      renderer.setRenderTarget(was);
+      renderer.setClearColor(oldColour, alpha);
+      F.set(x0, z0, 1 / SHADE_SPAN, on);
+    },
+    /** Seen in the water, left and right change places: what faced the eye faces away. */
+    mirrored(on) {
+      body.side = on ? THREE.BackSide : THREE.FrontSide;
+    },
+    dispose() {
+      for (const g of shapes.values()) {
+        g.geo.dispose();
+        g.bare.dispose();
+      }
+      shapes.clear();
+      tex.dispose();
+      body.dispose();
+      ghostly.dispose();
+      flat.dispose();
+      rt?.dispose();
+      env.u.uFolkRect.value.w = 0;
+      env.u.uFolk.value = null;
+    },
+  };
+}
+void B;

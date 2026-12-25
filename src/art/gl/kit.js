@@ -60,6 +60,14 @@ export class Kit {
     this.oz = 0;
     this.rc = 1;
     this.rs = 0;
+    // (3.1) how much taller than drawn its lower part stands (up to `low`): walls and doors, not the roof over them
+    this.low = 0;
+    this.tall = 1;
+  }
+
+  /** The height of something drawn at y. */
+  up(y) {
+    return this.oy + (y <= 0 ? y : y < this.low ? y * this.tall : y + this.low * (this.tall - 1));
   }
 
   /** Place what follows at (x, y, z), turned `deg` degrees about the vertical. */
@@ -74,7 +82,7 @@ export class Kit {
 
   tp(p) {
     const [x, y, z] = p;
-    return [this.ox + x * this.rc + z * this.rs, this.oy + y, this.oz - x * this.rs + z * this.rc];
+    return [this.ox + x * this.rc + z * this.rs, this.up(y), this.oz - x * this.rs + z * this.rc];
   }
 
   tn(n) {
@@ -84,15 +92,15 @@ export class Kit {
 
   /** A flat triangle (local coordinates). uv: three [u, v] pairs. */
   tri(a, b, c, col, kind = K.PLAIN, uv = null) {
-    const { ox, oy, oz, rc, rs } = this;
+    const { ox, oz, rc, rs } = this;
     const ax = ox + a[0] * rc + a[2] * rs;
-    const ay = oy + a[1];
+    const ay = this.up(a[1]);
     const az = oz - a[0] * rs + a[2] * rc;
     const bx = ox + b[0] * rc + b[2] * rs;
-    const by = oy + b[1];
+    const by = this.up(b[1]);
     const bz = oz - b[0] * rs + b[2] * rc;
     const cx = ox + c[0] * rc + c[2] * rs;
-    const cy = oy + c[1];
+    const cy = this.up(c[1]);
     const cz = oz - c[0] * rs + c[2] * rc;
     const ux = bx - ax;
     const uy = by - ay;
@@ -121,12 +129,12 @@ export class Kit {
   }
 
   hullTri(a, b, c) {
-    const { ox, oy, oz, rc, rs } = this;
+    const { ox, oz, rc, rs } = this;
     // the hull is drawn inside-out in flat ink: it needs no normals of its own
     this.HP.push(
-      ox + a[0] * rc + a[2] * rs, oy + a[1], oz - a[0] * rs + a[2] * rc,
-      ox + b[0] * rc + b[2] * rs, oy + b[1], oz - b[0] * rs + b[2] * rc,
-      ox + c[0] * rc + c[2] * rs, oy + c[1], oz - c[0] * rs + c[2] * rc,
+      ox + a[0] * rc + a[2] * rs, this.up(a[1]), oz - a[0] * rs + a[2] * rc,
+      ox + b[0] * rc + b[2] * rs, this.up(b[1]), oz - b[0] * rs + b[2] * rc,
+      ox + c[0] * rc + c[2] * rs, this.up(c[1]), oz - c[0] * rs + c[2] * rc,
     );
   }
 

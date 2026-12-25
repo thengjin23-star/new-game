@@ -119,7 +119,8 @@ void main() {
   }
   // snow settles on whatever faces the sky
   col = mix(col, vec3(0.95, 0.95, 0.97), uSnow * smoothstep(0.5, 0.85, n.y) * (k == 2 || k == 3 ? 0.92 : 0.7));
-  col = paintLight(col, n, vPos, vPos.y - groundAt(vPos.xz));
+  // (a bridge's planks, the deck of a landing: as good as ground to whoever casts a shadow on them)
+  col = paintLight(col, n, vPos, k == 5 && n.y > 0.92 ? 0.0 : vPos.y - groundAt(vPos.xz));
   if (inTheWay(vPos) > 0.5) discard;
   float seen = seenAt(vPos.xz);
   col = mix(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.3) * 0.95 + 0.04, col, seen);
@@ -433,10 +434,17 @@ export const BUILD = {
     const w = st.w;
     const d = st.h;
     kit.box(0, 0, 4, w, 9, d * 0.5, COL.wood, K.WOOD);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.beam([sx * (w / 2 - 1), 0, sz * (d / 2 - 1)], [sx * (w / 2 - 1), 26, sz * (d / 2 - 1)], 1.1, COL.wood);
+    // ((3.1) the awning high, and over the back only: whoever keeps the stall can be seen standing under it)
+    const back = -d / 2 - 9;
+    for (const sx of [-1, 1]) for (const [z, h] of [[back + 1, 45], [1, 39.5]]) kit.beam([sx * (w / 2 - 1), 0, z], [sx * (w / 2 - 1), h, z], 1.1, COL.wood);
     const cloth = [C(70, 100, 130), C(160, 70, 56), C(190, 170, 120)][Math.floor(rnd() * 3)];
-    kit.quad([-w / 2 - 3, 25, d / 2 + 4], [w / 2 + 3, 25, d / 2 + 4], [w / 2 + 2, 30, -d / 2 - 1], [-w / 2 - 2, 30, -d / 2 - 1], cloth, K.CLOTH);
-    kit.hullQuad([-w / 2 - 4, 24.6, d / 2 + 5], [w / 2 + 4, 24.6, d / 2 + 5], [w / 2 + 3, 30.4, -d / 2 - 2], [-w / 2 - 3, 30.4, -d / 2 - 2]);
+    const fringe = cloth.map((v) => v * 0.78);
+    kit.quad([-w / 2 - 3, 39, 4], [w / 2 + 3, 39, 4], [w / 2 + 2, 46, back - 1], [-w / 2 - 2, 46, back - 1], cloth, K.CLOTH);
+    for (let k = 0; k < 7; k++) {
+      const [x0, x1] = [-w / 2 - 3 + ((w + 6) * k) / 7, -w / 2 - 3 + ((w + 6) * (k + 1)) / 7];
+      kit.tri([x0, 39, 4.1], [(x0 + x1) / 2, 34.6, 4.5], [x1, 39, 4.1], k % 2 ? fringe : cloth, K.CLOTH);
+    }
+    kit.hullQuad([-w / 2 - 4, 38.4, 5], [w / 2 + 4, 38.4, 5], [w / 2 + 3, 46.6, back - 2], [-w / 2 - 3, 46.6, back - 2]);
     for (let k = 0; k < 5; k++) {
       const c = [C(170, 80, 60), C(200, 180, 120), C(90, 120, 90)][k % 3];
       kit.box(-w / 2 + 5 + rnd() * (w - 10), 9, 4 + (rnd() - 0.5) * d * 0.3, 3, 2.4, 3, c, K.PLAIN, { hull: false });
@@ -755,6 +763,17 @@ export const BUILD = {
   },
 };
 
+/**
+ * (3.1) How much taller walls and doors stand than they are drawn above, by kind of building: [up to what height, how many
+ * times]. Someone standing at a door should look as if they could go in.
+ */
+const TALL = {
+  house: [26, 1.32], shop: [26, 1.32], mansion: [30, 1.28], teahouse: [24, 1.36], auction: [30, 1.28], farmhouse: [18, 1.55], hut: [18, 1.55],
+  shrine_small: [16, 1.5], shrine: [24, 1.34], hall: [36, 1.2], bighall: [40, 1.14], pagoda: [25, 1.2], tent: [26, 1.3], pavilion: [30, 1.3],
+  adobe: [20, 1.45], cabin: [15.6, 1.66], smithy: [15.6, 1.66], stonehut: [15.6, 1.6], stilt_house: [27, 1.32], stilt_hut: [22, 1.4], stilt_shop: [29, 1.3], stilt_mansion: [31, 1.3],
+  yurt: [22.6, 1.45], teashed: [22, 1.5], minegate: [26, 1.45], torii: [34, 1.24], paifang: [34, 1.14],
+};
+
 /** A roof whose centre is offset (x, z) in the building's frame. */
 function roofAt(kit, x, z, o) {
   const keep = [kit.ox, kit.oy, kit.oz, kit.rc, kit.rs];
@@ -1014,10 +1033,12 @@ function buildAll(env) {
     const make = (st.look && BUILD[`${st.look}_${st.sprite}`]) || BUILD[st.sprite];
     if (!make) return;
     kit.at(st.x, ground, st.y, st.rot || 0);
+    [kit.low, kit.tall] = (make === BUILD[st.sprite] ? TALL[st.sprite] : TALL[`${st.look}_${st.sprite}`]) || [0, 1];
     const from = kit.P.n;
     make(kit, dc, st, stream(Math.floor(hash2(i, 7, 911) * 1e9)));
     boxes.push(kit.boxFrom(from));
   });
+  [kit.low, kit.tall] = [0, 1];
   marketWalls(kit, dc);
   bridges(kit);
   stair(kit);

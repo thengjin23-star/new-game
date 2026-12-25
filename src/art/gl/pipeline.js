@@ -247,9 +247,9 @@ export function createPipeline(renderer) {
       free();
       W = w;
       H = h;
-      const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-      depth.minFilter = depth.magFilter = THREE.NearestFilter;
-      full = target(w, h, { depthBuffer: true, samples });
+      // (with a stencil: what shows of people behind a roof is laid on once: gl/figure.js)
+      const depth = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type, undefined, undefined, undefined, THREE.NearestFilter, THREE.NearestFilter, undefined, THREE.DepthStencilFormat);
+      full = target(w, h, { depthBuffer: true, stencilBuffer: true, samples });
       full.depthTexture = depth;
       soft = [target(w >> 1, h >> 1), target(w >> 2, h >> 2)];
       for (let k = 3; k <= 6; k++) glow.push(target(w >> k, h >> k));

@@ -106,7 +106,7 @@ void main() {
   vTip = mix(vTip, vec3(1.0, 1.0, 1.02), uSnow * 0.5);
   float hue = hash12(floor(root / 90.0));
   vFlower = hue < 0.3 ? vec3(0.98, 0.96, 0.92) : hue < 0.52 ? vec3(0.96, 0.66, 0.74) : hue < 0.74 ? vec3(0.98, 0.82, 0.36) : hue < 0.9 ? vec3(0.66, 0.62, 0.9) : vec3(0.93, 0.42, 0.34);
-  float sun = sunOnce(vec3(root.x, g + 5.0, root.y) + uSunDir * 4.0) * cloudShade(p) * smoothstep(-0.12, 0.72, uSunDir.y);
+  float sun = sunOnce(vec3(root.x, g + 5.0, root.y) + uSunDir * 4.0) * cloudShade(p) * smoothstep(-0.12, 0.72, uSunDir.y) * (1.0 - 0.85 * folkAt(root));
   vec3 amb = uAmbient;
   vec3 lamp = lampAt(root);
   // (a blade lets the light through: a touch brighter toward the tip)
