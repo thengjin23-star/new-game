@@ -51,7 +51,7 @@ export const LOOKS = {
   xie_xuanlang: { robe: [150, 48, 76], trim: [234, 198, 112], coat: [98, 30, 54], hair: 'bun', crown: [232, 194, 100], fan: true, jade: true, sleeve: 'wide' },
   // 無盡海: the one with no writing on her has a tail
   deng_sou: { robe: [108, 94, 72], trim: [62, 54, 44], hair: 'topknot', hairCol: [232, 232, 226], beard: true, lamp: true, hem: false },
-  chao_niang: { robe: [168, 174, 180], trim: [78, 98, 122], skirt: [120, 134, 150], coat: [74, 90, 112], hair: 'long', crown: [206, 214, 222], fem: true },
+  chao_niang: { robe: [158, 164, 170], trim: [84, 102, 124], skirt: [120, 134, 150], hair: 'long', knot: true, fem: true },
   a_lian: { robe: [70, 132, 142], trim: [186, 226, 216], hair: 'long', hairCol: [26, 56, 64], skin: [222, 232, 226], fish: true, fem: true, knot: false },
   shigu: { robe: [134, 124, 106], trim: [84, 74, 60], hair: 'straw', beard: true, white: true, short: true, sandals: true },
   // (3.0) 候門坡: an emperor's robe gone the colour of dust; a sword with no scabbard; the one who boils the water
