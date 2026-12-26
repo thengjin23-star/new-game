@@ -22,7 +22,7 @@ import { tideAt, COVERS, sunkCovers } from '../world/tide.js';
 /** (2.0) How far the sea rises from low water to high (world units). */
 const TIDE_SWING = 6;
 import { moodOf } from './moods.js';
-import { seasonLook } from '../world/atlas.js';
+import { mapId, seasonLook } from '../world/atlas.js';
 import { fogOf } from '../world/fog.js';
 import * as E from '../world/explore.js';
 import { createEnv } from './gl/env.js';
@@ -34,6 +34,7 @@ import { createClouds } from './gl/clouds.js';
 import { createBuildings, upOn } from './gl/buildings.js';
 import { createGlows } from './gl/glows.js';
 import { createPipeline, canPipe } from './gl/pipeline.js';
+import { toneOf } from './gl/tones.js';
 import { createShadow } from './gl/shadow.js';
 import { createLamps } from './gl/lamps.js';
 import { createGrass, meadowMap, groundKinds } from './gl/grass.js';
@@ -126,7 +127,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   if (quality === 'low') clouds.group.children.forEach((m, n) => (m.visible = n === 0));
   const cards = createCards(env, renderer, { res: rich() ? 3 : 2, max: 128 });
   scene.add(cards.mesh, cards.ghost, cards.cast);
-  const glows = createGlows();
+  const glows = createGlows(env);
   scene.add(glows.lights.mesh, glows.mists.mesh, glows.shadows.mesh, glows.pools.mesh);
   const mood = { tint: [0, 0, 0], amount: 0, dim: 1, sun: 1 };
   let pipe = null;
@@ -823,6 +824,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (lit3) shed(w.x, w.y + 4, wide * 1.7, 1, 0.8, 0.55, 0.62 * dark);
         else L.add(w.x, heightAt(w.x, w.y) + 14, w.y, wide, 1, 0.86, 0.66, 0.2 * dark);
       }
+      // ((3.0.5) and whoever is after you, the moon finds: a dark hide in a dark wood was only a pair of eyes)
+      if (lit3) for (const b of CB.beastsInWorld(s)) {
+        if (!b.aggro || b.side === 'ally' || b.state === 'dead' || !near(b.x, b.y, 700)) continue;
+        shed(b.x, b.y + 6, 50 + b.R.body * 2.4, 0.7, 0.82, 1, 0.62 * dark * (1 - (b.fade || 0)));
+      }
     }
     // (3.0) 天傾: with the eye shut, the fire and the stars that have light in them yet, each a round of light on the
     // ground (as far as it keeps off what comes in the dark); by day a glint in each; the light before the eye; the haze
@@ -971,7 +977,24 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         for (let k = 0; k < 12; k++) {
           const x = cx + (hash2(k, 5, 42) - 0.5) * rx * 1.8 + Math.sin(t * 0.05 + k) * 40;
           const y = cy + (hash2(k, 6, 42) - 0.5) * ry * 1.6;
-          M.add(x, level, y, 150, 0.95, 0.95, 0.93, 0.3 * morning);
+          M.add(x, level, y, 150, 0.95, 0.95, 0.93, (lit3 ? 0.36 : 0.3) * morning);
+        }
+      }
+    }
+    // ((3.0.5) and along any water, and low over the fields of the green lands, a little: gone by the middle of the morning)
+    if (lit3 && morning > 0.02 && !LAMP && !arid(s.player.loc)) {
+      const step = 190;
+      const [i0, j0] = [Math.round(focus.x / step), Math.round((focus.y - 90) / step)];
+      for (let j = -3; j <= 2; j++) {
+        for (let i = -4; i <= 4; i++) {
+          const [gi, gj] = [i0 + i, j0 + j];
+          const x = (gi + 0.2 + 0.6 * hash2(gi, gj, 51)) * step + Math.sin(t * 0.04 + gi * 1.7) * 26;
+          const y = (gj + 0.2 + 0.6 * hash2(gi, gj, 52)) * step;
+          const wet = waterAt(x, y);
+          if (wet === null && hash2(gi, gj, 53) > 0.42) continue;
+          // (coming and going at the edge of what is looked at, not all at once)
+          const edge = Math.min(1, 4.4 - Math.abs(x - focus.x) / step, 3.3 - Math.abs(y - focus.y + 90) / step);
+          if (edge > 0) M.add(x, (wet ?? heightAt(x, y)) + 10, y, 118 + 40 * hash2(gi, gj, 54), 0.96, 0.94, 0.92, (wet === null ? 0.17 : 0.3) * morning * Math.min(1, edge));
         }
       }
     }
@@ -1150,6 +1173,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // the ground wet in the rain, and drying after it
     const U = env.u.uWet;
     U.value = !w.wet || under ? Math.max(0, dt ? U.value - dt * 0.02 : 0) : Math.min(1, dt ? U.value + dt * 0.12 : 1);
+    const pour = env.u.uPour;
+    pour.value += ((w.wet && !under ? 1 : 0) - pour.value) * (dt ? Math.min(1, dt * 0.8) : 1);
     if (!air) return;
     const [fall, count] = fallOf(s, season);
     const pours = fall === 'rain' || fall === 'storm';
@@ -1381,7 +1406,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     if (rock) renderer.setClearColor(0x0d0c0e, 1);
     else renderer.setClearColor(env.u.uHaze.value, 1);
     // a fight's ground: trees on it stand back (reaching toward the eye: a crown just in front could hide a fighter)
-    if (CB.inCombat(s)) env.u.uClear.value.set(s.world.x, s.world.y + 40, 125);
+    if (hush > 0.03) env.u.uClear.value.set(s.world.x, s.world.y + 40, 125 * Math.min(1, hush * 1.15));
     else env.u.uClear.value.set(0, 0, 0);
     env.u.uMe.value.set(s.world.x, s.world.y, 1);
     env.u.uRim.value = season === 'winter' ? 0.75 : 0;
@@ -1469,6 +1494,33 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     return false;
   }
 
+  // (in a fight the nearest of them that a house hides are seen through it too: three at the most)
+  const peeks = [1, 2, 3].map(() => ({ uid: null, k: 0 }));
+  function peekAtFoes(dt, pw, ph) {
+    const w = s.world;
+    const near = CB.inCombat(s) ? (CB.combatOf(s).beasts || []).filter((b) => b.aggro && !/^(dead|gone|vanished)$/.test(b.state) && b.side !== 'ally' && Math.hypot(b.x - w.x, b.y - w.y) < 420) : [];
+    const want = near.map((b) => ({ b, d: Math.hypot(b.x - w.x, b.y - w.y), h: heightAt(b.x, b.y) + Math.min(20, (b.R?.tall || 30) * 0.42) })).sort((a, b) => a.d - b.d).slice(0, 6).filter((q) => hidden(q.b.x, q.h, q.b.y)).slice(0, 3);
+    for (const q of want) if (!peeks.some((p) => p.uid === q.b.uid)) {
+      const free = peeks.find((p) => !p.k && !want.some((o) => o.b.uid === p.uid)) || peeks.find((p) => !want.some((o) => o.b.uid === p.uid));
+      if (free) Object.assign(free, { uid: q.b.uid, k: 0 });
+    }
+    peeks.forEach((p, i) => {
+      const q = want.find((o) => o.b.uid === p.uid);
+      if (q) Object.assign(p, { x: q.b.x, y: q.b.y, h: q.h, wide: Math.max(32, 22 + (q.b.R?.body || 9) * 1.2) });
+      p.k += ((q ? 1 : 0) - p.k) * Math.min(1, dt * 7 + (dt ? 0 : 1));
+      const u = env.u.uPeek.value[i + 1];
+      if (p.k < 0.02) {
+        if (!q) p.k = 0;
+        u.z = 0;
+        return;
+      }
+      v3.set(p.x, p.h, p.y);
+      const off = v3.distanceTo(camera.position);
+      v3.project(camera);
+      u.set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, p.wide * p.k * zoom * (ph / H), off - 14);
+    });
+  }
+
   // still water in view, and which: a few looks over the ground the eye takes in, now and then
   let wet = null;
   let wetT = 0;
@@ -1522,7 +1574,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     }
     v3.project(camera);
     hid += ((hidden(w.x, g + 26, w.y) ? 1 : 0) - hid) * Math.min(1, dt * 7 + (dt ? 0 : 1));
-    env.u.uPeek.value.set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, hid < 0.02 ? 0 : 58 * hid * zoom * (ph / H), off - 14);
+    env.u.uPeek.value[0].set((v3.x + 1) * 0.5 * pw, (v3.y + 1) * 0.5 * ph, hid < 0.02 ? 0 : 58 * hid * zoom * (ph / H), off - 14);
+    peekAtFoes(dt, pw, ph);
     const level = waterInView(dt);
     if (level === null) mirror.off();
     else {
@@ -1532,13 +1585,15 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     }
     renderer.setRenderTarget(pipe.target);
     renderer.render(scene, camera);
-    grade();
+    grade(dt);
     pipe.finish(camera, W * dpr, H * dpr);
   }
 
   let inWoods = 0;
+  let tone = null;
+  let toneAt = null;
   /** The hour's colours over the finished picture. */
-  function grade() {
+  function grade(dt) {
     const L = pipe.look;
     const dist = distance();
     const dark = env.u.uDark.value;
@@ -1548,9 +1603,19 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // (the eye gets used to a wood's shade)
     inWoods += (wooded(focus.x, focus.y) - inWoods) * 0.03;
     const k = 1 + 0.2 * inWoods * (1 - dark);
-    L.uShadowTint.value.set((0.94 - 0.05 * dark) * k, 0.97 * k, (1.05 + 0.05 * dark) * k);
-    L.uLightTint.value.set(1.035 * k, 1.005 * k, 0.96 * k);
-    L.uGrade.value.set(1.07, 1.1, 0, 0.3);
+    // ((3.0.5) and each land, each hour, each weather lays its own wash over it, coming on slowly: gl/tones.js)
+    const to = toneOf(mapId(), s.tod, dark, LAMP ? null : weatherNow(s));
+    const go = tone && toneAt === mapId() ? Math.min(1, dt * 0.9) : 1;
+    toneAt = mapId();
+    if (go === 1) tone = to;
+    else {
+      for (const w of ['shade', 'light']) for (let i = 0; i < 3; i++) tone[w][i] += (to[w][i] - tone[w][i]) * go;
+      tone.contrast += (to.contrast - tone.contrast) * go;
+      tone.colour += (to.colour - tone.colour) * go;
+    }
+    L.uShadowTint.value.set(tone.shade[0] * k, tone.shade[1] * k, tone.shade[2] * k);
+    L.uLightTint.value.set(tone.light[0] * k, tone.light[1] * k, tone.light[2] * k);
+    L.uGrade.value.set(tone.contrast, tone.colour, 0, 0.3);
     // what a heavy blow, a bolt, a star come down does to the picture itself
     spells.look(L, (x, h, y) => {
       v3.set(x, h, y).project(camera);

@@ -4,6 +4,7 @@
 // lights add to what is behind them, mists lie over it.
 
 import * as THREE from './three.js';
+import { GLSL_NOISE } from './noise.js';
 
 const VERT = /* glsl */ `
 attribute vec3 aPos;
@@ -35,6 +36,49 @@ void main() {
 }
 `;
 
+// ((3.0.5) in the rich picture a mist lies low and long, and is drawn out in wisps that pass over one another)
+const MIST_VERT = /* glsl */ `
+attribute vec3 aPos;
+attribute vec4 aCol;
+attribute float aSize;
+varying vec2 vUv;
+varying vec4 vCol;
+varying vec2 vAt;
+void main() {
+  vUv = position.xy;
+  vCol = aCol;
+  vAt = aPos.xz * 0.021;
+#ifdef FX
+  vec2 wide = vec2(1.45, 0.74) * aSize;
+#else
+  vec2 wide = vec2(aSize);
+#endif
+  vec4 mv = viewMatrix * vec4(aPos, 1.0);
+  vec4 at = projectionMatrix * vec4(mv.xy + position.xy * wide, mv.zw);
+  vec4 near = projectionMatrix * vec4(mv.xy, mv.z + aSize * 0.8, 1.0);
+  gl_Position = vec4(at.xy, near.z / near.w * at.w, at.w);
+}
+`;
+
+const MIST_FRAG = /* glsl */ `
+${GLSL_NOISE}
+uniform float uTime;
+varying vec2 vUv;
+varying vec4 vCol;
+varying vec2 vAt;
+void main() {
+  float d = length(vUv);
+  if (d > 1.0) discard;
+  float a = pow(1.0 - d, 1.3) * vCol.a;
+#ifdef FX
+  vec2 p = vUv * vec2(1.9, 1.05) + vAt;
+  float n = fbm2(p * 0.9 + vec2(uTime * 0.03, 0.0)) * 0.6 + vnoise(p * 2.3 - vec2(uTime * 0.05, 2.0)) * 0.4;
+  a *= 0.3 + 1.45 * smoothstep(0.36, 0.66, n);
+#endif
+  gl_FragColor = vec4(vCol.rgb * a, a);
+}
+`;
+
 const FLAT_VERT = /* glsl */ `
 attribute vec3 aPos;
 attribute vec4 aCol;
@@ -50,7 +94,7 @@ void main() {
 }
 `;
 
-function layer(max, additive, flat = false) {
+function layer(max, additive, flat = false, env = null) {
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
@@ -62,10 +106,11 @@ function layer(max, additive, flat = false) {
   geo.setAttribute('aCol', aCol);
   geo.setAttribute('aSize', aSize);
   geo.instanceCount = 0;
-  const mat = new THREE.ShaderMaterial({
-    vertexShader: flat ? FLAT_VERT : VERT,
-    fragmentShader: FRAG,
-    uniforms: { uSoft: { value: additive ? 1.8 : flat ? 0.9 : 1.3 } },
+  const make = (o) => (env ? env.mat(o) : new THREE.ShaderMaterial(o));
+  const mat = make({
+    vertexShader: env ? MIST_VERT : flat ? FLAT_VERT : VERT,
+    fragmentShader: env ? MIST_FRAG : FRAG,
+    ...(env ? {} : { uniforms: { uSoft: { value: additive ? 1.8 : flat ? 0.9 : 1.3 } } }),
     side: flat ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: flat,
     polygonOffsetFactor: -4,
@@ -103,9 +148,9 @@ function layer(max, additive, flat = false) {
   };
 }
 
-export function createGlows() {
+export function createGlows(env) {
   const lights = layer(240, true);
-  const mists = layer(160, false);
+  const mists = layer(160, false, false, env);
   // soft shadows at the feet of whatever moves about
   // ((3.0) under the eye in 天傾 each is a row of them, a long shadow: art/world3d.js)
   const shadows = layer(260, false, true);

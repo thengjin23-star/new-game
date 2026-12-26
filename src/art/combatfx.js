@@ -2304,7 +2304,7 @@ function drawFx(ctx, proj, px, f, now) {
       const ex = tx + (gx - tx) * fall;
       const ey = ty + (gy - ty) * fall;
       ctx.lineCap = 'round';
-      for (const [wd, col] of [[16, `rgba(196,36,30,${0.25 * fade})`], [9, `rgba(196,36,30,${0.85 * fade})`], [3, `rgba(255,190,170,${0.6 * fade})`]]) {
+      for (const [wd, col] of [[26, `rgba(196,36,30,${0.22 * fade})`], [18, `rgba(196,36,30,${0.85 * fade})`], [7, `rgba(150,24,20,${0.3 * fade})`]]) {
         ctx.strokeStyle = col;
         ctx.lineWidth = wd * px * Math.max(1, k);
         ctx.beginPath();

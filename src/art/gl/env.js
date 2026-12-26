@@ -19,6 +19,23 @@ float hash12(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 ${GLSL_NOISE}
+/** Rings where the rain strikes standing water: two showers of them, each drop somewhere else than the last. */
+uniform float uPour;
+float rainRings(vec2 p) {
+  float s = 0.0;
+  for (float k = 0.0; k < 2.0; k += 1.0) {
+    vec2 q = p / (13.0 + 5.0 * k) + k * 0.5;
+    vec2 c = floor(q);
+    float h = hash12(c + k * 17.3);
+    float at = uTime * (1.05 + 0.3 * h) + h * 9.0;
+    float n = floor(at);
+    vec2 o = vec2(hash12(c + n * 0.71), hash12(c.yx + n * 1.37 + 4.0)) * 0.4 + 0.3;
+    float d = length((fract(q) - o) * vec2(1.0, 1.0));
+    float age = at - n;
+    s += (1.0 - smoothstep(0.0, 0.055, abs(d - age * 0.3))) * (1.0 - age) * step(0.34, hash12(c * 1.9 + n));
+  }
+  return s;
+}
 /** How much of the ground at a point you have seen (0..1). */
 float seenAt(vec2 xz) {
   return texture2D(uFog, xz / uWorld).r;
@@ -166,12 +183,16 @@ float parted(vec3 p, float foot, vec2 at, float leafy, float tall) {
 #endif
   return step(mix(leaf, scatter(), 0.1) * 0.62 + 0.14, open);
 }
-/** Between you and the eye, and over you on the screen: 1 where you must be seen through it. */
-uniform vec4 uPeek;
+/** Between you and the eye, and over you on the screen: 1 where you must be seen through it. (The first is you; in a fight, the nearest foes too.) */
+uniform vec4 uPeek[4];
 float inTheWay(vec3 p) {
-  if (uPeek.z <= 0.0 || distance(uCam, p) > uPeek.w) return 0.0;
-  float r = length((gl_FragCoord.xy - uPeek.xy) * vec2(1.0, 0.86)) / uPeek.z;
-  float open = 1.0 - smoothstep(0.62, 1.0, r);
+  float open = 0.0;
+  float off = distance(uCam, p);
+  for (int i = 0; i < 4; i++) {
+    vec4 q = uPeek[i];
+    if (q.z <= 0.0 || off > q.w) continue;
+    open = max(open, 1.0 - smoothstep(0.62, 1.0, length((gl_FragCoord.xy - q.xy) * vec2(1.0, 0.86)) / q.z));
+  }
   if (open <= 0.0) return 0.0;
   // (open with a ragged edge, as if the paper there had been left unpainted)
   return step(mix(vnoise((p.xz + p.y * vec2(0.7, 1.1)) * 0.2), scatter(), 0.16) * 0.84 + 0.08, open);
@@ -255,12 +276,13 @@ export function createEnv() {
     uLamps: { value: null },
     uLampRect: { value: new THREE.Vector3(0, 0, 1) },
     uPassing: { value: new THREE.Vector4(0, 0, 0, 0.5) },
+    uPour: { value: 0 },
     // the shadows of people: their picture, and where it lies (x0, z0, 1 / span, how strong)
     uFolk: { value: null },
     uFolkRect: { value: new THREE.Vector4(0, 0, 1, 0) },
     // how wet the ground is (0…1): darker, and water standing in its low places
     uWet: { value: 0 },
-    uPeek: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uPeek: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
     uPart: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
     uMeadow: { value: null },
     uKinds: { value: null },

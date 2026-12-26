@@ -142,10 +142,10 @@ void main() {
   // rain: the ground darker for it (sand most, grass least), and water standing where it lies low and level
   float pool = 0.0;
   if (uWet > 0.01) {
-    float low = vnoise(vPos.xz * 0.013 + 31.0) * 0.62 + vnoise(vPos.xz * 0.047 + 4.0) * 0.38;
-    pool = smoothstep(0.625, 0.655, low + 0.05 * made.r + 0.05 * made.a - 0.1 * lush - 0.2 * made.g - 0.3 * made.b) * (1.0 - smoothstep(0.015, 0.06, steep)) * uWet;
+    float low = vnoise(vPos.xz * vec2(0.012, 0.021) + 31.0) * 0.66 + vnoise(vPos.xz * vec2(0.036, 0.06) + 4.0) * 0.34;
+    pool = smoothstep(0.64, 0.7, low + 0.05 * made.r + 0.05 * made.a - 0.1 * lush - 0.2 * made.g - 0.3 * made.b) * (1.0 - smoothstep(0.015, 0.06, steep)) * uWet;
     paint *= 1.0 - uWet * (0.17 + 0.09 * max(made.r, max(made.a, made.g))) * (1.0 - 0.6 * made.b);
-    paint *= 1.0 - 0.38 * pool;
+    paint *= 1.0 - 0.12 * pool;
   }
   if (made.a > 0.4 && close > 0.0) {
     float grit = vnoise(vPos.xz * 0.55) * vnoise(vPos.xz * 0.21 + 3.0);
@@ -233,7 +233,10 @@ void main() {
     vec2 sl = slopes(vPos.xz * 0.011 + vec2(uTime * 0.05, -uTime * 0.04)) * 0.7 + slopes(vPos.xz * 0.034 - vec2(uTime * 0.11, uTime * 0.06)) * 0.3;
     float graze = pow(1.0 - clamp(-v.y + sl.x * 0.1, 0.0, 1.0), 2.0);
     vec3 skyc = mix(uHaze, uHazeSun, 0.3) * (0.86 + 0.16 * sl.y) + lampAt(vPos.xz + vec2(sl.x * 6.0, -16.0)) * 0.7;
-    col = mix(col, skyc, pool * (0.24 + 0.55 * graze) * (1.0 - r));
+    // (paler than the ground about it, as the sky is: darker, seen from above, it was a blot of ink)
+    vec3 held = mix(col * vec3(0.97, 1.02, 1.07), skyc * vec3(0.93, 0.98, 1.04), 0.42 + 0.4 * graze) * (1.0 + 0.1 * sl.x);
+    if (uPour > 0.02 && pool > 0.1) held += (skyc * 0.24 + 0.04) * rainRings(vPos.xz) * uPour;
+    col = mix(col, held, pool * 0.72 * (1.0 - r));
     col += skyc * uWet * (0.05 + 0.13 * made.r * graze) * (1.0 - pool) * (1.0 - r) * (1.0 - lush);
   }
 #endif

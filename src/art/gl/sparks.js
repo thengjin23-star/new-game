@@ -32,6 +32,7 @@ export const SHAPE = {
   PALM: 17, // the print of a hand, its fingers at +V
   HALO: 18, // a thin ring of light with rays, as behind the head of a figure in a temple
   BLAZE: 19, // a ball of fire: white-hot, then red, then smoke (ph)
+  BRUSH: 20, // one stroke of a great brush from -U down to its tip at +U, dry above and wet where it is pressed. m0: 1 = cut off clean, no tip; m1: 1 = as broad all along; ph: how far it has been wiped away, from above
 };
 
 /** Numbers to one of them. */
@@ -353,6 +354,21 @@ void main() {
     c = mix(c, rimOf(col), smoothstep(-0.16, 0.06, heat));
     c = mix(c, col * 1.2, smoothstep(0.08, 0.32, heat));
     col = mix(c, heart(col) * 1.8, smoothstep(0.4, 0.8, heat));
+  } else if (id == ${SHAPE.BRUSH}) {
+    // (its hairs run the length of it: dry they leave the paper bare between them, 飛白; pressed, the ink runs together)
+    float x = clamp(p.x * 0.5 + 0.5 + p.y * 0.022 * (1.0 - vMore.x), 0.0, 1.0);
+    float side = p.y < 0.0 ? 3.0 : 8.0;
+    float ragged = vnoise(vec2(x * 9.0 + seed * 19.0, side)) * 0.15 + vnoise(vec2(x * 31.0 + seed * 7.0, side * 2.0)) * 0.07;
+    float press = mix(smoothstep(0.45, 0.93, x), 1.0, vMore.y);
+    float q = max(0.0, (x - 0.9) / 0.1);
+    float tip = mix(sqrt(max(0.0, 1.0 - q * q)), 1.0, vMore.x);
+    float d = mix(0.52, 0.98, press) * tip - ragged - abs(p.y);
+    float hair = vnoise(vec2(p.y * 11.0 + seed * 31.0, x * 1.7 + seed * 3.0)) * 0.6 + vnoise(vec2(p.y * 29.0 + seed * 5.0, x * 4.5)) * 0.4;
+    float dry = mix(0.6, 0.02, smoothstep(0.56, 0.9, x)) + smoothstep(0.0, 0.7, ph * 1.7 - x) * 1.1;
+    a = edge(d) * smoothstep(dry - 0.1, dry + 0.1, hair + 0.08) * smoothstep(0.0, 0.1, x);
+    // wet ink is darkest where it stops
+    float pool = 1.0 - smoothstep(0.0, 0.2, d);
+    col = mix(col * (0.84 + 0.42 * hair) + vec3(0.05, 0.04, 0.03), col * vec3(0.66, 0.6, 0.6), pool * 0.7) * mix(vec3(1.0), vLit, 0.3);
   }
   a = min(a, 1.0) * vCol.a;
   if (a < 0.004) discard;
