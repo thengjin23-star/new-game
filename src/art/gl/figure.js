@@ -830,6 +830,13 @@ export function createFigures(env, { max = 72 } = {}) {
       } else solveBeast(st.q, F, st.head, st.lean, size, data, n * TEXELS * 4);
       return write(st, F, size, x, ground, y, o, m);
     },
+    /** A beast shaped before it is seen, if it has not been yet (it takes a moment: one at a time). Was there anything to do? */
+    foresee(S) {
+      const key = `beast|${nameOf(S)}`;
+      if (shapes.has(key)) return false;
+      shape(key, () => shapeBeast(S), true);
+      return true;
+    },
     /** Where something about a figure is in the world this frame: p, a point of a bone (as the body is shaped). */
     at(st, bone, p = (st.frame.rest || st.frame.bones)[bone]) {
       const o = (st.row * TEXELS + bone * 3) * 4;

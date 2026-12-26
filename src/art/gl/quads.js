@@ -732,7 +732,7 @@ export const QUADS = {
     coat: { ...coat([84, 104, 92], [40, 54, 54], [250, 206, 84]), back: [64, 84, 76], belly: [170, 176, 146], cheek: [138, 150, 124], leg: [76, 96, 86], claw: [206, 200, 176] },
   },
   bixi: {
-    like: 'turtle', size: 1.75, kind: STONE, headKind: STONE, legKind: STONE, foot: 14, level: true, slit: null, head: 1.15, more: [shell({ col: [150, 148, 144], rim: [116, 114, 114], kind: STONE }), stele({ col: [168, 166, 162] })],
+    like: 'turtle', size: 1.75, kind: STONE, headKind: STONE, legKind: STONE, foot: 14, level: true, slit: null, head: 1.15, top: 36, more: [shell({ col: [150, 148, 144], rim: [116, 114, 114], kind: STONE }), stele({ col: [168, 166, 162] })],
     coat: { ...coat([146, 144, 140], [96, 94, 96], [46, 44, 48]), back: [128, 126, 124], belly: [160, 158, 152], cheek: [154, 152, 146], leg: [140, 138, 134], chin: [150, 148, 142] },
   },
   shanxiao: {

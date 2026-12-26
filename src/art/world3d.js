@@ -470,6 +470,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     if (d > 55 && d < 470) show.push([x, y, d]);
   };
 
+  let foreseen = 0; // when a beast was last shaped ahead of its being seen
   function standing(dt, snap) {
     show.length = 0;
     const round = rich() && !!figs;
@@ -639,7 +640,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     }
     // the small lives of the wild: grazing, hopping, taking wing
     for (const c of E.wildInWorld(s)) {
-      if (!near(c.x, c.y)) continue;
+      if (!near(c.x, c.y)) {
+        if (round && t - foreseen > 0.4 && beasts.foresee(c.kind)) foreseen = t;
+        continue;
+      }
       const alpha = 1 - c.fade;
       if (round && beasts.has(c.kind)) {
         beasts.wild(c, w, { t, dt, wind: wind * 0.45 });
@@ -683,7 +687,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     for (const b of CB.beastsInWorld(s)) {
       // a snake in the grass is not seen until it moves (or your 神識 passes over it)
       // ((3.0) one that lies as a heap of stones is a heap of stones to see)
-      if (!near(b.x, b.y) || (b.state === 'hide' && b.R.lair !== 'rubble' && !CB.sensed(s, b))) continue;
+      if (!near(b.x, b.y) || (b.state === 'hide' && b.R.lair !== 'rubble' && !CB.sensed(s, b))) {
+        // (it is given its shape before it comes into sight, one kind and then another: meeting it then stops nothing)
+        if (round && !b.R.person && t - foreseen > 0.4 && beasts.foresee(b.kind)) foreseen = t;
+        continue;
+      }
       if (b.state !== 'dead') reveal(b.x, b.y);
       const pic = picture(`mob:${b.kind}`, b.R.tall + 6) || picture(`mob:${b.def.kind}`, b.R.tall + 6);
       const busy = b.moving || b.aggro || b.state === 'dead' || b.state === 'yield' || (b.fade || 0) > 0;

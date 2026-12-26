@@ -175,5 +175,8 @@ export function createCreatures(fig, heightAt) {
   /** How wide a shade lies under one. */
   const footOf = (kind) => (SPECIES[kind]?.foot || 9) * (SPECIES[kind]?.size || 1);
 
-  return { has, foe, wild, still, topOf, footOf, lit, begin: () => (lit.length = 0) };
+  /** One that is about, but not yet in sight, given its shape beforehand. Did that take any doing? */
+  const foresee = (kind) => has(kind) && fig.foresee(SPECIES[kind]);
+
+  return { has, foe, wild, still, foresee, topOf, footOf, lit, begin: () => (lit.length = 0) };
 }
