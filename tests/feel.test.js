@@ -10,6 +10,7 @@ import * as CB from '../src/world/combat.js';
 import { BEASTS } from '../src/world/places.js';
 import { createFeel } from '../src/ui/feel.js';
 import { placeNames } from '../src/art/labels.js';
+import { named, placeTags } from '../src/art/tags.js';
 import { fresh, among } from './helpers.js';
 
 const DT = 1 / 30;
@@ -216,4 +217,22 @@ test('(3.0) names: none lies over another — whoever is in front keeps their pl
   assert.equal(placeNames(crowd, h).length, 5);
   const [first] = placeNames([...crowd, { text: '碑', x: 10, y: 50, w: 20, a: 1, kind: 'this' }], h);
   assert.equal(first.text, '碑');
+});
+
+test('(3.0.1) over a fight: one name for a pack, whoever you are after always; no two tags on each other, none on you', () => {
+  const pack = [1, 2, 3, 4].map((uid) => ({ uid, name: '黑風狼', K: {} }));
+  const list = [...pack, { uid: 9, name: '狼王', K: { boss: true } }, { uid: 10, name: '青鱗蛇', K: {} }];
+  assert.deepEqual([...named(list)].map((b) => b.uid).sort((a, b) => a - b), [1, 9, 10]);
+  assert.deepEqual([...named(list, 3)].map((b) => b.uid).sort((a, b) => a - b), [3, 9, 10], 'the one you are after speaks for its kind');
+  const you = { x: 200, y: 150, w: 30, h: 50 };
+  const tags = [[180, 100], [190, 104], [204, 101], [215, 132], [260, 110]].map(([x, y], i) => ({ x, y, w: 46, h: 13, first: i === 2 }));
+  const at = placeTags(tags, you).map(([dx, dy], i) => ({ x: tags[i].x + dx, y: tags[i].y + dy, w: 46, h: 13 }));
+  assert.deepEqual([at[2].x, at[2].y], [204, 101], 'whoever you are after stays where it is');
+  const apart = (a, b) => Math.abs(a.x - b.x) * 2 >= a.w + b.w || Math.abs(a.y - b.y) * 2 >= a.h + b.h;
+  for (let i = 0; i < at.length; i++) {
+    assert.ok(apart(at[i], you), `tag ${i} is not on you`);
+    for (let j = 0; j < i; j++) assert.ok(apart(at[i], at[j]), `tags ${j} and ${i}`);
+    assert.ok(Math.hypot(at[i].x - tags[i].x, at[i].y - tags[i].y) <= 46, `tag ${i} is near whom it is about`);
+  }
+  assert.deepEqual(placeTags([]), []);
 });

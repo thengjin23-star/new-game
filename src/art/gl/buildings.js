@@ -434,17 +434,18 @@ export const BUILD = {
     const w = st.w;
     const d = st.h;
     kit.box(0, 0, 4, w, 9, d * 0.5, COL.wood, K.WOOD);
-    // ((3.1) the awning high, and over the back only: whoever keeps the stall can be seen standing under it)
-    const back = -d / 2 - 9;
-    for (const sx of [-1, 1]) for (const [z, h] of [[back + 1, 45], [1, 39.5]]) kit.beam([sx * (w / 2 - 1), 0, z], [sx * (w / 2 - 1), h, z], 1.1, COL.wood);
+    // (the awning higher than anybody's hat, and over the back only: whoever stands at the stall is seen under it, face and all)
+    const back = -d / 2 - 13;
+    const [front, low, high] = [-2, 47.5, 54];
+    for (const sx of [-1, 1]) for (const [z, h] of [[back + 1, high - 0.7], [front - 1, low + 0.2]]) kit.beam([sx * (w / 2 - 1), 0, z], [sx * (w / 2 - 1), h, z], 1.1, COL.wood);
     const cloth = [C(70, 100, 130), C(160, 70, 56), C(190, 170, 120)][Math.floor(rnd() * 3)];
     const fringe = cloth.map((v) => v * 0.78);
-    kit.quad([-w / 2 - 3, 39, 4], [w / 2 + 3, 39, 4], [w / 2 + 2, 46, back - 1], [-w / 2 - 2, 46, back - 1], cloth, K.CLOTH);
+    kit.quad([-w / 2 - 3, low, front], [w / 2 + 3, low, front], [w / 2 + 2, high, back - 1], [-w / 2 - 2, high, back - 1], cloth, K.CLOTH);
     for (let k = 0; k < 7; k++) {
       const [x0, x1] = [-w / 2 - 3 + ((w + 6) * k) / 7, -w / 2 - 3 + ((w + 6) * (k + 1)) / 7];
-      kit.tri([x0, 39, 4.1], [(x0 + x1) / 2, 34.6, 4.5], [x1, 39, 4.1], k % 2 ? fringe : cloth, K.CLOTH);
+      kit.tri([x0, low, front + 0.1], [(x0 + x1) / 2, low - 4.4, front + 0.5], [x1, low, front + 0.1], k % 2 ? fringe : cloth, K.CLOTH);
     }
-    kit.hullQuad([-w / 2 - 4, 38.4, 5], [w / 2 + 4, 38.4, 5], [w / 2 + 3, 46.6, back - 2], [-w / 2 - 3, 46.6, back - 2]);
+    kit.hullQuad([-w / 2 - 4, low - 0.6, front + 1], [w / 2 + 4, low - 0.6, front + 1], [w / 2 + 3, high + 0.6, back - 2], [-w / 2 - 3, high + 0.6, back - 2]);
     for (let k = 0; k < 5; k++) {
       const c = [C(170, 80, 60), C(200, 180, 120), C(90, 120, 90)][k % 3];
       kit.box(-w / 2 + 5 + rnd() * (w - 10), 9, 4 + (rnd() - 0.5) * d * 0.3, 3, 2.4, 3, c, K.PLAIN, { hull: false });

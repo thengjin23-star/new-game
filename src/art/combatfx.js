@@ -1669,7 +1669,8 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font, lit = null
     }
     if (near > 520) continue;
     // ((3.1) in the round they are no taller than they stand: gl/figure.js; a card is drawn taller, to be seen from above)
-    const [sx, sy] = proj(b.x, b.y, lit && b.R.person ? (b.R.tall + 9) * 0.74 : b.R.tall + 9 + (b.K.spirit ? 6 : 0));
+    const top = lit?.topOf?.(b);
+    const [sx, sy] = proj(b.x, b.y, top ? top + 7 : lit && b.R.person ? (b.R.tall + 9) * 0.74 : b.R.tall + 9 + (b.K.spirit ? 6 : 0));
     if (b.state === 'stun' && !lit) reel(ctx, sx, sy + 14 * px, px, now);
     if (b.side === 'ally') {
       // one at your side: name and blood in jade
@@ -2214,6 +2215,35 @@ function drawFx(ctx, proj, px, f, now) {
       ctx.quadraticCurveTo(gx, gy + wd * 0.8, gx - wd, gy);
       ctx.closePath();
       ctx.fill();
+      break;
+    }
+    case 'swordrain': {
+      // (3.0.3) 劍池's swords come down where it marked, stand in the ground a moment, and are gone
+      const al = 1 - Math.max(0, (p - 0.55) / 0.45);
+      ctx.lineCap = 'round';
+      for (let n = 0; n < 6; n++) {
+        const an = n * 2.399 + f.x * 0.013;
+        const d = f.r * 0.8 * Math.sqrt((n + 0.4) / 6);
+        const up = 90 * Math.max(0, 1 - p / (0.08 + n * 0.025));
+        const [ax, ay] = proj(f.x + Math.cos(an) * d, f.y + Math.sin(an) * d, up);
+        const [ox, oy] = proj(f.x + Math.cos(an) * d + 6, f.y + Math.sin(an) * d - 2, up + 32);
+        for (const [wd, col] of [[4.2, rgba(INK, 0.7 * al)], [2.4, `rgba(226,238,250,${0.98 * al})`]]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = wd * px * Math.max(1, k);
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(ax, ay);
+          ctx.stroke();
+        }
+        // (its guard)
+        const [gx, gy] = [ax + (ox - ax) * 0.72, ay + (oy - ay) * 0.72];
+        ctx.strokeStyle = `rgba(196,164,96,${0.95 * al})`;
+        ctx.lineWidth = 2 * px * Math.max(1, k);
+        ctx.beginPath();
+        ctx.moveTo(gx - 4 * px * k, gy);
+        ctx.lineTo(gx + 4 * px * k, gy);
+        ctx.stroke();
+      }
       break;
     }
     case 'starburst': {

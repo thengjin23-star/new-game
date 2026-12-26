@@ -41,6 +41,7 @@ import { createMirror, IN_WATER } from './gl/mirror.js';
 import { createAir } from './gl/air.js';
 import { createFigures } from './gl/figure.js';
 import { createPeople } from './gl/people.js';
+import { createCreatures } from './gl/creatures.js';
 import { createSpells } from './gl/spells.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FIGURE } from './figures.js';
@@ -136,6 +137,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   let air = null;
   let figs = null;
   let people = null;
+  let beasts = null;
   let spells = null;
 
   /** What the rich picture needs, made when it is first wanted. */
@@ -158,7 +160,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     figs = createFigures(env);
     scene.add(figs.group);
     people = createPeople(figs);
-    spells = createSpells(env, { still: reduce });
+    beasts = createCreatures(figs, heightAt);
+    // (how high something in the round stands: a painted one is drawn taller, to be seen from above)
+    spells = createSpells(env, { still: reduce, topOf: (b) => (b.R.person ? null : beasts.topOf(b.kind, b)) });
     scene.add(spells.group);
     if (!reduce) {
       air = createAir(env);
@@ -466,6 +470,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     if (d > 55 && d < 470) show.push([x, y, d]);
   };
 
+  let foreseen = 0; // when a beast was last shaped ahead of its being seen
   function standing(dt, snap) {
     show.length = 0;
     const round = rich() && !!figs;
@@ -473,6 +478,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     if (round) {
       figs.begin(snap);
       people.begin();
+      beasts.begin();
     }
     // (someone at peace, in the round, where they stand)
     const put = (key, x, y, look, o) => people.person(key, x, heightAt(x, y), y, look, { t, dt, wind: wind * 0.45, ...o });
@@ -634,8 +640,16 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     }
     // the small lives of the wild: grazing, hopping, taking wing
     for (const c of E.wildInWorld(s)) {
-      if (!near(c.x, c.y)) continue;
+      if (!near(c.x, c.y)) {
+        if (round && t - foreseen > 0.4 && beasts.foresee(c.kind)) foreseen = t;
+        continue;
+      }
       const alpha = 1 - c.fade;
+      if (round && beasts.has(c.kind)) {
+        beasts.wild(c, w, { t, dt, wind: wind * 0.45 });
+        if (!c.fly) foot(c.x, c.y, c.kind === 'deer' || c.kind === 'spirit_deer' ? 10 : 5.5, 0.2 * alpha);
+        continue;
+      }
       cards.add(`wild:${c.id}`, c.x, heightAt(c.x, c.y) + c.fly * 46, c.y, (cx) => drawActor(cx, { a: 'beast', beast: c.kind, face: c.face, moving: c.moving, fly: c.fly, n: c.seed }, { t }), { animated: true, fps: c.moving || c.fly ? 20 : 6, alpha });
       if (!c.fly) foot(c.x, c.y, c.kind === 'deer' || c.kind === 'spirit_deer' ? 11 : 6, 0.24 * alpha);
     }
@@ -656,6 +670,12 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         if (ac.fought) continue;
         const still = ac.a === 'prop' && !LIVE_PROPS.has(ac.prop);
         const back = ac.a === 'person' && backOf(`s${sc.uid}:${ac.n}`, ac.x, ac.y, ac.moving);
+        const kin = round && (ac.a === 'beast' ? ac.beast : ac.a === 'prop' ? ac.prop : null);
+        if (kin && beasts.has(kin)) {
+          beasts.still(`scene:${sc.uid}:${ac.n}`, kin, ac.x, ac.y, { face: ac.face || 1, moving: !!ac.moving, alpha, ghost: 0.4 }, { t: t + (ac.n || 0) * 0.7, dt, wind: wind * 0.45 });
+          foot(ac.x, ac.y, beasts.footOf(kin), 0.26 * alpha);
+          continue;
+        }
         if (round && ac.a === 'person') put(`scene:${sc.uid}:${ac.n}`, ac.x, ac.y, sceneLook(ac, sc.uid), { t: t + (ac.n || 0) * 0.7, pose: ac.pose || 'stand', moving: !!ac.moving, face: ac.face || 1, alpha, ghost: 0.4 });
         else cards.add(`scene:${sc.uid}:${ac.n}`, ac.x, heightAt(ac.x, ac.y), ac.y, (c) => drawActor(c, ac, { t, back, look: sceneLook(ac, sc.uid) }), { animated: !still, fps: ac.moving ? 24 : 8, alpha, ghost: sc.inWoods && (!still || ac.prop === 'ginseng') });
         if (!still || ac.prop === 'mule' || ac.prop === 'crates') foot(ac.x, ac.y, ac.pose === 'lie' ? 15 : ac.prop === 'mule' ? 13 : 9, 0.28 * alpha);
@@ -667,7 +687,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     for (const b of CB.beastsInWorld(s)) {
       // a snake in the grass is not seen until it moves (or your 神識 passes over it)
       // ((3.0) one that lies as a heap of stones is a heap of stones to see)
-      if (!near(b.x, b.y) || (b.state === 'hide' && b.R.lair !== 'rubble' && !CB.sensed(s, b))) continue;
+      if (!near(b.x, b.y) || (b.state === 'hide' && b.R.lair !== 'rubble' && !CB.sensed(s, b))) {
+        // (it is given its shape before it comes into sight, one kind and then another: meeting it then stops nothing)
+        if (round && !b.R.person && t - foreseen > 0.4 && beasts.foresee(b.kind)) foreseen = t;
+        continue;
+      }
       if (b.state !== 'dead') reveal(b.x, b.y);
       const pic = picture(`mob:${b.kind}`, b.R.tall + 6) || picture(`mob:${b.def.kind}`, b.R.tall + 6);
       const busy = b.moving || b.aggro || b.state === 'dead' || b.state === 'yield' || (b.fade || 0) > 0;
@@ -684,6 +708,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
       const paint = fit < 1 ? (c) => { c.scale(fit, fit); paintBeast(c, b, t, C.t, { pic }); } : (c) => paintBeast(c, b, t, C.t, { pic });
       if (round && b.R.person && !pic) people.foe(b, bz, w, { t, dt, now: C.t, wind: wind * 0.45 });
+      else if (round && !pic && beasts.has(b.kind)) beasts.foe(b, bz, w, { t, dt, now: C.t, wind: wind * 0.45 });
       else cards.add(`beast:${b.uid}`, b.x, bz, b.y, paint, { animated: true, fps: busy ? 30 : 10, ghost: b.aggro && b.state !== 'dead', scale: 1 / fit, mark: rich() && b.aggro && b.side !== 'ally' && b.state !== 'dead' && b.state !== 'yield' ? 0.85 : 0 });
       if (b.state !== 'dead' && !b.K.spirit && !b.R.sea && !((b.fade || 0) > 0.5)) foot(b.x, b.y, b.R.body + 3, 0.3);
     }
@@ -730,6 +755,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
 
   /** Doors whose lamps are lit at night: how many lights, by kind of building. */
   const LIT = { mansion: 2, teahouse: 2, auction: 3, shop: 1, house: 1, farmhouse: 1, hall: 1, bighall: 2, tower: 1, teashed: 1, hut: 1, pavilion: 1, cabin: 1, smithy: 2, yurt: 1, stonehut: 1 };
+
+  /** Where a blow lands: on the ground, or on the water over it. */
+  const overAt = (x, y) => Math.max(waterAt(x, y) ?? -1e9, water.openAt(x) ?? -1e9);
+  const wetAt = (x, y) => overAt(x, y) > heightAt(x, y) + 0.8;
+  const faceAt = (x, y) => Math.max(heightAt(x, y), overAt(x, y));
 
   function lightsAndMists(frameDt) {
     const dark = E.darkOf(s);
@@ -864,6 +894,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     for (const c of E.wildInWorld(s)) {
       if (!near(c.x, c.y)) continue;
       const a = 1 - c.fade;
+      // (in the round they carry their own light: gl/spells.js nature)
+      if (lit3 && figs) continue;
       if (c.kind === 'spirit_deer') L.add(c.x, heightAt(c.x, c.y) + 16, c.y, 34 + Math.sin(t * 2 + c.seed) * 3, 0.75, 1, 0.9, (0.3 + 0.35 * dark) * a);
       if (c.kind === 'fox') L.add(c.x + c.face * 13, heightAt(c.x, c.y) + 4, c.y, 24 + Math.sin(t * 5 + c.seed) * 3, 0.45, 0.7, 1, (0.4 + 0.4 * dark) * a);
     }
@@ -913,6 +945,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         const g = heightAt(ac.x, ac.y);
         if (ac.prop === 'campfire') L.add(ac.x, g + 6, ac.y, 40 + Math.sin(t * 9) * 3, 1, 0.55, 0.22, (0.35 + 0.5 * dark) * a);
         if (ac.prop === 'ginseng') L.add(ac.x, g + 8, ac.y, 22, 1, 0.55, 0.5, (0.25 + 0.3 * dark) * a);
+        if (ac.beast && lit3 && figs) continue;
         if (ac.beast === 'fox') L.add(ac.x + (ac.face || 1) * 13, g + 4, ac.y, 26 + Math.sin(t * 5) * 3, 0.45, 0.7, 1, (0.5 + 0.4 * dark) * a);
         if (ac.beast === 'spirit_deer') L.add(ac.x, g + 16, ac.y, 34 + Math.sin(t * 2) * 3, 0.75, 1, 0.9, (0.3 + 0.35 * dark) * a);
         if (ac.prop === 'wisp') L.add(ac.x, g + 16, ac.y, 30 + Math.sin(t * 3 + ac.n) * 4, 0.5, 1, 0.75, (0.45 + 0.4 * dark) * a);
@@ -943,7 +976,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
     }
     // a fight: blades, fire, lightning, and the light they throw on what stands about (gl/spells.js)
-    if (lit3) spells.frame({ s, C: CB.combatOf(s), camera, dt: frameDt, dark, ground: heightAt, shed, lift: E.liftOf(s).z, much: 1 - 0.18 * step });
+    if (lit3) spells.frame({ s, C: CB.combatOf(s), camera, dt: frameDt, dark, ground: faceAt, wet: wetAt, shed, lift: E.liftOf(s).z, much: 1 - 0.18 * step, nature: beasts.lit, seat: figs.at });
     if (lit3) lamps.end(focus.x, focus.y - 120);
     glows.lights.end();
     M.end();

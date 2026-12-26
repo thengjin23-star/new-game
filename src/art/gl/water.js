@@ -228,9 +228,11 @@ export function createWater(env) {
   // (2.0) on the sea, the sea too — the one sheet that the tide lifts and lets down)
   const river = H.streams.find((r) => r.id === EDGE_RIVER);
   let wide = null;
+  let west = -1e9;
   if (river) {
     let minX = WORLD_W;
     for (const [x] of river.pts) minX = Math.min(minX, x);
+    west = minX - river.width / 2 - 260;
     wide = new THREE.Mesh(sheet(minX - river.width / 2 - 260, -600, WORLD_W + 2400, WORLD_H + 1200, LEVEL.river), flowing);
     group.add(wide);
   } else if (SEA_REGION) {
@@ -254,6 +256,8 @@ export function createWater(env) {
     get open() {
       return wide ? LEVEL.river + wide.position.y : null;
     },
+    /** … and whether there is any so far along the map. */
+    openAt: (x) => (wide && x > west ? LEVEL.river + wide.position.y : null),
     /** (2.0) How far above (or below) its level the tide has the open water. */
     tide(dy) {
       if (!wide || Math.abs(wide.position.y - dy) < 0.01) return;

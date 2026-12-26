@@ -42,6 +42,7 @@ const STAR = [0.76, 0.85, 1];
 const SAND = [0.96, 0.85, 0.62];
 const SNOW = [1.08, 1.11, 1.15];
 const DUST = [0.93, 0.87, 0.75];
+const FOAM = [0.93, 1.0, 1.04];
 const EARTH = [0.56, 0.47, 0.36];
 const STONE = [0.62, 0.58, 0.53];
 const SMOKE = [0.34, 0.31, 0.32];
@@ -56,7 +57,15 @@ const OF = { swordqi: QI, qi: QI, feijian: QI, foeqi: FOE, bloodqi: BLOOD, soul:
 /** Moves of the sword: what they strike shows a cut across it. */
 const CUTS = new Set(['swordqi', 'swordstep', 'jianzhen', 'feijian']);
 
-export function createSpells(env, { still = false } = {}) {
+export function createSpells(env, { still = false, topOf = () => null } = {}) {
+  // how high whatever was struck stands: known by where it was (and kept, for it may be thrown back)
+  const highOf = (f) => {
+    if (f.high === undefined) {
+      const b = C?.beasts?.find((q) => Math.abs(q.x - f.x) < 4 && Math.abs(q.y - f.y) < 4);
+      f.high = (b && topOf(b)) || (f.tall || 20) * TALL;
+    }
+    return f.high;
+  };
   const K = createSparks(env);
   const { toss, face, along, plane } = K;
 
@@ -66,6 +75,7 @@ export function createSpells(env, { still = false } = {}) {
   let now = 0;
   let step = 0; // how far the fight's clock has gone since the last
   let G = () => 0;
+  let wet = () => false; // is there water here?
   let shed = () => {};
   let night = 0;
   let much = 1;
@@ -171,11 +181,29 @@ export function createSpells(env, { still = false } = {}) {
     }
   }
 
+  // ── 劍池's swords ──
+
+  /** How many come down on a place, from how high, and when each of them is in the ground. */
+  const RAIN = 7;
+  const RAIN_UP = 150;
+  const rainAt = (i) => 0.05 + i * 0.022;
+  /** One of them, its point `up` above the ground at x, y (0: in it); shook: how far the hilt trembles; falls: a streak behind it. */
+  function sword(x, y, i, an, up, al, shook = 0, falls = 0) {
+    const g = G(x, y);
+    const tall = 40 + (i % 3) * 7;
+    const [lx, ly] = [Math.cos(an * 1.7) * 9 + 5 + shook, Math.sin(an * 1.7) * 5 - 5];
+    const hilt = [x + lx, g + up + tall, y + ly];
+    along(S.SWORD, hilt, [x - lx * 0.2, g + up - 9, y - ly * 0.2], 8.5, [0.8, 0.92, 1], al, { near: 3 });
+    if (falls) along(S.STREAK, [x + lx * 2.6, g + up + tall * 2.8, y + ly * 2.6], hilt, 6, [0.7, 0.86, 1], 0.6 * al, { add: 0.8, m1: 1, near: 2 });
+  }
+
   // ── bits often thrown ──
 
   const sparksOf = (n, x, h, y, c, o = NONE) => spray(n, x, h, y, { v: [90, 240], rise: [10, 120], drag: 5, g: 160, life: [0.22, 0.42], r: [0.9, 1.7], long: 9, shape: S.STREAK, c, add: 0.9, near: 16, ...o });
-  const dustOf = (n, x, y, o = NONE) => spray(n, x, G(x, y) + 4, y, { v: [40, 120], rise: [6, 34], drag: 4, life: [0.45, 0.8], r: [5, 8], to: 17, shape: S.PUFF, c: DUST, a: 0.55, soft: 0.08, near: 10, ...o });
-  const chipsOf = (n, x, y, o = NONE) => spray(n, x, G(x, y) + 3, y, { v: [30, 120], rise: [90, 210], g: 520, floor: G(x, y) + 1.5, life: [0.6, 0.95], r: [1.6, 3.6], spin: 9, shape: S.ROCK, c: STONE, hold: 0.7, near: 6, ...o });
+  // (on the water, dust is spray, and what would be stones are drops)
+  const dustOf = (n, x, y, o = NONE) => spray(n, x, G(x, y) + 4, y, { v: [40, 120], rise: [6, 34], drag: 4, life: [0.45, 0.8], r: [5, 8], to: 17, shape: S.PUFF, a: 0.55, soft: 0.08, near: 10, ...o, c: (o.c || DUST) === DUST && wet(x, y) ? FOAM : o.c || DUST });
+  const dropsOf = (n, x, y, o = NONE) => spray(n, x, G(x, y) + 3, y, { v: [30, 120], rise: [110, 260], g: 560, floor: G(x, y) + 0.5, life: [0.55, 0.9], r: [1.2, 2.5], long: 2.6, trail: 0.7, shape: S.DROP, c: FOAM, a: 0.92, near: 14, ...o });
+  const chipsOf = (n, x, y, o = NONE) => wet(x, y) ? dropsOf(n * 2, x, y, o.out ? { out: o.out } : NONE) : spray(n, x, G(x, y) + 3, y, { v: [30, 120], rise: [90, 210], g: 520, floor: G(x, y) + 1.5, life: [0.6, 0.95], r: [1.6, 3.6], spin: 9, shape: S.ROCK, c: STONE, hold: 0.7, near: 6, ...o });
   /** Ink off the brush: drops drawn out along the way they fly, and a blot or two. */
   const inkOf = (n, x, h, y, o = NONE) => {
     const how = { v: [40, 170], rise: [20, 130], drag: 2, g: 380, floor: G(x, y) + 1, life: [0.35, 0.7], c: INK, a: 0.9, near: 12, ...o };
@@ -301,7 +329,8 @@ export function createSpells(env, { still = false } = {}) {
     const { n = 16, a = 0.55, chips = 6, wave = 0.7, hoops = 1 } = o;
     dustOf(n, f.x, f.y, { out: r * 0.25, v: [r * 2.2, r * 3.4], c, a, r: [6, 10], to: 20 });
     if (chips) chipsOf(chips, f.x, f.y, { out: [r * 0.3, r * 0.7] });
-    for (let k = 0; k < hoops; k++) groundHoop(f.x, f.y, r * 0.2, r * (1.12 - k * 0.2), c, 0.42 + k * 0.1, { at: now + k * 0.09 });
+    const on = c === DUST && wet(f.x, f.y) ? FOAM : c;
+    for (let k = 0; k < hoops; k++) groundHoop(f.x, f.y, r * 0.2, r * (1.12 - k * 0.2), on, 0.42 + k * 0.1, { at: now + k * 0.09 });
     if (wave) ring(f.x, G(f.x, f.y) + 10, f.y, r * 2.1, wave, 0.5);
   };
   /** A cry: hoops of it from the head, and the picture shaken. */
@@ -346,7 +375,7 @@ export function createSpells(env, { still = false } = {}) {
       dur: () => 0.26,
       born(a, f) {
         const g = G(f.x, f.y);
-        const h = g + (f.tall || 20) * 0.55 * TALL;
+        const h = g + highOf(f) * 0.55;
         const x = f.x;
         const y = f.y + 2;
         const big = f.crit ? 1.7 : f.blow === 'heavy' ? 1.35 : f.blow === 'ally' || f.blow === 'array' ? 0.7 : 1;
@@ -377,7 +406,7 @@ export function createSpells(env, { still = false } = {}) {
         else if (f.blow === 'heavy') ring(x, h, y, 80, 0.3, 0.3);
       },
       draw(a, p, f, age) {
-        const h = G(f.x, f.y) + (f.tall || 20) * 0.55 * TALL;
+        const h = G(f.x, f.y) + highOf(f) * 0.55;
         shed(f.x, f.y, 84 * a.big, a.c, 0.7 * a.big * (1 - p) ** 2);
         if (CUTS.has(f.of) || f.of === 'strike') {
           // the cut itself, across it at a slant
@@ -435,7 +464,7 @@ export function createSpells(env, { still = false } = {}) {
       dur: (f) => (f.boss ? 1.8 : 0.5),
       born(a, f) {
         const g = G(f.x, f.y);
-        const h = g + (f.tall || 20) * 0.5 * TALL;
+        const h = g + highOf(f) * 0.5;
         const c = f.spirit ? SOUL : [1, 0.88, 0.62];
         if (f.spirit) spray(10, f.x, h, f.y, { v: [10, 60], rise: [20, 70], drag: 1.5, life: [0.6, 1.2], r: [6, 11], to: 20, shape: S.PUFF, c: SOUL, a: 0.6, add: 0.4, soft: 0.1 });
         else inkOf(f.boss ? 24 : 12, f.x, h, f.y, { v: [40, 190], rise: [40, 210], life: [0.5, 1] });
@@ -505,7 +534,15 @@ export function createSpells(env, { still = false } = {}) {
 
     // ── all round ──
     ring: { dur: () => 0.5, born: (a, f) => blast(f, DUST, { n: 20, chips: 8 }) },
-    land: { dur: () => 0.3, born: (a, f) => blast({ ...f, r: 46 }, DUST, { n: 12, chips: 5, wave: 0.35 }) },
+    land: {
+      dur: () => 0.3,
+      born(a, f) {
+        // (one of the sea's own comes down on the water, even where that is a hand deep)
+        const sea = C.beasts?.some((b) => b.R.sea && Math.abs(b.x - f.x) < 6 && Math.abs(b.y - f.y) < 6);
+        blast({ ...f, r: 46 }, sea ? FOAM : DUST, { n: 12, chips: sea ? 0 : 5, wave: 0.35 });
+        if (sea) dropsOf(18, f.x, f.y, { out: [4, 18] });
+      },
+    },
     howl: { dur: () => 0.5, born: (a, f) => cry(f, [0.86, 0.2, 0.15], 3, 70, 0.5) },
     roar: {
       dur: () => 0.6,
@@ -988,6 +1025,28 @@ export function createSpells(env, { still = false } = {}) {
           along(S.SWORD, [x, g - tall * 0.66, y], [x, g + tall, y], 7.5 + (i % 3), [0.8, 0.9, 1], al, { near: 2 });
         }
         shed(f.x, f.y, f.r * 1.7, [0.8, 0.9, 1], 1 * (1 - p) ** 1.5);
+      },
+    },
+    swordrain: {
+      // (3.0.3) 劍池's swords come down where it marked: they fall, stand in the ground a moment, trembling, and are gone
+      dur: () => 0.95,
+      born(a, f) {
+        for (const [x, y, i] of about(f, RAIN, f.r * 0.84)) {
+          const at = now + rainAt(i);
+          const g = G(x, y);
+          toss({ at, life: 0.34, x, h: g + 3, y, r: 2, to: 15, shape: S.RING, flat: true, c: [0.86, 0.94, 1], a: 0.9, add: 0.6, m0: 0.2, m1: 0.4, m2: 0.6, seed: rnd() });
+          toss({ at, life: 0.18, x, h: g + 6, y, r: 5, to: 13, shape: S.STAR, c: WHITE, add: 0.7, turn: rnd(), near: 18 });
+          for (let k = 0; k < 2; k++) toss({ at, life: 0.6, x, h: g + 4, y: y + 1, vx: (rnd() - 0.5) * 90, vy: (rnd() - 0.5) * 60, vh: 16, drag: 4, r: 5, to: 13, shape: S.PUFF, c: wet(x, y) ? FOAM : DUST, a: 0.42, soft: 0.1, seed: rnd() });
+        }
+        ring(f.x, G(f.x, f.y) + 12, f.y, f.r * 2, 0.5, 0.45);
+      },
+      draw(a, p, f, age) {
+        const al = 1 - clamp((age - 0.5) / 0.42);
+        for (const [x, y, i, an] of about(f, RAIN, f.r * 0.84)) {
+          const t = age - rainAt(i);
+          sword(x, y, i, an, t < 0 ? RAIN_UP * (-t / rainAt(i)) : 0, al, t < 0 ? 0 : 2.6 * Math.sin(t * 95) * Math.exp(-t * 11), t < 0.06 ? 1 : 0);
+        }
+        shed(f.x, f.y, f.r * 2.7, [0.8, 0.9, 1], 0.9 * (1 - p) ** 1.6);
       },
     },
     glare: {
@@ -1509,7 +1568,7 @@ export function createSpells(env, { still = false } = {}) {
   function theirs(b) {
     if (b.state === 'gone' || b.state === 'vanished' || b.state === 'hide' || (b.fade || 0) > 0.6) return;
     const g = G(b.x, b.y);
-    const tall = b.R.tall * TALL;
+    const tall = topOf(b) || b.R.tall * TALL;
     const wide = Math.max(8, b.R.body);
     if (b.state === 'dead') return;
     if (b.burn) {
@@ -1552,9 +1611,60 @@ export function createSpells(env, { still = false } = {}) {
       });
       if (p > 0.72) face(S.STAR, ...at, 13 * Math.sin(((p - 0.72) / 0.28) * Math.PI), [1, 0.62, 0.5], 1, { add: 0.7, near: 24 });
     }
+    // (劍池's swords gather over where they will come down, points to the ground)
+    if (b.state === 'windup' && b.zones && BEAST_MOVES[b.move]?.fx === 'swordrain') {
+      const p = clamp(b.st / (b.wind || 1));
+      const R = BEAST_MOVES[b.move].radius * 0.84;
+      for (const [zx, zy] of b.zones) for (const [x, y, i, an] of about({ x: zx, y: zy }, RAIN, R)) {
+        const q = clamp(p * 2.2 - i * 0.12);
+        if (q > 0) sword(x, y, i, an, RAIN_UP + 26 * (1 - q) + 3 * Math.sin(now * 5 + i * 2 + zx), 0.85 * q, 0.7 * Math.sin(now * 60 + i) * p);
+      }
+    }
     if (b.state === 'leap') often(`leap${b.uid}`, 34, () => {
-      toss({ at: now, life: 0.5, x: b.x + (rnd() - 0.5) * wide, h: g + 3, y: b.y + (rnd() - 0.5) * 6, vh: 16, r: 5, to: 15, shape: S.PUFF, c: DUST, a: 0.42, seed: rnd() });
+      toss({ at: now, life: 0.5, x: b.x + (rnd() - 0.5) * wide, h: g + 3, y: b.y + (rnd() - 0.5) * 6, vh: 16, r: 5, to: 15, shape: S.PUFF, c: wet(b.x, b.y) ? FOAM : DUST, a: 0.42, seed: rnd() });
       if (rnd() < 0.5) toss({ at: now, life: 0.22, x: b.x + (rnd() - 0.5) * wide * 1.4, h: g + rnd() * tall, y: b.y, vx: -(b.aim?.[0] || 0) * 60, vy: -(b.aim?.[1] || 0) * 60, r: 1.1, long: 22, trail: 5, shape: S.STREAK, c: [0.96, 0.95, 0.9], a: 0.5, add: 0.2 });
+    });
+  }
+
+  /**
+   * What plays about a beast by its nature (gl/beasts.js auras): fire along its back, fox-fire at the end of a tail, small
+   * lightning, frost falling from it, a light it goes about in. seat(st, bone, p): where a point of it is.
+   */
+  function nature({ key, st, auras, a }, seat) {
+    const k = st.size;
+    auras.forEach((u, i) => {
+      const [x, h, y] = seat(st, u.bone, u.p);
+      const id = `${key}~${i}`;
+      const c = u.col ? u.col.map((v) => v / 255) : null;
+      if (u.of === 'flame' || u.of === 'foxfire') {
+        const col = u.of === 'flame' ? FIRE : FOX;
+        const r = u.r * (0.92 + 0.12 * Math.sin(now * 9 + i * 2));
+        face(S.FLAME, x, h + r * 1.05, y, r, col, 0.9 * a, { tall: 1.5, add: 0.35, ph: now * 1.2 + i * 0.41, seed: (i * 0.29 + st.seed) % 1, near: 16 });
+        often(id, 2.4, () => toss({ at: now, life: 0.7, x: x + (rnd() - 0.5) * r * 2, h: h + r, y: y + 2, vx: (rnd() - 0.5) * 16, vh: 40 + rnd() * 30, r: 1.1, long: 5, shape: S.STREAK, c: u.of === 'flame' ? EMBER : FOX, c2: u.of === 'flame' ? [0.9, 0.2, 0.08] : [0.16, 0.24, 0.9], add: 0.8 }));
+        if (!i || u.tip) shed(x, y, u.of === 'flame' ? 110 : 70, col, ((u.of === 'flame' ? 0.6 : 0.3) + 0.06 * Math.sin(now * 15 + i)) * a);
+      } else if (u.of === 'spark') {
+        // (now here, now there, and most of the time nowhere)
+        const slot = Math.floor(now * 11 + i * 0.37);
+        const g = (n) => {
+          const v = Math.sin(slot * 12.9898 + n * 78.233 + st.seed * 37) * 43758.5453;
+          return v - Math.floor(v);
+        };
+        if (g(1) < 0.42) {
+          const [p, q] = [0, 1].map((e) => [x + (g(2 + e) - 0.5) * u.r * 2, h + (g(4 + e) - 0.2) * u.r, y + (g(6 + e) - 0.5) * u.r * 1.4]);
+          along(S.BOLT, p, q, 3.4, STORM, 0.95 * a, { add: 0.8, seed: g(8), near: 18 });
+          shed(x, y, 90, STORM, 0.7 * a);
+        }
+      } else if (u.of === 'frost') often(id, 6, () => {
+        const an = rnd() * TAU;
+        const [px, py] = [x + Math.cos(an) * u.r * rnd(), y + Math.sin(an) * u.r * 0.7 * rnd()];
+        if (rnd() < 0.35) glint(px, h + (rnd() - 0.3) * 16 * k, py + 4, 5, ICE, 0.35);
+        else toss({ at: now, life: 1.2, x: px, h: G(px, py) + 4 + rnd() * 8, y: py + 3, vx: Math.cos(an) * 8, vy: Math.sin(an) * 6, vh: 4, r: 5, to: 14, shape: S.PUFF, c: SNOW, a: 0.36 * a, soft: 0.2, seed: rnd() });
+      });
+      else if (u.of === 'grace') {
+        face(S.GLOW, x, h + 2, y, u.r * (1 + 0.05 * Math.sin(now * 1.4)), c, (0.07 + 0.06 * night) * a, { add: 0.9, near: 4 });
+        often(id, 2.2, () => toss({ at: now, life: 1.9, x: x + (rnd() - 0.5) * u.r, h: G(x, y) + 4 + rnd() * 10, y: y + (rnd() - 0.5) * u.r * 0.6 + 4, vx: (rnd() - 0.5) * 8, vh: 14 + rnd() * 10, r: 1.5, to: 0.5, shape: S.GLOW, c, a: 0.85 * a, add: 0.7, soft: 0.25 }));
+        shed(x, y, u.r * 2.6, c, 0.24 * a);
+      }
     });
   }
 
@@ -1613,8 +1723,9 @@ export function createSpells(env, { still = false } = {}) {
     knows: (kind) => kind in FX,
     shoots: (kind) => kind in SHOT,
     /**
-     * One frame. o: { s, C, camera, dt, dark, ground (height at a point), shed(x, y, r, red, green, blue, a), lift (how high
-     * above the ground you are), much (0…1: how many bits fly) }
+     * One frame. o: { s, C, camera, dt, dark, ground (how high a point is; of water, its face), wet (whether there is water there), shed(x, y, r, red, green, blue, a), lift (how high
+     * above the ground you are), much (0…1: how many bits fly), nature: those with something playing about them (gl/creatures.js),
+     * seat: where a point of one of them is }
      */
     frame(o) {
       const at = o.C.t;
@@ -1625,6 +1736,7 @@ export function createSpells(env, { still = false } = {}) {
       if (at - now > 1) K.live.length = 0;
       now = at;
       G = o.ground;
+      wet = o.wet || wet;
       // (by day the ground is bright already: a flame hardly shows on it)
       const lamp = 0.14 + 0.44 * o.dark;
       shed = (x, y, r, c, a) => o.shed(x, y, r, c[0], c[1], c[2], a * lamp);
@@ -1647,6 +1759,7 @@ export function createSpells(env, { still = false } = {}) {
       for (const pl of C.pools || []) if (!far(pl.x, pl.y)) ground(pl);
       if (!w.swim) yours(w, o.lift || 0);
       for (const b of C.beasts || []) if (!far(b.x, b.y)) theirs(b);
+      for (const q of o.nature || []) nature(q, o.seat);
       acts = acts.filter((a) => now - a.t0 < a.dur);
       for (const a of acts) {
         const age = Math.max(0, now - a.t0);
@@ -1691,6 +1804,8 @@ export function createSpells(env, { still = false } = {}) {
       }
     },
     clear,
+    /** How high the head of one that is in the round stands (null: a card). */
+    topOf: (b) => topOf(b),
     get count() {
       return [...K.count, acts.length];
     },

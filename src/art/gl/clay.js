@@ -3,9 +3,10 @@
 // turned inside out, that the shader pushes outward by the width of a brush line (gl/figure.js).
 
 import * as THREE from './three.js';
+import { hollows } from './hollows.js';
 
 /** What a point is made of (the shader paints each its own way). */
-export const KIND = { CLOTH: 0, SKIN: 1, HAIR: 2, METAL: 3, FLAT: 4, GLOW: 5, SLEEVE: 6, FUR: 7, KNOT: 8 };
+export const KIND = { CLOTH: 0, SKIN: 1, HAIR: 2, METAL: 3, FLAT: 4, GLOW: 5, SLEEVE: 6, FUR: 7, KNOT: 8, STRIPE: 9, SPOTS: 10, SCALE: 11, SNAKE: 12, PLATE: 13, STONE: 14, BARK: 15, SCRIPT: 16, FELL: 17, HIDE: 18, FAWN: 19, WYRM: 20, SHELL: 21, EMBER: 22, PAGE: 23 };
 
 export const TAU = Math.PI * 2;
 export const lerp = (a, b, k) => a + (b - a) * k;
@@ -351,10 +352,13 @@ export class Clay {
     this.loft(rings, { sides, ...opts });
   }
 
-  /** What has been shaped, for the GPU. (After it, no more can be added.) */
-  done() {
+  /** What has been shaped, for the GPU. (After it, no more can be added.) open: how open each point is, if it is known. */
+  done(open = null) {
     const g = new THREE.BufferGeometry();
     const { h, n } = this;
+    // (in the place no fourth bone needs)
+    const air = open || hollows(h.pos, this.idx, n, h.nor);
+    for (let k = 0; k < n; k++) h.bone[k * 4 + 3] = u8(air[k] * 255);
     g.setAttribute('position', new THREE.BufferAttribute(h.pos.slice(0, n * 3), 3));
     g.setAttribute('aNor', new THREE.BufferAttribute(h.nor.slice(0, n * 4), 4, true));
     g.setAttribute('aCol', new THREE.BufferAttribute(h.col.slice(0, n * 4), 4, false));

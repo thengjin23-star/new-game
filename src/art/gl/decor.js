@@ -122,7 +122,7 @@ void main() {
 #ifdef FX
   // (3.1) and about you the leaves part (a trunk less than the crown over it, what is low hardly at all)
   float upTo = vC.y / max(vTall, 1.0);
-  if (parted(vWorld, vFoot, vC * 0.17 + vFoot, mix(0.8, 1.0, smoothstep(0.25, 0.42, upTo)) * smoothstep(16.0, 44.0, vTall)) > 0.5) discard;
+  if (parted(vWorld, vFoot, vC * 0.17 + vFoot, step(0.24, upTo), smoothstep(16.0, 44.0, vTall)) > 0.5) discard;
   // (3.1) a crown is round: lit on the side the light comes from, deep below and behind, its own paint giving the leaves
   float k = clamp(upTo, 0.0, 1.0);
   vec3 n = normalize(vec3(vC.x / max(vTall * 0.42, 8.0), (k - 0.52) * 1.7, 0.75));

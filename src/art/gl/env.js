@@ -142,27 +142,29 @@ float scatter() {
 }
 /**
  * A tree's leaves parted about you: 1 over you, less further off. foot: where on the ground the tree stands;
- * at: where in its picture (its leaves break apart, not its shape on the screen). uPart: you (x, height, z), how wide;
- * and the few nearest things you ought to see: a beast, someone, something to be picked up.
+ * at: where in its picture (its leaves break apart, not its shape on the screen); leafy: 1 the crown, 0 its bare wood,
+ * which goes all at once (no stump left hanging in the gap). uPart: you (x, height, z), how wide; and the few
+ * nearest things you ought to see: a beast, someone, something to be picked up.
  */
 uniform vec4 uPart[4];
-float parted(vec3 p, float foot, vec2 at, float woody) {
+float parted(vec3 p, float foot, vec2 at, float leafy, float tall) {
   float open = 0.0;
   for (int i = 0; i < 4; i++) {
     vec4 q = uPart[i];
     if (q.w <= 0.0 || foot < q.z - 6.0) continue;
     float k = (uCam.y - q.y) / max(uCam.y - p.y, 1.0);
     vec2 g = mix(uCam.xz, p.xz, k) - q.xz;
-    open = max(open, 1.0 - smoothstep(0.42, 1.0, length(g * vec2(1.0, g.y < 0.0 ? 0.8 : 1.15)) / q.w));
+    open = max(open, 1.0 - smoothstep(0.5, 1.0, length(g * vec2(1.0, g.y < 0.0 ? 0.8 : 1.15)) / q.w));
   }
-  open *= woody;
+  open *= tall;
   if (open <= 0.0) return 0.0;
+  if (leafy < 0.5) return step(0.36 + 0.12 * scatter(), open);
 #ifdef FX
-  float leaf = vnoise(at) * 0.62 + vnoise(at * 2.1 + 5.3) * 0.38;
+  float leaf = vnoise(at * 0.62) * 0.74 + vnoise(at * 1.9 + 5.3) * 0.26;
 #else
   float leaf = 0.5;
 #endif
-  return step(mix(leaf, scatter(), 0.2) * 0.8 + 0.12, open);
+  return step(mix(leaf, scatter(), 0.1) * 0.62 + 0.14, open);
 }
 /** Between you and the eye, and over you on the screen: 1 where you must be seen through it. */
 uniform vec4 uPeek;
