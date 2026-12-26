@@ -177,7 +177,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   enrich();
 
   // when the phone takes the GPU away and gives it back, the cards are painted again
-  canvas.addEventListener('webglcontextrestored', () => cards.reset());
+  canvas.addEventListener('webglcontextrestored', () => {
+    cards.reset();
+    shadow?.lost();
+    asked = 0;
+  });
   let s = null;
   let W = 1;
   let H = 1;
@@ -818,7 +822,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // ((3.0) under the eye in 天傾 a night is dark, and so is a blink: about you, a ring of light on the ground)
       // (with a 星燈: whiter, and as wide as it keeps them off — world/dark.js)
       if (LAMP && hasLamp(s)) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 176, 0.82, 0.9, 1, 0.85 * dark);
-      else if (LAMP) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, 170, 1, 0.8, 0.52, 0.5 * dark);
+      else if (LAMP) P.add(w.x, heightAt(w.x, w.y) + 1, w.y, lit3 ? 186 : 170, 1, 0.8, 0.52, (lit3 ? 0.72 : 0.5) * dark);
       else {
         const wide = 70 + 10 * Math.min(4, s.player.realm);
         if (lit3) shed(w.x, w.y + 4, wide * 1.7, 1, 0.8, 0.55, 0.62 * dark);
@@ -827,8 +831,15 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       // ((3.0.5) and whoever is after you, the moon finds: a dark hide in a dark wood was only a pair of eyes)
       if (lit3) for (const b of CB.beastsInWorld(s)) {
         if (!b.aggro || b.side === 'ally' || b.state === 'dead' || !near(b.x, b.y, 700)) continue;
-        shed(b.x, b.y + 6, 50 + b.R.body * 2.4, 0.7, 0.82, 1, 0.62 * dark * (1 - (b.fade || 0)));
+        // (天傾 has no moon: there only as much as shows that something is there)
+        const [r, gg, b2, a] = LAMP ? [0.86, 0.8, 0.76, 0.34] : [0.7, 0.82, 1, 0.62];
+        shed(b.x, b.y + 6, 50 + b.R.body * 2.4, r, gg, b2, a * dark * (1 - (b.fade || 0)));
       }
+    }
+    // ((3.0.5) where little of the day comes in — deep in a wood, down in a mine or a tomb — a little light goes with you)
+    if (lit3 && !LAMP) {
+      const gloom = Math.max(0.62 * inWoods, 1.2 * (1 - mood.sun)) * (1 - dark);
+      shed(s.world.x, s.world.y + 4, 150, 1, 0.92, 0.76, 0.6 * Math.min(1, gloom));
     }
     // (3.0) 天傾: with the eye shut, the fire and the stars that have light in them yet, each a round of light on the
     // ground (as far as it keeps off what comes in the dark); by day a glint in each; the light before the eye; the haze
@@ -1556,7 +1567,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     airAndWind(dt);
     // (dry country has few flowers, 天傾 none, and little grass)
     grass.update(focus.x, focus.y - 110 / zoom, season, wind, LAMP ? 0 : arid(s.player.loc) ? 0.45 : 1, LAMP ? 0.5 : 1);
-    if (env.u.uShadowOn.value > 0.01) shadow.render(corners);
+    if (env.u.uShadowOn.value > 0.01 || !shadow.ready) shadow.render(corners);
     figs.shade(renderer, focus.x, focus.y - 160);
     // where you stand on the screen: what is between is thinned about it
     const w = s.world;
@@ -1624,6 +1635,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   }
 
   function applyQuality() {
+    asked = 0;
     // the lighter picture: fewer pixels, one layer of cloud
     clouds.group.children.forEach((m, n) => (m.visible = q === 'high' || n === 0));
     env.u.uFine.value = q === 'high' ? 1 : 0;
@@ -1681,9 +1693,49 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
    * failing, the lighter picture takes over (it is drawn another way); if that fails too, the page is told.
    */
   let failed = 0;
+  /**
+   * (3.0.5) What GL refuses to draw is no error to the page: things are only not there. GL tells when it is asked, but to
+   * ask is to wait for it: so only in the first frames of a picture (and after a change of it). What is refused is made
+   * anew; if it still is, and there is nothing to be seen, the picture counts as one that cannot be drawn.
+   */
+  let asked = 0;
+  function refused() {
+    const gl = renderer.getContext();
+    let bad = 0;
+    for (let k = 0, e; k < 8 && (e = gl.getError()); k++) if (e === gl.INVALID_OPERATION || e === gl.INVALID_FRAMEBUFFER_OPERATION) bad = e;
+    return bad;
+  }
+  /** Is the middle of the picture all of one colour? (asked right after it was drawn) */
+  function blank() {
+    const gl = renderer.getContext();
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const px = new Uint8Array(4);
+    const [lo, hi] = [[255, 255, 255], [0, 0, 0]];
+    for (let k = 0; k < 15; k++) {
+      gl.readPixels(Math.floor(w * (0.3 + 0.1 * (k % 5))), Math.floor(h * (0.35 + 0.15 * Math.floor(k / 5))), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let c = 0; c < 3; c++) {
+        lo[c] = Math.min(lo[c], px[c]);
+        hi[c] = Math.max(hi[c], px[c]);
+      }
+    }
+    return hi.every((v, c) => v - lo[c] < 16);
+  }
   function drawSafely(dt) {
     try {
       draw(dt);
+      if (asked < 8) {
+        asked += 1;
+        const bad = refused();
+        // (what the making of things left behind is not of this picture)
+        if (bad && asked > 2) {
+          console.error(`GL would not draw (${bad})`);
+          shadow?.lost();
+          if (asked === 8 && blank()) {
+            failed = 5;
+            throw new Error('nothing to be seen');
+          }
+        }
+      }
       failed = 0;
     } catch (e) {
       failed += 1;

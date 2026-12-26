@@ -50,5 +50,7 @@ export function toneOf(map, tod, dark = 0, sky = null) {
   else if (sky?.snow) wash(t, SNOW, 1);
   else if (sky?.wet) wash(t, RAIN, 1);
   else if (sky?.dim) wash(t, RAIN, Math.min(0.6, sky.dim * 2));
+  // (one over another they may not pile up)
+  for (const w of [t.shade, t.light]) for (let i = 0; i < 3; i++) w[i] = Math.max(0.78, Math.min(1.22, w[i]));
   return t;
 }
