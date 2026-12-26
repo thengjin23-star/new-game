@@ -16,7 +16,7 @@ test('the shadows have a picture from the first, and again after the GPU was tak
   const env = createEnv();
   env.setLight(12, 0, 'summer');
   const sh = createShadow(renderer, env, 64);
-  const corners = [[0, 0, 0], [400, 0, 300], [0, 60, 300]];
+  const corners = [[0, 0, 0], [2400, 0, 0], [0, 0, 1800], [2400, 60, 1800]];
   assert.equal(sh.ready, false);
   sh.render(corners);
   assert.equal(sh.ready, true);
