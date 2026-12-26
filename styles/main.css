@@ -1672,6 +1672,139 @@ textarea.code {
   gap: 12px;
 }
 
+/* (3.0.4) whoever is speaking, half a figure, standing beside the card (ui/talk.js): their foot at the edge of the screen,
+   the card laid over one shoulder */
+.talk {
+  --who: min(95cqh, max(400px, 70cqh)); /* how tall they stand */
+  position: relative;
+  width: 100%;
+  max-width: 1240px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.talk-who {
+  position: absolute;
+  left: calc(var(--who) * -0.1);
+  bottom: calc(-6px - var(--sb));
+  height: var(--who);
+  aspect-ratio: 330 / 372;
+  pointer-events: none;
+}
+
+.talk-who.enter {
+  animation: walkin 0.36s ease-out;
+}
+
+.talk-wash,
+.talk-fig {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.talk-card {
+  position: relative;
+  width: calc(100% - var(--who) * 0.52);
+  max-width: 1000px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.talk-card > .event-sheet {
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+/* their name, on the card's upper edge like a slip pasted on a book */
+.talk-name {
+  position: absolute;
+  z-index: 1;
+  left: 20px;
+  top: -14px;
+  padding: 0 12px 0 14px;
+  border-radius: 4px;
+  background: var(--ink-2);
+  color: var(--paper);
+  font-size: 15px;
+  line-height: 27px;
+  letter-spacing: 0.16em;
+  box-shadow: inset 3px 0 0 var(--red), 0 2px 6px rgba(20, 16, 10, 0.3);
+}
+
+.talk-name ~ .event-sheet .ev-main {
+  padding-top: 24px;
+}
+
+/* (a card as tall as the page leaves no edge to paste it on) */
+.talk-card:has(> .talk-name) {
+  padding-top: 0;
+  max-height: calc(100% - 12px);
+}
+
+.talk .ev-side {
+  flex-basis: min(300px, 37%);
+}
+
+@keyframes walkin {
+  from {
+    transform: translateX(-26px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* a small phone: the words come first */
+@container app (max-width: 740px) and (max-height: 559px) {
+  .talk {
+    --who: min(84cqh, 330px);
+  }
+  .talk-who {
+    left: calc(var(--who) * -0.13);
+  }
+  .talk-card {
+    width: calc(100% - var(--who) * 0.47);
+  }
+  .talk .ev-main {
+    padding: 14px 16px 18px;
+  }
+  .talk .ev-side {
+    padding: 12px 12px 14px;
+  }
+}
+
+/* a narrow window: over the card */
+@container app (max-width: 620px) and (max-aspect-ratio: 5/4) {
+  .talk {
+    --who: min(38cqh, 320px);
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+  }
+  .talk-who {
+    position: relative;
+    left: 0;
+    bottom: 0;
+    flex: none;
+    align-self: center;
+    margin-bottom: calc(var(--who) * -0.24);
+  }
+  .talk-card {
+    width: 100%;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+}
+
 /* an event: the story on the left (it scrolls), what you do about it on the right */
 .event-sheet {
   max-width: 1000px;
@@ -1997,6 +2130,7 @@ p.fate.wet {
 
 @media (prefers-reduced-motion: reduce) {
   .sheet,
+  .talk-who,
   .toast,
   .banner,
   .coach {
@@ -2967,7 +3101,9 @@ nav.dock {
 }
 
 /* (a page drawn again after a tap on it: no sliding in again) */
-.layer > .still {
+.layer > .still,
+.layer > .talk.still .sheet,
+.layer > .talk.still > .talk-who {
   animation: none;
 }
 

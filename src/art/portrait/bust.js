@@ -183,7 +183,7 @@ export function paintBust(ctx, who, { t = 0, turn = {}, mood = {}, scale = 1, br
   const up = -breath * 1.5;
   const at = { x: own.x || 0, y: (own.y || 0) + up * 1.25 };
   const P = headPose({ yaw: (own.yaw ?? 0.24) + (turn.yaw || 0), nod: (own.nod || 0) + (turn.nod || 0), tilt: (own.tilt || 0) + (turn.tilt || 0) + sway, ...at });
-  const B0 = dress.bodyPose({ yaw: own.body ?? 0.24 });
+  const B0 = dress.bodyPose({ yaw: own.body ?? 0.24, y: -(who.build.up || 0) });
   const B = (x, y, z) => {
     const p = B0(x, y, z);
     return [p[0], p[1] + up];
@@ -206,7 +206,7 @@ export function paintBust(ctx, who, { t = 0, turn = {}, mood = {}, scale = 1, br
     skin, browCol: who.browCol, mood: { ...who.mood, ...mood },
     under: over ? () => hair.browShade(ctx, P, over[0], dim, over[1]) : null,
     paint: L.fish ? () => hair.scales(ctx, P, F) : null,
-    ears: [!L.fish, !L.fish],
+    ears: [!L.fish && !F.oneEar, !L.fish],
   });
   if (L.fish) hair.fins(ctx, P, F, t);
   headdress(ctx, who, P, t, 'over');

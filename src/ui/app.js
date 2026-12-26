@@ -1,4 +1,5 @@
 import { h, paragraphs, clear, put } from './dom.js';
+import { createTalk } from './talk.js';
 import { skillsPage } from './skillsPage.js';
 import { createFeel, feelSettings, setFeel, SHAKE_LEVELS } from './feel.js';
 import { iconUrl, hasIcon } from '../art/icons.js';
@@ -197,6 +198,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     map: null,
     shell: null,
   };
+  /** (3.0.4) Whoever is speaking, beside the story's card. */
+  const talk = createTalk({ mode: talkMode });
 
   // ── persistence ──
   function persist({ now = false } = {}) {
@@ -499,7 +502,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       combatHudEl(),
       combatPadEl(),
       h('nav.dock'),
-      h('div.layer'),
+      h('div.layer', { onpointerdown: (e) => talk.look(e), onpointermove: (e) => talk.look(e) }),
     );
     root.appendChild(shell);
     ui.shell = shell;
@@ -1943,7 +1946,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const strip = again ? el.querySelector('.subtabs')?.scrollLeft : 0;
     clear(el);
     el.classList.remove('dim');
-    if (s.pending) el.appendChild(eventSheet());
+    if (s.pending) el.appendChild(withWho(eventSheet(), key));
     else if (s.dead) el.appendChild(deathScreen());
     else if (s.flags.chapter3_ending) el.appendChild(ending3Screen());
     else if (s.flags.chapter2_ending) el.appendChild(ending2Screen());
@@ -3079,6 +3082,9 @@ export function startApp(root, { speed = 1, view = null } = {}) {
               h('button.btn.small' + (quality() === 'low' ? '.on' : ''), { onclick: () => setQuality('low') }, '畫質・省電'),
             )
           : null,
+        h('p.muted.small', '跟人說話的時候，對方的半身像站在對話旁邊。不顯示的話，字的位置會寬一些。'),
+        h('div.btn-row', [['move', '人像・會動'], ['still', '人像・不動'], ['off', '人像・不顯示']].map(([m, word]) =>
+          h('button.btn.small' + (talkMode() === m ? '.on' : ''), { type: 'button', onclick: () => setTalkMode(m) }, word))),
       ),
       h('section.card.howto',
         h('h3', '玩法說明'),
@@ -3225,6 +3231,35 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const img = pend.id && asset(`event/${pend.id}`);
     if (!img) return null;
     return h('img.event-pic', { src: img.src, alt: '' });
+  }
+
+  /** (3.0.4) Whoever is speaking, standing beside the card (ui/talk.js), if anyone is. */
+  function withWho(sheet, key) {
+    let who = null;
+    try {
+      who = talk.beside(ui.s, ui.s.pending, key);
+    } catch (e) {
+      console.warn('no portrait', e); // (the words are what matters: they are shown whatever happens)
+    }
+    return who ? h('div.talk', who, h('div.talk-card', talk.name.textContent ? talk.name : null, sheet)) : sheet;
+  }
+
+  function talkMode() {
+    try {
+      return localStorage.getItem('yijie-talk') || 'move';
+    } catch {
+      return 'move';
+    }
+  }
+
+  function setTalkMode(m) {
+    try {
+      localStorage.setItem('yijie-talk', m);
+    } catch {
+      /* private mode */
+    }
+    talk.again();
+    renderLayer();
   }
 
   function eventSheet() {

@@ -12,14 +12,14 @@ export function bodyPose({ yaw = 0.24, x = 0, y = 0 } = {}) {
   return B;
 }
 
-/** Of what build: half the shoulders' width, how far they fall, the neck's half width. */
+/** Of what build: half the shoulders' width, how far they fall, the neck's half width, how high the shoulders stand to the head. */
 export const BUILD = {
-  man: { sh: 94, fall: 1, neck: 18 },
-  woman: { sh: 70, fall: 6, neck: 13.2 },
-  big: { sh: 114, fall: -6, neck: 23.5 },
-  old: { sh: 85, fall: 7, neck: 15.5 },
-  oldWoman: { sh: 71, fall: 9, neck: 13 },
-  child: { sh: 56, fall: 5, neck: 12 },
+  man: { sh: 95, fall: 1, neck: 21, up: 8 },
+  woman: { sh: 70, fall: 6, neck: 14.2, up: 4 },
+  big: { sh: 116, fall: -6, neck: 27, up: 10 },
+  old: { sh: 86, fall: 7, neck: 18, up: 11 },
+  oldWoman: { sh: 71, fall: 9, neck: 14.4, up: 9 },
+  child: { sh: 56, fall: 5, neck: 12.6, up: 5 },
 };
 
 const flat = (ctx, col, a = 1) => {
@@ -599,9 +599,10 @@ export function bowOnBack(ctx, B, b) {
   ink(ctx, [pts[0], pts[3]], 1.4, [92, 84, 76], { press: PRESS.even, smooth: false });
 }
 
-export function packOnBack(ctx, B, b, col = [156, 122, 82]) {
+export function packOnBack(ctx, B0, b, col = [156, 122, 82]) {
   const C = cloth(col);
   const w = b.sh;
+  const B = (x, y, z) => B0(x, y + 36, z); // (it rides below the neck: nothing of it at the mouth)
   outline(ctx, [B(-w * 0.72, 118, -40), B(-w * 0.8, 70, -44), B(-w * 0.5, 34, -46), B(0, 22, -46), B(w * 0.5, 34, -46), B(w * 0.8, 70, -44), B(w * 0.72, 118, -40)], [B(w * 0.72, 118, -40), B(-w * 0.72, 118, -40)]);
   flat(ctx, C.col);
   ctx.lineWidth = 2.1;
@@ -666,18 +667,19 @@ export function tail(ctx, B, b, { col = [252, 249, 244], tip = [232, 128, 104], 
     }
   }
   const press = (q) => (q < 0.3 ? 0.7 + q : Math.max(0, 1 - ((q - 0.3) / 0.7) ** 1.6));
-  // its outline is only about the whole of it: all the lines first, then all the hair
+  // its outline is only about the whole of it: all the lines first, then the hair, the outer tufts before the inner
   ink(ctx, spine, 2 * 35 + 5, line, { press: (k) => fat(k) / 35, smooth: false });
   for (const u of tufts) ink(ctx, u.pts, u.w + 4, line, { press, n: 4 });
-  ink(ctx, spine, 70, col, { press: (k) => fat(k) / 35, smooth: false });
-  for (const u of tufts) ink(ctx, u.pts, u.w, u.k > 0.8 ? blend(col, tip, clamp((u.k - 0.8) * 6)) : u.e < 0 && u.i === 0 ? blend(col, cool, 0.55) : col, { press, n: 4 });
-  // the shadow along its left, a few hairs, the red of its tip
-  ink(ctx, spine.map(([x, y]) => [x - 15, y + 4]).slice(6, m - 10), 26, cool, { a: 0.42, smooth: false });
+  const hue = (u, c) => (u.k > 0.8 ? blend(c, tip, clamp((u.k - 0.8) * 6)) : c);
+  for (const u of tufts) if (!u.i) ink(ctx, u.pts, u.w, hue(u, u.e < 0 ? blend(col, cool, 0.62) : col), { press, n: 4 });
+  ink(ctx, spine, 70, blend(col, cool, 0.3), { press: (k) => fat(k) / 35, smooth: false });
+  ink(ctx, spine.map(([x, y]) => [x + 7, y - 2]), 54, col, { press: (k) => fat(k) / 35, smooth: false });
+  for (const u of tufts) if (u.i) ink(ctx, u.pts, u.w, hue(u, u.e < 0 ? blend(col, cool, 0.4) : col), { press, n: 4 });
   ink(ctx, spine.slice(Math.round(m * 0.78)), 52, tip, { a: 0.9, smooth: false, press: (k) => Math.min(1, 0.3 + k * 1.6) * (1 - k ** 3) });
   for (let j = 6; j < m - 6; j += 3) {
-    const d = (chance(j, 3) - 0.5) * 44;
+    const d = (chance(j, 3) - 0.5) * 50 * Math.min(1, fat(j / m) / 30);
     const [p, q, r] = [spine[j], spine[j + 3], spine[Math.min(m - 1, j + 6)]];
-    ink(ctx, [p, q, r].map(([x, y], i) => [x + d * (1 - i * 0.12), y]), 1.3, j % 2 ? line : cool, { a: j % 2 ? 0.34 : 0.8 });
+    ink(ctx, [p, q, r].map(([x, y], i) => [x + d * (1 - i * 0.14), y]), 1.5, j % 2 ? line : cool, { a: j % 2 ? 0.4 : 0.9 });
   }
 }
 

@@ -199,7 +199,7 @@ export function meetScene(s, L, sc) {
     return false;
   }
   sc.state = 'met';
-  startEvent(s, sc.def.event, { data: { scene: sc.def.id } });
+  startEvent(s, sc.def.event, { data: { scene: sc.def.id, uid: sc.uid } });
   return true;
 }
 

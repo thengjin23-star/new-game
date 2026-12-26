@@ -128,7 +128,7 @@ export function someone(L, own = {}, name = '', old = false) {
     ice: own.ice,
     fringe: own.fringe,
     loose: own.loose ?? like.loose,
-    L: { ...L, ...own.L },
+    L: own.L ? { ...L, ...own.L } : L,
     pose: { yaw: 0.24, ...like.pose, ...own.pose },
     mood: { ...like.mood, ...own.mood },
   };
