@@ -84,6 +84,7 @@ varying vec4 vWho;
 varying vec4 vTint;
 varying vec3 vFoot;
 varying float vInk;
+varying float vOpen;
 void main() {
   int row = rowOf();
   vec3 p, n;
@@ -109,6 +110,7 @@ void main() {
   vWorld = w;
   vCol = vec4(aCol.rgb / 255.0, aCol.w);
   vRest = position;
+  vOpen = aBone.w / 255.0;
   vFoot = foot;
   vWho = texelFetch(uBones, ivec2(${MORE}, row), 0);
   vTint = texelFetch(uBones, ivec2(${MORE + 2}, row), 0);
@@ -127,6 +129,8 @@ varying vec4 vWho;
 varying vec4 vTint;
 varying vec3 vFoot;
 varying float vInk;
+varying float vOpen;
+uniform float uHollow;
 float position1(vec3 p) {
   return p.x * 0.5 + p.y * 0.3;
 }
@@ -302,6 +306,13 @@ void main() {
     float edge = pow(1.0 - nv, 2.2);
     col = mix(col, col * mix(vec3(0.62, 0.6, 0.72), col, 0.4), 0.55 * edge);
   }
+  // in a hollow (under the chin, inside an elbow, between the folds) the pigment gathers, and less light comes
+  float open = (kind > 3.5 && kind < 5.5) || glow > 0.5 ? 1.0 : mix(1.0, smoothstep(0.08, 0.86, vOpen), uHollow);
+  // (on skin it is only a blush of shade)
+  if (kind > 0.5 && kind < 1.5) {
+    open = 0.45 + 0.55 * open;
+    col *= mix(vec3(0.74, 0.55, 0.52), vec3(1.0), open);
+  } else col *= mix(vec3(0.56, 0.5, 0.62), vec3(1.0), open);
   float ndl = dot(n, uSunDir);
   float sun = sunAt(vWorld + uSunDir * 3.0, n) * cloudShade(vWorld);
   // (the edge between the tones brushed downward, as folds fall)
@@ -311,7 +322,8 @@ void main() {
   brush = (fur - 0.5) * 0.7 * (1.0 - gloss) + (fine - 0.5) * 0.1;
 #endif
   float lit = smoothstep(-0.02, 0.2, ndl + brush) * 0.84 + smoothstep(0.5, 0.86, ndl + brush * 0.6) * 0.2;
-  vec3 amb = mix(uBounce, uAmbient, n.y * 0.5 + 0.5);
+  lit *= mix(0.72, 1.0, open);
+  vec3 amb = mix(uBounce, uAmbient, n.y * 0.5 + 0.5) * mix(0.74, 1.0, open);
   if (kind > 0.5 && kind < 1.5) {
     // skin: never harsh; the shade on it warm
     lit = mix(lit, 0.86, 0.42);
@@ -479,9 +491,10 @@ export function createFigures(env, { max = 72 } = {}) {
   tex.generateMipmaps = false;
   const uBones = { value: tex };
   const uLine = { value: 0.00072 };
-  const body = env.mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uBones, uLine }, side: THREE.FrontSide });
+  const uHollow = { value: 1 };
+  const body = env.mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uBones, uLine, uHollow }, side: THREE.FrontSide });
   // (beasts: the same, with what is painted on a hide)
-  const hide = env.mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uBones, uLine }, side: THREE.FrontSide, defines: { BEAST: 1 } });
+  const hide = env.mat({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uBones, uLine, uHollow }, side: THREE.FrontSide, defines: { BEAST: 1 } });
   const ghostly = env.mat({
     vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, uniforms: { uBones }, side: THREE.FrontSide,
     depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -697,6 +710,7 @@ export function createFigures(env, { max = 72 } = {}) {
     group,
     mat: body,
     uLine,
+    uHollow,
     shapes,
     /** at_once: everyone shaped in this frame, however long it takes (coming into the world). */
     begin(at_once = false) {
