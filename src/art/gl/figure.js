@@ -226,7 +226,7 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, inout float glow, 
     float g = vnoise(p.xy * 1.6 + p.z * 1.3);
     float k = abs(vnoise(p.xy * 0.3 + p.z * 0.27 + 3.0) - 0.5);
     float j = abs(vnoise(p.zy * 0.34 + p.x * 0.23 + 8.0) - 0.5);
-    float lit = max(1.0 - smoothstep(0.012, 0.05, k), (1.0 - smoothstep(0.01, 0.035, j)) * 0.7);
+    float lit = max(1.0 - smoothstep(0.01, 0.036, k), (1.0 - smoothstep(0.006, 0.024, j)) * 0.6) * smoothstep(0.24, 0.42, vnoise(p.xy * 0.16 + p.z * 0.2 + 5.0));
     glow = lit * (0.8 + 0.35 * sin(uTime * 1.7 + p.y * 0.4));
     return mix(vec3(0.27, 0.26, 0.33) * (0.7 + 0.5 * g), col, lit);
   }

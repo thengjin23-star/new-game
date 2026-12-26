@@ -21,7 +21,8 @@ const TURN = 6; // yaw, pitch, roll of each bone
 const SWELL = TURN + MOST * 3; // how much larger each is
 const FOOT = SWELL + MOST; // x, y, z from where the foot stands at rest, + the heel up
 export const LOOSE = FOOT + FEET * 4; // 0: the feet on the ground … 1: carried along with the body
-export const BEAST_POSE = LOOSE + 1;
+export const APART = LOOSE + 1; // 0: whole … 1: fallen into its pieces, each lying where F.heap says
+export const BEAST_POSE = APART + 1;
 
 /** Turn a bone by so much more. */
 export const turn = (q, b, yaw = 0, pitch = 0, roll = 0) => {
@@ -482,6 +483,38 @@ export function solveBeast(q, F, heading, slope, size, out, at) {
       keep(g.foot, W[6], Z);
     }
   }
+  if (F.heap && q[APART] > 0.001) apart(q[APART], F, H, size, out, at);
+}
+
+/** Its pieces, falling one after another to where each is to lie. F.heap[b]: { c: its middle, to, turn: [yaw, pitch, roll], late } */
+function apart(k, F, H, size, out, at) {
+  const [T, R2, P, Z] = [W[3], W[4], V[0], V[1]];
+  for (let b = 0; b < F.heap.length; b++) {
+    const h = F.heap[b];
+    if (!h) continue;
+    const u = clamp((k * 1.35 - h.late * 0.35));
+    if (u <= 0) continue;
+    const e = u * u;
+    const o = at + b * 12;
+    mul(T, H, euler(R2, h.turn[0], h.turn[1], h.turn[2]));
+    put(P, H, h.to[0], h.to[1], h.to[2]);
+    // where its middle is now
+    for (let i = 0; i < 3; i++) Z[i] = out[o + i * 4] * h.c[0] + out[o + i * 4 + 1] * h.c[1] + out[o + i * 4 + 2] * h.c[2] + out[o + i * 4 + 3];
+    for (let c = 0; c < 3; c++) {
+      let l = 0;
+      for (let i = 0; i < 3; i++) {
+        T[i * 3 + c] = lerp(out[o + i * 4 + c] / size, T[i * 3 + c], Math.min(1, u * 1.15));
+        l += T[i * 3 + c] ** 2;
+      }
+      l = Math.sqrt(l) || 1;
+      for (let i = 0; i < 3; i++) T[i * 3 + c] /= l;
+    }
+    for (let i = 0; i < 3; i++) {
+      const p = lerp(Z[i], P[i] * size, i === 1 ? e : Math.min(1, u * 1.2));
+      for (let c = 0; c < 3; c++) out[o + i * 4 + c] = T[i * 3 + c] * size;
+      out[o + i * 4 + 3] = p - (T[i * 3] * h.c[0] + T[i * 3 + 1] * h.c[1] + T[i * 3 + 2] * h.c[2]) * size;
+    }
+  }
 }
 
 /** Work out what the solver needs of a beast's bones, once. */
@@ -500,6 +533,490 @@ export function boned(F) {
     g.x = Math.abs(g.ball[0]);
   }
   return F;
+}
+
+// ── upright ── (what goes on two legs and is not a person: stone, bone, wood, armour, ink)
+//
+// F.build: 'stone' | 'bone' | 'wood' | 'cloth' | 'ink'; F.stiff: 0 … 1; F.pole: it bears a halberd (bone POLE, upright in its
+// right hand); F.breaks: it comes apart when it falls; F.wide: how far from its sides it holds its arms; F.reaches: they are
+// held out before it; F.prays: the palms together. Arms hang at rest. Without legs (F.legs = []) it drifts, F.floats off the
+// ground, and F.tail — bones one after another — trails after it.
+export const [HIP_, BREAST, SKULL, CHOP, ARM_L, ARM_R, LEG_L, LEG_R, POLE, SPARE] = [0, 1, 2, 3, 4, 7, 10, 13, 16, 17];
+/** An arm: up, 0 hanging … 1 straight out before it … 2 overhead; out: from the side; yaw: across (+ to its left); bend, at the elbow; hand. */
+const limb = (q, s, up, bend = 0.2, out = 0, yaw = 0, hand = 0) => {
+  const b = s > 0 ? ARM_L : ARM_R;
+  turn(q, b, yaw, (-up * Math.PI) / 2, s * out);
+  turn(q, b + 1, 0, -bend);
+  turn(q, b + 2, 0, -hand);
+};
+/** Hold the pole so far from upright (+ forward), whatever the arm that bears it does. */
+const poise = (q, F, want, side = 0) => {
+  if (!F.pole) return;
+  let p = q[4] + q[TURN + 1];
+  for (const b of [BREAST, ARM_R, ARM_R + 1, ARM_R + 2]) p += q[TURN + b * 3 + 1];
+  turn(q, POLE, 0, want - p, side);
+};
+/** Both arms held out before it. */
+const reaching = (q, F, b) => {
+  limb(q, 1, F.reaches + b, 0.12, 0.03, 0.05, 0.1);
+  limb(q, -1, F.reaches - b, 0.16, 0.03, -0.05, 0.1);
+};
+/** The palms together before the breast. */
+const praying = (q, k) => {
+  for (const s of [1, -1]) limb(q, s, 0.42 * k, 1.75 * k, 0.24 * k, -s * 0.62 * k);
+};
+/** What has no legs: up and down on the air; the faster it goes (k), the more it lies forward, its tail behind it. */
+const drift = (q, F, t, seed, k) => {
+  const b = Math.sin(t * 1.7 + seed);
+  body(q, 0, (F.floats || 0) + (F.floats ? 0.9 * b : 0), 0, 0, 0.34 * k * (F.floats ? 1 : 0.4), 0.03 * Math.sin(t * 1.1 + seed));
+  if (F.build === 'ink') {
+    swell(q, HIP_, 0.05 * Math.sin(t * 5) * k);
+    turn(q, BREAST, 0.06 * Math.sin(t * 3.4) * k, 0.12 * k, 0.07 * Math.sin(t * 3.4 + 0.8) * k);
+  }
+  // (small swords going round it, points down)
+  (F.swords || []).forEach((n, i) => turn(q, n, t * 1.5 + (i * TAU) / F.swords.length, 0.14 * Math.sin(t * 2 + i), 0));
+  const T = F.tail || [];
+  T.forEach((n, i) => turn(q, n, 0.12 * Math.sin(t * 2.1 + seed - i * 0.8), 0.07 * Math.sin(t * 1.7 + seed - i * 0.7) + (0.16 + 0.1 * i) * k, 0.06 * Math.sin(t * 1.4 + seed - i * 0.9)));
+};
+const MAN = {
+  stride: (F, v) => F.leg * lerp(1.5, 2.7, clamp(v / (F.leg * 5))),
+  gait: (F, v) => (v < F.leg * 3.4 ? 'walk' : 'run'),
+  rest(q, F, t, seed) {
+    const b = Math.sin(t * 1.5 + seed);
+    const soft = 1 - F.stiff;
+    turn(q, BREAST, 0, 0.02 * b * soft + (F.stoops || 0));
+    swell(q, BREAST, 0.012 * b * soft);
+    // now and then the head comes round, slowly
+    const w = Math.sin(t * 0.37 + seed * 3);
+    turn(q, SKULL, 0.42 * clamp(w * 2.4, -1, 1) * smooth(0.3, 0.7, Math.abs(w)), 0.05 * b * soft - (F.stoops || 0) * 0.8);
+    if (!F.legs.length) drift(q, F, t, seed, 0);
+    if (F.build === 'wood') {
+      const s = Math.sin(t * 1.1 + seed);
+      turn(q, HIP_, 0, 0, 0.035 * s);
+      turn(q, BREAST, 0.05 * s, 0, 0.05 * Math.sin(t * 1.1 + seed - 0.6));
+      limb(q, 1, 0.3 + 0.05 * s, 0.5 + 0.08 * b, F.wide + 0.06 * s);
+      limb(q, -1, 0.3 - 0.05 * s, 0.5 - 0.08 * b, F.wide - 0.06 * s);
+      return;
+    }
+    if (F.reaches) {
+      reaching(q, F, 0.03 * b);
+      turn(q, BREAST, 0, 0.12, 0.04 * Math.sin(t * 0.8 + seed));
+      return;
+    }
+    if (F.prays) return praying(q, 1);
+    limb(q, 1, F.fore, 0.16 + 0.03 * b * soft, F.wide + 0.02 * b * soft);
+    if (F.pole) {
+      limb(q, -1, 0.3, 0.75, F.wide);
+      poise(q, F, 0.02 * b * soft);
+    } else limb(q, -1, F.fore, 0.16 - 0.03 * b * soft, F.wide + 0.02 * b * soft);
+    if (F.build === 'ink') {
+      swell(q, HIP_, 0.03 * b);
+      swell(q, BREAST, 0.02 * Math.sin(t * 1.5 + seed - 0.7));
+      turn(q, BREAST, 0, 0, 0.04 * Math.sin(t * 0.8 + seed));
+    }
+  },
+  go(q, F, ph, v, gait, t, st) {
+    if (!F.legs.length) {
+      const k = clamp(v / (F.leg * 7));
+      drift(q, F, t, st?.seed || 0, k);
+      turn(q, BREAST, 0, F.stoops || 0);
+      turn(q, SKULL, 0, -0.16 * k - (F.stoops || 0) * 0.8);
+      if (F.reaches) reaching(q, F, 0.04 * Math.sin(t * 5));
+      else if (F.prays) praying(q, 1);
+      else for (const s of [1, -1]) limb(q, s, F.fore - 0.24 * k + 0.1 * Math.sin(t * 4 + s), 0.3, F.wide + 0.24 * k);
+      return;
+    }
+    const L = MAN.stride(F, v);
+    const run = gait === 'run';
+    const share = run ? 0.4 : 0.6;
+    const r = Math.min((L * share) / 2, F.leg * 0.62);
+    const duty = Math.min(share, (2 * r) / L);
+    const [dx, dz] = [Math.sin(st?.rel || 0), Math.cos(st?.rel || 0)];
+    const heavy = F.stiff;
+    for (let n = 0; n < 2; n++) {
+      const p = (ph + n * 0.5) % 1;
+      let z;
+      if (p < duty) z = r - (2 * r * p) / duty;
+      else {
+        const u = (p - duty) / (1 - duty);
+        z = -r + 2 * r * u * u * (3 - 2 * u);
+        step(q, n, 0, Math.sin(Math.PI * u ** 0.8) * F.leg * (run ? 0.34 : 0.2 + 0.08 * heavy), 0, lerp(0.7 - 0.4 * heavy, -0.2, smooth(0.1, 0.8, u)));
+      }
+      step(q, n, z * dx, 0, z * dz, p < duty && p / duty > 0.7 ? (p / duty - 0.7) * 1.4 * (1 - heavy) : 0);
+    }
+    const c = Math.cos(ph * TAU);
+    const s = Math.sin(ph * TAU);
+    // (a heavy one comes down on each foot, and leans over it)
+    const drop = Math.cos((ph - 0.06) * 2 * TAU);
+    body(q, s * F.leg * 0.05 * (1 + heavy), F.leg * (0.03 * drop - 0.03 - (run ? 0.03 : 0)), 0, 0.09 * c, run ? 0.2 : 0.05 + (F.build === 'cloth' ? 0.06 : 0), (0.035 + 0.05 * heavy) * s);
+    turn(q, BREAST, -0.17 * c, 0.03 * drop + (F.stoops || 0), -0.04 * s);
+    turn(q, SKULL, 0.08 * c, (run ? -0.14 : -0.04) - (F.stoops || 0) * 0.8);
+    if (F.reaches) return reaching(q, F, 0.04 * c);
+    const sw = (run ? 0.42 : 0.26) * (1 - 0.35 * heavy);
+    const bend = F.long ? 0.2 : run ? 0.9 : 0.24;
+    limb(q, 1, F.fore + sw * c * -1, bend, F.wide + 0.04);
+    if (F.pole) {
+      limb(q, -1, 0.34 + 0.06 * c, 0.8, F.wide);
+      poise(q, F, run ? 0.34 : 0.1, 0);
+    } else limb(q, -1, F.fore + sw * c, bend, F.wide + 0.04);
+  },
+  gaze(q, F, a) {
+    turn(q, BREAST, 0.22 * a);
+    turn(q, SKULL, 0.6 * a);
+  },
+  act(q, F, o) {
+    const { state, t, p = 0, after = 0, shape, fx } = o;
+    const h = F.leg;
+    const s = o.left ? 1 : -1;
+    const big = F.build === 'ink' || F.stiff > 0.6;
+    const claws = fx === 'grasp' || fx === 'frost' || F.reaches || F.build === 'wood';
+    const shake = p > 0.72 ? Math.sin(t * 60) * 0.18 : 0;
+    // (arms are set anew here: what they did at rest is let go)
+    const still = () => {
+      for (let i = TURN + ARM_L * 3; i < TURN + (ARM_R + 3) * 3; i++) q[i] = 0;
+      for (let i = TURN + POLE * 3; i < TURN + (POLE + 1) * 3; i++) q[i] = 0;
+    };
+    const guard = (k = 1) => {
+      still();
+      if (F.prays) return praying(q, 1);
+      body(q, 0, -h * 0.07 * k, 0, o.moving ? 0 : -0.3 * k * (F.pole ? 1 : 0.4), 0.06 * k);
+      if (!o.moving) {
+        step(q, 0, 0, 0, h * 0.2 * k);
+        step(q, 1, 0, 0, -h * 0.16 * k);
+      }
+      turn(q, SKULL, 0.16 * k * (F.pole ? 1 : 0.4), 0.08 * k);
+      const b = Math.sin(t * 3);
+      if (claws) {
+        limb(q, 1, 0.78 + 0.04 * b, 0.5, 0.2 + F.wide * 0.5, 0, 0.3);
+        limb(q, -1, 0.7 - 0.04 * b, 0.6, 0.2 + F.wide * 0.5, 0, 0.3);
+      } else if (F.long) {
+        // (on its knuckles, the shoulders up)
+        limb(q, 1, F.fore + 0.05 * b, 0.24, 0.24);
+        limb(q, -1, F.fore - 0.05 * b, 0.3, 0.24);
+      } else if (F.pole) {
+        limb(q, -1, 0.42, 0.7, 0.16);
+        limb(q, 1, 0.75, 0.62, 0, -0.5);
+        poise(q, F, 0.72 + 0.03 * b, 0.1);
+      } else {
+        limb(q, 1, 0.52 + 0.03 * b, 0.86, 0.22, -0.1);
+        limb(q, -1, 0.4 - 0.03 * b, 0.96, 0.22, 0.1);
+      }
+    };
+    switch (state) {
+      case 'windup': {
+        const k = eased(clamp(p / 0.62));
+        still();
+        if (shape === 'leap') {
+          // the shoulder put down before it runs
+          body(q, shake, -h * 0.24 * k, -h * 0.22 * k, -0.3 * k, 0.32 * k);
+          step(q, 0, 0, 0, h * 0.42 * k);
+          step(q, 1, 0, 0, -h * 0.36 * k, 0.5 * k);
+          turn(q, SKULL, 0.2 * k, -0.22 * k);
+          limb(q, 1, 0.5 * k, 1.1 * k, 0.1 * k);
+          limb(q, -1, -0.4 * k, 1.0 * k, 0.24 * k);
+          poise(q, F, 1.2 * k);
+        } else if (shape === 'ring' && fx !== 'whirl' && fx !== 'roar' && !F.pole) {
+          // a knee up as high as it goes
+          body(q, -h * 0.12 * k + shake, h * 0.05 * k, 0, 0, -0.1 * k, 0.1 * k);
+          step(q, 0, 0, h * 0.7 * k, h * 0.34 * k, 0.3 * k);
+          limb(q, 1, 0.3 * k, 0.6 * k, 0.8 * k);
+          limb(q, -1, 0.3 * k, 0.6 * k, 0.8 * k);
+        } else if (shape === 'ring') {
+          // wound up to go round
+          body(q, shake, -h * 0.12 * k, 0, -0.7 * k, 0.1 * k);
+          step(q, 0, h * 0.12 * k, 0, h * 0.16 * k);
+          step(q, 1, -h * 0.12 * k, 0, -h * 0.16 * k);
+          turn(q, BREAST, -0.6 * k);
+          turn(q, SKULL, 0.7 * k);
+          limb(q, -1, 0.9 * k, 0.12, 0, -1.0 * k);
+          limb(q, 1, 0.9 * k, 0.8 * k, 0, -0.6 * k);
+          poise(q, F, 1.5 * k);
+        } else if (shape === 'zone' || shape === 'call' || (shape === 'fan' && big && !F.pole && fx !== 'punch' && fx !== 'spit')) {
+          // both arms up overhead
+          body(q, shake, h * 0.03 * k, -h * 0.1 * k, 0, -0.16 * k);
+          turn(q, BREAST, 0, -0.16 * k);
+          turn(q, SKULL, 0, -0.16 * k);
+          turn(q, CHOP, 0, 0.5 * k);
+          limb(q, 1, 1.86 * k, 0.3 * k, 0.14 * k);
+          limb(q, -1, 1.86 * k, 0.3 * k, 0.14 * k);
+          poise(q, F, -0.9 * k);
+        } else if (shape === 'shot') {
+          // gathered at the hip, or lifted to throw
+          body(q, shake, -h * 0.08 * k, -h * 0.1 * k, -0.5 * k * s, 0.02 * k);
+          step(q, s > 0 ? 1 : 0, 0, 0, h * 0.3 * k);
+          step(q, s > 0 ? 0 : 1, 0, 0, -h * 0.24 * k);
+          turn(q, SKULL, 0.4 * k * s);
+          limb(q, F.pole ? 1 : s, F.pole ? 0.95 * k : 1.5 * k, F.pole ? 0.2 : 1.2 * k, 0.1 * k);
+          limb(q, F.pole ? -1 : -s, 0.6 * k, 0.7 * k, 0.12);
+          poise(q, F, 0.1);
+        } else if (F.pole) {
+          // the halberd up and back over the shoulder
+          body(q, shake, -h * 0.04 * k, -h * 0.12 * k, -0.6 * k, -0.06 * k);
+          step(q, 0, 0, 0, h * 0.3 * k);
+          step(q, 1, 0, 0, -h * 0.24 * k);
+          turn(q, BREAST, -0.36 * k, -0.12 * k);
+          turn(q, SKULL, 0.7 * k, 0.06 * k);
+          limb(q, -1, 1.5 * k, 0.55 * k, 0.24 * k);
+          limb(q, 1, 1.25 * k, 0.7 * k, 0, -0.55 * k);
+          poise(q, F, -0.8 * k, -0.35 * k);
+        } else if (claws) {
+          body(q, shake, 0, -h * 0.14 * k, 0, -0.18 * k);
+          turn(q, SKULL, 0, 0.1 * k);
+          turn(q, CHOP, 0, 0.6 * k);
+          limb(q, 1, 1.42 * k, 0.5 * k, 0.42 * k, 0, 0.5 * k);
+          limb(q, -1, 1.42 * k, 0.5 * k, 0.42 * k, 0, 0.5 * k);
+        } else {
+          // a fist drawn back
+          body(q, shake, -h * 0.05 * k, -h * 0.12 * k, -s * 0.45 * k, -0.04 * k);
+          step(q, s > 0 ? 1 : 0, 0, 0, h * 0.28 * k);
+          step(q, s > 0 ? 0 : 1, 0, 0, -h * 0.22 * k);
+          turn(q, BREAST, -s * 0.4 * k, -0.06 * k);
+          turn(q, SKULL, s * 0.7 * k);
+          limb(q, s, 0.5 * k, 1.55 * k, 0.5 * k);
+          limb(q, -s, 0.75 * k, 0.6 * k, 0.1 * k);
+        }
+        break;
+      }
+      case 'leap': {
+        // running at you, bent low
+        const u = o.q ?? 0.5;
+        const c = Math.cos(u * TAU * 1.5);
+        still();
+        body(q, 0, h * 0.06, 0, -0.2, 0.42);
+        q[LOOSE] = 0.6;
+        step(q, 0, 0, h * 0.2 * Math.max(0, c), h * 0.6 * c, c < 0 ? 0.9 : 0);
+        step(q, 1, 0, h * 0.2 * Math.max(0, -c), -h * 0.6 * c, c > 0 ? 0.9 : 0);
+        turn(q, SKULL, 0.16, -0.34);
+        turn(q, CHOP, 0, 0.5);
+        if (claws && !F.pole) {
+          limb(q, 1, 1.1, 0.2, 0.16, 0, 0.4);
+          limb(q, -1, 1.1, 0.2, 0.16, 0, 0.4);
+        } else {
+          limb(q, 1, 0.6, 1.2, 0.2);
+          limb(q, -1, F.pole ? 0.8 : -0.3, F.pole ? 0.3 : 1.0, 0.2);
+        }
+        poise(q, F, 1.45);
+        break;
+      }
+      case 'hop': {
+        const up = Math.sin((o.q ?? 0.5) * Math.PI);
+        guard();
+        q[LOOSE] = clamp(up * 2);
+        body(q, 0, h * 0.2 * up, 0, 0, -0.08 * up);
+        break;
+      }
+      case 'recover': {
+        const back = 1 - eased(clamp((after - 0.3) / 0.7));
+        const cut = 1 - (1 - clamp(after * 6)) ** 2;
+        still();
+        if (shape === 'leap') {
+          body(q, 0, -h * 0.2 * back, h * 0.06 * back, 0, 0.26 * back);
+          step(q, 0, 0, 0, h * 0.4 * back);
+          step(q, 1, 0, 0, -h * 0.3 * back, 0.4 * back);
+          limb(q, 1, 0.6 * back, 0.7 * back, 0.2);
+          limb(q, -1, 0.6 * back, 0.7 * back, 0.2);
+          poise(q, F, 1.3 * back);
+        } else if (shape === 'ring' && fx !== 'whirl' && fx !== 'roar' && !F.pole) {
+          // the foot comes down; the ground takes it
+          body(q, 0, -h * 0.18 * back * cut, 0, 0, 0.14 * back * cut);
+          step(q, 0, 0, h * 0.7 * (1 - cut) * back, h * 0.34 * back);
+          limb(q, 1, 0.2 * back, 0.4 * back, lerp(0.8, 0.34, cut) * back);
+          limb(q, -1, 0.2 * back, 0.4 * back, lerp(0.8, 0.34, cut) * back);
+        } else if (shape === 'ring') {
+          // round, once and more, the blade out at the end of its arms
+          const go = 1 - (1 - clamp(after / 0.7)) ** 2;
+          body(q, 0, -h * 0.1 * back, 0, -TAU * 2 * (1 - go), 0.08 * back);
+          q[LOOSE] = 0.9 * back;
+          turn(q, BREAST, -0.2 * back);
+          limb(q, -1, 0.95 * back, 0.05, 0, -0.9 * back);
+          limb(q, 1, 0.95 * back, 0.6 * back, 0, -0.5 * back);
+          poise(q, F, 1.55 * back);
+        } else if (shape === 'zone' || shape === 'call' || (shape === 'fan' && big && !F.pole && fx !== 'punch' && fx !== 'spit')) {
+          body(q, 0, -h * 0.26 * back * cut, h * 0.12 * back * cut, 0, lerp(-0.16, 0.34, cut) * back);
+          step(q, 0, 0, 0, h * 0.26 * back);
+          step(q, 1, 0, 0, -h * 0.2 * back);
+          turn(q, BREAST, 0, lerp(-0.16, 0.3, cut) * back);
+          turn(q, SKULL, 0, -0.3 * back * cut);
+          turn(q, CHOP, 0, 0.6 * back);
+          limb(q, 1, lerp(1.86, 0.62, cut) * back, lerp(0.3, 0.06, cut), 0.08 * back);
+          limb(q, -1, lerp(1.86, 0.62, cut) * back, lerp(0.3, 0.06, cut), 0.08 * back);
+          poise(q, F, lerp(-0.9, 1.7, cut) * back);
+        } else if (shape === 'shot') {
+          body(q, 0, -h * 0.08 * back, h * 0.1 * back * cut, 0.3 * back * cut * s, 0.12 * back);
+          step(q, s > 0 ? 1 : 0, 0, 0, h * 0.34 * back);
+          step(q, s > 0 ? 0 : 1, 0, 0, -h * 0.24 * back);
+          turn(q, SKULL, -0.2 * back * s);
+          limb(q, F.pole ? 1 : s, lerp(1.5, 0.98, cut) * back, lerp(1.2, 0.02, cut) * back, 0, 0, -0.9 * back);
+          limb(q, F.pole ? -1 : -s, 0.4 * back, 0.6 * back, 0.1);
+          poise(q, F, 0.1);
+        } else if (F.pole) {
+          // down and across, to the far side
+          body(q, 0, -h * 0.18 * back * cut, h * 0.18 * back * cut, lerp(-0.6, 0.46, cut) * back, 0.16 * back * cut);
+          step(q, 0, 0, 0, h * 0.4 * back);
+          step(q, 1, 0, 0, -h * 0.34 * back, 0.4 * back);
+          turn(q, BREAST, lerp(-0.36, 0.4, cut) * back, 0.18 * back * cut);
+          turn(q, SKULL, -0.5 * back * cut);
+          limb(q, -1, lerp(1.5, 0.66, cut) * back, 0.18 * back, 0, lerp(0, 0.7, cut) * back);
+          limb(q, 1, lerp(1.25, 0.5, cut) * back, 0.7 * back, 0.1);
+          poise(q, F, lerp(-0.8, 1.72, cut) * back, 0.2 * back);
+        } else if (claws) {
+          body(q, 0, -h * 0.1 * back, h * 0.26 * back * cut, 0, 0.22 * back * cut);
+          step(q, 0, 0, 0, h * 0.34 * back);
+          step(q, 1, 0, 0, -h * 0.26 * back, 0.3 * back);
+          turn(q, SKULL, 0, -0.14 * back);
+          turn(q, CHOP, 0, lerp(0.6, 0.1, cut) * back);
+          limb(q, 1, lerp(1.42, 0.7, cut) * back, 0.14 * back, lerp(0.42, -0.2, cut) * back, 0, 0.3 * back);
+          limb(q, -1, lerp(1.42, 0.7, cut) * back, 0.14 * back, lerp(0.42, -0.2, cut) * back, 0, 0.3 * back);
+        } else {
+          body(q, 0, -h * 0.1 * back, h * 0.24 * back * cut, s * lerp(-0.45, 0.4, cut) * back, 0.14 * back * cut);
+          step(q, s > 0 ? 1 : 0, 0, 0, h * 0.3 * back);
+          step(q, s > 0 ? 0 : 1, 0, 0, -h * 0.3 * back, 0.3 * back);
+          turn(q, BREAST, s * lerp(-0.4, 0.44, cut) * back, 0.08 * back);
+          turn(q, SKULL, -s * 0.6 * back * cut);
+          limb(q, s, lerp(0.5, 0.98, cut) * back, lerp(1.55, 0.05, cut) * back, 0.06 * back, -s * 0.24 * back);
+          limb(q, -s, 0.4 * back, 1.2 * back, 0.24 * back);
+        }
+        break;
+      }
+      case 'howl':
+      case 'roar': {
+        const k = eased(clamp(o.st / 0.2));
+        still();
+        body(q, Math.sin(t * 50) * 0.2 * k, h * 0.02 * k, 0, 0, -0.14 * k);
+        turn(q, BREAST, 0, -0.2 * k);
+        turn(q, SKULL, 0, -0.34 * k);
+        turn(q, CHOP, 0, 0.8 * k);
+        limb(q, 1, 0.5 * k, 0.7 * k, 0.9 * k);
+        limb(q, -1, 0.5 * k, 0.7 * k, 0.9 * k);
+        poise(q, F, -0.3 * k, -0.5 * k);
+        break;
+      }
+      case 'stun': {
+        const w = Math.sin(t * 8);
+        still();
+        body(q, 0.6 * w, -h * 0.1, 0, 0, 0.12, 0.08 * w);
+        turn(q, BREAST, 0, 0.24, 0.06 * w);
+        turn(q, SKULL, 0.1 * w, 0.4, 0.2 * Math.sin(t * 8 + 1));
+        limb(q, 1, 0.1 + 0.06 * w, 0.1);
+        limb(q, -1, 0.1 - 0.06 * w, 0.1);
+        poise(q, F, 0.3);
+        break;
+      }
+      case 'hide':
+        q[APART] = 1;
+        break;
+      case 'dead': {
+        const k = clamp(o.st / 0.55);
+        if (F.breaks) {
+          q[APART] = k;
+          body(q, 0, -h * 0.1 * k, 0);
+          break;
+        }
+        if (F.floats && !F.prays) {
+          // gone, upward: the head back, the arms let fall
+          const m = eased(clamp(o.st / 0.9));
+          still();
+          body(q, 0, h * 0.9 * m, 0, 0, -0.5 * m);
+          turn(q, SKULL, 0, -0.5 * m);
+          limb(q, 1, 0.1, 0.1, 0.5 * m);
+          limb(q, -1, 0.1, 0.1, 0.5 * m);
+          (F.tail || []).forEach((n) => turn(q, n, 0, 0.2 * m));
+          break;
+        }
+        still();
+        if (F.prays) {
+          // it sinks down on itself
+          const m = eased(clamp(o.st / 0.6));
+          body(q, 0, -F.floats * m, 0, 0, 0.2 * m);
+          turn(q, BREAST, 0, 0.36 * m);
+          turn(q, SKULL, 0.1 * m, 0.6 * m);
+          limb(q, 1, 0.3, 0.7, 0.1);
+          limb(q, -1, 0.3, 0.7, 0.1);
+          break;
+        }
+        if (F.build === 'ink') {
+          // it runs out over the ground
+          const m = eased(clamp(o.st / 0.8));
+          body(q, 0, -h * 0.86 * m, 0);
+          for (const b of [BREAST, SKULL]) turn(q, b, 0, 0.5 * m);
+          swell(q, HIP_, 0.5 * m);
+          swell(q, BREAST, -0.2 * m);
+          swell(q, SKULL, -0.5 * m);
+          limb(q, 1, 0.4 * m, 0.1, 0.5 * m);
+          limb(q, -1, 0.5 * m, 0.1, 0.4 * m);
+          break;
+        }
+        // back, and down
+        const e = eased(k);
+        q[LOOSE] = e;
+        body(q, 0, (F.lies - F.bones[0][1]) * e + Math.sin(e * Math.PI) * h * 0.1, -h * 0.4 * e, 0, -1.48 * e, 0.1 * s * e);
+        step(q, 0, 0, h * 0.1 * e, h * 0.1 * e);
+        step(q, 1, 0, h * 0.24 * e, 0);
+        limb(q, 1, 0.3 * e, 0.3 * e, 0.8 * e);
+        limb(q, -1, 0.2 * e, 0.5 * e, 0.6 * e);
+        turn(q, SKULL, 0.4 * s * e, -0.1 * e);
+        poise(q, F, -1.5 * e, 0.6 * e);
+        break;
+      }
+      default:
+        if (o.guard) guard();
+    }
+    const hit = o.struck || 0;
+    if (hit > 0 && state !== 'dead' && state !== 'hide') {
+      body(q, 0, -h * 0.05 * hit, -h * 0.2 * hit, s * 0.16 * hit, -0.14 * hit);
+      turn(q, BREAST, s * 0.2 * hit, -0.2 * hit);
+      turn(q, SKULL, 0, -0.24 * hit, s * 0.16 * hit);
+    }
+  },
+};
+GAITS.man = MAN;
+
+/** Where the pieces of something lie when it has come apart: worked out from its clay. o: { spread, small: how high they pile up } */
+export function heapOf(k, bones, { spread = 1, seed = 1, skip = [] } = {}) {
+  const box = Array.from({ length: bones }, () => null);
+  const h = k.h;
+  const used = new Uint8Array(k.n);
+  for (const i of k.idx) used[i] = 1;
+  for (let i = 0; i < k.n; i++) {
+    if (!used[i] || h.wt[i * 4] < 128) continue;
+    const b = h.bone[i * 4];
+    const p = [h.pos[i * 3], h.pos[i * 3 + 1], h.pos[i * 3 + 2]];
+    const B = (box[b] ||= { lo: [...p], hi: [...p] });
+    for (let c = 0; c < 3; c++) {
+      B.lo[c] = Math.min(B.lo[c], p[c]);
+      B.hi[c] = Math.max(B.hi[c], p[c]);
+    }
+  }
+  const all = box.map((B, b) => {
+    if (!B || skip.includes(b)) return null;
+    const c = [0, 1, 2].map((i) => (B.lo[i] + B.hi[i]) / 2);
+    const r = [0, 1, 2].map((i) => Math.max(0.2, (B.hi[i] - B.lo[i]) / 2));
+    return { b, c, r, size: r[0] * r[1] * r[2], top: c[1] };
+  });
+  const list = all.filter(Boolean).sort((a, b) => b.size - a.size);
+  const rnd = (i) => {
+    const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const high = Math.max(...list.map((x) => x.top));
+  const laid = [];
+  const out = Array.from({ length: bones }, () => null);
+  list.forEach((x, i) => {
+    // on its flattest side
+    const thin = x.r.indexOf(Math.min(...x.r));
+    const flat = Math.max(...x.r.filter((_, j) => j !== thin));
+    const a = i * 2.4 + rnd(i) * 1.2;
+    const d = i === 0 ? 0 : (3 + 1.9 * Math.sqrt(i) + flat * 0.35) * spread;
+    const [px, pz] = [Math.cos(a) * d, Math.sin(a) * d * 0.8];
+    // (over whatever lies there already)
+    let y = 0;
+    for (const l of laid) if (Math.hypot(l.x - px, l.z - pz) < (l.f + flat) * 0.5) y = Math.max(y, l.y * 0.72);
+    const tilt = (rnd(i + 20) - 0.5) * (y > 0 ? 0.6 : 0.24);
+    const yaw = rnd(i + 40) * TAU;
+    laid.push({ x: px, z: pz, f: flat, y: y + x.r[thin] * 2 });
+    out[x.b] = { c: x.c, to: [px, y + x.r[thin] * 0.96, pz], turn: thin === 0 ? [yaw, tilt, Math.PI / 2] : thin === 2 ? [yaw, Math.PI / 2, tilt] : [yaw, tilt, tilt * 0.7], late: clamp(x.top / high) };
+  });
+  return out;
 }
 
 // ── on many legs ── (spiders, scorpions, crabs)
