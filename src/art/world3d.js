@@ -477,6 +477,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     if (round) {
       figs.begin(snap);
       people.begin();
+      beasts.begin();
     }
     // (someone at peace, in the round, where they stand)
     const put = (key, x, y, look, o) => people.person(key, x, heightAt(x, y), y, look, { t, dt, wind: wind * 0.45, ...o });
@@ -959,7 +960,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
     }
     // a fight: blades, fire, lightning, and the light they throw on what stands about (gl/spells.js)
-    if (lit3) spells.frame({ s, C: CB.combatOf(s), camera, dt: frameDt, dark, ground: heightAt, shed, lift: E.liftOf(s).z, much: 1 - 0.18 * step });
+    if (lit3) spells.frame({ s, C: CB.combatOf(s), camera, dt: frameDt, dark, ground: heightAt, shed, lift: E.liftOf(s).z, much: 1 - 0.18 * step, nature: beasts.lit, seat: figs.at });
     if (lit3) lamps.end(focus.x, focus.y - 120);
     glows.lights.end();
     M.end();

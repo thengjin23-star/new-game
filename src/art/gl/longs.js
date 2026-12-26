@@ -4,7 +4,7 @@
 
 import { Clay, TAU, lerp, clamp, smooth, mix, add, norm, curve } from './clay.js';
 import { LONG, JOINTS } from './gaits.js';
-import { FUR, HIDE, FLAT, GLOW, METAL, PLATE, SCRIPT, SNAKE, WYRM, STONE, WHITE, MOUTH, only, deep, pale, along, tube, spike, eye } from './beastkit.js';
+import { FUR, HIDE, FLAT, GLOW, METAL, PLATE, PAGE, SNAKE, WYRM, STONE, WHITE, MOUTH, only, deep, pale, along, tube, spike, eye } from './beastkit.js';
 
 const [HEAD, JAW, TONGUE] = [0, 1, 2];
 
@@ -73,6 +73,20 @@ const BUILD = {
     tails: { len: 7.5, r: 0.16 },
     gait: { stands: 3, wave: 13, sway: 0.42, heave: 0, calm: 0.02, runs: 0, fights: 0.12, tops: 0.5, bow: 0.8, coils: 0.05, winds: 0.6, gape: 0, ripple: { roll: 0.12, each: 1.7, arch: 0, long: 0, fast: 3 } },
   },
+  // the mother of them: humped, every plate of her a page
+  bookworm: {
+    link: 1.72,
+    body: [[0, 2.1, 1.8, 0.6], [0.1, 2.9, 3.3, 0.7], [0.3, 3.6, 6.2, 0.8], [0.5, 3.7, 7.0, 0.8], [0.75, 2.9, 4.9, 0.7], [0.95, 1.4, 1.9, 0.5], [1, 0.7, 0.7, 0.4]],
+    plates: true,
+    legs: { out: 1.9, up: 0.8, r: 0.26, only: 9 },
+    skull: [[-1.0, 0, 1.7, 1.5, 0.7], [0.2, 0.05, 2.1, 1.7, 0.8], [1.6, 0, 1.9, 1.35, 0.7], [2.5, -0.1, 1.2, 0.8, 0.5], [2.9, -0.15, 0.4, 0.3, 0.2]],
+    eye: [1.5, 0.75, 1.5, 0.42],
+    eyeWay: [0.6, 0.6, 0.5],
+    pincers: { at: [1.1, -0.6, 1.8], len: 3.0, r: 0.6 },
+    feelers: { at: [0.7, 0.8, 1.9], len: 7.5, up: 0.5, back: 0.1 },
+    tails: { len: 8, r: 0.24 },
+    gait: { stands: 9, wave: 24, sway: 0.2, heave: 0, calm: 0.3, runs: 0.34, fights: 0.95, tops: 1.1, bow: 0.44, falls: true, opens: 0.62, coils: 0.06, winds: 0.4, gape: 0, ripple: { roll: 0.05, each: 1.2, arch: 0.24, long: 0.7, fast: 1.4 } },
+  },
 };
 
 function long(S) {
@@ -121,7 +135,7 @@ function long(S) {
         },
         w,
       });
-      k.loft([ring(z0 - L * 0.24, 0.86, 0.1, 1), ring(z0 - L * 0.22, 1.06, 0.12, 1), ring(z0 + L * 0.1, 1.05, 0.1, 0.55), ring(z0 + L * 0.42, 1, 0.04, 0), ring(z1 - L * 0.1, 0.86, -0.06, 0), ring(z1 + L * 0.12, 0.7, -0.12, 0)], { sides: 10, kind: S.kind || PLATE });
+      k.loft([ring(z0 - L * 0.24, 0.86, 0.1, 1), ring(z0 - L * 0.22, 1.06, 0.12, 1), ring(z0 + L * 0.1, 1.05, 0.1, 0.55), ring(z0 + L * 0.42, 1, 0.04, 0), ring(z1 - L * 0.1, 0.86, -0.06, 0), ring(z1 + L * 0.12, 0.7, -0.12, 0)], { sides: S.plate ? 14 : 10, kind: S.plate ?? S.kind ?? PLATE });
       if (D.legs && i < (D.legs.only ? D.legs.only : JOINTS - 1)) {
         const G = D.legs;
         const f = 0.8 + 0.3 * Math.sin(Math.PI * clamp(t * 1.1));
@@ -338,6 +352,10 @@ export const LONGS = {
   },
 };
 LONGS.shen_ghost = { ...LONGS.shen, size: 1.9 };
+LONGS.du_mu = {
+  like: 'bookworm', size: 3.4, foot: 20, slit: null, glow: true, turn: 5, plate: PAGE,
+  coat: coat([206, 200, 184], [186, 180, 166], [150, 142, 132], [255, 96, 60], { edge: [120, 110, 100], legs: [112, 104, 98], legTip: [62, 56, 56], crown: [104, 98, 96], face: [130, 122, 114], pincer: [54, 44, 44] }),
+};
 
 for (const S of Object.values(LONGS)) {
   S.make = long;
@@ -347,4 +365,4 @@ for (const S of Object.values(LONGS)) {
   S.top ??= G.stands * D.link * (S.long || 1) * Math.min(0.9, 0.35 + G.fights * 0.6) + 5 * (S.head || 1);
   S.reach ??= D.link * 3;
 }
-void [STONE, SCRIPT, pale, clamp];
+void [STONE, pale, clamp];

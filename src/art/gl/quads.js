@@ -664,7 +664,7 @@ export const QUADS = {
   sand_wolf: wolf([204, 170, 116], [122, 92, 58], [244, 196, 70], { size: 1.07, ears: 1.15 }),
   ice_wolf: wolf([226, 232, 240], [136, 152, 176], [90, 190, 255], { size: 1.09, glow: true, more: [jowls(1.9), mane({ rows: 1, long: 4.4, out: 0.9, from: 0.35 })] }),
   bailang_king: wolf([244, 246, 250], [170, 182, 204], [96, 190, 255], { size: 1.62, glow: true, neck: 1.2, stout: 1.08, brush: 1.3, more: [jowls(2.4), mane({ rows: 3, long: 5.4, out: 1.8 }), scar([176, 70, 74])] }),
-  fox: fox([246, 244, 240], { coat: { back: [226, 228, 236], belly: [255, 253, 248], leg: [244, 242, 240], dark: [176, 182, 200], tip: [190, 220, 252], eye: [70, 156, 250], ear: [214, 218, 230], cheek: [255, 253, 248] }, auras: [{ of: 'foxfire', bone: TAIL2, tip: true, r: 7 }] }),
+  fox: fox([246, 244, 240], { coat: { back: [226, 228, 236], belly: [255, 253, 248], leg: [244, 242, 240], dark: [176, 182, 200], tip: [190, 220, 252], eye: [70, 156, 250], ear: [214, 218, 230], cheek: [255, 253, 248] }, auras: [{ of: 'foxfire', bone: TAIL2, tip: true, r: 4.6 }] }),
   redfox: fox([222, 122, 58], { coat: { back: [196, 94, 42], belly: [252, 240, 222], cheek: [252, 240, 222], leg: [170, 84, 48], sock: [54, 38, 38], tip: [252, 246, 236], tipFrom: 0.72, ear: [180, 84, 40], earTip: [50, 36, 36] } }),
   fox_trapped: fox([246, 244, 240], { coat: { back: [226, 228, 236], belly: [255, 253, 248], leg: [244, 242, 240], dark: [176, 182, 200], tip: [214, 226, 244], eye: [70, 156, 250], ear: [214, 218, 230], cheek: [255, 253, 248] }, more: [jowls(1.8), trap] }),
   bear: {
@@ -674,7 +674,7 @@ export const QUADS = {
   fire_tiger: {
     like: 'cat', size: 1.52, stout: 1.12, fat: 1.06, neck: 1.08, head: 1.12, kind: STRIPE, headKind: STRIPE, rings: 25, slit: false, fierce: true, claws: 0.9, foot: 11, more: [jowls(2.2)],
     coat: { ...coat([232, 118, 46], [44, 26, 28], [255, 226, 96]), back: [214, 90, 34], belly: [252, 236, 212], cheek: [253, 242, 226], leg: [232, 126, 58], sock: [246, 200, 160], ear: [58, 32, 30], tip: [255, 190, 80], tipFrom: 0.86, nose: [150, 70, 62] },
-    auras: [{ of: 'flame', bone: HIPS, up: 1, r: 13 }, { of: 'flame', bone: BELLY, up: 1, r: 14 }, { of: 'flame', bone: CHEST, up: 1, r: 13 }, { of: 'flame', bone: TAIL2, tip: true, r: 14 }],
+    auras: [{ of: 'flame', bone: HIPS, up: true, r: 5.4 }, { of: 'flame', bone: BELLY, up: true, r: 6 }, { of: 'flame', bone: CHEST, up: true, r: 6.4 }, { of: 'flame', bone: TAIL2, tip: true, r: 6.4 }],
   },
   snow_leopard: {
     like: 'cat', size: 1.06, kind: SPOTS, headKind: SPOTS, brush: 1.7, tail: 1.05, slit: false, more: [jowls(1.6)],

@@ -11,14 +11,14 @@ const smooth = (a, b, x) => {
   const k = clamp((x - a) / (b - a));
   return k * k * (3 - 2 * k);
 };
-const eased = (k) => k * k * (3 - 2 * k);
+export const eased = (k) => k * k * (3 - 2 * k);
 
 export const MOST = 20; // bones
 export const FEET = 8;
 /** Where in a pose each number is. */
 export const ROOT = 0; // x, y, z, yaw, pitch, roll of the whole body
-const TURN = 6; // yaw, pitch, roll of each bone
-const SWELL = TURN + MOST * 3; // how much larger each is
+export const TURN = 6; // yaw, pitch, roll of each bone
+export const SWELL = TURN + MOST * 3; // how much larger each is
 const FOOT = SWELL + MOST; // x, y, z from where the foot stands at rest, + the heel up
 export const LOOSE = FOOT + FEET * 4; // 0: the feet on the ground … 1: carried along with the body
 export const APART = LOOSE + 1; // 0: whole … 1: fallen into its pieces, each lying where F.heap says
@@ -41,7 +41,7 @@ export const step = (q, n, x = 0, y = 0, z = 0, toe = 0) => {
   q[o + 2] += z;
   q[o + 3] += toe;
 };
-const body = (q, x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0) => {
+export const body = (q, x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0) => {
   q[0] += x;
   q[1] += y;
   q[2] += z;
@@ -715,6 +715,13 @@ const MAN = {
           limb(q, 1, 0.5 * k, 1.1 * k, 0.1 * k);
           limb(q, -1, -0.4 * k, 1.0 * k, 0.24 * k);
           poise(q, F, 1.2 * k);
+        } else if (shape === 'ring' && !F.legs.length && fx !== 'roar') {
+          // drawn in and turned away, to go round with all its length
+          body(q, shake, -h * 0.1 * k, 0, -0.9 * k, 0.08 * k);
+          turn(q, BREAST, -0.5 * k);
+          turn(q, SKULL, 0.8 * k);
+          limb(q, 1, 0.5 * k, 1.2 * k, 0.3 * k);
+          limb(q, -1, 0.5 * k, 1.2 * k, 0.3 * k);
         } else if (shape === 'ring' && fx !== 'whirl' && fx !== 'roar' && !F.pole) {
           // a knee up as high as it goes
           body(q, -h * 0.12 * k + shake, h * 0.05 * k, 0, 0, -0.1 * k, 0.1 * k);
@@ -816,6 +823,12 @@ const MAN = {
           limb(q, 1, 0.6 * back, 0.7 * back, 0.2);
           limb(q, -1, 0.6 * back, 0.7 * back, 0.2);
           poise(q, F, 1.3 * back);
+        } else if (shape === 'ring' && !F.legs.length && fx !== 'roar') {
+          const go = 1 - (1 - clamp(after / 0.6)) ** 2;
+          body(q, 0, -h * 0.06 * back, 0, -TAU * (1 - go) - 0.9 * (1 - go), 0.06 * back);
+          turn(q, BREAST, 0.4 * back * (1 - go));
+          limb(q, 1, 0.3 * back, 0.5 * back, 1.0 * back);
+          limb(q, -1, 0.3 * back, 0.5 * back, 1.0 * back);
         } else if (shape === 'ring' && fx !== 'whirl' && fx !== 'roar' && !F.pole) {
           // the foot comes down; the ground takes it
           body(q, 0, -h * 0.18 * back * cut, 0, 0, 0.14 * back * cut);
@@ -932,6 +945,17 @@ const MAN = {
           turn(q, SKULL, 0.1 * m, 0.6 * m);
           limb(q, 1, 0.3, 0.7, 0.1);
           limb(q, -1, 0.3, 0.7, 0.1);
+          break;
+        }
+        if (F.build === 'coils') {
+          // over its own coils, and down into the mud with them
+          const m = eased(clamp(o.st / 0.7));
+          body(q, 0, -h * 0.4 * m, 0, 0.1 * s * m);
+          turn(q, BREAST, 0.3 * s * m, 1.3 * m, 0.2 * s * m);
+          turn(q, SKULL, 0.2 * s * m, 0.3 * m);
+          turn(q, CHOP, 0, 0.4 * m);
+          limb(q, 1, 1.5 * m, 0.3 * m, 0.9 * m);
+          limb(q, -1, 1.2 * m, 0.6 * m, 0.7 * m);
           break;
         }
         if (F.build === 'ink') {
@@ -1332,6 +1356,10 @@ function snakeAct(q, F, o) {
         turn(q, JW, 0, (shape === 'call' ? 0.7 : 0.2) * k);
         swell(q, LONG + 2, 0.32 * k);
         swell(q, LONG + 1, 0.2 * k);
+      } else if (shape === 'leap' && F.falls) {
+        // up as high as it goes, to come down with all its weight
+        hold(lerp(F.fights, F.tops, k), lerp(F.bow, 0.12, k), 0.16 * k);
+        turn(q, HD, p > 0.7 ? Math.sin(t * 60) * 0.05 : 0, -0.2 * k);
       } else {
         // the neck drawn back like a spring, the mouth opening
         hold(lerp(F.fights, F.fights * 1.1, k), F.bow, (shape === 'leap' ? 0.62 : 0.5) * k);
@@ -1342,6 +1370,11 @@ function snakeAct(q, F, o) {
     }
     case 'leap': {
       const u = o.q ?? 0.5;
+      if (F.falls) {
+        hold(lerp(F.tops, 0.06, u * u), lerp(0.12, 0.7, u), 0, 0);
+        q[1] += h * 0.5 * Math.sin(u * Math.PI);
+        break;
+      }
       hold(0.1 + 0.5 * Math.sin(u * Math.PI), 0.9, 0, 0);
       turn(q, JW, 0, 0.9 * F.gape);
       for (let i = 0; i < JOINTS; i++) bend(q, i, 0.22 * Math.sin(i * 0.8 + t * 20));
@@ -1404,6 +1437,8 @@ function snakeAct(q, F, o) {
       turn(q, JW, 0, 0.12);
       tongue(q, t * 1.4, 1);
   }
+  // (the leaves of its back, stood up)
+  if (F.opens) q[LOOSE] = o.phase > 0 && state !== 'dead' ? (state === 'roar' && o.phase === 1 ? clamp(o.st / 0.5) : 1) * (1 + 0.12 * Math.sin(t * 3.1)) : 0;
   const hit = o.struck || 0;
   if (hit > 0 && state !== 'dead') {
     for (let i = 0; i < F.stands; i++) bend(q, i, side * 0.4 * hit * upAt(F, i), 0.24 * hit * upAt(F, i));
@@ -1420,6 +1455,7 @@ function solveLong(q, F, st, slope, size, out, at) {
   const R = F.bones;
   const [ch, sh] = [Math.cos(st.head), Math.sin(st.head)];
   const tilt = Math.sin(slope);
+  const open = (i) => (F.opens ? q[LOOSE] * F.opens * (0.8 + 0.3 * Math.sin(i * 1.9)) : 0);
   // from where it rises off the ground: forward to the head, back to the tail
   const base = F.stands;
   const b = at3[base];
@@ -1433,7 +1469,7 @@ function solveLong(q, F, st, slope, size, out, at) {
     o[0] = w[0] + Math.sin(a) * c;
     o[1] = Math.max(w[1] + Math.sin(p) * L, F.thick[i] * 0.9 + Math.min(0, q[1]));
     o[2] = w[2] + Math.cos(a) * c;
-    euler(M[LONG + i], a, -p, q[YAW(i) + 2]);
+    euler(M[LONG + i], a, -p - open(i), q[YAW(i) + 2]);
   }
   for (let i = base; i < JOINTS; i++) {
     const [o, w] = [at3[i + 1], at3[i]];
@@ -1445,7 +1481,7 @@ function solveLong(q, F, st, slope, size, out, at) {
     o[0] = w[0] - Math.sin(a) * c;
     o[1] = w[1] + dy;
     o[2] = w[2] - Math.cos(a) * c;
-    euler(M[LONG + i], a, Math.asin(dy / L), q[YAW(i) + 2]);
+    euler(M[LONG + i], a, Math.asin(dy / L) - open(i), q[YAW(i) + 2]);
   }
   const keep = (n, m, j, k) => {
     const o = at + n * 12;

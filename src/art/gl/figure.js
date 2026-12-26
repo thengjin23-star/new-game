@@ -221,6 +221,16 @@ vec3 painted(float kind, vec3 p, vec3 col, inout float gloss, inout float glow, 
     float ink = step(0.52, vnoise(u * vec2(3.2, 4.6) + c * 3.7)) * step(max(abs(f.x) * 1.3, abs(f.y) * 1.15), 0.44) * step(0.16, vnoise(c * 5.3));
     return mix(col * (0.9 + 0.2 * fur), vec3(0.16, 0.14, 0.17), ink * 0.8);
   }
+  if (kind > 22.5) {
+    // a leaf of a book: column by column from the middle of the back down; the body lies about y = 0, along z
+    float a = atan(p.x, p.y);
+    vec2 u = vec2(p.z * 1.75, a * max(length(p.xy), 1.0) * 1.25);
+    vec2 c = floor(u);
+    vec2 f = fract(u) - 0.5;
+    float ink = step(0.5, vnoise(u * vec2(4.2, 3.4) + c * 3.7)) * step(max(abs(f.x) * 1.45, abs(f.y) * 1.2), 0.46) * step(0.2, vnoise(c * 5.3));
+    ink *= 1.0 - smoothstep(1.5, 1.7, abs(a));
+    return mix(col * (0.88 + 0.24 * vnoise(p.xz * 0.7 + p.y)), vec3(0.17, 0.14, 0.16), ink * 0.82);
+  }
   if (kind > 21.5) {
     // dark stone, light in its cracks (the colour given is the light's)
     float g = vnoise(p.xy * 1.6 + p.z * 1.3);
@@ -821,7 +831,7 @@ export function createFigures(env, { max = 72 } = {}) {
       return write(st, F, size, x, ground, y, o, m);
     },
     /** Where something about a figure is in the world this frame: p, a point of a bone (as the body is shaped). */
-    at(st, bone, p = st.frame.rest[bone]) {
+    at(st, bone, p = st.frame.bones[bone]) {
       const o = (st.row * TEXELS + bone * 3) * 4;
       const e = st.mesh.matrixWorld.elements;
       return [0, 1, 2].map((k) => data[o + k * 4] * p[0] + data[o + k * 4 + 1] * p[1] + data[o + k * 4 + 2] * p[2] + data[o + k * 4 + 3] + e[12 + k]);

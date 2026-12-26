@@ -21,6 +21,12 @@ const ASIDE = 1.05;
 const hover = (S) => S.hover || 0;
 
 export function createCreatures(fig, heightAt) {
+  // (those with something playing about them, in this frame: fire, frost, a light)
+  const lit = [];
+  const glows = (key, S, st, a) => {
+    if (S.auras && st?.frame.auras && a > 0.05) lit.push({ key, st, auras: st.frame.auras, a });
+    return st;
+  };
   // (what each was about in the last frame: where it stood, which way, which paw)
   const mind = new Map();
   const of = (key) => {
@@ -79,7 +85,7 @@ export function createCreatures(fig, heightAt) {
     const back = st === 'flinch' ? clamp(1 - b.st / 0.3) : 0;
     const flash = clamp(1 - (now - (b.flashT ?? -9)) / 0.2);
     const p = st === 'windup' ? Math.min(1, b.st / (b.wind || 0.5)) : 0;
-    let alpha = 1 - (b.fade || 0);
+    let alpha = (1 - (b.fade || 0)) * (S.sheer || 1);
     if (b.phantom && !S.ink) alpha *= 0.86;
     if (st === 'windup' && M?.shape === 'blink') alpha *= 1 - 0.75 * p;
     // what it is washed in: ink, a phantom's cold light, red when enraged
@@ -97,7 +103,7 @@ export function createCreatures(fig, heightAt) {
     };
     const scale = S.scaleOf ? S.scaleOf(b) : 1;
     const ghostly = b.K.spirit;
-    return fig.beast(`beast:${b.uid}`, b.x, ground + (S.lift || 0), b.y, S, {
+    const seen = fig.beast(`beast:${b.uid}`, b.x, ground + (S.lift || 0), b.y, S, {
       t: t + b.home[0] * 0.01,
       dt,
       heading,
@@ -118,6 +124,7 @@ export function createCreatures(fig, heightAt) {
         return st === 'windup' || st === 'recover' ? `${st}${f.move}` : st === 'leap' || st === 'hop' || st === 'howl' || st === 'roar' || down || st === 'stun' ? st : go ? null : fights ? 'guard' : null;
       },
     });
+    return glows(b.uid, S, seen, down ? 0 : alpha);
   }
 
   /** One of the small lives of the wild (world/wildlife.js). you: where you are. */
@@ -141,13 +148,13 @@ export function createCreatures(fig, heightAt) {
       } : undefined,
     });
     if (st && (c.moving || c.fly)) m.heading = st.head;
-    return st;
+    return glows(c.id, S, st, 1 - c.fade);
   }
 
   /** A beast that is part of a scene, or stands somewhere for good. o: { face, moving, pose, alpha, ghost } */
   function still(key, kind, x, y, o, { t, dt, wind = 0 }) {
     const S = SPECIES[kind];
-    return fig.beast(key, x, heightAt(x, y), y, S, {
+    const seen = fig.beast(key, x, heightAt(x, y), y, S, {
       t, dt, wind, heading: o.moving ? null : (o.face || 1) * (o.aside ?? ASIDE), moving: !!o.moving, alpha: o.alpha ?? 1, ghost: o.ghost || 0, rest: o.rest,
       slope: slopeOf(S, x, y, (o.face || 1) * ASIDE, S.size || 1),
       act: o.pose ? (q, F, _s, tt) => {
@@ -155,6 +162,7 @@ export function createCreatures(fig, heightAt) {
         return o.pose;
       } : undefined,
     });
+    return glows(key, S, seen, o.alpha ?? 1);
   }
 
   /** How high the top of one stands, for what is written over it. */
@@ -167,5 +175,5 @@ export function createCreatures(fig, heightAt) {
   /** How wide a shade lies under one. */
   const footOf = (kind) => (SPECIES[kind]?.foot || 9) * (SPECIES[kind]?.size || 1);
 
-  return { has, foe, wild, still, topOf, footOf };
+  return { has, foe, wild, still, topOf, footOf, lit, begin: () => (lit.length = 0) };
 }

@@ -1566,6 +1566,48 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     });
   }
 
+  /**
+   * What plays about a beast by its nature (gl/beasts.js auras): fire along its back, fox-fire at the end of a tail, small
+   * lightning, frost falling from it, a light it goes about in. seat(st, bone, p): where a point of it is.
+   */
+  function nature({ key, st, auras, a }, seat) {
+    const k = st.size;
+    auras.forEach((u, i) => {
+      const [x, h, y] = seat(st, u.bone, u.p);
+      const id = `${key}~${i}`;
+      const c = u.col ? u.col.map((v) => v / 255) : null;
+      if (u.of === 'flame' || u.of === 'foxfire') {
+        const col = u.of === 'flame' ? FIRE : FOX;
+        const r = u.r * (0.92 + 0.12 * Math.sin(now * 9 + i * 2));
+        face(S.FLAME, x, h + r * 1.05, y, r, col, 0.9 * a, { tall: 1.5, add: 0.35, ph: now * 1.2 + i * 0.41, seed: (i * 0.29 + st.seed) % 1, near: 16 });
+        often(id, 2.4, () => toss({ at: now, life: 0.7, x: x + (rnd() - 0.5) * r * 2, h: h + r, y: y + 2, vx: (rnd() - 0.5) * 16, vh: 40 + rnd() * 30, r: 1.1, long: 5, shape: S.STREAK, c: u.of === 'flame' ? EMBER : FOX, c2: u.of === 'flame' ? [0.9, 0.2, 0.08] : [0.16, 0.24, 0.9], add: 0.8 }));
+        if (!i || u.tip) shed(x, y, u.of === 'flame' ? 110 : 80, col, (0.6 + 0.08 * Math.sin(now * 15 + i)) * a);
+      } else if (u.of === 'spark') {
+        // (now here, now there, and most of the time nowhere)
+        const slot = Math.floor(now * 11 + i * 0.37);
+        const g = (n) => {
+          const v = Math.sin(slot * 12.9898 + n * 78.233 + st.seed * 37) * 43758.5453;
+          return v - Math.floor(v);
+        };
+        if (g(1) < 0.42) {
+          const [p, q] = [0, 1].map((e) => [x + (g(2 + e) - 0.5) * u.r * 2, h + (g(4 + e) - 0.2) * u.r, y + (g(6 + e) - 0.5) * u.r * 1.4]);
+          along(S.BOLT, p, q, 3.4, STORM, 0.95 * a, { add: 0.8, seed: g(8), near: 18 });
+          shed(x, y, 90, STORM, 0.7 * a);
+        }
+      } else if (u.of === 'frost') often(id, 6, () => {
+        const an = rnd() * TAU;
+        const [px, py] = [x + Math.cos(an) * u.r * rnd(), y + Math.sin(an) * u.r * 0.7 * rnd()];
+        if (rnd() < 0.35) glint(px, h + (rnd() - 0.3) * 16 * k, py + 4, 5, ICE, 0.35);
+        else toss({ at: now, life: 1.2, x: px, h: G(px, py) + 4 + rnd() * 8, y: py + 3, vx: Math.cos(an) * 8, vy: Math.sin(an) * 6, vh: 4, r: 5, to: 14, shape: S.PUFF, c: SNOW, a: 0.36 * a, soft: 0.2, seed: rnd() });
+      });
+      else if (u.of === 'grace') {
+        face(S.GLOW, x, h + 2, y, u.r * (1 + 0.05 * Math.sin(now * 1.4)), c, (0.1 + 0.16 * night) * a, { add: 0.9, near: 4 });
+        often(id, 2.2, () => toss({ at: now, life: 1.9, x: x + (rnd() - 0.5) * u.r, h: G(x, y) + 4 + rnd() * 10, y: y + (rnd() - 0.5) * u.r * 0.6 + 4, vx: (rnd() - 0.5) * 8, vh: 14 + rnd() * 10, r: 1.5, to: 0.5, shape: S.GLOW, c, a: 0.85 * a, add: 0.7, soft: 0.25 }));
+        shed(x, y, u.r * 2.4, c, 0.55 * a);
+      }
+    });
+  }
+
   function ground(pl) {
     const al = Math.min(1, (now - pl.t0) / 0.25) * clamp((pl.until - now) / 0.6);
     if (al < 0.02) return;
@@ -1622,7 +1664,8 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     shoots: (kind) => kind in SHOT,
     /**
      * One frame. o: { s, C, camera, dt, dark, ground (height at a point), shed(x, y, r, red, green, blue, a), lift (how high
-     * above the ground you are), much (0…1: how many bits fly) }
+     * above the ground you are), much (0…1: how many bits fly), nature: those with something playing about them (gl/creatures.js),
+     * seat: where a point of one of them is }
      */
     frame(o) {
       const at = o.C.t;
@@ -1655,6 +1698,7 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
       for (const pl of C.pools || []) if (!far(pl.x, pl.y)) ground(pl);
       if (!w.swim) yours(w, o.lift || 0);
       for (const b of C.beasts || []) if (!far(b.x, b.y)) theirs(b);
+      for (const q of o.nature || []) nature(q, o.seat);
       acts = acts.filter((a) => now - a.t0 < a.dur);
       for (const a of acts) {
         const age = Math.max(0, now - a.t0);

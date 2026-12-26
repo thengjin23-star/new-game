@@ -3,7 +3,7 @@
 
 import { KIND, TAU, lerp, clamp, smooth, mix, add, norm, cross, curve } from './clay.js';
 
-export const { FUR, FELL, HIDE, FLAT, GLOW, METAL, CLOTH, HAIR, SKIN, STRIPE, SPOTS, SCALE, PLATE, STONE, BARK, SCRIPT, SNAKE, FAWN, WYRM, SHELL, EMBER } = KIND;
+export const { FUR, FELL, HIDE, FLAT, GLOW, METAL, CLOTH, HAIR, SKIN, STRIPE, SPOTS, SCALE, PLATE, STONE, BARK, SCRIPT, SNAKE, FAWN, WYRM, SHELL, EMBER, PAGE } = KIND;
 export const DARK = [30, 26, 34];
 export const WHITE = [250, 246, 236];
 export const MOUTH = [122, 38, 42];
