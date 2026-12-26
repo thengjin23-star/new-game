@@ -42,6 +42,7 @@ const STAR = [0.76, 0.85, 1];
 const SAND = [0.96, 0.85, 0.62];
 const SNOW = [1.08, 1.11, 1.15];
 const DUST = [0.93, 0.87, 0.75];
+const FOAM = [0.93, 1.0, 1.04];
 const EARTH = [0.56, 0.47, 0.36];
 const STONE = [0.62, 0.58, 0.53];
 const SMOKE = [0.34, 0.31, 0.32];
@@ -74,6 +75,7 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
   let now = 0;
   let step = 0; // how far the fight's clock has gone since the last
   let G = () => 0;
+  let wet = () => false; // is there water here?
   let shed = () => {};
   let night = 0;
   let much = 1;
@@ -182,8 +184,10 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
   // ── bits often thrown ──
 
   const sparksOf = (n, x, h, y, c, o = NONE) => spray(n, x, h, y, { v: [90, 240], rise: [10, 120], drag: 5, g: 160, life: [0.22, 0.42], r: [0.9, 1.7], long: 9, shape: S.STREAK, c, add: 0.9, near: 16, ...o });
-  const dustOf = (n, x, y, o = NONE) => spray(n, x, G(x, y) + 4, y, { v: [40, 120], rise: [6, 34], drag: 4, life: [0.45, 0.8], r: [5, 8], to: 17, shape: S.PUFF, c: DUST, a: 0.55, soft: 0.08, near: 10, ...o });
-  const chipsOf = (n, x, y, o = NONE) => spray(n, x, G(x, y) + 3, y, { v: [30, 120], rise: [90, 210], g: 520, floor: G(x, y) + 1.5, life: [0.6, 0.95], r: [1.6, 3.6], spin: 9, shape: S.ROCK, c: STONE, hold: 0.7, near: 6, ...o });
+  // (on the water, dust is spray, and what would be stones are drops)
+  const dustOf = (n, x, y, o = NONE) => spray(n, x, G(x, y) + 4, y, { v: [40, 120], rise: [6, 34], drag: 4, life: [0.45, 0.8], r: [5, 8], to: 17, shape: S.PUFF, a: 0.55, soft: 0.08, near: 10, ...o, c: (o.c || DUST) === DUST && wet(x, y) ? FOAM : o.c || DUST });
+  const dropsOf = (n, x, y, o = NONE) => spray(n, x, G(x, y) + 3, y, { v: [30, 120], rise: [110, 260], g: 560, floor: G(x, y) + 0.5, life: [0.55, 0.9], r: [1.2, 2.5], long: 2.6, trail: 0.7, shape: S.DROP, c: FOAM, a: 0.92, near: 14, ...o });
+  const chipsOf = (n, x, y, o = NONE) => wet(x, y) ? dropsOf(n * 2, x, y, o.out ? { out: o.out } : NONE) : spray(n, x, G(x, y) + 3, y, { v: [30, 120], rise: [90, 210], g: 520, floor: G(x, y) + 1.5, life: [0.6, 0.95], r: [1.6, 3.6], spin: 9, shape: S.ROCK, c: STONE, hold: 0.7, near: 6, ...o });
   /** Ink off the brush: drops drawn out along the way they fly, and a blot or two. */
   const inkOf = (n, x, h, y, o = NONE) => {
     const how = { v: [40, 170], rise: [20, 130], drag: 2, g: 380, floor: G(x, y) + 1, life: [0.35, 0.7], c: INK, a: 0.9, near: 12, ...o };
@@ -309,7 +313,8 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     const { n = 16, a = 0.55, chips = 6, wave = 0.7, hoops = 1 } = o;
     dustOf(n, f.x, f.y, { out: r * 0.25, v: [r * 2.2, r * 3.4], c, a, r: [6, 10], to: 20 });
     if (chips) chipsOf(chips, f.x, f.y, { out: [r * 0.3, r * 0.7] });
-    for (let k = 0; k < hoops; k++) groundHoop(f.x, f.y, r * 0.2, r * (1.12 - k * 0.2), c, 0.42 + k * 0.1, { at: now + k * 0.09 });
+    const on = c === DUST && wet(f.x, f.y) ? FOAM : c;
+    for (let k = 0; k < hoops; k++) groundHoop(f.x, f.y, r * 0.2, r * (1.12 - k * 0.2), on, 0.42 + k * 0.1, { at: now + k * 0.09 });
     if (wave) ring(f.x, G(f.x, f.y) + 10, f.y, r * 2.1, wave, 0.5);
   };
   /** A cry: hoops of it from the head, and the picture shaken. */
@@ -513,7 +518,15 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
 
     // ── all round ──
     ring: { dur: () => 0.5, born: (a, f) => blast(f, DUST, { n: 20, chips: 8 }) },
-    land: { dur: () => 0.3, born: (a, f) => blast({ ...f, r: 46 }, DUST, { n: 12, chips: 5, wave: 0.35 }) },
+    land: {
+      dur: () => 0.3,
+      born(a, f) {
+        // (one of the sea's own comes down on the water, even where that is a hand deep)
+        const sea = C.beasts?.some((b) => b.R.sea && Math.abs(b.x - f.x) < 6 && Math.abs(b.y - f.y) < 6);
+        blast({ ...f, r: 46 }, sea ? FOAM : DUST, { n: 12, chips: sea ? 0 : 5, wave: 0.35 });
+        if (sea) dropsOf(18, f.x, f.y, { out: [4, 18] });
+      },
+    },
     howl: { dur: () => 0.5, born: (a, f) => cry(f, [0.86, 0.2, 0.15], 3, 70, 0.5) },
     roar: {
       dur: () => 0.6,
@@ -1561,7 +1574,7 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
       if (p > 0.72) face(S.STAR, ...at, 13 * Math.sin(((p - 0.72) / 0.28) * Math.PI), [1, 0.62, 0.5], 1, { add: 0.7, near: 24 });
     }
     if (b.state === 'leap') often(`leap${b.uid}`, 34, () => {
-      toss({ at: now, life: 0.5, x: b.x + (rnd() - 0.5) * wide, h: g + 3, y: b.y + (rnd() - 0.5) * 6, vh: 16, r: 5, to: 15, shape: S.PUFF, c: DUST, a: 0.42, seed: rnd() });
+      toss({ at: now, life: 0.5, x: b.x + (rnd() - 0.5) * wide, h: g + 3, y: b.y + (rnd() - 0.5) * 6, vh: 16, r: 5, to: 15, shape: S.PUFF, c: wet(b.x, b.y) ? FOAM : DUST, a: 0.42, seed: rnd() });
       if (rnd() < 0.5) toss({ at: now, life: 0.22, x: b.x + (rnd() - 0.5) * wide * 1.4, h: g + rnd() * tall, y: b.y, vx: -(b.aim?.[0] || 0) * 60, vy: -(b.aim?.[1] || 0) * 60, r: 1.1, long: 22, trail: 5, shape: S.STREAK, c: [0.96, 0.95, 0.9], a: 0.5, add: 0.2 });
     });
   }
@@ -1663,7 +1676,7 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     knows: (kind) => kind in FX,
     shoots: (kind) => kind in SHOT,
     /**
-     * One frame. o: { s, C, camera, dt, dark, ground (height at a point), shed(x, y, r, red, green, blue, a), lift (how high
+     * One frame. o: { s, C, camera, dt, dark, ground (how high a point is; of water, its face), wet (whether there is water there), shed(x, y, r, red, green, blue, a), lift (how high
      * above the ground you are), much (0…1: how many bits fly), nature: those with something playing about them (gl/creatures.js),
      * seat: where a point of one of them is }
      */
@@ -1676,6 +1689,7 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
       if (at - now > 1) K.live.length = 0;
       now = at;
       G = o.ground;
+      wet = o.wet || wet;
       // (by day the ground is bright already: a flame hardly shows on it)
       const lamp = 0.14 + 0.44 * o.dark;
       shed = (x, y, r, c, a) => o.shed(x, y, r, c[0], c[1], c[2], a * lamp);

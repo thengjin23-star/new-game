@@ -748,6 +748,11 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   /** Doors whose lamps are lit at night: how many lights, by kind of building. */
   const LIT = { mansion: 2, teahouse: 2, auction: 3, shop: 1, house: 1, farmhouse: 1, hall: 1, bighall: 2, tower: 1, teashed: 1, hut: 1, pavilion: 1, cabin: 1, smithy: 2, yurt: 1, stonehut: 1 };
 
+  /** Where a blow lands: on the ground, or on the water over it. */
+  const overAt = (x, y) => Math.max(waterAt(x, y) ?? -1e9, water.openAt(x) ?? -1e9);
+  const wetAt = (x, y) => overAt(x, y) > heightAt(x, y) + 0.8;
+  const faceAt = (x, y) => Math.max(heightAt(x, y), overAt(x, y));
+
   function lightsAndMists(frameDt) {
     const dark = E.darkOf(s);
     const M = glows.mists;
@@ -960,7 +965,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
     }
     // a fight: blades, fire, lightning, and the light they throw on what stands about (gl/spells.js)
-    if (lit3) spells.frame({ s, C: CB.combatOf(s), camera, dt: frameDt, dark, ground: heightAt, shed, lift: E.liftOf(s).z, much: 1 - 0.18 * step, nature: beasts.lit, seat: figs.at });
+    if (lit3) spells.frame({ s, C: CB.combatOf(s), camera, dt: frameDt, dark, ground: faceAt, wet: wetAt, shed, lift: E.liftOf(s).z, much: 1 - 0.18 * step, nature: beasts.lit, seat: figs.at });
     if (lit3) lamps.end(focus.x, focus.y - 120);
     glows.lights.end();
     M.end();
