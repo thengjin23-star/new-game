@@ -225,7 +225,7 @@ test('(3.0.1) over a fight: one name for a pack, whoever you are after always; n
   assert.deepEqual([...named(list)].map((b) => b.uid).sort((a, b) => a - b), [1, 9, 10]);
   assert.deepEqual([...named(list, 3)].map((b) => b.uid).sort((a, b) => a - b), [3, 9, 10], 'the one you are after speaks for its kind');
   const you = { x: 200, y: 150, w: 30, h: 50 };
-  const tags = [[180, 100], [190, 104], [204, 101], [203, 140], [260, 110]].map(([x, y], i) => ({ x, y, w: 46, h: 13, first: i === 2 }));
+  const tags = [[180, 100], [190, 104], [204, 101], [215, 132], [260, 110]].map(([x, y], i) => ({ x, y, w: 46, h: 13, first: i === 2 }));
   const at = placeTags(tags, you).map(([dx, dy], i) => ({ x: tags[i].x + dx, y: tags[i].y + dy, w: 46, h: 13 }));
   assert.deepEqual([at[2].x, at[2].y], [204, 101], 'whoever you are after stays where it is');
   const apart = (a, b) => Math.abs(a.x - b.x) * 2 >= a.w + b.w || Math.abs(a.y - b.y) * 2 >= a.h + b.h;
