@@ -1,4 +1,7 @@
 import { h, paragraphs, clear, put } from './dom.js';
+import { createTalk } from './talk.js';
+import { createFaces } from './faces.js';
+import { heirSitter, heroSitter, knownSitter } from '../art/portrait/sitters.js';
 import { skillsPage } from './skillsPage.js';
 import { createFeel, feelSettings, setFeel, SHAKE_LEVELS } from './feel.js';
 import { iconUrl, hasIcon } from '../art/icons.js';
@@ -37,7 +40,7 @@ import { PILL_CD, MOVES } from '../content/moves.js';
 import { FRAGMENTS, FRAGMENT_TOTAL, fragmentText } from '../content/fragments.js';
 import { SYS_LEVELS, SYS_FEATURES } from '../world/system.js';
 import { npcAge, npcRealm, pastOf } from '../world/npcs.js';
-import { HEIRS, bioOf, whoNow } from '../world/heirs.js';
+import { HEIRS, bioOf, kinOf, whoNow } from '../world/heirs.js';
 import { yearWords } from '../world/tianqing.js';
 import { storiesOf, GROUPS as STORY_GROUPS } from '../content/stories.js';
 import { annalsOf, ERAS as ANNAL_ERAS } from '../content/annals.js';
@@ -66,7 +69,7 @@ import { SHENTONG } from '../content/shentong.js';
 /** A chapter's ending is up: the world waits (world/ending.js). */
 const endingOn = END.endingOpen;
 
-const VERSION = '3.0.3';
+const VERSION = '3.0.4';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
 const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去', ship: '坐樓船過去', fly: '自己飛過去' };
@@ -199,6 +202,11 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     map: null,
     shell: null,
   };
+  /** (3.0.4) Whoever is speaking, beside the story's card. */
+  const talk = createTalk({ mode: talkMode, light: () => viewMode() === '2d' || quality() === 'low', onBroken: () => renderLayer() });
+  // (…and small, round, on the page of those you know; a seal with a word on it for whoever wants no portraits)
+  const faceOf = createFaces({ seal });
+  const faceFor = (n) => faceOf(talkMode() === 'off' ? null : knownSitter(ui.s, n.id), { word: n.name[0], cls: n.alive ? '' : 'grey' });
 
   // ── persistence ──
   function persist({ now = false } = {}) {
@@ -501,7 +509,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       combatHudEl(),
       combatPadEl(),
       h('nav.dock'),
-      h('div.layer'),
+      h('div.layer', { onpointerdown: (e) => talk.look(e), onpointermove: (e) => talk.look(e) }),
     );
     root.appendChild(shell);
     ui.shell = shell;
@@ -1945,7 +1953,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const strip = again ? el.querySelector('.subtabs')?.scrollLeft : 0;
     clear(el);
     el.classList.remove('dim');
-    if (s.pending) el.appendChild(eventSheet());
+    if (!s.pending) talk.end();
+    if (s.pending) el.appendChild(withWho(eventSheet(), key));
     else if (s.dead) el.appendChild(deathScreen());
     else if (s.flags.chapter3_ending) el.appendChild(ending3Screen());
     else if (s.flags.chapter2_ending) el.appendChild(ending2Screen());
@@ -2404,8 +2413,13 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const wrap = h('div.cult');
     put(wrap, 
       h('section.card.realm-card',
-        h('div.realm-big', realmLabel(p)),
-        h('p.muted', `${ROOTS[p.root.type].name}（${p.root.els.join('、')}）・${tech ? tech.name : '未習功法'}・戰力 ${power(s)}${coreOf(p) ? `・${coreOf(p).name}金丹` : ''}`),
+        h('div.realm-top',
+          talkMode() === 'off' ? null : faceOf(heroSitter(s), { size: 76, word: p.name[0] }),
+          h('div',
+            h('div.realm-big', realmLabel(p)),
+            h('p.muted', `${ROOTS[p.root.type].name}（${p.root.els.join('、')}）・${tech ? tech.name : '未習功法'}・戰力 ${power(s)}${coreOf(p) ? `・${coreOf(p).name}金丹` : ''}`),
+          ),
+        ),
         bar(p.xw, stageReq(s), atBottleneck(s) || atCeiling(s) ? 'full' : ''),
         h('p.rate', `閉關時每日修為 +${rp.total.toFixed(2)}`),
         h('p.breakdown', `基礎 ${rp.base} × 靈根 ${rp.root} × 功法 ${rp.tech.toFixed(2)} × 靈氣 ${rp.qi} × 心境 ${rp.mind.toFixed(2)}${rp.injury < 1 ? ` × 傷勢 ${rp.injury}` : ''}${rp.buff !== 1 ? ` × 增益 ${rp.buff.toFixed(2)}` : ''}${rp.sky > 1 ? ` × 天時 ${rp.sky.toFixed(2)}` : ''}${rp.land > 1 ? ` × 地利 ${rp.land.toFixed(2)}` : ''}${rp.core !== 1 ? ` × 成色 ${rp.core.toFixed(2)}` : ''}${rp.thin < 1 ? ` × 靈氣不足 ${rp.thin.toFixed(2)}` : ''}`),
@@ -2844,7 +2858,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     };
     const person = (n) =>
       h('li' + (n.alive ? '' : '.dead'),
-        seal(n.name[0], n.alive ? '' : 'grey'),
+        faceFor(n),
         h('div',
           h('div.person-head', h('b', n.name), h('span', n.title),
             s.sys.lv >= 3 && n.luck ? h('span.tag.karma', '氣運之子') : null),
@@ -2859,8 +2873,9 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         ),
       );
     // (those who kept a place after them, whom you knew well, and who have gone in their turn)
+    const lifeOf = (x) => ({ ...x, heir: true, of: HEIRS[x.id].of, gender: kinOf(x.id, x.gen).gender, realm: HEIRS[x.id].realm, born: x.day - (REALMS[HEIRS[x.id].realm].lifespan - 4) * 360 });
     const kept = (x) =>
-      h('li.dead', seal(x.name[0], 'grey'),
+      h('li.dead', faceOf(talkMode() === 'off' ? null : heirSitter(lifeOf(x), x.day), { word: x.name[0], cls: 'grey' }),
         h('div',
           h('div.person-head', h('b', x.name), h('span', x.title)),
           h('p.muted.small', `已故・${favorWord(x.favor)}・${yearWords(dateOf(x.day).year)}`),
@@ -3109,6 +3124,9 @@ export function startApp(root, { speed = 1, view = null } = {}) {
               h('button.btn.small' + (quality() === 'low' ? '.on' : ''), { onclick: () => setQuality('low') }, '畫質・省電'),
             )
           : null,
+        h('p.muted.small', '跟人說話的時候，對方的半身像站在對話旁邊。不顯示的話，字的位置會寬一些。'),
+        h('div.btn-row', [['move', '人像・會動'], ['still', '人像・不動'], ['off', '人像・不顯示']].map(([m, word]) =>
+          h('button.btn.small' + (talkMode() === m ? '.on' : ''), { type: 'button', onclick: () => setTalkMode(m) }, word))),
       ),
       h('section.card.howto',
         h('h3', '玩法說明'),
@@ -3255,6 +3273,35 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const img = pend.id && asset(`event/${pend.id}`);
     if (!img) return null;
     return h('img.event-pic', { src: img.src, alt: '' });
+  }
+
+  /** (3.0.4) Whoever is speaking, standing beside the card (ui/talk.js), if anyone is. */
+  function withWho(sheet, key) {
+    let who = null;
+    try {
+      who = talk.beside(ui.s, ui.s.pending, key);
+    } catch (e) {
+      console.warn('no portrait', e); // (the words are what matters: they are shown whatever happens)
+    }
+    return who ? h('div.talk', who, h('div.talk-card', talk.name.textContent ? talk.name : null, sheet)) : sheet;
+  }
+
+  function talkMode() {
+    try {
+      return localStorage.getItem('yijie-talk') || 'move';
+    } catch {
+      return 'move';
+    }
+  }
+
+  function setTalkMode(m) {
+    try {
+      localStorage.setItem('yijie-talk', m);
+    } catch {
+      /* private mode */
+    }
+    talk.again();
+    renderLayer();
   }
 
   function eventSheet() {
