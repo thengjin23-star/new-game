@@ -64,7 +64,7 @@ import { SHENTONG } from '../content/shentong.js';
 /** A chapter's ending is up: the world waits (world/ending.js). */
 const endingOn = END.endingOpen;
 
-const VERSION = '3.0.1';
+const VERSION = '3.0.2';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
 const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去', ship: '坐樓船過去', fly: '自己飛過去' };
@@ -598,6 +598,18 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           onSlow: chosen ? null : () => {
             SND.light(true);
             toast('畫面較吃力，已改用省電畫質。可在「系統」裡調整。');
+          },
+          // (3.0.2) a picture that cannot be drawn: the lighter one first, and the flat map if that cannot be either
+          onBroken: (flat) => {
+            if (!flat) SND.light(true);
+            else {
+              view = '2d';
+              const keep = ui.sheet;
+              stopWorld();
+              ui.sheet = keep;
+              renderGame();
+            }
+            toast(`這裡的畫面畫不出來，先換成${flat ? '平面' : '省電'}的畫法。可在「系統 → 畫面」換回來。`);
           },
         });
       } catch (e) {

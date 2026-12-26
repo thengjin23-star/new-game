@@ -980,6 +980,8 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
 
   function frame(now) {
     if (!running) return;
+    // (asked for before anything else: whatever goes wrong below, the world goes on)
+    raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - (last || now)) / 1000);
     last = now;
     t += dt;
@@ -991,7 +993,6 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       draw(Math.min(0.2, (now - (lastDraw || now)) / 1000));
       lastDraw = now;
     }
-    raf = requestAnimationFrame(frame);
   }
 
   // in a fight as you move: a little closer, and back after

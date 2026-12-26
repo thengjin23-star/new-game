@@ -90,7 +90,7 @@ export function canDraw3D() {
   }
 }
 
-export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow = null } = {}) {
+export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow = null, onBroken = null } = {}) {
   // (the rich picture is drawn into one of its own and smoothed there: gl/pipeline.js)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low' && (window.devicePixelRatio || 1) < 1.8, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -1600,8 +1600,33 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     resize();
   }
 
+  /**
+   * (3.0.2) A picture that cannot be drawn must not stop the world: it is let go and the next one tried. If they go on
+   * failing, the lighter picture takes over (it is drawn another way); if that fails too, the page is told.
+   */
+  let failed = 0;
+  function drawSafely(dt) {
+    try {
+      draw(dt);
+      failed = 0;
+    } catch (e) {
+      failed += 1;
+      if (failed < 3) console.error(e);
+      if (failed !== 6) return;
+      failed = 0;
+      const flat = q === 'low';
+      if (!flat) {
+        q = 'low';
+        applyQuality();
+      }
+      onBroken?.(flat);
+    }
+  }
+
   function frame(now) {
     if (!running) return;
+    // (asked for before anything else: whatever goes wrong below, the world goes on)
+    raf = requestAnimationFrame(frame);
     const raw = (now - (last || now)) / 1000;
     const dt = Math.min(0.1, raw);
     last = now;
@@ -1622,10 +1647,9 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // (the UI stopped the world as this frame was stepped: another map is coming; nothing more to draw here)
     if (!running) return;
     if (s && (!idle?.() || now - lastDraw > 180)) {
-      draw(Math.min(0.2, (now - (lastDraw || now)) / 1000));
+      drawSafely(Math.min(0.2, (now - (lastDraw || now)) / 1000));
       lastDraw = now;
     }
-    raf = requestAnimationFrame(frame);
   }
 
   return {
