@@ -412,6 +412,15 @@ export function effect(kind, pan = 0, near = 1, of = null) {
       for (const [k, m] of [98, 93, 91, 86].entries()) bell('chime', m, t + k * 0.05, o({ vel: 0.34 * v }));
       crackle(t + 0.04, o({ dur: 0.5, count: 12, vel: 0.18 * v }));
       break;
+    case 'swordrain':
+      // (3.0.3) 劍池's swords into the ground, one after another (five places at once: one rain of them)
+      if (!every('fx:swordrain', 0.2)) break;
+      whoosh(t, o({ from: 5200, to: 1500, dur: 0.16, vel: 0.24 * v, q: 1.4 }));
+      for (const [k, m] of [86, 91, 84, 93, 88].entries()) {
+        bell('qing', m, t + 0.05 + k * 0.03, o({ vel: 0.2 * v }));
+        burst(t + 0.05 + k * 0.03, o({ type: 'lowpass', hz: 700, q: 0.8, vel: 0.2 * v, len: 0.06 }));
+      }
+      break;
     case 'swordring':
       bell('qing', 74, t, o({ vel: 0.5 * v }));
       whoosh(t, o({ from: 700, to: 6000, dur: 0.42, vel: 0.34 * v, q: 1.5, peak: 0.2 }));

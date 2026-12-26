@@ -886,6 +886,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     for (const c of E.wildInWorld(s)) {
       if (!near(c.x, c.y)) continue;
       const a = 1 - c.fade;
+      // (in the round they carry their own light: gl/spells.js nature)
+      if (lit3 && figs) continue;
       if (c.kind === 'spirit_deer') L.add(c.x, heightAt(c.x, c.y) + 16, c.y, 34 + Math.sin(t * 2 + c.seed) * 3, 0.75, 1, 0.9, (0.3 + 0.35 * dark) * a);
       if (c.kind === 'fox') L.add(c.x + c.face * 13, heightAt(c.x, c.y) + 4, c.y, 24 + Math.sin(t * 5 + c.seed) * 3, 0.45, 0.7, 1, (0.4 + 0.4 * dark) * a);
     }
@@ -935,6 +937,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         const g = heightAt(ac.x, ac.y);
         if (ac.prop === 'campfire') L.add(ac.x, g + 6, ac.y, 40 + Math.sin(t * 9) * 3, 1, 0.55, 0.22, (0.35 + 0.5 * dark) * a);
         if (ac.prop === 'ginseng') L.add(ac.x, g + 8, ac.y, 22, 1, 0.55, 0.5, (0.25 + 0.3 * dark) * a);
+        if (ac.beast && lit3 && figs) continue;
         if (ac.beast === 'fox') L.add(ac.x + (ac.face || 1) * 13, g + 4, ac.y, 26 + Math.sin(t * 5) * 3, 0.45, 0.7, 1, (0.5 + 0.4 * dark) * a);
         if (ac.beast === 'spirit_deer') L.add(ac.x, g + 16, ac.y, 34 + Math.sin(t * 2) * 3, 0.75, 1, 0.9, (0.3 + 0.35 * dark) * a);
         if (ac.prop === 'wisp') L.add(ac.x, g + 16, ac.y, 30 + Math.sin(t * 3 + ac.n) * 4, 0.5, 1, 0.75, (0.45 + 0.4 * dark) * a);

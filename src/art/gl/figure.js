@@ -831,7 +831,7 @@ export function createFigures(env, { max = 72 } = {}) {
       return write(st, F, size, x, ground, y, o, m);
     },
     /** Where something about a figure is in the world this frame: p, a point of a bone (as the body is shaped). */
-    at(st, bone, p = st.frame.bones[bone]) {
+    at(st, bone, p = (st.frame.rest || st.frame.bones)[bone]) {
       const o = (st.row * TEXELS + bone * 3) * 4;
       const e = st.mesh.matrixWorld.elements;
       return [0, 1, 2].map((k) => data[o + k * 4] * p[0] + data[o + k * 4 + 1] * p[1] + data[o + k * 4 + 2] * p[2] + data[o + k * 4 + 3] + e[12 + k]);

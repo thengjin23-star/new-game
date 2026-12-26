@@ -2129,6 +2129,14 @@ export function comeUpon(s, { kind, n = 3, power: D, cond = null, far = [260, 34
   return false;
 }
 
+/** One of a kind set down at x, y as the world would make it (tools and tests: nothing in the game asks for it). */
+export function setDown(s, kind, x, y, power = 60) {
+  const C = combatOf(s);
+  const b = spawn(s, { id: `set_${++C.uid}`, kind, n: 1, x, y, r: 70, power, loose: true }, 0);
+  beastsOf(s, C).push(b);
+  return b;
+}
+
 /** On its way to you through the dark, quietly (it will not step into a light): is it still coming? */
 function stalk(s, C, b, dt, d, ux, uy) {
   if (b.st > STALK || !darkAt(s, b.x, b.y)) {

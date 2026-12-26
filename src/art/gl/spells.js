@@ -181,6 +181,22 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     }
   }
 
+  // ── 劍池's swords ──
+
+  /** How many come down on a place, from how high, and when each of them is in the ground. */
+  const RAIN = 7;
+  const RAIN_UP = 150;
+  const rainAt = (i) => 0.05 + i * 0.022;
+  /** One of them, its point `up` above the ground at x, y (0: in it); shook: how far the hilt trembles; falls: a streak behind it. */
+  function sword(x, y, i, an, up, al, shook = 0, falls = 0) {
+    const g = G(x, y);
+    const tall = 40 + (i % 3) * 7;
+    const [lx, ly] = [Math.cos(an * 1.7) * 9 + 5 + shook, Math.sin(an * 1.7) * 5 - 5];
+    const hilt = [x + lx, g + up + tall, y + ly];
+    along(S.SWORD, hilt, [x - lx * 0.2, g + up - 9, y - ly * 0.2], 8.5, [0.8, 0.92, 1], al, { near: 3 });
+    if (falls) along(S.STREAK, [x + lx * 2.6, g + up + tall * 2.8, y + ly * 2.6], hilt, 6, [0.7, 0.86, 1], 0.6 * al, { add: 0.8, m1: 1, near: 2 });
+  }
+
   // ── bits often thrown ──
 
   const sparksOf = (n, x, h, y, c, o = NONE) => spray(n, x, h, y, { v: [90, 240], rise: [10, 120], drag: 5, g: 160, life: [0.22, 0.42], r: [0.9, 1.7], long: 9, shape: S.STREAK, c, add: 0.9, near: 16, ...o });
@@ -1011,6 +1027,28 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
         shed(f.x, f.y, f.r * 1.7, [0.8, 0.9, 1], 1 * (1 - p) ** 1.5);
       },
     },
+    swordrain: {
+      // (3.0.3) 劍池's swords come down where it marked: they fall, stand in the ground a moment, trembling, and are gone
+      dur: () => 0.95,
+      born(a, f) {
+        for (const [x, y, i] of about(f, RAIN, f.r * 0.84)) {
+          const at = now + rainAt(i);
+          const g = G(x, y);
+          toss({ at, life: 0.34, x, h: g + 3, y, r: 2, to: 15, shape: S.RING, flat: true, c: [0.86, 0.94, 1], a: 0.9, add: 0.6, m0: 0.2, m1: 0.4, m2: 0.6, seed: rnd() });
+          toss({ at, life: 0.18, x, h: g + 6, y, r: 5, to: 13, shape: S.STAR, c: WHITE, add: 0.7, turn: rnd(), near: 18 });
+          for (let k = 0; k < 2; k++) toss({ at, life: 0.6, x, h: g + 4, y: y + 1, vx: (rnd() - 0.5) * 90, vy: (rnd() - 0.5) * 60, vh: 16, drag: 4, r: 5, to: 13, shape: S.PUFF, c: wet(x, y) ? FOAM : DUST, a: 0.42, soft: 0.1, seed: rnd() });
+        }
+        ring(f.x, G(f.x, f.y) + 12, f.y, f.r * 2, 0.5, 0.45);
+      },
+      draw(a, p, f, age) {
+        const al = 1 - clamp((age - 0.5) / 0.42);
+        for (const [x, y, i, an] of about(f, RAIN, f.r * 0.84)) {
+          const t = age - rainAt(i);
+          sword(x, y, i, an, t < 0 ? RAIN_UP * (-t / rainAt(i)) : 0, al, t < 0 ? 0 : 2.6 * Math.sin(t * 95) * Math.exp(-t * 11), t < 0.06 ? 1 : 0);
+        }
+        shed(f.x, f.y, f.r * 2.7, [0.8, 0.9, 1], 0.9 * (1 - p) ** 1.6);
+      },
+    },
     glare: {
       dur: () => 1,
       born: (a, f) => motesOf(20, f.x, G(f.x, f.y) + 6, f.y, [1, 0.92, 0.7], { out: [0, 44], rise: [20, 80] }),
@@ -1573,6 +1611,15 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
       });
       if (p > 0.72) face(S.STAR, ...at, 13 * Math.sin(((p - 0.72) / 0.28) * Math.PI), [1, 0.62, 0.5], 1, { add: 0.7, near: 24 });
     }
+    // (劍池's swords gather over where they will come down, points to the ground)
+    if (b.state === 'windup' && b.zones && BEAST_MOVES[b.move]?.fx === 'swordrain') {
+      const p = clamp(b.st / (b.wind || 1));
+      const R = BEAST_MOVES[b.move].radius * 0.84;
+      for (const [zx, zy] of b.zones) for (const [x, y, i, an] of about({ x: zx, y: zy }, RAIN, R)) {
+        const q = clamp(p * 2.2 - i * 0.12);
+        if (q > 0) sword(x, y, i, an, RAIN_UP + 26 * (1 - q) + 3 * Math.sin(now * 5 + i * 2 + zx), 0.85 * q, 0.7 * Math.sin(now * 60 + i) * p);
+      }
+    }
     if (b.state === 'leap') often(`leap${b.uid}`, 34, () => {
       toss({ at: now, life: 0.5, x: b.x + (rnd() - 0.5) * wide, h: g + 3, y: b.y + (rnd() - 0.5) * 6, vh: 16, r: 5, to: 15, shape: S.PUFF, c: wet(b.x, b.y) ? FOAM : DUST, a: 0.42, seed: rnd() });
       if (rnd() < 0.5) toss({ at: now, life: 0.22, x: b.x + (rnd() - 0.5) * wide * 1.4, h: g + rnd() * tall, y: b.y, vx: -(b.aim?.[0] || 0) * 60, vy: -(b.aim?.[1] || 0) * 60, r: 1.1, long: 22, trail: 5, shape: S.STREAK, c: [0.96, 0.95, 0.9], a: 0.5, add: 0.2 });
@@ -1594,7 +1641,7 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
         const r = u.r * (0.92 + 0.12 * Math.sin(now * 9 + i * 2));
         face(S.FLAME, x, h + r * 1.05, y, r, col, 0.9 * a, { tall: 1.5, add: 0.35, ph: now * 1.2 + i * 0.41, seed: (i * 0.29 + st.seed) % 1, near: 16 });
         often(id, 2.4, () => toss({ at: now, life: 0.7, x: x + (rnd() - 0.5) * r * 2, h: h + r, y: y + 2, vx: (rnd() - 0.5) * 16, vh: 40 + rnd() * 30, r: 1.1, long: 5, shape: S.STREAK, c: u.of === 'flame' ? EMBER : FOX, c2: u.of === 'flame' ? [0.9, 0.2, 0.08] : [0.16, 0.24, 0.9], add: 0.8 }));
-        if (!i || u.tip) shed(x, y, u.of === 'flame' ? 110 : 80, col, (0.6 + 0.08 * Math.sin(now * 15 + i)) * a);
+        if (!i || u.tip) shed(x, y, u.of === 'flame' ? 110 : 70, col, ((u.of === 'flame' ? 0.6 : 0.3) + 0.06 * Math.sin(now * 15 + i)) * a);
       } else if (u.of === 'spark') {
         // (now here, now there, and most of the time nowhere)
         const slot = Math.floor(now * 11 + i * 0.37);
@@ -1614,9 +1661,9 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
         else toss({ at: now, life: 1.2, x: px, h: G(px, py) + 4 + rnd() * 8, y: py + 3, vx: Math.cos(an) * 8, vy: Math.sin(an) * 6, vh: 4, r: 5, to: 14, shape: S.PUFF, c: SNOW, a: 0.36 * a, soft: 0.2, seed: rnd() });
       });
       else if (u.of === 'grace') {
-        face(S.GLOW, x, h + 2, y, u.r * (1 + 0.05 * Math.sin(now * 1.4)), c, (0.1 + 0.16 * night) * a, { add: 0.9, near: 4 });
+        face(S.GLOW, x, h + 2, y, u.r * (1 + 0.05 * Math.sin(now * 1.4)), c, (0.07 + 0.06 * night) * a, { add: 0.9, near: 4 });
         often(id, 2.2, () => toss({ at: now, life: 1.9, x: x + (rnd() - 0.5) * u.r, h: G(x, y) + 4 + rnd() * 10, y: y + (rnd() - 0.5) * u.r * 0.6 + 4, vx: (rnd() - 0.5) * 8, vh: 14 + rnd() * 10, r: 1.5, to: 0.5, shape: S.GLOW, c, a: 0.85 * a, add: 0.7, soft: 0.25 }));
-        shed(x, y, u.r * 2.4, c, 0.55 * a);
+        shed(x, y, u.r * 2.6, c, 0.24 * a);
       }
     });
   }
