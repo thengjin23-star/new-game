@@ -47,6 +47,16 @@ const HERO = [
   { robe: [246, 246, 244], trim: [214, 196, 150], coat: [24, 28, 48], hair: 'long', ribbon: RED, crown: [240, 232, 204], jade: [214, 236, 240], sleeve: 'wide', hemBand: 2 },
 ];
 
+/** (3.0.4) The same cloth cut for a woman, for whoever began the life as one (until then she was drawn as he is). */
+const HERO_F = [
+  { robe: [84, 96, 122], trim: [150, 118, 82], legs: [96, 88, 78], hair: 'long', knot: true, ribbon: RED, short: true, sandals: true, fem: true },
+  { robe: [58, 70, 98], trim: [196, 170, 120], skirt: [86, 102, 134], hair: 'long', knot: true, ribbon: RED, strap: [132, 96, 62], fem: true },
+  { robe: [54, 74, 116], trim: [214, 190, 136], skirt: [92, 116, 160], hair: 'long', ribbon: RED, crown: [212, 220, 230], jade: true, strap: [132, 96, 62], sleeve: 'mid', fem: true },
+  { robe: [206, 214, 226], trim: [222, 188, 108], skirt: [176, 190, 214], coat: [40, 54, 92], hair: 'long', ribbon: RED, crown: [232, 196, 104], jade: true, sleeve: 'wide', fem: true },
+  { robe: [236, 238, 240], trim: [228, 192, 108], skirt: [204, 212, 226], coat: [32, 42, 76], hair: 'long', ribbon: RED, crown: [236, 202, 112], jade: [176, 224, 206], sleeve: 'wide', hemBand: 2, fem: true },
+  { robe: [246, 246, 244], trim: [214, 196, 150], skirt: [226, 230, 236], coat: [24, 28, 48], hair: 'long', ribbon: RED, crown: [240, 232, 204], jade: [214, 236, 240], sleeve: 'wide', hemBand: 2, fem: true },
+];
+
 /** What you carry shows: a sword in its sheath over the shoulder, a bow and its arrows; the rest as they are. */
 const SHEATH = { qinggang_sword: [96, 62, 48], hantie_sword: [64, 84, 122], qingfeng_sword: [58, 104, 88], duantian_sword: [58, 52, 66], kuishou_sword: [150, 44, 42], yanguang_sword: [108, 92, 150] };
 
@@ -54,8 +64,10 @@ const SHEATH = { qinggang_sword: [96, 62, 48], hantie_sword: [64, 84, 122], qing
 export function heroLook(s) {
   const n = Math.max(0, Math.min(HERO.length - 1, s?.player?.realm ?? 1));
   const w = s?.player?.weapon;
-  if (!w) return HERO[n];
-  return keep(`hero|${n}|${w}`, () => ({ ...HERO[n], arm: w, ...(w === 'hunting_bow' ? { bow: true } : SHEATH[w] ? { sword: true, scabbard: SHEATH[w] } : { carry: w }) }));
+  const her = s?.player?.gender === '女';
+  const own = (her ? HERO_F : HERO)[n];
+  if (!w) return own;
+  return keep(`hero|${her ? 'f' : 'm'}|${n}|${w}`, () => ({ ...own, arm: w, ...(w === 'hunting_bow' ? { bow: true } : SHEATH[w] ? { sword: true, scabbard: SHEATH[w] } : { carry: w }) }));
 }
 
 // ── the 散修 met by chance ──
@@ -66,12 +78,46 @@ const TRIMS = [[46, 48, 54], [150, 60, 46], [186, 158, 104], [62, 78, 96], [90, 
 const RIBBONS = [[70, 96, 140], [150, 120, 70], [96, 128, 110], [120, 90, 130], null, null];
 
 /** Someone the world made up (npcs.js genNpc): npc is their record. */
+/** From when and until when the years show, by realm (凡人, 煉氣, 築基, 金丹, 元嬰, 化神: they live to 70, 120, 220, 520, 1020, 2500). */
+const YEARS = [[36, 68], [72, 118], [130, 215], [300, 510], [620, 1010], [1500, 2450]];
+const showing = ([a, b], age) => Math.max(0, Math.min(1, (age - a) / (b - a)));
+/** …of the 散修, who have had little of what keeps a face young. */
+const ROUGH = [[32, 64], [44, 104], [80, 190], [200, 450], [420, 900], [1000, 2200]];
+const ageOn = (n, day) => (day - (n.born ?? 0)) / 360;
+const realmOf = (n) => Math.max(0, Math.min(5, (n.realm ?? 1) | 0));
+/** A 散修 already old when you met: drawn white-haired from the start. */
+export const looksOld = (n) => showing(ROUGH[realmOf(n)], ageOn(n, n.metDay ?? 0)) > 0.85;
+/**
+ * (3.0.4) How far the years show on someone today, 0 … 1, in quarters (so that a look lasts some years). Those of the story:
+ * how much older they are than when it began, which is how they are drawn; a 散修: all their years.
+ */
+export function yearsOn(n, day) {
+  if (n?.born === undefined || (!LOOKS[n.id] && looksOld(n))) return 0;
+  const y = YEARS[realmOf(n)];
+  const k = LOOKS[n.id] ? showing(y, ageOn(n, day)) - showing(y, ageOn(n, 0)) : showing(ROUGH[realmOf(n)], ageOn(n, day));
+  return Math.max(0, Math.round(k * 4) / 4);
+}
+const greyed = new Map();
+/** The same look with the hair of so many years more. */
+export function greyLook(look, k) {
+  if (!(k > 0) || look.white || look.fish || (look.hair === 'topknot' && !look.dark && !look.hairCol)) return look;
+  if (!greyed.has(look)) greyed.set(look, {});
+  const of = greyed.get(look);
+  if (!of[k]) {
+    const from = look.hairCol || [42, 38, 44];
+    of[k] = { ...look, hairCol: from.map((v, i) => Math.round(v + ([212, 210, 204][i] - v) * Math.min(1, k * 1.08))) };
+  }
+  return of[k];
+}
+/** How someone you may meet looks today (n: their record). */
+export const lookOfAge = (n, day) => greyLook(LOOKS[n.id] || strangerLook(n), yearsOn(n, day));
+
 export function strangerLook(npc) {
   if (!npc?.id) return LOOKS.stranger;
   return keep(`p|${npc.id}|${npc.role}`, () => {
     const r = dice(`${npc.id}|${npc.name}`);
     const fem = npc.gender === '女';
-    const old = ((npc.metDay ?? 0) - (npc.born ?? 0)) / 360 > 55;
+    const old = looksOld(npc);
     const robe = of(fem ? WANDER_F : WANDER, r());
     const trim = of(TRIMS, r());
     const base = {

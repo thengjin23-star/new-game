@@ -45,7 +45,7 @@ import { createCreatures } from './gl/creatures.js';
 import { createSpells } from './gl/spells.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FIGURE } from './figures.js';
-import { heroLook, strangerLook, folkLook, sceneLook } from './wardrobe.js';
+import { heroLook, lookOfAge, folkLook, sceneLook } from './wardrobe.js';
 import { backOf, faceUs } from './facing.js';
 import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
 import { liveProp, isLive } from './skyprops.js';
@@ -617,7 +617,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const dn = Math.hypot(n.x - w.x, n.y - w.y);
       // at home: they come to the door when you are close
       if (n.inside && dn > E.DOOR) continue;
-      const look = LOOKS[n.id] || strangerLook(n.npc);
+      const look = lookOfAge(n.npc, s.day);
       reveal(n.x, n.y);
       const pose = poseOf(n, night);
       // busy with something, they face their work; otherwise they turn to you

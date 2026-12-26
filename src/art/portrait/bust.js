@@ -158,6 +158,7 @@ function inHand(ctx, who, B, t) {
 
 /** The body as a picture: made again only when it is another's, or of another size. */
 const kept = new WeakMap();
+const recent = [];
 function bodyPicture(who, B, scale) {
   let k = kept.get(who);
   if (k && k.scale === scale) return k.cv;
@@ -170,6 +171,16 @@ function bodyPicture(who, B, scale) {
   body(c, who, B);
   k = { scale, cv };
   kept.set(who, k);
+  // (a phone has only so much room for pictures: the last two are kept, and the rest given back at once)
+  recent.push(who);
+  while (recent.length > 2) {
+    const gone = recent.shift();
+    const old = gone !== who && !recent.includes(gone) && kept.get(gone);
+    if (old) {
+      old.cv.width = old.cv.height = 0;
+      kept.delete(gone);
+    }
+  }
   return cv;
 }
 

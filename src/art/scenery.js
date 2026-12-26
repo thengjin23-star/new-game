@@ -15,7 +15,7 @@ const WOOD = [96, 64, 42];
 export const SCENE_LOOKS = {
   // (2.3) the other you, at night at 墨 9: you, as you are drawn, in ink
   ink_you: { robe: [24, 22, 30], trim: [54, 50, 62], inner: [70, 66, 78], hair: 'bun', skin: [74, 70, 80] },
-  merchant: { robe: [132, 100, 64], trim: [74, 54, 38], hair: 'cap', beard: true, strap: [96, 66, 44] },
+  merchant: { robe: [132, 100, 64], trim: [74, 54, 38], hair: 'cap', capCol: [86, 60, 40], beard: 'short', strap: [96, 66, 44] },
   porter: { robe: [140, 126, 104], trim: [84, 72, 58], hair: 'bun', short: true, pack: [156, 122, 82], sandals: true },
   elder: { robe: [128, 118, 104], trim: [72, 68, 62], hair: 'topknot', beard: true, cane: true, hem: false },
   villager: { robe: [138, 114, 80], trim: [84, 66, 48], hair: 'straw', short: true, sandals: true },

@@ -175,14 +175,28 @@ export function voices(text, extra = [], before = null) {
 
 const nobody = null;
 const as = (look) => ({ look });
+/** Someone the save knows, dressed as they are only here (art/portrait/sitters.js DRESSED). */
+const id = (who, dressed) => ({ id: who, dressed });
+/** (these two have a page for when nothing comes of it: nobody stands there then) */
+const rival = (s, text) => (/沒有人/.test(text) ? null : { look: 'tianjiao', sex: '男', name: s.vars?.rival?.name });
+const dying = (s, text) => (/沒有發生/.test(text) ? null : { look: 'old_sanxiu', sex: '男' });
 
 /**
- * Pages whose words alone would mislead, or where the story says who it is only later: the event, or event/step → an id,
- * { look }, or null for nobody.
+ * Pages whose words alone would mislead, or where the story says who it is only later, or someone stands there and says
+ * nothing: the event, or event/step → an id, { id, dressed }, { look }, a function of the save, or null for nobody.
  */
 export const TOLD = {
   // ── 東荒 ──
   intro_temple: 'song_he',
+  temple_songhe_farewell: id('song_he', 'abed'),
+  town_lin_test: 'lin_chen',
+  town_lin_pact: 'lin_chen',
+  town_wanger_wedding: id('wang_er', 'groom'),
+  town_wanger_deathbed: id('wang_er', 'abed'),
+  town_zhao_changed: 'zhao_hu',
+  yr_zhao: 'zhao_hu',
+  ruins_realm: 'su_qingyao',
+  bang_blank: 'su_qingyao',
   shrine_meet: 'hu_sanniang',
   hill_hunter: as('old_hunter'),
   town_thief: as('thief'),
@@ -209,11 +223,11 @@ export const TOLD = {
   temple_legacy: nobody,
   songhe_retry: nobody,
   inq_ruins: as('one_armed'),
-  town_wanger_letter: nobody,
   // ── 南嶺、西漠、北原 ──
   qingzhu_arrive: 'yan_bo',
   nl_herb_girl: as('herb_girl'),
   zl_a_shui: as('a_shui'),
+  xm_beacon: 'lao_qin',
   xm_vulture: as('vulture'),
   xm_bandits: as('vulture_bare'),
   xm_lost_merchant: as('lost_merchant'),
@@ -229,6 +243,11 @@ export const TOLD = {
   bl_arrive: as('nomad_elder'),
   fl_chen_letter: as('chen_sao'),
   // ── 中州、天衍 ──
+  'zz_duel/murder': 'ye_guhan',
+  yr_duel3: 'lin_chen',
+  pg_manual: dying,
+  pg_rival: rival,
+  pg_rival_again: rival,
   lj_nofly: as('guard'),
   ty_nofly: as('imperial_guard'),
   ty_check: as('guard'),
@@ -252,6 +271,8 @@ export const TOLD = {
   jk_paper: as('fisherman'),
   wh_far: as('pirate'),
   gx_far: as('pirate'),
+  hs_arrive: as('haishi'),
+  hs_stall: nobody,
   hs_names: as('blind_granny'),
   ferry_crate: as('sailor'),
   // ── 不在的人 ──
@@ -266,11 +287,13 @@ export const TOLD = {
 };
 
 /** Here, one of a calling is a particular one: event → { a calling's look → theirs }. */
-const HERE = { wh_guild: { steward: 'one_eared', woman: 'sword_woman' }, tj_gate: { disciple: 'zhou_yan' } };
+export const HERE = { wh_guild: { steward: 'one_eared', woman: 'sword_woman' }, tj_gate: { disciple: 'zhou_yan' } };
+
+const gone = (s, id) => s.npcs?.[id]?.alive === false;
 
 /** Of the voices on a page, the first who can stand there: not the dead, and not a voice with no body to it. */
 function first(s, list) {
-  const v = list.find(({ who }) => !who.id || !s.npcs?.[who.id]?.dead);
+  const v = list.find(({ who }) => !who.id || !gone(s, who.id));
   return v && (v.who.id || v.who.look) ? v.who : null;
 }
 
@@ -282,7 +305,13 @@ function first(s, list) {
 export function speakerOf(s, pend, { before = null, scene = null } = {}) {
   if (!pend || pend.notice || !pend.id) return null;
   const told = TOLD[`${pend.id}/${pend.step}`] !== undefined ? TOLD[`${pend.id}/${pend.step}`] : TOLD[pend.id];
-  if (told !== undefined) return typeof told === 'string' ? { id: told, sex: NAMED[told]?.gender } : told && { key: pend.id, ...told };
+  if (told !== undefined) {
+    const t = typeof told === 'function' ? told(s, pend.text || '') : typeof told === 'string' ? { id: told } : told;
+    if (!t) return null;
+    // (one who is gone does not stand there: whoever else speaks may)
+    if (!t.id) return { key: pend.id, ...t };
+    if (!gone(s, t.id) || t.dressed) return { ...t, sex: NAMED[t.id]?.gender };
+  }
   const ctx = pend.ctx || {};
   if (ctx.npcId && s.npcs?.[ctx.npcId]) return { id: ctx.npcId, sex: s.npcs[ctx.npcId].gender };
   const extra = Object.values(s.npcs || {}).filter((n) => !NAMED[n.id] && n.name).map((n) => [n.name, n.id, n.gender]);

@@ -12,7 +12,7 @@ const WORDS = [
   [/沒有?笑|不笑|看不出喜怒|笑容僵/, {}, null],
   [/冷笑|嗤笑|冷哼|哼了?一聲/, { smile: 0.35, knit: 0.5, cock: 0.9, open: 0.85 }, null],
   [/苦笑|笑容淡|想笑/, { smile: 0.35, lift: 0.9 }, null],
-  [/大笑|哈哈|咧(開|嘴|著)|笑出|笑得/, { smile: 1, mouth: 0.4, open: 0.82 }, null],
+  [/大笑|哈哈|咧(開|嘴|著)|笑出|笑得/, { smile: 1, mouth: 0.62, open: 0.56 }, null],
   [/笑著?(搖了?搖頭|搖頭)/, { smile: 0.8 }, 'shake'],
   [/笑/, { smile: 0.9 }, null],
   [/皺起?了?眉|皺著眉|眉頭(皺|一皺)|冷冷|冷聲|沉下臉|臉色(一)?(沉|變|鐵青|難看)|瞪|怒|喝道|厲聲|咬著牙/, { knit: 0.9, purse: 0.3 }, null],
@@ -106,9 +106,9 @@ export function createActor(who, { still = false, rand = Math.random } = {}) {
         act.t += dt;
         const q = act.t;
         const w = Math.min(1, q * 5) * Math.max(0, Math.min(1, (1.5 - q) * 3));
-        if (act.kind === 'nod') nod += Math.sin(Math.min(q, 1.1) * 11.4) * 0.09 * w + 0.03 * w;
-        else if (act.kind === 'shake') yaw += Math.sin(Math.min(q, 1.3) * 9.6) * 0.16 * w;
-        else if (act.kind === 'speak') nod += Math.sin(Math.min(q, 0.7) * 9) * 0.05 * w;
+        if (act.kind === 'nod') nod += Math.sin(Math.min(q, 1.1) * 11.4) * 0.14 * w + 0.05 * w;
+        else if (act.kind === 'shake') yaw += Math.sin(Math.min(q, 1.3) * 9.6) * 0.25 * w;
+        else if (act.kind === 'speak') nod += Math.sin(Math.min(q, 0.7) * 9) * 0.07 * w;
         else if (act.kind === 'lean') [nod, tilt] = [nod + 0.07, tilt + 0.03];
         else if (act.kind === 'down') [nod, own] = [nod + 0.15, [own[0], own[1] + 0.6]];
         else if (act.kind === 'measure') [nod, own] = [nod + Math.sin(q * 2.6) * 0.05 * (q < 2.4 ? 1 : 0), [own[0], own[1] + Math.sin(q * 2.6) * 0.9 * (q < 2.4 ? 1 : 0)]];
@@ -140,7 +140,7 @@ export function createActor(who, { still = false, rand = Math.random } = {}) {
       if (speak > 0) {
         speak -= dt;
         const beat = Math.max(0, Math.sin(t * 15 + Math.sin(t * 5.3) * 2.2));
-        mouth = Math.max(mouth * 0.6, beat * (0.3 + 0.2 * Math.sin(t * 3.7)) * Math.min(1, speak * 5));
+        mouth = Math.max(mouth * 0.6, beat * (0.46 + 0.2 * Math.sin(t * 3.7)) * Math.min(1, speak * 5));
       }
       return {
         t,

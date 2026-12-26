@@ -19,7 +19,7 @@ import { fogOf } from '../world/fog.js';
 import * as E from '../world/explore.js';
 import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite, PROP_LAMPS } from './sprites.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, groundShadow, FIGURE } from './figures.js';
-import { heroLook, strangerLook, folkLook, sceneLook } from './wardrobe.js';
+import { heroLook, lookOfAge, folkLook, sceneLook } from './wardrobe.js';
 import { backOf, faceUs } from './facing.js';
 import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
@@ -1574,7 +1574,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       }
       case 'npc': {
         const n = it.a;
-        const look = LOOKS[n.id] || strangerLook(n.npc);
+        const look = lookOfAge(n.npc, s.day);
         const w = s.world;
         const dn = Math.hypot(n.x - w.x, n.y - w.y);
         // busy with something, they face their work; otherwise they turn to you

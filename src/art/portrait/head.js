@@ -210,11 +210,12 @@ function nose(ctx, P, F, line) {
 
 function mouth(ctx, P, F, line, { mouth: open = 0, smile = 0, purse = 0 }) {
   const y = F.long * 0.675;
-  const m = F.wide * (1 + smile * 0.14 - purse * 0.24);
-  const up = smile * 2.3 - purse * 1.2;
+  const laugh = smile * Math.max(0, open - 0.12);
+  const m = F.wide * (1 + smile * 0.14 + laugh * 0.62 - purse * 0.24);
+  const up = smile * 2.3 + laugh * 2.2 - purse * 1.2;
   const T = Array.from({ length: 9 }, (_, i) => i / 8);
   const top = (t) => y + 0.55 * Math.cos((t - 0.5) * Math.PI * 4) * -0.5 - up * (2 * t - 1) ** 2 + up * 0.3;
-  const drop = open * 5.4;
+  const drop = open * 5.4 + laugh * 6;
   const low = (t) => top(t) + drop * Math.sin(Math.PI * t) ** 0.8;
   const at = (f, t) => P.face(m * (2 * t - 1), f(t), 2.4);
   const lip = F.lipCol || (F.lips > 0.5 ? [204, 92, 88] : blend(line, [190, 110, 96], 0.6));
@@ -298,6 +299,11 @@ export function paintFace(ctx, P, F, { skin, browCol, mood = {}, under = null, p
     }
   }
   if (F.blush) glow(ctx, ...P.face(0, F.long * 0.46, 8), 6, 4, [232, 118, 104], F.blush * 0.4);
+  if (F.deepEyes) for (const k of [-1, 1]) {
+    // eyes set deep under the brow, beside a high nose
+    glow(ctx, ...P.face(k * (F.gap - 2.4), F.eyeY - 4.4, 1), 6.4, 9, blend(deep, [96, 58, 62], 0.5), 0.6 * F.deepEyes);
+    glow(ctx, ...P.face(k * (F.gap + F.ew), F.eyeY - F.eh - 1.6, 1), F.ew * 1.2, 4.4, blend(deep, [96, 58, 62], 0.4), 0.46 * F.deepEyes);
+  }
   if (F.hollow) for (const k of [-1, 1]) {
     // hollow cheeks
     outline(ctx, [P.face(k * 38, 20), P.face(k * 29, 30), P.face(k * 24, 45)], [P.face(k * 24, 45), P.face(k * 33, 38), P.face(k * 40, 24)]);

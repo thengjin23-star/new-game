@@ -4,6 +4,7 @@
 //
 // F: over the face of their kind (head.js FACE); L: over their look; mood, pose { yaw, nod, tilt, body }: always there.
 
+import { blend, clamp, lerp } from './brush.js';
 import { FACE } from './head.js';
 import { BUILD } from './dress.js';
 import { LOOKS } from '../figures.js';
@@ -14,6 +15,8 @@ const BLACK = [46, 40, 48];
 const TAN = [226, 190, 154];
 
 export const FACES = {
+  // (you, whoever you are: heroine, for one who began the life as a woman)
+  heroine: { F: { ew: 11.2, eh: 7.2, tilt: 3.2, iris: 6.7, brow: [2.7, 13.4, 3.2, 1.6], cheek: 41.4, jaw: 28.6 }, mood: { smile: 0.25 }, pose: { yaw: 0.2 } },
   player: { F: { cheek: 42.4, jaw: 31, long: 57, ew: 10.4, eh: 6.6, tilt: 2.2, iris: 6.3, brow: [3.7, 13, 2.6, 1.8] }, mood: { smile: 0.2 }, pose: { yaw: 0.2 } },
 
   // ── 東荒 ──
@@ -70,7 +73,7 @@ export const FACES = {
 /** (for the people who are met in a scene: their look's name) */
 export const SCENE_FACES = {
   ink_you: { F: { irisCol: [120, 116, 130], blush: 0 }, hairCol: [16, 14, 20], browCol: [20, 18, 26], mood: { smile: 0.5 }, pose: { yaw: 0.2 } },
-  merchant: { F: { cheek: 44, jaw: 35, eh: 4.8, wide: 10 }, beardKind: 'goat', mood: { smile: 0.7 } },
+  merchant: { F: { cheek: 45, jaw: 37, chin: 15, eh: 4.8, wide: 10.4, nose: 1.2 }, hairCol: [52, 42, 40], beardKind: 'short', mood: { smile: 0.7 } },
   child: { mood: { smile: 0.25 } },
   thief: { kind: 'child', F: { cheek: 41, jaw: 30, long: 51, hollow: 0.5, blush: 0.1 }, L: { mask: undefined }, mood: { lift: 0.5 }, pose: { yaw: 0.16, nod: 0.08 } },
   foe: { F: { cheek: 44.6, jaw: 37, chin: 16, brow: [5.6, 11.2, 2, 5], nose: 1.4 }, skin: [232, 196, 162], mood: { knit: 0.7 }, pose: { nod: -0.03 } },
@@ -131,6 +134,32 @@ export function someone(L, own = {}, name = '', old = false) {
     L: own.L ? { ...L, ...own.L } : L,
     pose: { yaw: 0.24, ...like.pose, ...own.pose },
     mood: { ...like.mood, ...own.mood },
+  };
+}
+
+/** The same person so many years on: k 0 (as they were) … 1 (very old). */
+export function withYears(who, k) {
+  if (!(k > 0) || who.L.fish) return who;
+  const f = who.F;
+  const fem = !!who.L.fem;
+  const grey = clamp((k - 0.08) * 1.15);
+  const F = {
+    ...f, age: Math.max(f.age || 0, k), heavy: Math.max(f.heavy || 0, 0.55 * k), hollow: Math.max(f.hollow || 0, 0.7 * k), single: f.single,
+    eh: f.eh * (1 - 0.24 * k), iris: f.iris * (1 - 0.08 * k), tilt: f.tilt - 1.4 * k, cheek: f.cheek - 1.8 * k, jaw: f.jaw - 1.6 * k, blush: f.blush * (1 - 0.6 * k), lash: f.lash * (1 - 0.7 * k),
+    brow: [f.brow[0] * (1 - 0.12 * k), f.brow[1] + 0.8 * k, f.brow[2], f.brow[3] - 1.4 * k],
+  };
+  const b = BUILD[fem ? 'oldWoman' : 'old'];
+  const w = who.build;
+  return {
+    ...who, F,
+    build: { sh: lerp(w.sh, Math.min(w.sh, b.sh), k), fall: lerp(w.fall, b.fall, k), neck: lerp(w.neck, Math.min(w.neck, b.neck), k), up: lerp(w.up, b.up, k) },
+    skin: blend(who.skin, [226, 198, 170], 0.34 * k),
+    hairCol: blend(who.hairCol, [216, 214, 208], grey),
+    browCol: blend(who.browCol, [186, 184, 178], grey),
+    beardCol: who.beardCol && blend(who.beardCol, [216, 214, 208], grey),
+    // (a man who had none lets it grow)
+    beardKind: who.beardKind || (!fem && !who.L.beard && !who.L.child && k > 0.45 ? (k > 0.7 ? 'goat' : 'stubble') : undefined),
+    mood: { ...who.mood, open: Math.min(who.mood.open ?? 1, 1 - 0.12 * k) },
   };
 }
 

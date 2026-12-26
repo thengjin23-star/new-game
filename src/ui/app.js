@@ -1,5 +1,7 @@
 import { h, paragraphs, clear, put } from './dom.js';
 import { createTalk } from './talk.js';
+import { createFaces } from './faces.js';
+import { heroSitter, knownSitter } from '../art/portrait/sitters.js';
 import { skillsPage } from './skillsPage.js';
 import { createFeel, feelSettings, setFeel, SHAKE_LEVELS } from './feel.js';
 import { iconUrl, hasIcon } from '../art/icons.js';
@@ -199,7 +201,10 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     shell: null,
   };
   /** (3.0.4) Whoever is speaking, beside the story's card. */
-  const talk = createTalk({ mode: talkMode });
+  const talk = createTalk({ mode: talkMode, light: () => viewMode() === '2d' || quality() === 'low', onBroken: () => renderLayer() });
+  // (…and small, round, on the page of those you know; a seal with a word on it for whoever wants no portraits)
+  const faceOf = createFaces({ seal });
+  const faceFor = (n) => faceOf(talkMode() === 'off' ? null : knownSitter(ui.s, n.id), { word: n.name[0], cls: n.alive ? '' : 'grey' });
 
   // ── persistence ──
   function persist({ now = false } = {}) {
@@ -1946,6 +1951,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const strip = again ? el.querySelector('.subtabs')?.scrollLeft : 0;
     clear(el);
     el.classList.remove('dim');
+    if (!s.pending) talk.end();
     if (s.pending) el.appendChild(withWho(eventSheet(), key));
     else if (s.dead) el.appendChild(deathScreen());
     else if (s.flags.chapter3_ending) el.appendChild(ending3Screen());
@@ -2405,8 +2411,13 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const wrap = h('div.cult');
     put(wrap, 
       h('section.card.realm-card',
-        h('div.realm-big', realmLabel(p)),
-        h('p.muted', `${ROOTS[p.root.type].name}（${p.root.els.join('、')}）・${tech ? tech.name : '未習功法'}・戰力 ${power(s)}${coreOf(p) ? `・${coreOf(p).name}金丹` : ''}`),
+        h('div.realm-top',
+          talkMode() === 'off' ? null : faceOf(heroSitter(s), { size: 76, word: p.name[0] }),
+          h('div',
+            h('div.realm-big', realmLabel(p)),
+            h('p.muted', `${ROOTS[p.root.type].name}（${p.root.els.join('、')}）・${tech ? tech.name : '未習功法'}・戰力 ${power(s)}${coreOf(p) ? `・${coreOf(p).name}金丹` : ''}`),
+          ),
+        ),
         bar(p.xw, stageReq(s), atBottleneck(s) || atCeiling(s) ? 'full' : ''),
         h('p.rate', `閉關時每日修為 +${rp.total.toFixed(2)}`),
         h('p.breakdown', `基礎 ${rp.base} × 靈根 ${rp.root} × 功法 ${rp.tech.toFixed(2)} × 靈氣 ${rp.qi} × 心境 ${rp.mind.toFixed(2)}${rp.injury < 1 ? ` × 傷勢 ${rp.injury}` : ''}${rp.buff !== 1 ? ` × 增益 ${rp.buff.toFixed(2)}` : ''}${rp.sky > 1 ? ` × 天時 ${rp.sky.toFixed(2)}` : ''}${rp.land > 1 ? ` × 地利 ${rp.land.toFixed(2)}` : ''}${rp.core !== 1 ? ` × 成色 ${rp.core.toFixed(2)}` : ''}${rp.thin < 1 ? ` × 靈氣不足 ${rp.thin.toFixed(2)}` : ''}`),
@@ -2834,7 +2845,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     list.sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0) || b.favor - a.favor);
     return h('ul.people-list', list.map((n) =>
       h('li' + (n.alive ? '' : '.dead'),
-        seal(n.name[0], n.alive ? '' : 'grey'),
+        faceFor(n),
         h('div',
           h('div.person-head', h('b', n.name), h('span', n.title),
             s.sys.lv >= 3 && n.luck ? h('span.tag.karma', '氣運之子') : null),

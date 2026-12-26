@@ -5,18 +5,23 @@
 
 import { LOOKS, FOLK_LOOKS } from '../figures.js';
 import { SCENE_LOOKS } from '../scenery.js';
-import { heroLook, sceneLook, strangerLook } from '../wardrobe.js';
-import { FACES, SCENE_FACES, named, someone } from './faces.js';
+import { heroLook, looksOld, sceneLook, strangerLook, yearsOn } from '../wardrobe.js';
+import { FACES, SCENE_FACES, named, someone, withYears } from './faces.js';
 
 const TAN = [220, 182, 144];
 const WIND = [212, 172, 142];
+
+/** As they stand in the scenes of the road (scenery.js), with the face they have close by. */
+const scenic = (key, L) => ({ ...SCENE_FACES[key], L: { ...SCENE_LOOKS[key], ...SCENE_FACES[key]?.L, ...L } });
 
 export const SITTERS = {
   // ── 江湖 ──
   one_eyed: { L: { ...SCENE_LOOKS.foe, patch: -1, sash: [118, 40, 34] }, F: { cheek: 44.8, jaw: 37.6, chin: 16.4, brow: [5.6, 11.2, 2, 5], nose: 1.45, wide: 10.8, age: 0.3 }, skin: [232, 196, 162], beardKind: 'stubble', mood: { knit: 0.55, smile: 0.4, cock: 0.5 }, pose: { yaw: 0.2, nod: -0.03, tilt: -0.05 } },
   bearded: { L: { robe: [96, 84, 68], trim: [58, 48, 40], hair: 'bun', sword: true, strap: [92, 66, 46] }, F: { cheek: 46, jaw: 40, chin: 17, brow: [6, 11.4, 2, 3.4], nose: 1.5, wide: 11, age: 0.3 }, skin: [232, 198, 164], beardKind: 'short', mood: { smile: 0.4, cock: 0.3 }, pose: { yaw: 0.22 } },
-  foe: { L: SCENE_LOOKS.foe, ...SCENE_FACES.foe },
-  masked: { L: { ...SCENE_LOOKS.foe, mask: [44, 42, 46] }, ...SCENE_FACES.foe },
+  foe: scenic('foe'),
+  tianjiao: scenic('tianjiao'),
+  haishi: scenic('haishi'),
+  masked: scenic('foe', { mask: [44, 42, 46] }),
   performer: { L: SCENE_LOOKS.performer, F: { cheek: 44, jaw: 36, brow: [5, 12, 2, 2.4] }, skin: TAN, beardKind: 'stubble', mood: { smile: 0.4 } },
   watchman: { L: SCENE_LOOKS.watchman, kind: 'oldMan', beardKind: 'thin', mood: { smile: 0.2, open: 0.8 } },
   sly: { L: { robe: [108, 100, 84], trim: [66, 58, 48], hair: 'cap', capCol: [70, 62, 52] }, F: { cheek: 38.6, jaw: 27, chin: 10, long: 60, gap: 10, ew: 8.6, eh: 4, tilt: 2.4, single: true, brow: [3, 12.6, 4, -2], hollow: 0.6, nose: 1.4, wide: 11 }, beardKind: 'thin', mood: { smile: 1, cock: 0.8, look: [0.6, 0] }, pose: { yaw: 0.3, nod: 0.06, tilt: -0.08 } },
@@ -52,7 +57,7 @@ export const SITTERS = {
   steward: { L: { robe: [92, 98, 118], trim: [196, 166, 100], hair: 'cap', capCol: [52, 54, 68], jadeCap: true, stance: 'front', sleeve: 'mid' }, F: { cheek: 43.4, jaw: 33.4, eh: 4.8, wide: 10 }, beardKind: 'goat', mood: { smile: 0.4 }, pose: { yaw: 0.22, nod: -0.02 } },
   keeper: { L: { robe: [134, 100, 66], trim: [82, 58, 42], hair: 'cap', capCol: [78, 58, 46], jadeCap: true, stance: 'front' }, F: { cheek: 47, jaw: 41, chin: 18, long: 56, eh: 4.6, brow: [4, 13, 3, -0.6], wide: 10.6, blush: 0.4 }, beardKind: 'thin', mood: { smile: 0.8 }, pose: { yaw: 0.24, nod: 0.02 } },
   hostess: { L: { robe: [172, 78, 74], trim: [230, 200, 140], skirt: [128, 60, 66], hair: 'long', pin: true, fem: true, updo: 'low', earrings: [226, 190, 110], apron: [226, 212, 186] }, F: { cheek: 43, age: 0.2 }, mood: { smile: 0.8 } },
-  merchant: { L: SCENE_LOOKS.merchant, ...SCENE_FACES.merchant },
+  merchant: scenic('merchant'),
   vendor: { L: SCENE_LOOKS.vendor, F: { cheek: 44, jaw: 34.6 }, mood: { smile: 0.6 } },
   // 老李頭 of the bean curd stall
   lao_li: { L: { ...SCENE_LOOKS.vendor, beard: true }, kind: 'oldMan', F: { cheek: 42.6, jaw: 34, brow: [4.4, 13, 2.8, -2], wide: 11 }, beardKind: 'thin', mood: { smile: 0.7, open: 0.88 }, pose: { yaw: 0.26, tilt: 0.05 } },
@@ -69,21 +74,21 @@ export const SITTERS = {
   // the old man fishing on 江心洲, his hat low
   isle_fisher: { L: { ...SCENE_LOOKS.fisher }, kind: 'oldMan', F: { cheek: 42, jaw: 32.6, eh: 4.9, heavy: 0.2, brow: [3.8, 13, 2.4, -0.4], age: 0.8, irisCol: [70, 84, 96] }, skin: [226, 192, 160], hairCol: [176, 174, 170], beardKind: 'goat', mood: { smile: 0.15, open: 0.6 }, pose: { yaw: 0.44, nod: 0.24 } },
   sailor: { L: { robe: [116, 128, 134], trim: [70, 80, 88], hair: 'wrap', wrapCol: [186, 178, 158], short: true }, F: { cheek: 44, jaw: 36 }, skin: [214, 170, 132], beardKind: 'short', mood: { smile: 0.6 } },
-  fisher: { L: SCENE_LOOKS.fisher, kind: 'oldMan', skin: [222, 184, 150], ...SCENE_FACES.fisher },
+  fisher: { ...scenic('fisher'), kind: 'oldMan', skin: [222, 184, 150] },
   fisherman: { L: { robe: [122, 132, 128], trim: [76, 86, 84], hair: 'straw', short: true }, F: { cheek: 43.6, jaw: 35 }, skin: [210, 164, 126], beardKind: 'stubble', mood: { smile: 0.2 } },
 
   // ── 鄉里 ──
   beggar: { L: { robe: [122, 114, 100], trim: [88, 82, 72], hair: 'bun', short: true, shawl: [104, 96, 84] }, kind: 'oldMan', F: { hollow: 0.9, wide: 12, gapTeeth: [[0.12, 0.26], [0.4, 0.58], [0.72, 0.84]], brow: [4, 13, 2.4, -2.4] }, skin: [198, 164, 132], beardKind: 'thin', mood: { smile: 1, mouth: 0.55, open: 0.84 }, pose: { yaw: 0.26, nod: 0.02, tilt: 0.08 }, loose: true },
   taoist: { L: { robe: [112, 124, 130], trim: [58, 64, 72], hair: 'topknot', beard: true, white: true }, mood: { smile: 0.3 }, pose: { yaw: 0.24 } },
   old_monk: { L: SCENE_LOOKS.monk, kind: 'oldMan', F: { lobes: 1, browLong: 10 }, hairCol: [234, 234, 230], mood: { open: 0.74, smile: 0.4 }, pose: { nod: 0.06 } },
-  monk: { L: SCENE_LOOKS.monk, ...SCENE_FACES.monk },
+  monk: scenic('monk'),
   temple_keeper: { L: { robe: [120, 92, 74], trim: [72, 54, 46], hair: 'cap', capCol: [66, 52, 46], beard: true }, kind: 'oldMan', beardKind: 'thin', mood: { smile: 0.3 }, pose: { yaw: 0.3, nod: 0.2, tilt: 0.06 } },
   granny: { L: { robe: [112, 104, 122], trim: [150, 84, 76], hair: 'long', knot: true, fem: true, updo: 'low' }, kind: 'oldWoman', mood: { smile: 0.4 }, pose: { yaw: 0.24, nod: 0.04 } },
   // the one who sells names at 海市: her eyes are white
   blind_granny: { L: { robe: [70, 82, 104], trim: [150, 160, 176], hair: 'long', knot: true, fem: true, updo: 'low', shawl: [96, 108, 128] }, kind: 'oldWoman', F: { cloudy: true, irisCol: [214, 220, 222], heavy: 0.3 }, hairCol: [226, 228, 230], mood: { smile: 0.35, open: 0.9, look: [0, -0.4] }, pose: { yaw: 0.2, nod: 0.02, tilt: 0.07 } },
-  thief: { ...SCENE_FACES.thief, L: { ...SCENE_LOOKS.thief, mask: undefined } },
+  thief: scenic('thief'),
   girl: { L: { robe: [214, 128, 112], trim: [152, 70, 66], hair: 'twin', child: true, fem: true, ribbon: [204, 54, 46] }, mood: { lift: 0.4 }, pose: { nod: 0.06 } },
-  child: { L: SCENE_LOOKS.child, ...SCENE_FACES.child },
+  child: scenic('child'),
   snow_child: { L: { ...SCENE_LOOKS.child, robe: [148, 108, 82], trim: [92, 66, 52], fur: [214, 204, 188] }, F: { blush: 1 }, mood: { smile: 0.5 } },
   villager: { L: SCENE_LOOKS.villager, skin: [230, 194, 158], beardKind: 'stubble' },
   miner: { L: { robe: [104, 92, 82], trim: [66, 58, 52], hair: 'cap', capCol: [78, 66, 58], fur: [168, 156, 140], short: true }, skin: WIND, beardKind: 'short' },
@@ -104,7 +109,7 @@ export const SITTERS = {
   a_tu: { L: { robe: [112, 104, 86], trim: [72, 64, 52], hair: 'bun', short: true, pack: [122, 104, 80] }, F: { cheek: 41.6, jaw: 32, chin: 14, long: 55.5, gap: 11.6, ew: 9.4, eh: 5.6, el: 2.6, tilt: 0.6, single: true, iris: 5.8, brow: [4.8, 13.4, 1.8, -1.2], nose: 1.2, wide: 10.6, hollow: 0.35 }, skin: [206, 162, 124], mood: { lift: 0.4, smile: 0.2 }, pose: { yaw: 0.22, nod: 0.05 } },
 
   // ── 不在的人 ──
-  ink_you: { L: SCENE_LOOKS.ink_you, ...SCENE_FACES.ink_you },
+  ink_you: scenic('ink_you'),
   // 玄微's body, on the reef: he sat down there three thousand years ago. He does not breathe
   xuanwei: { L: { robe: [152, 154, 152], trim: [112, 118, 128], hair: 'topknot', beard: true, white: true, stance: 'front', sleeve: 'wide' }, F: { hollow: 0.9, age: 1, browLong: 16, blush: 0, lipCol: [168, 146, 140] }, skin: [214, 200, 186], wind: 1, mood: { open: 0 }, pose: { yaw: 0.2, nod: 0.12 }, still: true },
 };
@@ -113,7 +118,7 @@ const kept = new Map();
 const keep = (key, make) => {
   let who = kept.get(key);
   if (!who) {
-    if (kept.size > 40) kept.clear(); // (each keeps a picture of its body)
+    if (kept.size > 200) kept.clear();
     kept.set(key, (who = make()));
   }
   return who;
@@ -122,22 +127,37 @@ const keep = (key, make) => {
 /** You, as you are now. */
 export const heroSitter = (s) => {
   const L = heroLook(s);
-  return keep(`you|${s.player.realm}|${s.player.weapon || ''}`, () => someone(L, FACES.player));
+  return keep(`you|${L.fem ? 'f' : 'm'}|${s.player.realm}|${s.player.weapon || ''}`, () => someone(L, L.fem ? FACES.heroine : FACES.player));
 };
 
-/** Someone the save knows: the named with their own face, the 散修 met by chance with one made of their name. */
-export function knownSitter(s, id) {
-  if (FACES[id]) return keep(id, () => named(id, LOOKS[id]));
+/** Dressed otherwise than every day, where the story says so: { L over their look; … over their face }. */
+const DRESSED = {
+  groom: { L: { robe: [184, 44, 38], trim: [226, 188, 104], hair: 'bun', ribbon: [204, 54, 46], legs: undefined, woven: 'round' }, mood: { smile: 1 } },
+  abed: { L: { robe: [226, 220, 206], trim: [196, 188, 172], coat: undefined, hair: 'topknot', dark: true, whisk: undefined, strap: undefined }, mood: { open: 0.7, smile: 0.25 }, pose: { nod: 0.05, tilt: 0.07 }, loose: true },
+};
+
+/** Someone the save knows, as old as they are: the named with their own face, the 散修 met by chance with one made of their name. */
+export function knownSitter(s, id, dressed = null) {
   const n = s.npcs?.[id];
+  const k = n ? yearsOn(n, s.day) : 0;
+  const D = DRESSED[dressed];
+  if (FACES[id] && D) {
+    return keep(`${id}|${k}|${dressed}`, () => {
+      const own = FACES[id];
+      const L = { ...LOOKS[id], ...D.L };
+      return withYears(someone(L, { ...own, hairCol: own.hairCol || LOOKS[id].hairCol || (LOOKS[id].hair === 'topknot' ? [228, 228, 226] : [46, 40, 48]), loose: D.loose ?? own.loose, mood: { ...own.mood, ...D.mood }, pose: { ...own.pose, ...D.pose }, L: { ...own.L, ...D.L } }), k);
+    });
+  }
+  if (FACES[id]) return keep(`${id}|${k}`, () => withYears(named(id, LOOKS[id]), k));
   if (!n) return null;
-  const old = ((n.metDay ?? s.day) - (n.born ?? 0)) / 360 > 55;
-  return keep(`${id}|${n.role}|${n.name}`, () => someone(strangerLook(n), SCENE_FACES[n.role] && n.role !== 'merchant' ? SCENE_FACES[n.role] : {}, `${id}|${n.name}`, old));
+  const old = looksOld(n);
+  return keep(`${id}|${n.role}|${n.name}|${k}`, () => withYears(someone(strangerLook(n), SCENE_FACES[n.role] && n.role !== 'merchant' ? SCENE_FACES[n.role] : {}, `${id}|${n.name}`, old), k));
 }
 
 /** Who is to be painted, from who is speaking (world/speakers.js speakerOf); null: nobody. */
 export function sitterOf(s, sp) {
   if (!sp) return null;
-  if (sp.id) return knownSitter(s, sp.id);
+  if (sp.id) return knownSitter(s, sp.id, sp.dressed);
   // someone standing in a scene of the road looks as they do there
   if (sp.scene) {
     const { look, uid } = sp.scene;
@@ -146,7 +166,7 @@ export function sitterOf(s, sp) {
   const one = SITTERS[sp.look];
   if (!one && !SCENE_LOOKS[sp.look] && !Number.isInteger(sp.look)) return null;
   return keep(`${sp.look}|${sp.key || ''}`, () => {
-    const { L, still, ...own } = one || { L: SCENE_LOOKS[sp.look] || FOLK_LOOKS[sp.look] };
+    const { L, still, ...own } = one || (SCENE_LOOKS[sp.look] ? scenic(sp.look) : { L: FOLK_LOOKS[sp.look] });
     const who = someone(L, own, PLAIN.has(sp.look) ? `${sp.key || sp.look}` : '');
     who.still = still;
     return who;

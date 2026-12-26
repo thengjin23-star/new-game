@@ -20,8 +20,8 @@ const LIVELY = 1000 / 30;
 /** Pixels to a unit at the most: beyond it nothing more can be seen, and every one is painted each time. */
 const FINEST = 2.6;
 
-/** mode(): 'move' | 'still' | 'off'. */
-export function createTalk({ mode = () => 'move' } = {}) {
+/** onBroken(): someone cannot be painted: draw the card again (it comes without them). mode(): 'move' | 'still' | 'off'; light(): whether the player has asked for a lighter picture (省電, 平面): fewer pictures a second, and coarser. */
+export function createTalk({ mode = () => 'move', light = () => false, onBroken = () => {} } = {}) {
   const wash = h('canvas.talk-wash');
   const fig = h('canvas.talk-fig');
   const name = h('span.talk-name');
@@ -33,6 +33,8 @@ export function createTalk({ mode = () => 'move' } = {}) {
   let stood = null;
   let page = '';
   let place = { map: 'donghuang', tone: toneOf(12) };
+  let easy = false;
+  const broken = new Set();
   let raf = 0;
   let last = 0;
   let size = '';
@@ -44,7 +46,7 @@ export function createTalk({ mode = () => 'move' } = {}) {
     const hh = el.clientHeight;
     if (!w || !hh) return false;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const k = Math.min(FINEST, (hh / PAPER.h) * dpr);
+    const k = Math.min(easy ? 1.7 : FINEST, (hh / PAPER.h) * dpr);
     const next = `${Math.round(PAPER.w * k)}x${Math.round(PAPER.h * k)}|${who.name}|${who.L.robe}|${place.map}|${place.tone.id}`;
     if (next === size) return true;
     size = next;
@@ -77,13 +79,20 @@ export function createTalk({ mode = () => 'move' } = {}) {
     if (!who || !el.isConnected) return;
     raf = requestAnimationFrame(frame);
     const gone = at - last;
-    if (gone < (actor.lively ? LIVELY : CALM) - 4 && !dirty) return;
-    if (!fit()) return;
-    if (actor.frozen && !dirty) return;
+    if (gone < (actor.lively ? LIVELY : CALM) * (easy ? 1.6 : 1) - 4 && !dirty) return;
     last = at;
-    const p = actor.step(Math.min(0.12, gone / 1000));
-    actor.lively = p.busy;
-    paint(p);
+    // (the words are what matters: someone who cannot be painted is left out, and the card stands alone)
+    try {
+      if (!fit() || (actor.frozen && !dirty)) return;
+      const p = actor.step(Math.min(0.12, gone / 1000));
+      actor.lively = p.busy;
+      paint(p);
+    } catch (e) {
+      console.warn('no portrait', e);
+      broken.add(who);
+      who = actor = null;
+      onBroken();
+    }
   }
 
   function go() {
@@ -98,17 +107,17 @@ export function createTalk({ mode = () => 'move' } = {}) {
     beside(s, pend, key) {
       const how = mode();
       if (how === 'off' || !pend || pend.notice || asset(`event/${pend.id}`)) {
-        if (!pend || pend.notice) event = stood = null;
-        who = null;
+        who = actor = null;
         return null;
       }
       if (pend.id !== event) [event, stood] = [pend.id, null];
       // (once someone stands there they stay to the end of the story, unless another speaks)
       const sp = speakerOf(s, pend, { before: stood, scene: SCENE_OF_EVENT[pend.id] }) || stood;
-      const next = sitterOf(s, sp);
+      const found = sitterOf(s, sp);
+      const next = found && !broken.has(found) ? found : null;
       stood = next ? sp : null;
       if (!next) {
-        who = null;
+        who = actor = null;
         page = '';
         return null;
       }
@@ -125,8 +134,10 @@ export function createTalk({ mode = () => 'move' } = {}) {
       }
       page = key;
       place = { map: mapId(), tone: toneOf(s.tod ?? 12) };
+      easy = light();
       const n = sp.id && s.npcs?.[sp.id];
-      name.textContent = n && (n.met || `${pend.text}${pend.result?.text || ''}`.includes(n.name)) ? n.name : '';
+      const said = `${pend.text}${pend.result?.text || ''}`;
+      name.textContent = n ? (n.met || said.includes(n.name) ? n.name : '') : sp.name && said.includes(sp.name) ? sp.name : '';
       el.classList.toggle('enter', fresh);
       go();
       return el;
@@ -139,6 +150,11 @@ export function createTalk({ mode = () => 'move' } = {}) {
       const k = r.height / PAPER.h;
       actor.look((x - r.left - PAPER.x * k) / (r.width * 1.6), (y - r.top - (PAPER.y + 10) * k) / (r.height * 0.8));
       go();
+    },
+    /** The story is over: whoever comes next comes anew. */
+    end() {
+      event = stood = who = actor = null;
+      page = '';
     },
     /** (settings changed) */
     again() {
