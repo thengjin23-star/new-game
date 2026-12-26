@@ -42,6 +42,7 @@
  "./src/art/gl/spells.js",
  "./src/art/gl/terrain.js",
  "./src/art/gl/three.js",
+ "./src/art/gl/tones.js",
  "./src/art/gl/turns.js",
  "./src/art/gl/uprights.js",
  "./src/art/gl/water.js",

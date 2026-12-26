@@ -125,6 +125,7 @@ void main() {
   col = mix(col, vec3(0.86, 0.9, 0.93) * light, uIce * 0.5);
   float a = mix(0.62, 0.96, smoothstep(0.0, 9.0, depth));
   a = max(a, max(rim, surf) * 0.8);
+  if (uPour > 0.02) col += (uHaze * 0.3 + 0.1) * rainRings(p) * uPour * (1.0 - uIce);
   gl_FragColor = vec4(haze(col, vPos), a);
 #else
   float rip = ripples(p, uTime);

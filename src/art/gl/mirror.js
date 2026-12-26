@@ -16,7 +16,7 @@ export function createMirror(renderer, env) {
   cam.layers.set(IN_WATER);
   const flip = new THREE.Matrix4();
   const colour = new THREE.Color();
-  const peek = new THREE.Vector4();
+  const peek = [0, 0, 0, 0];
   const part = [0, 0, 0, 0];
   return {
     /** w × h: the points of the picture it will be seen in. */
@@ -47,8 +47,10 @@ export function createMirror(renderer, env) {
       const was = renderer.getRenderTarget();
       renderer.getClearColor(colour);
       const alpha = renderer.getClearAlpha();
-      peek.copy(U.uPeek.value);
-      U.uPeek.value.z = 0;
+      U.uPeek.value.forEach((q, k) => {
+        peek[k] = q.z;
+        q.z = 0;
+      });
       U.uPart.value.forEach((q, k) => {
         part[k] = q.w;
         q.w = 0;
@@ -61,7 +63,7 @@ export function createMirror(renderer, env) {
       renderer.setRenderTarget(was);
       renderer.setClearColor(colour, alpha);
       U.uClipY.value = -1e6;
-      U.uPeek.value.copy(peek);
+      U.uPeek.value.forEach((q, k) => (q.z = peek[k]));
       U.uPart.value.forEach((q, k) => (q.w = part[k]));
       U.uMirrorOf.value.x = level;
       U.uMirrorOf.value.y = 1;

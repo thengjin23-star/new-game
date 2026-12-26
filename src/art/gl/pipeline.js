@@ -131,8 +131,9 @@ void main() {
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, uGrade.y);
   c *= mix(uShadowTint, uLightTint, smoothstep(0.08, 0.78, l));
-  c = (c - 0.5) * uGrade.x + 0.5 + uGrade.z;
+  // ((3.0.5) deeper below the middle, but never cut off: a straight line made everything in the dark one black)
   c = max(c, vec3(0.0));
+  c = mix(0.5 * pow(c * 2.0, vec3(uGrade.x)), (c - 0.5) * uGrade.x + 0.5, step(0.5, c)) + uGrade.z;
   // brighter than paper rolls off softly, never clips
   vec3 over = max(c - 0.78, vec3(0.0));
   c = min(c, vec3(0.78)) + 0.22 * (1.0 - exp(-over / 0.22));

@@ -128,6 +128,7 @@ export function createShadow(renderer, env, size = 2048) {
   env.u.uShadowTexel.value = 1 / size;
   const MARGIN = 170;
   const held = { on: false, sun: new THREE.Vector3(), box: [0, 0, 0, 0, 0, 0] };
+  let taken = false;
 
   return {
     solid,
@@ -137,6 +138,18 @@ export function createShadow(renderer, env, size = 2048) {
     /** What casts has changed: take it again. */
     stale() {
       held.on = false;
+    },
+    /**
+     * (3.0.5) Is there a picture at all? Until one has been taken there is nothing behind the sampler, and GL then draws
+     * none of what asks it (which is everything that stands): the first is taken whether or not anything casts a shadow.
+     */
+    get ready() {
+      return taken;
+    },
+    /** The GPU was taken away and given back: what it held is gone. */
+    lost() {
+      held.on = false;
+      taken = false;
     },
     /**
      * Take the picture from the light, if the one held will not do. corners: points of the ground the eye takes in (and
@@ -211,6 +224,7 @@ export function createShadow(renderer, env, size = 2048) {
       renderer.setRenderTarget(rt);
       renderer.render(scene, cam);
       renderer.setRenderTarget(was);
+      taken = true;
       return true;
     },
     dispose() {

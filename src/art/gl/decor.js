@@ -41,7 +41,7 @@ varying float vSeen;
 varying float vShade;
 varying float vClear;
 void main() {
-  vClear = uClear.z > 0.0 && distance(aPos.xz, uClear.xy) < uClear.z ? 1.0 : 0.0;
+  vClear = uClear.z > 0.0 ? 1.0 - smoothstep(0.74, 1.0, distance(aPos.xz, uClear.xy) / uClear.z) : 0.0;
   // (0.24) a tree standing between you and the eye (south of you, tall enough to reach over you on the
   // screen, not far to the side) thins out, so you are not lost in a wood
 #ifndef FX
@@ -117,7 +117,13 @@ void main() {
   if (edge < 0.03 || vSeen < 0.25) discard;
   // on a fight's ground, or in front of you, only a ghost of the tree stays (thinned in a fine scatter:
   // what is left of it does not hide you, as a faded wash with depth would)
+#ifdef FX
+  // ((3.0.5) leaf by leaf, not point by point: some sprays of the crown are left, and the bare wood; what is low hides nobody)
+  float gone = vClear * smoothstep(26.0, 46.0, vTall) * smoothstep(0.2, 0.34, vC.y / max(vTall, 1.0));
+  if (gone > 0.0 && mix(vnoise((vC * 0.17 + vFoot) * 0.62) * 0.72 + vnoise((vC * 0.17 + vFoot) * 1.9 + 5.3) * 0.28, scatter(), 0.08) < gone * 0.66) discard;
+#else
   if (vClear > 0.02 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vClear * 0.78) discard;
+#endif
   if (inTheWay(vWorld) > 0.5) discard;
 #ifdef FX
   // (3.1) and about you the leaves part (a trunk less than the crown over it, what is low hardly at all)

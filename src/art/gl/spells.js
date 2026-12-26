@@ -16,6 +16,8 @@ import { SHENTONG } from '../../content/shentong.js';
 import { FAXIANG_FADE } from '../../world/combat.js';
 
 const TAU = Math.PI * 2;
+/** How high above the ground a stroke of the red brush is cut (as high as a phone held sideways still shows). */
+const CUT_UP = 135;
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 /** Quick, then slow (0 … 1). */
 const eased = (p) => 1 - (1 - clamp(p)) ** 3;
@@ -48,6 +50,8 @@ const STONE = [0.62, 0.58, 0.53];
 const SMOKE = [0.34, 0.31, 0.32];
 const INK = [0.08, 0.07, 0.1];
 const RED = [0.84, 0.13, 0.1];
+/** 朱砂, as a brush lays it on. */
+const CINNABAR = [0.8, 0.17, 0.12];
 const MO = [0.09, 0.07, 0.13];
 
 /** What each of the 五行 throws off where it lands. */
@@ -473,19 +477,20 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
         if (!f.spirit) toss({ at: now, life: 1.1, x: f.x, h: g + 1.6, y: f.y, r: 8, to: f.boss ? 60 : 27, flat: true, shape: S.INK, c: INK, a: 0.5, hold: 0.2, seed: rnd(), near: 24 });
         motesOf(f.boss ? 34 : 12, f.x, h - 10, f.y, c, { out: [0, f.boss ? 34 : 14], dh: [-12, 20], life: [0.9, f.boss ? 2.2 : 1.5], wait: [0, f.boss ? 0.8 : 0.25] });
         if (!f.boss) return;
-        glint(f.x, h, f.y, 70, WHITE, 0.4, { near: 40 });
-        burst(f.x, h, f.y, 30, 120, GOLD, 0.5, { near: 30, a: 0.8 });
-        groundHoop(f.x, f.y, 20, 190, GOLD, 0.7);
-        groundHoop(f.x, f.y, 14, 130, [1, 0.9, 0.7], 0.8, { at: now + 0.14 });
+        // (rings of gold laid on with a brush, not a flood of light: that only bleached the ground yellow)
+        glint(f.x, h, f.y, 54, WHITE, 0.36, { near: 40 });
+        burst(f.x, h, f.y, 16, 54, [1, 0.93, 0.78], 0.32, { near: 30, a: 0.7 });
+        groundHoop(f.x, f.y, 24, 178, GOLD, 0.8, { add: 0.12, m0: 0.13 });
+        groundHoop(f.x, f.y, 14, 118, [1, 0.94, 0.8], 0.8, { at: now + 0.12, add: 0.3, m0: 0.1 });
         sparksOf(26, f.x, h, f.y, GOLD, { v: [160, 420], rise: [40, 260], life: [0.4, 0.8], r: [1.2, 2.2] });
         ring(f.x, h, f.y, 420, 1.3, 0.9);
         flash(0.2);
       },
       draw(a, p, f) {
         if (!f.boss) return;
-        shed(f.x, f.y, 300, GOLD, 1.2 * (1 - p) ** 2);
+        shed(f.x, f.y, 250, [1, 0.84, 0.56], 0.8 * (1 - p) ** 2);
         const g = G(f.x, f.y);
-        along(S.BEAM, [f.x, g - 6, f.y], [f.x, g + 330, f.y], 26 * (1 - p * 0.6), [1, 0.86, 0.52], 0.8 * (1 - p), { add: 0.9, seed: a.seed, near: 8 });
+        along(S.BEAM, [f.x, g - 6, f.y], [f.x, g + 330, f.y], 20 * (1 - p * 0.6), [1, 0.86, 0.52], 0.7 * (1 - p), { add: 0.8, seed: a.seed, near: 8 });
       },
     },
 
@@ -1173,13 +1178,14 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
       },
       draw(a, p, f, age) {
         const g = G(f.x, f.y);
-        const fall = clamp(age / 0.2);
-        const al = age < 0.3 ? 1 : 1 - clamp((age - 0.3) / 0.6);
+        // (one stroke of a brush as broad as a house, down out of the sky: pressed where it meets the ground, and wiped away
+        // from above; held, it was never pressed, and is only dust)
+        const fall = clamp(age / 0.2) ** 1.6;
+        const al = age < 0.34 ? 0.92 : 0.92 * (1 - clamp((age - 0.34) / 0.5)) ** 0.7;
         const top = [f.x - 44, g + 640, f.y - 70];
-        const at = [top[0] + (f.x - top[0]) * fall, top[1] + (g - top[1]) * fall, top[2] + (f.y - top[2]) * fall];
-        along(S.STREAK, top, at, 26, [0.62, 0.05, 0.04], 0.5 * al, { add: 0, m0: 0.4, ph: 0.4 + 0.6 * p, seed: a.seed, near: 16 });
-        along(S.STREAK, top, at, 14, RED, 0.96 * al, { add: 0.05, m0: 0.4, ph: 0.2 + 0.7 * p, seed: a.seed, near: 18 });
-        along(S.STREAK, top, at, 3.4, [1, 0.74, 0.66], 0.7 * al, { add: 0.4, m0: 0.4, near: 20 });
+        const foot = g - 5;
+        const at = [top[0] + (f.x - top[0]) * fall, top[1] + (foot - top[1]) * fall, top[2] + (f.y + 8 - top[2]) * fall];
+        along(S.BRUSH, top, at, clamp(f.r * 0.46, 15, 26) * (f.held ? 0.8 : 1), f.held ? [0.84, 0.3, 0.24] : CINNABAR, (f.held ? 0.8 : 1) * al, { ph: clamp((age - 0.22) / 0.62) + (f.held ? 0.2 : 0), seed: a.seed, near: 18 });
         if (fall >= 1) {
           shed(f.x, f.y, f.r * 3, [1, 0.24, 0.16], 1 * al);
           if (!a.hit) {
@@ -1192,17 +1198,17 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     zhubi_cut: {
       dur: () => 0.9,
       born(a, f) {
-        const h = G(f.x, f.y) + 300;
+        const h = G(f.x, f.y) + CUT_UP;
         glint(f.x, h, f.y, 60, WHITE, 0.3, { near: 30 });
         spray(18, f.x, h, f.y, { v: [30, 160], rise: [-40, 120], g: 260, life: [0.6, 1.1], r: [3, 7], shape: S.INK, c: RED });
         ring(f.x, h, f.y, 240, 0.8, 0.5);
       },
       draw(a, p, f) {
-        const h = G(f.x, f.y) + 300;
+        const h = G(f.x, f.y) + CUT_UP;
         const al = 1 - p;
         const s = 40 * eased(p * 2);
-        along(S.STREAK, [f.x - 26, h + 170 + s, f.y], [f.x - 3, h + 12 + s, f.y], 13, RED, al, { add: 0.05, ph: 0.3 + 0.6 * p, seed: a.seed, near: 18 });
-        along(S.STREAK, [f.x + 24, h - 130 - s, f.y], [f.x + 3, h - 12 - s, f.y], 13, RED, al, { add: 0.05, ph: 0.3 + 0.6 * p, seed: a.seed + 0.4, near: 18 });
+        along(S.BRUSH, [f.x - 26, h + 230 + s, f.y], [f.x - 3, h + 12 + s, f.y], 18, CINNABAR, al, { m0: 1, ph: 0.8 * p, seed: a.seed, near: 18 });
+        along(S.BRUSH, [f.x + 20, h - 118 - s, f.y], [f.x + 3, h - 12 - s, f.y], 16, CINNABAR, al, { m0: 1, m1: 1, ph: 0.8 * p, seed: a.seed + 0.4, near: 18 });
         const [ux, uy] = [f.ux || 1, f.uy || 0];
         along(S.STREAK, off(f.x, h, f.y, -ux * 90, uy * 60), off(f.x, h, f.y, ux * 90, -uy * 60), 6 * al, [1.3, 1.35, 1.35], al, { add: 0.6, m1: 1, near: 22 });
       },
