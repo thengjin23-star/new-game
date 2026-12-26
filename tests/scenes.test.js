@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as E from '../src/world/explore.js';
 import { stageScene, groundOk, scenesOf } from '../src/world/director.js';
 import { SCENES } from '../src/world/scenes.js';
+import { sceneLook } from '../src/art/wardrobe.js';
 import { EVENTS } from '../src/content/index.js';
 import { regionIdAt, isReachable } from '../src/world/terrain.js';
 import { NODES } from '../src/world/map.js';
@@ -106,6 +107,17 @@ test('the director only sets scenes on ground that suits them, in their regions'
     }
   }
   assert.ok(n >= 6, `scenes found room (${n})`);
+});
+
+test('(3.0.2) whoever stands in a scene has a look of their own to be drawn by, the same from frame to frame', () => {
+  for (const def of SCENES) {
+    def.actors.forEach((ac, n) => {
+      if (ac.a !== 'person') return;
+      const look = sceneLook({ ...ac, n }, 7);
+      assert.ok(look && Array.isArray(look.robe), `${def.id}: ${ac.look} has a look`);
+      assert.equal(sceneLook({ ...ac, n }, 7), look, `${def.id}: ${ac.look} keeps it`);
+    });
+  }
 });
 
 test('every scene can be set somewhere in its own country, at its hour', () => {
