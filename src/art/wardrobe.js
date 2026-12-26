@@ -5,7 +5,7 @@
 // Only to look at: nothing in the rules reads any of it.
 
 import { LOOKS, FOLK_LOOKS } from './figures.js';
-import { SCENE_LOOKS } from './scenery.js';
+import { SCENE_LOOKS, lookOf } from './scenery.js';
 import { hashStr } from '../core/rng.js';
 import { mapId } from '../world/atlas.js';
 
@@ -119,7 +119,7 @@ LAND.tianqing = { men: [[142, 122, 98], [120, 110, 104], [156, 134, 104]], women
  */
 const PLAIN = new Set(['villager', 'villager_f', 'farmer', 'elder', 'vendor', 'porter']);
 export function sceneLook(ac, uid) {
-  return PLAIN.has(ac.look) ? folkLook({ id: `s${uid}:${ac.n}`, look: ac.look }) : null;
+  return PLAIN.has(ac.look) ? folkLook({ id: `s${uid}:${ac.n}`, look: ac.look }) : lookOf(ac.look);
 }
 
 /** One of the townsfolk (people.js folkNow): their kind's look, in this map's cloth, a little of their own. */
