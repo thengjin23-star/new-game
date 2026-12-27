@@ -1,0 +1,239 @@
+{
+ "note": "asset_id 是 SpriteCook 上的編號；sha12 是當初下載的 PNG 的指紋；這裡放的是 WebP 母片。cells 由左到右、由上到下；@ 開頭的是沒有名字的人。",
+ "sheets": [
+  {
+   "file": "people1.webp",
+   "asset_id": "e04ba3c8-3b5a-4787-94e4-69d3446c4203",
+   "sha12": "473f3f02a434",
+   "label": "人像一：東荒的人",
+   "grid": [
+    5,
+    2
+   ],
+   "cells": [
+    "lin_chen",
+    "shen_qingge",
+    "song_he",
+    "@villager",
+    "sun_zg",
+    "su_qingyao",
+    "hu_sanniang",
+    "qian_banxian",
+    "zhao_hu",
+    "ye_guhan"
+   ]
+  },
+  {
+   "file": "people2.webp",
+   "asset_id": "1a5b8b79-6e1e-4ca8-970e-3a4f6ebf75b0",
+   "sha12": "2b9281fe40ce",
+   "label": "人像二：南嶺、西漠、寒鐵堡",
+   "grid": [
+    5,
+    2
+   ],
+   "cells": [
+    "yan_bo",
+    "a_luo",
+    "a_shan",
+    "han_san",
+    "lao_qin",
+    "kang_tuotou",
+    "yue_niang",
+    "song_fuzi",
+    "liao_kong",
+    "huo_bao"
+   ]
+  },
+  {
+   "file": "people3.webp",
+   "asset_id": "e848f8de-2e5b-4fa4-98f8-58fefb87d681",
+   "sha12": "82399212317c",
+   "label": "人像三：北原、中州、燈塔",
+   "grid": [
+    5,
+    2
+   ],
+   "cells": [
+    "a_lan",
+    "bing_sou",
+    "han_yi",
+    "gu_yuan",
+    "xiao_qi",
+    "shangguan_jin",
+    "ge_yunheng",
+    "xie_xuanlang",
+    "wei_changgeng",
+    "deng_sou"
+   ]
+  },
+  {
+   "file": "people4.webp",
+   "asset_id": "d6b1708e-fb1d-4dfc-a605-63799b258cde",
+   "sha12": "e6de792c63b3",
+   "label": "人像四：海上、天傾，王二和阿土",
+   "grid": [
+    5,
+    2
+   ],
+   "cells": [
+    "chao_niang",
+    "a_lian",
+    "shigu",
+    "yan_jiu",
+    "bu_qiao",
+    "yun_niang",
+    "wang_er",
+    "a_tu",
+    "@xuanwei",
+    "@haishi"
+   ]
+  },
+  {
+   "file": "hero.webp",
+   "asset_id": "9d2d2c60-2cf9-4446-883b-8c321b800595",
+   "sha12": "7ba0069f5936",
+   "label": "你自己：男女各六個境界",
+   "grid": [
+    6,
+    2
+   ],
+   "cells": [
+    "hero_m0",
+    "hero_m1",
+    "hero_m2",
+    "hero_m3",
+    "hero_m4",
+    "hero_m5",
+    "hero_f0",
+    "hero_f1",
+    "hero_f2",
+    "hero_f3",
+    "hero_f4",
+    "hero_f5"
+   ]
+  },
+  {
+   "file": "folk1.webp",
+   "asset_id": "e08d081a-047e-4a49-ac41-41a0b6d585e5",
+   "sha12": "3a99b6b65584",
+   "label": "路人一",
+   "grid": [
+    6,
+    2
+   ],
+   "cells": [
+    "@one_eyed",
+    "@bearded",
+    "@foe",
+    "@masked",
+    "@tianjiao",
+    "@performer",
+    "@watchman",
+    "@sly",
+    "@pirate",
+    "@vulture",
+    "@vulture_bare",
+    "@xuesha"
+   ]
+  },
+  {
+   "file": "folk2.webp",
+   "asset_id": "83002e03-0fbb-4a41-b9a1-a6d9604e0df0",
+   "sha12": "8cecceb1d262",
+   "label": "路人二",
+   "grid": [
+    6,
+    2
+   ],
+   "cells": [
+    "@zhao_uncle",
+    "@man",
+    "@sanxiu",
+    "@sanxiu2",
+    "@old_sanxiu",
+    "@hermit",
+    "@one_eared",
+    "@sword_woman",
+    "@disciple",
+    "@disciple2",
+    "@disciple_f",
+    "@sect_elder"
+   ]
+  },
+  {
+   "file": "folk3.webp",
+   "asset_id": "755355fd-5219-44d0-8b79-dec0c6055a43",
+   "sha12": "359cd947606b",
+   "label": "路人三",
+   "grid": [
+    6,
+    2
+   ],
+   "cells": [
+    "@zhou_yan",
+    "@star_guard",
+    "@star_officer",
+    "@guard",
+    "@imperial_guard",
+    "@retainer",
+    "@xie_ancestor",
+    "@clerk",
+    "@steward",
+    "@keeper",
+    "@hostess",
+    "@merchant"
+   ]
+  },
+  {
+   "file": "herbs_low.webp",
+   "asset_id": "b5dad453-1562-459d-855b-50d7743d38fb",
+   "sha12": "a1b721f04fc3",
+   "label": "物品一：靈草與吃的",
+   "grid": [
+    5,
+    5
+   ],
+   "cells": [
+    "ningqi_grass",
+    "zhixue_grass",
+    "ziyun_zhi",
+    "blood_ginseng",
+    "zhangling_zhi",
+    "marsh_lotus",
+    "shaji",
+    "suoyang",
+    "congrong",
+    "xueshen",
+    "xuelian",
+    "lingsui",
+    "longxu_grass",
+    "jiangli",
+    "zizhi",
+    "haizao",
+    "haifurong",
+    "jiuye_lotus",
+    "golden_carp",
+    "snake_gall",
+    "yugan",
+    "shaodaozi",
+    "water_skin",
+    "longevity_fruit",
+    "cinnabar"
+   ]
+  },
+  {
+   "file": "title1.webp",
+   "asset_id": "a12a99f9-aae9-4fea-873e-30ba82a032e6",
+   "sha12": "c5dba2224df7",
+   "label": "標題畫",
+   "grid": [
+    1,
+    1
+   ],
+   "cells": [
+    "title"
+   ]
+  }
+ ]
+}

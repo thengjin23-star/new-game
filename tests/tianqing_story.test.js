@@ -450,12 +450,13 @@ test('the stars of those you knew: one for each who is gone, the earliest first;
 
 test('more of them than there is room for: the story\'s own always, then those you knew best', () => {
   const s = atTianqing(3212);
-  for (let k = 0; k < 20; k++) stranger(s, `y${k}`, `路人${k}`, 'age', { favor: k, day: 1000 + k });
+  const many = STAR_SLOTS + 8;
+  for (let k = 0; k < many; k++) stranger(s, `y${k}`, `路人${k}`, 'age', { favor: k, day: 1000 + k });
   gone(s, 'wang_er', 'age', 9000);
   const S = starsOf(s);
   assert.equal(S.length, STAR_SLOTS);
   assert.equal(S[S.length - 1].id, 'wang_er');
-  assert.ok(!S.some((x) => x.id === 'y0') && S.some((x) => x.id === 'y19'));
+  assert.ok(!S.some((x) => x.id === 'y0') && S.some((x) => x.id === `y${many - 1}`));
   assert.equal(starAt(s, STAR_SLOTS), null);
 });
 

@@ -17,7 +17,9 @@ import { wangFamily } from '../content/lives.js';
 /**
  * Each place: of (whose it was), title, post (what they do, as people say it: 「現在 ___ 的，是 …」), realm (0 凡人, 1 煉氣,
  * 2 築基: how long they keep it), start (how old the first of them is when it falls to them), kin: three of them, each
- * [name, gender, what is said of them, what you hear them say as you pass]. The fourth is the one before all of them (NAMED[of]), and so round again.
+ * [name, gender, what is said of them, what you hear them say as you pass (the last of it is also what they remember, on
+ * the back of their star: content/events/luoxing.js — unless there is a fifth word, for that)]. The fourth is the one
+ * before all of them (NAMED[of]), and so round again.
  */
 export const HEIRS = {
   // ── 北原 ──
@@ -33,7 +35,7 @@ export const HEIRS = {
     of: 'huo_bao', title: '寒鐵堡堡主', post: '當堡主', realm: 0, start: 31,
     kin: [
       ['霍鐵衣', '女', '霍堡主的孫女。守過五年的夜，一根指頭也沒有少。管得寬，連堡裡的狗幾時睡都管。', ['狗怎麼還沒睡？', '第二班，去吃飯。']],
-      ['霍守夜', '男', '霍鐵衣的兒子。名字是他娘取的。他從小就睡不夠。', ['……我沒有睡著。', '名字是我娘取的，不是我。']],
+      ['霍守夜', '男', '霍鐵衣的兒子。名字是他娘取的。他從小就睡不夠。', ['名字是我娘取的，不是我。', '……我沒有睡著。']],
       ['霍小火', '女', '霍守夜的女兒。堡裡的炭盆，她不許人滅。她說人可以睡，火不可以。', ['誰把炭盆弄滅了？', '人可以睡，火不可以。']],
     ],
   },
@@ -67,7 +69,7 @@ export const HEIRS = {
     kin: [
       ['慧燈', '男', '點燈的小沙彌。經文記不住，燈一盞也沒有忘過。', ['四十六，四十七，四十八。', '……後面那一句，是什麼來著。']],
       ['慧明', '男', '慧燈的徒弟。從小怕黑，所以來點燈。', ['天黑以前，要點完。', '有燈，就不算黑。']],
-      ['慧照', '男', '他數燈，每天從四十八倒著數。他說從一數起，總怕少一盞；倒著數，數到一，就是都在。', ['三，二，一。都在。', '四十八，四十七……']],
+      ['慧照', '男', '他數燈，每天從四十八倒著數。他說從一數起，總怕少一盞；倒著數，數到一，就是都在。', ['四十八，四十七……', '三，二，一。都在。']],
     ],
   },
   h_yi: {
@@ -162,7 +164,7 @@ export const HEIRS = {
   h_mao: {
     of: 'shigu', title: '鯨落的拾骨人', post: '鋸骨頭', realm: 1, start: 22,
     kin: [
-      ['阿錨', '女', '生下來就聽不見。她把手掌按在骨頭上聽；跟人說話用寫的，一筆都不肯多寫。', ['（她把手掌按在骨頭上。）', '（她敲了兩下，等了一會兒，又敲了兩下。）']],
+      ['阿錨', '女', '生下來就聽不見。她把手掌按在骨頭上聽；跟人說話用寫的，一筆都不肯多寫。', ['（她把手掌按在骨頭上。）', '（她敲了兩下，等了一會兒，又敲了兩下。）'], '原來聲音是癢的。'],
       ['阿槳', '男', '阿錨教出來的。他聽得見，可是總要把耳朵堵起來，才去聽骨頭。他說，不然太吵了。', ['等一下，我把耳朵堵上。', '它今天話多。']],
       ['阿舵', '女', '她來的那一年，又有一條鯨魚沉在這裡。她說，牠是來找前面那一條說話的。', ['牠們在說話。', '鋸輕一點。']],
     ],
@@ -178,7 +180,7 @@ export const HEIRS = {
 };
 
 /** Which of them this is: 1, 2, 3 are the three of `kin`; the fourth is the one before all of them; then round again. */
-const LINE = 4;
+export const LINE = 4;
 /** Is this one the first of that place over again, to the letter? */
 export const sameAgain = (n) => !!n?.heir && !HEIRS[n.id]?.once && n.gen % LINE === 0;
 
@@ -200,6 +202,14 @@ export const saysOf = (n) => {
   return H ? H.kin[H.once ? 0 : (n.gen - 1) % LINE]?.[3] : null;
 };
 
+/** What is on the back of their star, when they have gone (the fourth: null — it is the first one's, to the letter). */
+export function starBack(id, gen) {
+  const H = HEIRS[id];
+  const k = H?.once ? 0 : (gen - 1) % LINE;
+  const who = H?.kin[k];
+  return who ? who[4] || who[3][who[3].length - 1] : null;
+}
+
 /** What the people page (and the first look at them) says of anyone of the story. */
 export const bioOf = (n) => (n.heir ? kinOf(n.id, n.gen).bio : NAMED[n.id]?.bio) || '';
 
@@ -215,15 +225,16 @@ export function whoNow(s, id) {
 const heirsOf = (id) => Object.keys(HEIRS).filter((h) => HEIRS[h].of === id);
 
 /**
- * Somebody takes a place over: the first after the one it was named for, or the next of them. met: you were introduced (you
- * had come to say goodbye); empty: nobody was there to hand it to them.
+ * Somebody takes a place over: the first after the one it was named for, or the next of them. after: whose hands they have
+ * it from, if not the one it was named for (阿土's, at 清虛觀); met: you were introduced (you had come to say goodbye);
+ * empty: nobody was there to hand it to them.
  */
-export function heirComes(s, id, { met = false, empty = false, warm = 0 } = {}) {
+export function heirComes(s, id, { after = null, met = false, empty = false, warm = 0 } = {}) {
   const H = HEIRS[id];
   const last = s.npcs[id];
   if (last?.alive) return last;
   const gen = (last?.gen || 0) + 1;
-  const before = last || s.npcs[H.of];
+  const before = last || s.npcs[after || H.of];
   const who = kinOf(id, gen);
   // (a child is let have a place by someone; a place nobody left them, they came to on their own two feet)
   const age = gen > 1 ? randInt(s, 24, 36) : empty ? Math.max(H.start, 22) : H.start;

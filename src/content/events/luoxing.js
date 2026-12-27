@@ -7,6 +7,9 @@
 import { flag, variant, night, alive } from '../helpers.js';
 import { STAR_SLOTS, starAt, starsOf, starRead, readStar, wentHow, placeName, ownOf, ownPit, tqState, yearWords, cnCount } from '../../world/tianqing.js';
 import { dateOf } from '../../core/calendar.js';
+import { HEIRS, LINE, starBack } from '../../world/heirs.js';
+import { goneAs } from '../../world/lives.js';
+import { LAST, lastWord } from '../lives.js';
 
 const LX = ['luoxing'];
 const awake = (s) => flag(s, 'sys_awakened');
@@ -74,6 +77,25 @@ function roadStar(s, x) {
   return [face, back];
 }
 
+/** (3.1) Those whose time came (world/lives.js): by how they went, and what there was between you (content/lives.js). */
+const lifeStar = (s, x) => (goneAs(s, x.id) && LAST[x.id]?.star ? lastWord(s, x.id, 'star', goneAs(s, x.id)) : null);
+
+/**
+ * (3.1) Those who kept their places after them (world/heirs.js), of whom the book had written nothing: their name, and the
+ * day. On the back, the last thing you heard them say as you went by. But the fourth of a line is the first over again,
+ * and so is their star, to the letter.
+ */
+function heirStar(s, x) {
+  if (!x.gen) return null;
+  const H = HEIRS[x.n.id];
+  if (!H) return null;
+  if (!H.once && x.gen % LINE === 0) {
+    const [face, back] = lastWord(s, H.of, 'star', { how: null });
+    return [face, back, null, starRead(s, H.of) ? '你見過這一顆。\n\n正面，背面，一個字也沒有變。可是前面那一顆，還在那邊躺著。' : null];
+  }
+  return [`${x.n.title || ''}${x.n.name}，${wentYear(x)}，壽終。`, starBack(x.n.id, x.gen)];
+}
+
 /** What a star of yours says when you pick it up (torn: what the pit does). */
 export function starText(s, x) {
   if (x.torn) {
@@ -84,11 +106,12 @@ export function starText(s, x) {
       tqState(s).named?.[x.id] != null ? `坑裡放著一塊石頭，石頭上刻著：${x.n.name}。` : null,
     ]);
   }
-  const [face, back, note] = NAMED_STAR[x.id]?.(s, x) || roadStar(s, x);
+  const [face, back, note, after] = heirStar(s, x) || lifeStar(s, x) || NAMED_STAR[x.id]?.(s, x) || roadStar(s, x);
   return join([
     starRead(s, x.id) ? null : '石頭很輕。你把它放在手心裡，它亮了一下。',
     `${x.n.name}。`,
     note ? `「${face}」\n\n${note}\n\n你把它翻過來。背面還有一行小字：\n\n「${back}」` : star(face, back),
+    after,
   ]);
 }
 

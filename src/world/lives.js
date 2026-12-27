@@ -201,7 +201,7 @@ export function goes(s, id, how = null) {
   }
   // (you had come: whoever was sitting there with them knows your face)
   const heir = heirOf(s, id);
-  if (heir) heirComes(s, heir, { met: how === 'with' || how === 'bye', warm: how === 'with' ? 15 : how === 'bye' ? 8 : 0 });
+  if (heir) heirComes(s, heir, { after: id, met: how === 'with' || how === 'bye', warm: how === 'with' ? 15 : how === 'bye' ? 8 : 0 });
   // 林塵, to the lighthouse
   if (id === 'deng_sou' && lampLin(s)) Object.assign(s.npcs.lin_chen, { loc: n.wentAt, of: 'deng_sou' });
 }

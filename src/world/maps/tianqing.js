@@ -312,6 +312,9 @@ const STOVE = [4742, 3402];
 const STARS = [
   [2900, 3260], [2660, 3540], [2420, 3250], [2980, 3860], [2240, 3650], [3330, 3600],
   [3380, 3240], [1880, 3330], [2560, 3980], [3560, 3960], [1960, 3890], [2080, 2760],
+  // (3.1: in a hundred years and more there are many of them)
+  [3020, 3540], [2100, 3080], [3120, 2880], [1800, 3620], [2820, 4220], [3400, 4220], [2760, 2700], [1740, 2880], [4020, 3440],
+  [1500, 3680], [2300, 2480], [3740, 4220], [1460, 3120], [4060, 3760], [1820, 2560], [1580, 3400], [1440, 2640], [4060, 4220],
 ];
 
 /** Places you can walk up to (places.js POIS, for this map). What happens at each: content/events/tianqing.js. */
@@ -334,7 +337,7 @@ const POIS = [
   // 倒柱脊: the hole in the broken end of its first piece (in to 柱心)
   { id: 'dz_hole', region: 'daozhu', x: onPillar(BREAKS[0][0] + 34)[0], y: onPillar(BREAKS[0][0] + 34)[1], name: '斷面上的洞', verb: '走進去', sprite: 'pillar_hole' },
   { id: 'dz_top', region: 'daozhu', x: onPillar(760)[0], y: onPillar(760)[1], name: '柱身', verb: '查看' },
-  // 落星原: the stars you can read (those of your own dead: as many as have gone, up to twelve) …
+  // 落星原: the stars you can read (those of your own dead: as many as have gone, up to thirty) …
   ...STARS.slice(0, STAR_SLOTS).map(([x, y], i) => ({
     id: `ls_star_${i}`, region: 'luoxing', x, y, verb: '撿起來',
     name: '落星', rename: (s) => (starAt(s, i)?.torn ? '一個坑' : null),

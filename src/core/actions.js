@@ -270,9 +270,11 @@ function finishSeclusion(s) {
   if (x.stageUps.length) lines.push(`境界提升：${x.stageUps.join('、')}。`);
   if (x.lines.length) lines.push('', ...x.lines);
   // (3.1) five years and more: who has gone meanwhile, who came after, who wrote, is a card of its own (「這些年」)
-  const years = s.dead ? null : yearsAway(s, x.startDay, x.done);
+  // (a seclusion begun before 0.x wrote down its first day)
+  const from = x.startDay ?? s.day - (x.done || 0);
+  const years = s.dead ? null : yearsAway(s, from, x.done);
   // (the day it came: the list itself is cut at 150, and once full its length says nothing)
-  const news = s.rumors.filter((r) => r.day > x.startDay && !(years && r.kind === 'life'));
+  const news = s.rumors.filter((r) => r.day > from && !(years && r.kind === 'life'));
   const fresh = news.length;
   const newRumors = news.slice(0, 6);
   if (newRumors.length) {

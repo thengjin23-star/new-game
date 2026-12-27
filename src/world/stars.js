@@ -7,7 +7,7 @@
 import { dayAt } from '../core/calendar.js';
 
 /** How many stars you can find of your own dead (maps/tianqing.js: ls_star_0 …), the earliest gone first. */
-export const STAR_SLOTS = 12;
+export const STAR_SLOTS = 30;
 
 /**
  * (3.1) The graves of the people of the story (world/lives.js): is this one's to be seen here? Only if you knew them; and
@@ -37,14 +37,18 @@ export function wentHow(s, n) {
 }
 
 /**
- * The people you knew who are gone, the earliest first: [{ id, n (the person), day, torn }]. torn: struck out on the
- * night of the blood moon — no star of theirs ever fell; there is only a pit.
+ * The people you knew who are gone, the earliest first: [{ id, n (the person), day, torn, gen }]. torn: struck out on the
+ * night of the blood moon — no star of theirs ever fell; there is only a pit. (3.1) gen: those who kept a place after
+ * someone of the story, and have gone in their turn (world/heirs.js: known well, they are remembered) — which of the line.
  */
 export function goneOf(s) {
   const out = [];
   for (const [id, n] of Object.entries(s.npcs || {})) {
     if (n.alive || !n.met) continue;
     out.push({ id, n, day: n.diedDay ?? (n.named ? GONE_DAY[id]?.(s) : n.metDay) ?? 0, torn: !!n.nightTorn });
+  }
+  for (const x of s.vars?.lives?.past || []) {
+    out.push({ id: `${x.id}#${x.gen}`, n: { ...x, alive: false, met: true, went: 'age' }, day: x.day, torn: false, gen: x.gen });
   }
   return out.sort((a, b) => a.day - b.day || (a.id < b.id ? -1 : 1));
 }
