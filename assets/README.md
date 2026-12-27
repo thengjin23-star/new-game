@@ -18,4 +18,13 @@
 | `card/mob:<kind>` | 野獸與敵人：`wolf`、`snake`、`bandit`、`ghost` | 同上 |
 | `event/<id>` | 事件的插圖，顯示在事件標題上方 | 橫幅，約 16:9 |
 
-單頁版（claude.ai 上的連結）不讀這個資料夾，只用筆刷。
+單頁版（claude.ai 上的連結）不讀素材槽。
+
+## faces/ 與 title/（3.0.6）
+
+不是素材槽，不寫進 `manifest.json`：
+
+- `faces/`：對話旁邊的半身人像，一人一張，加上一張所有人的頭（`heads-….webp`，小圓像用）。檔名後面的四個字是內容的指紋，由 `art-src/tools/export.py` 和 `src/art/portrait/painted.js` 一起寫出來，不要手改。
+- `title/`：標題畫，和它的「遠近、風、霧」圖。
+
+這兩個資料夾會跟著單頁版一起放上去。怎麼畫、怎麼剪：`docs/美術風格.md` 第八節「畫的圖」。

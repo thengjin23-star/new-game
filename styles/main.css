@@ -514,6 +514,38 @@ p {
   }
 }
 
+/* (3.0.6) you stand on the left, as beside the pages of the menu (.attend); what there is to choose is on the right */
+.create-room {
+  position: relative;
+  height: 100%;
+}
+@container app (min-width: 741px) {
+  .create-room.with > .create {
+    position: relative;
+    width: 560px;
+    max-width: none;
+    margin: 0 0 0 auto;
+    padding-left: 18px;
+    gap: 10px 20px;
+    grid-template-rows: auto auto auto 1fr auto;
+  }
+  .create-room.with .name-block {
+    align-content: start;
+  }
+  .create-room.with .origins {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .create-room.with .create-actions {
+    position: sticky;
+    bottom: calc(-16px - var(--sab));
+    width: 100%;
+    margin: 0 0 -8px;
+    padding: 14px 0 10px;
+    background: linear-gradient(transparent, var(--paper) 14px);
+  }
+}
+
 .create-title {
   font-size: 30px;
   letter-spacing: 0.3em;

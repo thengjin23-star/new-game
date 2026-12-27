@@ -101,6 +101,8 @@ export const SITTERS = {
   // 陳嫂 of 白鶴渡's farmland: flour on her apron
   chen_sao: { L: { ...SCENE_LOOKS.villager_f, robe: [132, 138, 120], trim: [92, 84, 72], basket: false, updo: 'low', apron: [230, 222, 206] }, F: { age: 0.24, hollow: 0.2 }, mood: { lift: 0.5, purse: 0.2 }, pose: { nod: 0.06 } },
   elder: { L: { ...SCENE_LOOKS.elder, cane: false } },
+  // the one with the stall of old things, deep in the lane: blind of one eye
+  stall_elder: { L: { ...SCENE_LOOKS.elder, cane: false, patch: -1 }, mood: { smile: 0.2, cock: 0.4 }, pose: { yaw: 0.24, nod: 0.06 } },
   nomad_elder: { L: { robe: [118, 88, 64], trim: [206, 194, 174], hair: 'cap', capCol: [92, 72, 58], capFur: [206, 196, 178], fur: [214, 206, 190], beard: true, white: true }, F: { eh: 4.2, heavy: 0.4, blush: 0.7 }, skin: [206, 162, 130], mood: { smile: 0.2 }, pose: { yaw: 0.26 } },
   youth: { L: { robe: [128, 144, 156], trim: [74, 86, 98], hair: 'bun' }, F: { long: 55.5, eh: 6.6 } },
   herb_girl: { L: { robe: [44, 54, 96], trim: [176, 58, 56], hair: 'wrap', silver: true, fem: true, basket: true, hemBand: 2.6 }, F: { eh: 7.8, blush: 0.4 }, skin: [240, 208, 180], mood: { smile: 0.7 }, pose: { tilt: 0.06 } },

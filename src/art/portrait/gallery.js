@@ -70,6 +70,7 @@ const AS = {
   woman: ['hostess', { dye: [0.72, 0.86, 0.74] }],
   chen_sao: ['hostess', { dye: [0.8, 0.8, 0.62] }],
   granny: ['chao_niang', { grey: 1, dye: [1, 0.86, 0.74] }],
+  stall_elder: ['old_sanxiu', { grey: 0.5, dye: [0.92, 0.82, 0.68], lids: [0.05, 0.92] }],
   blind_granny: ['chao_niang', { grey: 1, dye: [0.82, 0.78, 0.76], lids: [0.16, 0.16] }],
 };
 

@@ -209,6 +209,7 @@ export const TOLD = {
   market_auction: nobody,
   market_alchemy_job: nobody,
   market_fake_pill: as('sly'),
+  market_mystery_stall: as('stall_elder'),
   xuesha_inquiry: as('xuesha'),
   xuesha_return: as('xuesha'),
   sect_chores: as('disciple'),

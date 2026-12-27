@@ -224,3 +224,39 @@ test('the service worker keeps each portrait once, gathers the rest when told, a
   assert.ok((await w.get(files[2])).ok);
   await w.fire('message', { data: 'pictures' });
 });
+
+test('a picture that cannot be had: one that is missing holds up no other; with no network nothing is asked for a while', async () => {
+  const kept = ['window', 'Image', 'fetch', 'location'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  const asked = [];
+  let net = true;
+  put('window', globalThis);
+  put('location', { protocol: 'https:' });
+  put('Image', class { async decode() { if (!net || !this.src) throw new Error('no picture'); } });
+  put('fetch', async (url) => {
+    asked.push(url);
+    if (!net) throw new TypeError('Failed to fetch');
+    return url.includes('gone') ? { ok: false, status: 404 } : { ok: true, blob: async () => new Blob(['x']) };
+  });
+  try {
+    const { picture, pictured, forgetPictures } = await import('../src/art/pictures.js');
+    forgetPictures();
+    assert.equal(picture('faces/gone.webp').state, 'wait');
+    assert.equal(await pictured('faces/gone.webp'), null, 'it is not there');
+    assert.equal(picture('faces/gone.webp').state, 'none', '…and is known not to be');
+    assert.ok(await pictured('faces/one.webp'), 'the next one comes all the same');
+    assert.equal(picture('faces/one.webp').state, 'here');
+    const n = asked.length;
+    await pictured('faces/gone.webp');
+    assert.equal(asked.length, n, 'it is not asked for again at once');
+    net = false;
+    assert.equal(await pictured('faces/two.webp'), null);
+    assert.equal(asked.filter((u) => u.includes('two')).length, 2, 'a second try, in case it was only a hiccup');
+    assert.equal(picture('faces/three.webp').state, 'none', 'no network: the next is not even asked for');
+    assert.equal(asked.filter((u) => u.includes('three')).length, 0);
+    assert.equal(picture('faces/one.webp').state, 'here', 'what is there stays');
+    forgetPictures();
+  } finally {
+    for (const [k, d] of kept) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
+  }
+});

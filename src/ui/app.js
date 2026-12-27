@@ -70,7 +70,7 @@ import { SHENTONG } from '../content/shentong.js';
 /** A chapter's ending is up: the world waits (world/ending.js). */
 const endingOn = END.endingOpen;
 
-const VERSION = '3.0.5';
+const VERSION = '3.0.6';
 const ITEM_ORDER = ['weapon', 'gear', 'flyer', 'tool', 'pill', 'talisman', 'herb', 'material', 'book', 'treasure', 'token', 'unknown'];
 /** How a way into another map is gone (world/atlas.js CROSSINGS by), and how long it takes, for the map page. */
 const WAY_BY = { boat: '坐船過去', road: '走官道過去', array: '坐傳送陣過去', ship: '坐樓船過去', fly: '自己飛過去' };
@@ -429,9 +429,11 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const attrs = { ...fate.attrs };
     for (const [k, v] of Object.entries(o.mods)) attrs[k] = Math.max(1, Math.min(10, attrs[k] + v));
     clear(root);
+    // (3.0.6) who you are going to be, standing beside it
+    const you = talk.attend({ player: { gender: c.gender, realm: 0 }, tod: 9 }, 'you', 'create');
     const nameInput = h('input.name-input', { id: 'name', value: c.name, maxlength: 6, autocomplete: 'off' });
     nameInput.addEventListener('input', () => (c.name = nameInput.value));
-    root.appendChild(
+    root.appendChild(h('div.create-room' + (you ? '.with' : ''), you ? h('div.attend', you) : null,
       h('div.create',
         h('h2.create-title', '入世'),
         c.meta?.past?.length ? h('p.muted.past-line', `第 ${c.meta.past.length + 1} 世。問道系統的記憶仍在。`) : null,
@@ -459,7 +461,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           h('button.btn.primary', { onclick: () => startLife(fate) }, '就這樣吧'),
         ),
       ),
-    );
+    ));
   }
 
   function startLife(fate) {
