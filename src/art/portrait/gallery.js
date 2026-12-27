@@ -45,7 +45,7 @@ const KINDS = {
 };
 
 /** Who shares another's painting: the angler on the isle in the clouds is the boatman; and until they have been painted, these. */
-const AS = { isle_fisher: 'boatman', elder: 'hermit' };
+const AS = { isle_fisher: 'boatman', fisher: 'boatman', fisherman: 'boatman', elder: 'hermit', taoist: 'hermit', smith: 'bearded', vendor: 'merchant' };
 
 /** Someone of no name, by what they look like (sitters.js); key tells two of a kind apart. */
 export function pictureOfLook(look, key = '') {
@@ -54,7 +54,7 @@ export function pictureOfLook(look, key = '') {
   const of = KINDS[look];
   return pic(of ? of[h % of.length] : AS[look] || look, { dye: key && MANY.has(look) ? DYES[(h >>> 4) % DYES.length] : null });
 }
-const MANY = new Set(['elder', 'sanxiu', 'man', 'guard', 'merchant', 'keeper', 'hostess', 'clerk', 'retainer', 'foe', 'bearded']);
+const MANY = new Set(['elder', 'taoist', 'fisher', 'fisherman', 'smith', 'vendor', 'sanxiu', 'man', 'guard', 'merchant', 'keeper', 'hostess', 'clerk', 'retainer', 'foe', 'bearded']);
 
 /** The 散修 met by chance: by their calling, sex and age. Few faces for many people: only some of them are painted. */
 export function pictureOfStranger(n, old, grey = 0) {

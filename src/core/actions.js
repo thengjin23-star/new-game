@@ -397,7 +397,10 @@ export function setTech(s, id) {
 }
 
 /** A shop within a few steps, if there is one. */
-export function shopHere(s) {
+export const shopHere = (s) => SHOPS[shopIdHere(s)] || null;
+
+/** …which. */
+export function shopIdHere(s) {
   if (!s.world) return null;
   // the nearest within reach (寒鐵堡's smithy and store stand side by side)
   let best = null;
@@ -410,7 +413,7 @@ export function shopHere(s) {
     bd = d;
     best = p;
   }
-  return best ? SHOPS[best.shop || NODES[best.region]?.shop] || null : null;
+  return best ? best.shop || NODES[best.region]?.shop || null : null;
 }
 
 /** What a shop asks of you for it (the 坊市 prices by your standing there). */

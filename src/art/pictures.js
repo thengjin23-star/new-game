@@ -61,6 +61,14 @@ export function picture(file) {
   return p;
 }
 
+const warmed = new Set();
+/** Someone may soon want this one: let it be brought near (into the browser's own store), and nothing made of it yet. */
+export function warm(file) {
+  if (!file || !browser() || warmed.has(file) || known.has(file) || clock() < shutUntil) return;
+  warmed.add(file);
+  fetch(BASE + file, { priority: 'low' }).then((r) => r.blob()).catch(() => {});
+}
+
 /** The same, to be waited for: the picture, or null. */
 export const pictured = (file) => {
   const p = picture(file);
@@ -77,5 +85,6 @@ function tidy() {
 /** (for tests) */
 export function forgetPictures() {
   known.clear();
+  warmed.clear();
   shutUntil = 0;
 }

@@ -2,10 +2,13 @@ import { h, paragraphs, clear, put } from './dom.js';
 import { createTalk } from './talk.js';
 import { createFaces } from './faces.js';
 import { heroSitter, knownSitter } from '../art/portrait/sitters.js';
+import { keeperOf } from '../world/speakers.js';
 import { skillsPage } from './skillsPage.js';
 import { createFeel, feelSettings, setFeel, SHAKE_LEVELS } from './feel.js';
 import { iconUrl, hasIcon } from '../art/icons.js';
 import { createScene } from '../art/ink.js';
+import { createTitle } from '../art/titlepic.js';
+import { warm } from '../art/pictures.js';
 import { createWorldView, paintWorldThumb } from '../art/worldview.js';
 import { createWorld3D, canDraw3D } from '../art/world3d.js';
 import { loadAssets, asset } from '../art/assets.js';
@@ -273,6 +276,14 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     render();
   }
 
+  /** (3.0.6) Whoever is near may be spoken to next: their painting is brought near too. */
+  function foresee() {
+    const s = ui.s;
+    if (!s?.world || talkMode() === 'off') return;
+    warm(heroSitter(s).pic?.file);
+    for (const t of E.targetsNear(s, 520)) if (t.kind === 'npc') warm(knownSitter(s, t.id)?.pic?.file);
+  }
+
   /** 成就: say any newly earned. */
   function feats() {
     if (!ui.s || !ui.shell) return;
@@ -348,10 +359,11 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     stopWorld();
     clear(root);
     const canvas = h('canvas.title-bg', { 'aria-hidden': 'true' });
+    const painting = h('div.title-bg.title-pic');
     const hasSave = !!loadGame();
     const meta = loadMeta();
     root.appendChild(
-      h('div.title-screen', canvas,
+      h('div.title-screen', painting,
         h('div.title-inner',
           h('h1.game-title', '一介散修'),
           h('p.tagline', '天道為眾生寫好了命。', h('br'), '只有你，不在命簿上。'),
@@ -367,12 +379,21 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       ),
     );
     ui.titleScene?.stop();
-    ui.titleScene = createScene(canvas);
+    // (3.0.6) the painting, alive; where it cannot be had, the mountains as the brushes of the game draw them
+    const scene = (ui.titleScene = createTitle(painting, {
+      easy: quality() === 'low',
+      still: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+      onReady: () => painting.parentNode?.classList.add('painted'),
+      failed() {
+        if (ui.titleScene !== scene || !painting.isConnected) return;
+        painting.replaceWith(canvas);
+        ui.titleScene = createScene(canvas);
+        ui.titleScene.set({ kind: 'mountain', seed: 3012, season: seasonOf(new Date().getMonth() * 30), pose: 'stand' });
+        ui.titleScene.start();
+      },
+    }));
+    scene.start();
     prepareWorld();
-    requestAnimationFrame(() => {
-      ui.titleScene.set({ kind: 'mountain', seed: 3012, season: seasonOf(new Date().getMonth() * 30), pose: 'stand' });
-      ui.titleScene.start();
-    });
   }
 
   function stopWorld() {
@@ -741,6 +762,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     if (ui.featT > 2) {
       ui.featT = 0;
       feats();
+      foresee();
     }
     ui.saveT += dt;
     if (ui.saveT > 6 && ui.moved) {
@@ -1951,14 +1973,18 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const strip = again ? el.querySelector('.subtabs')?.scrollLeft : 0;
     clear(el);
     el.classList.remove('dim');
-    if (!s.pending) talk.end();
+    const page_ = !s.pending && !s.dead && !endingOn(s) && ui.sheet;
+    if (!s.pending && !page_) talk.end();
     if (s.pending) el.appendChild(withWho(eventSheet(), key));
     else if (s.dead) el.appendChild(deathScreen());
     else if (s.flags.chapter3_ending) el.appendChild(ending3Screen());
     else if (s.flags.chapter2_ending) el.appendChild(ending2Screen());
     else if (s.flags.chapter1_ending) el.appendChild(endingScreen());
     else if (ui.sheet) {
-      el.appendChild(ui.sheet === 'map' ? mapSheet() : panelSheet(ui.sheet));
+      const sheet = ui.sheet === 'map' ? mapSheet() : panelSheet(ui.sheet);
+      const beside = attendant(ui.sheet);
+      if (beside) el.appendChild(beside);
+      el.appendChild(sheet);
       el.classList.add('dim');
     }
     if (again) for (const c of el.children) c.classList.add('still');
@@ -3253,6 +3279,21 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       console.warn('no portrait', e); // (the words are what matters: they are shown whatever happens)
     }
     return who ? h('div.talk', who, h('div.talk-card', talk.name.textContent ? talk.name : null, sheet)) : sheet;
+  }
+
+  /** (3.0.6) Who stands beside a page of the menu, in what room it leaves: you, beside your own; whoever keeps it, beside a shop. */
+  function attendant(sheet) {
+    const s = ui.s;
+    try {
+      const shop = sheet === 'bag' || sheet === 'shop' ? A.shopIdHere(s) : null;
+      const sp = shop ? keeperOf(s, shop) || 'you' : ['bag', 'shop', 'cult', 'rest', 'home', 'alchemy', 'draw'].includes(sheet) ? 'you' : null;
+      const el = talk.attend(s, sp, `sheet:${sheet}`);
+      if (!el) return null;
+      return h('div.attend' + (sp === 'you' && (sheet === 'bag' || sheet === 'shop') ? '.low' : ''), el);
+    } catch (e) {
+      console.warn('no portrait', e);
+      return null;
+    }
   }
 
   function talkMode() {

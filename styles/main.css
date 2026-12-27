@@ -373,6 +373,17 @@ p {
   display: block;
 }
 
+/* (3.0.6) the painting: a canvas of its own, and one above it for what flies */
+.title-pic {
+  background: #f1e6ca;
+}
+.title-pic > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 .title-inner {
   position: absolute;
   inset: auto 0 0 0;
@@ -398,6 +409,10 @@ p {
     text-align: left;
     gap: clamp(8px, 2.6cqh, 16px);
     overflow-y: auto;
+  }
+  /* (its left side is empty paper: hardly anything has to be laid under the words) */
+  .title-screen:has(> .title-pic) > .title-inner {
+    background: linear-gradient(to right, rgba(243, 232, 206, 0.72) 40%, rgba(243, 232, 206, 0.5) 68%, rgba(243, 232, 206, 0));
   }
   .title-inner::before,
   .title-inner::after {
@@ -3152,10 +3167,42 @@ nav.dock {
   animation: drawer 0.24s ease-out;
 }
 
+/* (3.0.6) in the room a page of the menu leaves: you, or whoever keeps the shop (behind the page's edge). In the 行囊 you stand
+   lower, so that what is written of your health can be read while you take something for it. */
+.attend {
+  --who: min(94cqh, 760px, max(330px, (100cqw - 560px) * 1.12));
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.attend.low {
+  --who: min(94cqh - 172px, 640px, (100cqw - 560px) * 1.12);
+}
+.attend > .talk-who {
+  left: calc((100cqw - 560px) / 2 - var(--who) * 0.43);
+  bottom: -6px;
+}
+.layer > .attend ~ .panel-sheet {
+  position: relative;
+}
+/* (no room for it: the small round face in the page has to do) */
+@container app (max-width: 740px) {
+  .attend {
+    display: none;
+  }
+}
+@container app (min-width: 741px) {
+  .attend ~ .panel-sheet .realm-top > .face {
+    display: none;
+  }
+}
+
 /* (a page drawn again after a tap on it: no sliding in again) */
 .layer > .still,
 .layer > .talk.still .sheet,
-.layer > .talk.still > .talk-who {
+.layer > .talk.still > .talk-who,
+.layer > .attend.still > .talk-who {
   animation: none;
 }
 

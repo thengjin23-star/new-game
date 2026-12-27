@@ -286,6 +286,40 @@ export const TOLD = {
   xu_reef: as('xuanwei'),
 };
 
+/** (3.0.6) Who keeps a shop (content/items.js SHOPS): an id, or what they look like. */
+export const KEEPERS = {
+  luoxia: as('keeper'),
+  talisman: as('taoist'),
+  smithy: as('smith'),
+  qingzhu: 'a_luo',
+  yuequan: 'yue_niang',
+  caravan: 'kang_tuotou',
+  hantie: as('keeper'),
+  hantie_smith: as('smith'),
+  linjiang: as('steward'),
+  linjiang_smith: as('smith'),
+  baicao: as('youth'),
+  tianjian: as('sect_elder'),
+  ty_auction: as('clerk'),
+  ty_market: as('vendor'),
+  ty_smith: as('smith'),
+  ty_temple: as('taoist'),
+  wangchao: as('hostess'),
+  wangchao_smith: as('smith'),
+  jingluo: 'shigu',
+  houmen: 'yun_niang',
+  guyu: as('sanxiu'),
+  guishi: as('vendor'),
+};
+
+/** Whoever stands behind the counter there now, as speakerOf says it; null: nobody. */
+export function keeperOf(s, shop) {
+  const k = KEEPERS[shop];
+  if (!k) return null;
+  if (typeof k === 'string') return gone(s, k) ? null : { id: k };
+  return { ...k, key: `shop|${shop}` };
+}
+
 /** Here, one of a calling is a particular one: event → { a calling's look → theirs }. */
 export const HERE = { wh_guild: { steward: 'one_eared', woman: 'sword_woman' }, tj_gate: { disciple: 'zhou_yan' } };
 

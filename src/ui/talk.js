@@ -7,7 +7,7 @@ import { pt, rectOf } from '../platform/orient.js';
 import { speakerOf } from '../world/speakers.js';
 import { SCENE_OF_EVENT } from '../world/scenes.js';
 import { asset } from '../art/assets.js';
-import { sitterOf } from '../art/portrait/sitters.js';
+import { heroSitter, sitterOf } from '../art/portrait/sitters.js';
 import { PAPER, paintBust } from '../art/portrait/bust.js';
 import { createActor } from '../art/portrait/acting.js';
 import { createPainting, lightAt } from '../art/portrait/painting.js';
@@ -147,6 +147,32 @@ export function createTalk({ mode = () => 'move', light = () => false, onBroken 
     if (!raf) raf = requestAnimationFrame(frame);
   }
 
+  /** next stands there now (who may have been standing there already), beside these words. */
+  function stand(s, next, said, key) {
+    const fresh = next !== who;
+    stiff = mode() === 'still' || reduce;
+    if (fresh || !actor) {
+      who = next;
+      actor = createActor(who, { still: stiff });
+      size = '';
+      asked = 0;
+      face = null; // (looked at anew in the next frame)
+      el.classList.remove('painted', 'drawn');
+    }
+    words = said;
+    if (fresh || key !== page) {
+      actor.page(words, fresh);
+      dirty = true;
+    }
+    page = key;
+    place = { map: mapId(), tone: toneOf(s.tod ?? 12) };
+    light_ = lightAt(s.tod ?? 12);
+    easy = light();
+    el.classList.toggle('enter', fresh);
+    go();
+    return el;
+  }
+
   return {
     el,
     /** Their name, for the card's upper edge: only of someone whose name you know (else empty). */
@@ -169,31 +195,25 @@ export function createTalk({ mode = () => 'move', light = () => false, onBroken 
         page = '';
         return null;
       }
-      const fresh = next !== who;
-      stiff = how === 'still' || reduce;
-      if (fresh || !actor) {
-        who = next;
-        actor = createActor(who, { still: stiff });
-        size = '';
-        asked = 0;
-        face = null; // (looked at anew in the next frame)
-        el.classList.remove('painted', 'drawn');
-      }
-      words = pend.result?.text || pend.text || '';
-      if (fresh || key !== page) {
-        actor.page(words, fresh);
-        dirty = true;
-      }
-      page = key;
-      place = { map: mapId(), tone: toneOf(s.tod ?? 12) };
-      light_ = lightAt(s.tod ?? 12);
-      easy = light();
+      stand(s, next, pend.result?.text || pend.text || '', key);
       const n = sp.id && s.npcs?.[sp.id];
       const said = `${pend.text}${pend.result?.text || ''}`;
       name.textContent = n ? (n.met || said.includes(n.name) ? n.name : '') : sp.name && said.includes(sp.name) ? sp.name : '';
-      el.classList.toggle('enter', fresh);
-      go();
       return el;
+    },
+    /**
+     * (3.0.6) Someone who only stands beside a page that is no story: you ('you'), beside your own; whoever keeps a shop, beside
+     * their wares ({ id } or { look, key }). Null: nobody.
+     */
+    attend(s, sp, key) {
+      event = stood = null;
+      name.textContent = '';
+      const found = mode() === 'off' || !sp ? null : sp === 'you' ? heroSitter(s) : sitterOf(s, sp);
+      if (!found || broken.has(found)) {
+        who = actor = null;
+        return null;
+      }
+      return stand(s, found, '', key);
     },
     /** Where the reader's finger or mouse is: the one who stands there looks at it. */
     look(e) {
