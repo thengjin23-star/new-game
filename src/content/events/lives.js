@@ -4,7 +4,7 @@
 
 import { flag } from '../helpers.js';
 import { DAYS_PER_YEAR, cnNum, dateOf } from '../../core/calendar.js';
-import { byeDay, dyingNow, goes, goneAs, livesOf, openWith } from '../../world/lives.js';
+import { byeDay, dyingNow, goes, goneAs, leftFor, livesOf, openWith } from '../../world/lives.js';
 import { HEIRS, whoNow } from '../../world/heirs.js';
 import { cnCount, ownOf, placeName, yearWords } from '../../world/tianqing.js';
 import { lampLin, lastWord, letterFrom, letterLines } from '../lives.js';
@@ -262,9 +262,6 @@ const CALLED = {
 };
 
 // ── you did not come: whoever is there now has it for you ──
-
-/** Was something left for you, that you have not had? */
-const leftFor = (s, id) => goneAs(s, id)?.well && !livesOf(s).keep[id];
 
 const lateOf = (id, by) => ({
   id: `lv_late_${id}${by === WHO[id][0] ? '' : `_${by}`}`,

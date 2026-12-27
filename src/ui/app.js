@@ -28,7 +28,7 @@ import * as AR from '../world/arts.js';
 import * as SK from '../world/skills.js';
 import { ROOTS, INJURY, BUFFS, REALMS, BEYOND, realmLabel, stageReq, age, lifespan, rateParts, breakthroughInfo, power, atBottleneck, atCeiling, coreOf, techOf } from '../core/cultivation.js';
 import { SLOTS, STAT_WORD, gearOf, slotOf } from '../core/body.js';
-import { fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
+import { dateOf, fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
 import { NODES, canSecludeAt, nodeQi, mapOf } from '../world/map.js';
 import { MAPS, CROSSINGS, mapId, wayFrom } from '../world/atlas.js';
 import { pageCard, setPageWake, yingOpen, pageEnd, pageKept } from '../world/page.js';

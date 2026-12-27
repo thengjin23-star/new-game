@@ -219,8 +219,11 @@ const SPAN = [[66, 82], [106, 119], [196, 218]];
 /** Who keeps that place now: the one it was named for, or whoever came after (null: nobody). */
 export function whoNow(s, id) {
   if (s.npcs[id]?.alive) return s.npcs[id];
-  for (const h of heirsOf(id)) if (s.npcs[h]?.alive) return s.npcs[h];
-  return null;
+  // (阿土 came after 松鶴 himself: whoever keeps that temple)
+  for (const h of heirsOf(HEIRS[id]?.of || id)) if (s.npcs[h]?.alive) return s.npcs[h];
+  // (林塵, if it is he who keeps the lamp: world/lives.js goes)
+  const lin = s.npcs.lin_chen;
+  return id === 'deng_sou' && lin?.alive && lin.of === id ? lin : null;
 }
 const heirsOf = (id) => Object.keys(HEIRS).filter((h) => HEIRS[h].of === id);
 

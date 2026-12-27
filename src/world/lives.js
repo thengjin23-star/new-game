@@ -99,6 +99,9 @@ export const byeDay = (s, id) => s.vars.lives?.bye?.[id] ?? null;
 /** Is something still open between you and them? */
 export const openWith = (s, id) => !!LIVES[id]?.open(s);
 
+/** They are gone, and left you something you have not had yet (whoever is there now has it for you). */
+export const leftFor = (s, id) => !!goneAs(s, id)?.well && !s.vars.lives.keep[id];
+
 /** Who comes after them (null: nobody needs to). */
 export const heirOf = (s, id) => {
   const h = LIVES[id]?.heir;

@@ -12,7 +12,7 @@ import { world, regionAt, regionIdAt, collides, isReachable, findPath, hash2, RE
 import { STRUCTURES, NPC_SPOTS, NPC_SHOW, WANDERERS } from './places.js';
 import { NODES, PEOPLE_PLACES, mapOf } from './map.js';
 import { mapId, onMapChange } from './atlas.js';
-import { saysOf } from './heirs.js';
+import { sameAgain, saysOf } from './heirs.js';
 import { landTable, landList, landPeopleTable } from './maps/index.js';
 
 /** Beyond this distance from you, nobody walks: they are already there. */
@@ -619,7 +619,9 @@ function updateChatter(s, L, dt) {
   for (const k of Object.values(walkersOf(L))) {
     if (k.inside || k.moving || k.sayUntil > L.t) continue;
     if (Math.hypot(k.x - w.x, k.y - w.y) > 300) continue;
-    const lines = SAYS[k.id]?.[k.act] || saysOf(s.npcs[k.id]);
+    // ((3.1) the fourth of a line says what the first said)
+    const n = s.npcs[k.id];
+    const lines = SAYS[sameAgain(n) ? n.of : k.id]?.[k.act] || saysOf(n);
     if (lines?.length) cands.push([k, lines]);
   }
   if (!cands.length) return;

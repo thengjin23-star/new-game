@@ -17,7 +17,10 @@ import { fmtDate } from '../core/calendar.js';
 import { yzNightDay, yzNightDone } from './finger.js';
 import { pageEnd } from './page.js';
 import { inXudi, xuKnows, boatWaits, inkSelfDown, canWrite, canThrow } from './xu.js';
-import { tqOf, tqDay, skyTouched, knocks, gateListens } from './tianqing.js';
+import { cnCount, tqOf, tqDay, skyTouched, knocks, gateListens } from './tianqing.js';
+import { MAPS } from './atlas.js';
+import { WAIT_DAYS, byeDay, leftFor, openWith } from './lives.js';
+import { whoNow } from './heirs.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -40,6 +43,49 @@ function nearestUnseen(s) {
     }
   }
   return best;
+}
+
+/** So many days, as one would say it. */
+const about = (days) =>
+  days >= 900 ? '兩三年' : days >= 540 ? '一年半' : days >= 330 ? '一年左右' : days >= 45 ? `${cnCount(Math.round(days / 30))}個月` : days >= 12 ? '一個月不到' : '沒有幾天';
+
+/**
+ * (3.1) 換代 (world/lives.js): someone in their last year whom you have not been to see, or who still waits for something of
+ * you; and what one who has gone left for you, with whoever is there now. when: 'now', the first days after the letter and
+ * the last month of it; 'here', in the land you are in; 'far', wherever they are (those who hardly knew you do not write:
+ * of them you are only told when you are near).
+ */
+function lifeGoal(s, when) {
+  const L = s.vars.lives;
+  if (!L) return null;
+  const land = s.world?.map || 'donghuang';
+  const near = (n) => mapOf(n.loc) === land;
+  const at = (n) => `${near(n) ? '' : `${MAPS[mapOf(n.loc)].name}・`}${NODES[n.loc].name}`;
+  const { now } = L;
+  const n = now && s.npcs[now.id];
+  if (n?.alive && n.met && n.loc) {
+    const open = openWith(s, now.id);
+    const until = open ? Math.max(now.due, now.told + WAIT_DAYS) : now.due;
+    const left = until - s.day;
+    const wanted = byeDay(s, now.id) == null || open;
+    const press = now.letter && (s.day - now.told <= 3 || left <= 30);
+    if (wanted && (when === 'now' ? press : near(n) || (when === 'far' && now.letter))) {
+      const who = n.gender === '女' ? '她' : '他';
+      const why = open
+        ? `${n.name}在等你，你們之間還有一件事沒有做完。${who}那一行，還有${about(left)}就走到底。趕不上，接手的人也會把東西交給你。`
+        : now.letter
+          ? `${n.name}捎了信來：${who}那一行，還有${about(left)}就走到底了。去坐一坐，可以道別，也可以陪到最後。不去也沒有人會怪你。`
+          : `聽說${n.name}大概撐不了多久了，還有${about(left)}。認識一場，順路的話，去看看。`;
+      return { key: `life:${now.id}`, text: `${at(n)}：去見${n.name}一面`, why };
+    }
+  }
+  if (when === 'now') return null;
+  for (const id of Object.keys(L.gone)) {
+    const heir = leftFor(s, id) ? whoNow(s, id) : null;
+    if (!heir?.loc || (when === 'here' && !near(heir))) continue;
+    return { key: `left:${id}`, text: `${at(heir)}：${heir.name}`, why: `${s.npcs[id].name}走以前，留了一樣東西給你，託給了${heir.name}。什麼時候去都可以。` };
+  }
+  return null;
 }
 
 /** (2.0) 無盡海・望潮一帶: the city and its master, the old man at the lighthouse, the paper at the river's mouth, a night on the sea. */
@@ -295,6 +341,9 @@ export function nextGoal(s) {
   if (s.flags.wanger_letter2 && s.flags.wanger_dying && s.npcs?.wang_er?.alive) {
     return { key: 'wanger', text: '王二病了：回青石鎮', why: '郎中說，熬不過明年開春。他每天都坐在門口。' };
   }
+  // (3.1) a letter from one whose last year it is: the first days after it, and the last month
+  const last = lifeGoal(s, 'now');
+  if (last) return last;
   // something happening now, or soon
   const tide = tideTonight(s);
   for (const h of happenings(s, 6)) {
@@ -342,6 +391,9 @@ export function nextGoal(s) {
   // (2.3) your own page: at 墟底, or a step from it (歸墟 knows you, and you are out on its sea) — before the rest of it
   const page = pageGoal(s);
   if (page && s.world?.map === 'guixu' && (inXudi(s) || xuKnows(s))) return page;
+  // (3.1) one of them is in this very land
+  const life = lifeGoal(s, 'here');
+  if (life) return life;
   // where the stories of the land you are in stand
   if (away) {
     const g = { nanling: nanlingGoal, ximo: ximoGoal, beiyuan: (x) => gateGoal(x) || beiyuanGoal(x) || knockGoal(x), tianqing: tianqingGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal, wuhai: wuhaiGoal, guixu: guixuGoal }[s.world.map]?.(s);
@@ -363,6 +415,9 @@ export function nextGoal(s) {
   // (3.0) and then the gate
   const gate = gateGoal(s);
   if (gate) return gate;
+  // (3.1) …or a long way off
+  const far = lifeGoal(s, 'far');
+  if (far) return far;
   // (0.23) a dead man's letter, carried home from the north
   if (s.player.items.frozen_letter > 0 && !away) return { key: 'chen', text: '鎮南田野：陳家', why: '那封凍住的信，寫著「青石鎮南，陳家小石收」。' };
   // 築基: the chapter's end is across the river
