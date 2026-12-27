@@ -1,0 +1,72 @@
+// (3.0.6) Whose painting is whose. The paintings lie in assets/faces/ (painted.js knows which file each is, and where its eyes
+// are); painting.js moves them. Whoever has none yet is drawn by the brushes, as before (bust.js).
+
+import { hashStr } from '../../core/rng.js';
+import { HEADS, PAINTED } from './painted.js';
+
+export { HEADS, PAINTED };
+
+/** Painted twice: as they were when the story began, and grown up: from this age on, this one. */
+const GROWN = { wang_er: [24, 'wang_er_man'] };
+
+const ORDER = Object.keys(PAINTED);
+/** Where someone's head stands on the sheet of heads: [x, y], in pixels. */
+export const headAt = (key) => {
+  const i = ORDER.indexOf(key);
+  return i < 0 ? null : [(i % HEADS.cols) * HEADS.size, Math.floor(i / HEADS.cols) * HEADS.size];
+};
+
+/** A picture to be shown: which; how grey its hair has gone, 0 … 1; what its clothes are dyed with, if they are. */
+const pic = (key, more = {}) => (PAINTED[key] ? { key, ...PAINTED[key], file: `faces/${PAINTED[key].file}`, grey: 0, dye: null, ...more } : null);
+
+/** Of the named, so old and so grey (wardrobe.js yearsOn). */
+export function pictureOf(id, age = 0, grey = 0) {
+  const g = GROWN[id];
+  // (the grown-up picture was painted at that age: what shows of the years counts from there all the same)
+  return pic(g && age >= g[0] ? g[1] : id, { grey });
+}
+
+/** You: your face through the realms. */
+export const pictureOfYou = (realm, fem) => pic(`hero_${fem ? 'f' : 'm'}${Math.max(0, Math.min(5, realm | 0))}`);
+
+/** …and the one made of ink who looks like you. */
+export const pictureOfInk = (realm, fem) => {
+  const p = pictureOfYou(realm, fem);
+  return p && { ...p, ink: 0.94 };
+};
+
+/** Cloth of one kind in several colours, so that two who share a face are not one person. */
+const DYES = [null, [1, 0.88, 0.76], [0.84, 0.95, 1], [0.9, 1, 0.86], [1, 0.9, 0.96], [0.8, 0.8, 0.86], [1, 0.97, 0.82]];
+
+/** Which of several paintings one of a calling has, by who they are. */
+const KINDS = {
+  sanxiu: ['sanxiu', 'sanxiu2', 'man'],
+  disciple: ['disciple', 'disciple2'],
+};
+
+/** Who shares another's painting: the angler on the isle in the clouds is the boatman; and until they have been painted, these. */
+const AS = { isle_fisher: 'boatman', elder: 'hermit' };
+
+/** Someone of no name, by what they look like (sitters.js); key tells two of a kind apart. */
+export function pictureOfLook(look, key = '') {
+  if (look === 'villager') return null; // (the one in the straw hat is 王二)
+  const h = hashStr(`pic|${look}|${key}`) >>> 0;
+  const of = KINDS[look];
+  return pic(of ? of[h % of.length] : AS[look] || look, { dye: key && MANY.has(look) ? DYES[(h >>> 4) % DYES.length] : null });
+}
+const MANY = new Set(['elder', 'sanxiu', 'man', 'guard', 'merchant', 'keeper', 'hostess', 'clerk', 'retainer', 'foe', 'bearded']);
+
+/** The 散修 met by chance: by their calling, sex and age. Few faces for many people: only some of them are painted. */
+export function pictureOfStranger(n, old, grey = 0) {
+  const h = hashStr(`pic|${n.id}|${n.name}`) >>> 0;
+  const her = n.gender === '女';
+  const dye = DYES[(h >>> 4) % DYES.length];
+  if (n.role === 'robber') return her ? null : pic('masked');
+  if (n.role === 'merchant') return her || old ? null : pic('merchant', { dye, grey });
+  if (n.role === 'disciple') return pic(her ? 'disciple_f' : h % 2 ? 'disciple' : 'disciple2', { grey });
+  if (n.role === 'hunter' || n.role === 'doctor') return null;
+  if (her) return old || h % 3 ? null : pic('sword_woman', { dye, grey });
+  const from = old ? ['old_sanxiu', 'hermit'] : ['sanxiu', 'sanxiu2', 'man', 'bearded', null];
+  const key = from[h % from.length];
+  return key && pic(key, { dye, grey });
+}

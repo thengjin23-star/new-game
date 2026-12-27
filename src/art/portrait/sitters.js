@@ -7,6 +7,7 @@ import { LOOKS, FOLK_LOOKS } from '../figures.js';
 import { SCENE_LOOKS } from '../scenery.js';
 import { heroLook, looksOld, sceneLook, strangerLook, yearsOn } from '../wardrobe.js';
 import { FACES, SCENE_FACES, named, someone, withYears } from './faces.js';
+import { pictureOf, pictureOfInk, pictureOfLook, pictureOfStranger, pictureOfYou } from './gallery.js';
 
 const TAN = [220, 182, 144];
 const WIND = [212, 172, 142];
@@ -124,10 +125,16 @@ const keep = (key, make) => {
   return who;
 };
 
+/** (3.0.6) The same with a painting of theirs, if there is one: pic (gallery.js). */
+const painted = (who, pic) => {
+  who.pic = pic;
+  return who;
+};
+
 /** You, as you are now. */
 export const heroSitter = (s) => {
   const L = heroLook(s);
-  return keep(`you|${L.fem ? 'f' : 'm'}|${s.player.realm}|${s.player.weapon || ''}`, () => someone(L, L.fem ? FACES.heroine : FACES.player));
+  return keep(`you|${L.fem ? 'f' : 'm'}|${s.player.realm}|${s.player.weapon || ''}`, () => painted(someone(L, L.fem ? FACES.heroine : FACES.player), pictureOfYou(s.player.realm, L.fem)));
 };
 
 /** Dressed otherwise than every day, where the story says so: { L over their look; … over their face }. */
@@ -148,10 +155,14 @@ export function knownSitter(s, id, dressed = null) {
       return withYears(someone(L, { ...own, hairCol: own.hairCol || LOOKS[id].hairCol || (LOOKS[id].hair === 'topknot' ? [228, 228, 226] : [46, 40, 48]), loose: D.loose ?? own.loose, mood: { ...own.mood, ...D.mood }, pose: { ...own.pose, ...D.pose }, L: { ...own.L, ...D.L } }), k);
     });
   }
-  if (FACES[id]) return keep(`${id}|${k}`, () => withYears(named(id, LOOKS[id]), k));
+  if (FACES[id]) {
+    const pic = pictureOf(id, n ? (s.day - (n.born ?? 0)) / 360 : 0, k);
+    // (withYears hands back the same one while no years show: a picture is put on one of their own)
+    return keep(`${id}|${k}|${pic?.key || ''}`, () => painted({ ...withYears(named(id, LOOKS[id]), k) }, pic));
+  }
   if (!n) return null;
   const old = looksOld(n);
-  return keep(`${id}|${n.role}|${n.name}|${k}`, () => withYears(someone(strangerLook(n), SCENE_FACES[n.role] && n.role !== 'merchant' ? SCENE_FACES[n.role] : {}, `${id}|${n.name}`, old), k));
+  return keep(`${id}|${n.role}|${n.name}|${k}`, () => painted({ ...withYears(someone(strangerLook(n), SCENE_FACES[n.role] && n.role !== 'merchant' ? SCENE_FACES[n.role] : {}, `${id}|${n.name}`, old), k) }, pictureOfStranger(n, old, k)));
 }
 
 /** Who is to be painted, from who is speaking (world/speakers.js speakerOf); null: nobody. */
@@ -161,15 +172,16 @@ export function sitterOf(s, sp) {
   // someone standing in a scene of the road looks as they do there
   if (sp.scene) {
     const { look, uid } = sp.scene;
-    return keep(`scene|${uid}|${look}`, () => someone(sceneLook({ look, n: sp.scene.n }, uid), SITTERS[look] ? { ...SITTERS[look], L: undefined } : SCENE_FACES[look], `${uid}|${look}`));
+    return keep(`scene|${uid}|${look}`, () => painted(someone(sceneLook({ look, n: sp.scene.n }, uid), SITTERS[look] ? { ...SITTERS[look], L: undefined } : SCENE_FACES[look], `${uid}|${look}`), pictureOfLook(look, `${uid}`)));
   }
   const one = SITTERS[sp.look];
   if (!one && !SCENE_LOOKS[sp.look] && !Number.isInteger(sp.look)) return null;
-  return keep(`${sp.look}|${sp.key || ''}`, () => {
+  const me = sp.look === 'ink_you' ? [s.player?.realm ?? 1, s.player?.gender === '女'] : null;
+  return keep(`${sp.look}|${sp.key || ''}|${me || ''}`, () => {
     const { L, still, ...own } = one || (SCENE_LOOKS[sp.look] ? scenic(sp.look) : { L: FOLK_LOOKS[sp.look] });
     const who = someone(L, own, PLAIN.has(sp.look) ? `${sp.key || sp.look}` : '');
     who.still = still;
-    return who;
+    return painted(who, me ? pictureOfInk(...me) : pictureOfLook(sp.look, PLAIN.has(sp.look) ? sp.key || '' : ''));
   });
 }
 

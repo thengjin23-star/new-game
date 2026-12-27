@@ -1736,11 +1736,30 @@ textarea.code {
 }
 
 .talk-wash,
-.talk-fig {
+.talk-fig,
+.talk-pic,
+.talk-pic > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+/* (3.0.6) painted beforehand, or drawn by the brushes: one of the two, and neither while a painting is on its way */
+.talk-fig,
+.talk-pic {
+  visibility: hidden;
+}
+.talk-who.drawn > .talk-fig,
+.talk-who.painted > .talk-pic {
+  visibility: visible;
+}
+.talk-who.painted > .talk-pic {
+  animation: talk-come 0.3s ease-out;
+}
+@keyframes talk-come {
+  from {
+    opacity: 0;
+  }
 }
 
 .talk-card {

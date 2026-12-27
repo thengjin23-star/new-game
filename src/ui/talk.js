@@ -10,6 +10,7 @@ import { asset } from '../art/assets.js';
 import { sitterOf } from '../art/portrait/sitters.js';
 import { PAPER, paintBust } from '../art/portrait/bust.js';
 import { createActor } from '../art/portrait/acting.js';
+import { createPainting, lightAt } from '../art/portrait/painting.js';
 import { paintWash, toneOf } from '../art/portrait/wash.js';
 import { mapId } from '../world/atlas.js';
 import { hashStr } from '../core/rng.js';
@@ -17,6 +18,10 @@ import { hashStr } from '../core/rng.js';
 /** Pictures a second: at rest, and while the head turns, the lids fall or there is speaking. */
 const CALM = 1000 / 13;
 const LIVELY = 1000 / 30;
+/** (3.0.6) …of a painting: the graphics card moves it, which costs next to nothing. */
+const SMOOTH = [1000 / 24, 1000 / 45];
+/** How long a painting is waited for (ms), with only the round window behind them to be seen; then the brushes stand in. */
+const PATIENCE = 2500;
 /** Pixels to a unit at the most: beyond it nothing more can be seen, and every one is painted each time. */
 const FINEST = 2.6;
 
@@ -24,16 +29,25 @@ const FINEST = 2.6;
 export function createTalk({ mode = () => 'move', light = () => false, onBroken = () => {} } = {}) {
   const wash = h('canvas.talk-wash');
   const fig = h('canvas.talk-fig');
+  const pic = h('div.talk-pic');
   const name = h('span.talk-name');
-  const el = h('div.talk-who', { 'aria-hidden': 'true' }, wash, fig);
+  const el = h('div.talk-who', { 'aria-hidden': 'true' }, wash, fig, pic);
+  const painting = createPainting(pic);
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let who = null;
   let actor = null;
   let event = null; // the story being told, and who stood by its last page
   let stood = null;
   let page = '';
+  let words = '';
+  let stiff = false; // neither breathing nor blinking
   let place = { map: 'donghuang', tone: toneOf(12) };
+  let light_ = lightAt(12);
   let easy = false;
+  let asked = 0; // since when their painting is waited for; 0: it is not
+  let face = ''; // 'painted', 'drawn', or '' while nobody can be seen yet
+  /** Paintings that did not come in time: for the rest of this story the brushes stand in. */
+  const late = new Set();
   const broken = new Set();
   let raf = 0;
   let last = 0;
@@ -61,17 +75,48 @@ export function createTalk({ mode = () => 'move', light = () => false, onBroken 
     return true;
   }
 
+  /** Which of the two ways they are shown; '' while the painting is on its way. */
+  function way(at) {
+    if (!who.pic || late.has(who.pic.file)) return 'drawn';
+    const st = painting.state(who.pic);
+    if (st === 'here') return 'painted';
+    asked ||= at;
+    if (st === 'wait' && at - asked < PATIENCE) return '';
+    late.add(who.pic.file);
+    return 'drawn';
+  }
+
+  function appear(now) {
+    if (now === face) return;
+    face = now;
+    dirty = true;
+    el.classList.toggle('painted', now === 'painted');
+    el.classList.toggle('drawn', now === 'drawn');
+    // (what the painter gave them for a face is their mood and their pose: they act from there, not on top of ours)
+    if (now) actor = createActor(now === 'painted' ? { still: who.still, grave: who.grave } : who, { still: stiff });
+    if (now) actor.page(words, true);
+  }
+
+  function shift(p) {
+    // (what is far moves the other way, a little)
+    const css = el.clientHeight / PAPER.h;
+    wash.style.transform = `translate(${(-p.turn.yaw * 34 * css).toFixed(1)}px, ${(-p.turn.nod * 18 * css).toFixed(1)}px)`;
+    dirty = false;
+  }
+
   function paint(p) {
+    if (face === 'painted') {
+      painting.size(fig.width, fig.height);
+      painting.draw(who.pic, p, light_);
+      return shift(p);
+    }
     const ctx = fig.getContext('2d');
     const k = fig.width / PAPER.w;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, fig.width, fig.height);
     ctx.setTransform(k, 0, 0, k, PAPER.x * k, PAPER.y * k);
     paintBust(ctx, who, { ...p, scale: k });
-    // (what is far moves the other way, a little)
-    const css = el.clientHeight / PAPER.h;
-    wash.style.transform = `translate(${(-p.turn.yaw * 34 * css).toFixed(1)}px, ${(-p.turn.nod * 18 * css).toFixed(1)}px)`;
-    dirty = false;
+    shift(p);
   }
 
   function frame(at) {
@@ -79,11 +124,14 @@ export function createTalk({ mode = () => 'move', light = () => false, onBroken 
     if (!who || !el.isConnected) return;
     raf = requestAnimationFrame(frame);
     const gone = at - last;
-    if (gone < (actor.lively ? LIVELY : CALM) * (easy ? 1.6 : 1) - 4 && !dirty) return;
+    const [calm, lively] = face === 'painted' ? SMOOTH : [CALM, LIVELY];
+    if (gone < (actor.lively ? lively : calm) * (easy ? 1.6 : 1) - 4 && !dirty) return;
     last = at;
     // (the words are what matters: someone who cannot be painted is left out, and the card stands alone)
     try {
-      if (!fit() || (actor.frozen && !dirty)) return;
+      const how = way(at);
+      if (how !== face) appear(how);
+      if (!fit() || !face || (actor.frozen && !dirty)) return;
       const p = actor.step(Math.min(0.12, gone / 1000));
       actor.lively = p.busy;
       paint(p);
@@ -122,18 +170,23 @@ export function createTalk({ mode = () => 'move', light = () => false, onBroken 
         return null;
       }
       const fresh = next !== who;
+      stiff = how === 'still' || reduce;
       if (fresh || !actor) {
         who = next;
-        actor = createActor(who, { still: how === 'still' || reduce });
+        actor = createActor(who, { still: stiff });
         size = '';
+        asked = 0;
+        face = null; // (looked at anew in the next frame)
+        el.classList.remove('painted', 'drawn');
       }
-      const words = pend.result?.text || pend.text || '';
+      words = pend.result?.text || pend.text || '';
       if (fresh || key !== page) {
         actor.page(words, fresh);
         dirty = true;
       }
       page = key;
       place = { map: mapId(), tone: toneOf(s.tod ?? 12) };
+      light_ = lightAt(s.tod ?? 12);
       easy = light();
       const n = sp.id && s.npcs?.[sp.id];
       const said = `${pend.text}${pend.result?.text || ''}`;
@@ -155,6 +208,7 @@ export function createTalk({ mode = () => 'move', light = () => false, onBroken 
     end() {
       event = stood = who = actor = null;
       page = '';
+      late.clear();
     },
     /** (settings changed) */
     again() {
