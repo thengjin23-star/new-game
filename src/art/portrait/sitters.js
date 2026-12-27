@@ -152,7 +152,7 @@ export function knownSitter(s, id, dressed = null) {
     return keep(`${id}|${k}|${dressed}`, () => {
       const own = FACES[id];
       const L = { ...LOOKS[id], ...D.L };
-      return withYears(someone(L, { ...own, hairCol: own.hairCol || LOOKS[id].hairCol || (LOOKS[id].hair === 'topknot' ? [228, 228, 226] : [46, 40, 48]), loose: D.loose ?? own.loose, mood: { ...own.mood, ...D.mood }, pose: { ...own.pose, ...D.pose }, L: { ...own.L, ...D.L } }), k);
+      return painted({ ...withYears(someone(L, { ...own, hairCol: own.hairCol || LOOKS[id].hairCol || (LOOKS[id].hair === 'topknot' ? [228, 228, 226] : [46, 40, 48]), loose: D.loose ?? own.loose, mood: { ...own.mood, ...D.mood }, pose: { ...own.pose, ...D.pose }, L: { ...own.L, ...D.L } }), k) }, pictureOf(id, 0, 0, dressed));
     });
   }
   if (FACES[id]) {

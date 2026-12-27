@@ -19,8 +19,12 @@ export const headAt = (key) => {
 /** A picture to be shown: which; how grey its hair has gone, 0 … 1; what its clothes are dyed with, if they are. */
 const pic = (key, more = {}) => (PAINTED[key] ? { key, ...PAINTED[key], file: `faces/${PAINTED[key].file}`, grey: 0, dye: null, ...more } : null);
 
-/** Of the named, so old and so grey (wardrobe.js yearsOn). */
-export function pictureOf(id, age = 0, grey = 0) {
+/** As they are only on one day: at their wedding, in their sickbed (sitters.js DRESSED). */
+const DRESSED = { groom: { wang_er: 'groom' }, abed: { wang_er: 'wang_er_bed', song_he: 'song_he_bed' } };
+
+/** Of the named, so old and so grey (wardrobe.js yearsOn); dressed: otherwise than every day. */
+export function pictureOf(id, age = 0, grey = 0, dressed = null) {
+  if (dressed) return pic(DRESSED[dressed]?.[id]);
   const g = GROWN[id];
   // (the grown-up picture was painted at that age: what shows of the years counts from there all the same)
   return pic(g && age >= g[0] ? g[1] : id, { grey });
@@ -44,17 +48,39 @@ const KINDS = {
   disciple: ['disciple', 'disciple2'],
 };
 
-/** Who shares another's painting: the angler on the isle in the clouds is the boatman; and until they have been painted, these. */
-const AS = { isle_fisher: 'boatman', fisher: 'boatman', fisherman: 'boatman', elder: 'hermit', taoist: 'hermit', smith: 'bearded', vendor: 'merchant' };
+/**
+ * Who shares another's painting: the angler on the isle in the clouds is the boatman; and, until they have been painted themselves,
+ * all these, in cloth of another colour and some of them with forty years more on their face: [whose, what is otherwise].
+ */
+const AS = {
+  isle_fisher: ['boatman'],
+  fisher: ['boatman'],
+  fisherman: ['boatman'],
+  elder: ['hermit'],
+  taoist: ['hermit'],
+  temple_keeper: ['hermit', { dye: [0.78, 0.8, 0.86] }],
+  smith: ['bearded', { dye: [1, 0.8, 0.66] }],
+  vendor: ['merchant'],
+  lost_merchant: ['merchant', { dye: [1, 0.86, 0.66] }],
+  fat_man: ['keeper', { dye: [1, 0.84, 0.6] }],
+  waiter: ['disciple2', { dye: [0.74, 0.62, 0.5] }],
+  porter: ['man', { dye: [0.86, 0.7, 0.54] }],
+  teller: ['clerk', { dye: [0.8, 0.9, 1] }],
+  sailor: ['pirate', { dye: [0.76, 0.86, 1] }],
+  woman: ['hostess', { dye: [0.72, 0.86, 0.74] }],
+  chen_sao: ['hostess', { dye: [0.8, 0.8, 0.62] }],
+  granny: ['chao_niang', { grey: 1, dye: [1, 0.86, 0.74] }],
+  blind_granny: ['chao_niang', { grey: 1, dye: [0.82, 0.78, 0.76], lids: [0.16, 0.16] }],
+};
 
 /** Someone of no name, by what they look like (sitters.js); key tells two of a kind apart. */
 export function pictureOfLook(look, key = '') {
   if (look === 'villager') return null; // (the one in the straw hat is 王二)
   const h = hashStr(`pic|${look}|${key}`) >>> 0;
-  const of = KINDS[look];
-  return pic(of ? of[h % of.length] : AS[look] || look, { dye: key && MANY.has(look) ? DYES[(h >>> 4) % DYES.length] : null });
+  const [as, more] = AS[look] || [KINDS[look] ? KINDS[look][h % KINDS[look].length] : look];
+  return pic(as, { dye: key && MANY.has(look) ? DYES[(h >>> 4) % DYES.length] : null, ...more });
 }
-const MANY = new Set(['elder', 'taoist', 'fisher', 'fisherman', 'smith', 'vendor', 'sanxiu', 'man', 'guard', 'merchant', 'keeper', 'hostess', 'clerk', 'retainer', 'foe', 'bearded']);
+const MANY = new Set(['elder', 'taoist', 'fisher', 'fisherman', 'vendor', 'sanxiu', 'man', 'guard', 'merchant', 'keeper', 'hostess', 'clerk', 'retainer', 'foe', 'bearded']);
 
 /** The 散修 met by chance: by their calling, sex and age. Few faces for many people: only some of them are painted. */
 export function pictureOfStranger(n, old, grey = 0) {

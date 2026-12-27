@@ -46,6 +46,9 @@ test('the measures of every face: numbers all, inside the sheet, the right way r
     assert.ok(p.chin[1] > p.mouth[1], `${key}: no chin`);
     assert.ok((p.loose || []).length <= LOOSE, `${key}: too much hangs loose`);
     assert.ok(headAt(key), key);
+    // (who can go grey has the lines of old age beside the map of the hair, and they belong on the face)
+    assert.equal(!!p.old, !!p.hair, key);
+    if (p.old) assert.ok(Math.abs(p.old[0] + 56 - hx) < 22 && Math.abs(p.old[1] + 60 - hy) < 30, `${key}: the lines of ${p.old} on a head at ${hx}, ${hy}`);
   }
   assert.equal(headAt('nobody'), null);
   const last = headAt(Object.keys(PAINTED).at(-1));
@@ -106,8 +109,11 @@ test('sitters carry their painting along, and the drawn one stays behind it', ()
   assert.equal(heroSitter(s).pic.key, `hero_f${s.player.realm}`);
   assert.equal(sitterOf(s, { look: 'ink_you' }).pic.key, `hero_f${s.player.realm}`);
   assert.ok(sitterOf(s, { look: 'boatman' }).pic);
-  // in their sickbed, at their wedding: those are drawn
-  assert.equal(sitterOf(s, { id: 'wang_er', dressed: 'groom' }).pic ?? null, null);
+  // in their sickbed, at their wedding
+  assert.equal(sitterOf(s, { id: 'wang_er', dressed: 'groom' }).pic.key, 'groom');
+  assert.equal(sitterOf(s, { id: 'wang_er', dressed: 'abed' }).pic.key, 'wang_er_bed');
+  assert.equal(sitterOf(s, { id: 'song_he', dressed: 'abed' }).pic.key, 'song_he_bed');
+  assert.equal(pictureOf('zhao_hu', 40, 0, 'abed'), null);
 });
 
 test('behind every counter stands someone', () => {

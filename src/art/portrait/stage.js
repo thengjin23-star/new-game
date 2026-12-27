@@ -10,6 +10,9 @@ const H = 372;
 /** How high the painted sheet is in its file, and the map of the hair under it (those who can go grey have one). */
 export const SHEET = 892;
 export const MAP = 112;
+const SHEET_W = 792;
+/** The lines of old age: so many points to a unit; where they begin beside the map of the hair, how wide and how high; the row at which they are cut in two. */
+export const LINES = { scale: 1.85, x: 204, w: 207, h: 222, cut: 111 };
 const NX = 44;
 const NY = 50;
 /** At most this many loose things (a ribbon, long hair) stir by themselves. */
@@ -89,6 +92,7 @@ uniform vec3 uTone;
 uniform vec4 uRim;       // light from one side: its colour, how much
 uniform vec2 uRimAt;
 uniform vec2 uGrey;      // hair gone grey: how much; whether there is a map of the hair under the picture
+uniform vec2 uFace;      // where on the picture the lines of old age belong, which are kept beside that map
 uniform vec3 uFit;       // how much of the file's height is the picture; where in it the map of the hair begins, and how high it is
 uniform float uShade;    // the shadow behind
 uniform float uInk;      // made of ink, not of paint
@@ -212,13 +216,21 @@ void main() {
   }
   if (uGrey.y > 0. && uGrey.x > 0.) {
     // (the map says about where; what of it is hair, its colour says: dark, hardly coloured, and not the blue of a ribbon)
-    float hair = textureLod(uPic, vec2(p.x / ${W}., uFit.y + uFit.z * clamp(p.y / ${H}., .006, .994)), 0.).r;
+    float hair = textureLod(uPic, vec2(p.x / ${W}. * .25, uFit.y + uFit.z * clamp(p.y / ${H}., .006, .994)), 0.).r;
     vec3 q = c.rgb / max(c.a, .01);
     float lum = dot(q, vec3(.3, .55, .15));
     hair *= 1. - smoothstep(.45, .72, lum);
     hair *= 1. - smoothstep(.17, .3, max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b)));
     hair *= 1. - smoothstep(.05, .1, q.b - q.r);
     c.rgb = mix(c.rgb, min(vec3(.86, .86, .85) * (.54 + 1.1 * lum), vec3(1.)) * c.a, hair * uGrey.x);
+    // the lines of the face: how much darker each point of it grows (its upper and its lower half beside each other)
+    vec2 f = (p - uFace) * ${LINES.scale};
+    if (f.x > .5 && f.y > .5 && f.x < ${LINES.w - 0.5} && f.y < ${LINES.h - 0.5}) {
+      float low = step(${LINES.cut}., f.y);
+      vec2 q = vec2(${LINES.x}. + f.x + low * ${LINES.w}., ${SHEET + 4}. + f.y - low * ${LINES.cut - 1}.) / vec2(${SHEET_W}., ${SHEET + 4 + MAP}.);
+      float r = min(1., textureLod(uPic, q, min(lod, 1.5)).r / .902);
+      c.rgb *= 1. - (1. - r) * uGrey.x * vec3(.92, 1., 1.06);
+    }
   }
   if (uInk > 0.) {
     float lum = dot(c.rgb, vec3(.3, .55, .15)) / max(c.a, .01);
@@ -334,6 +346,7 @@ export function createStage(canvas) {
       gl.uniform2fv(u('uStir'), stir);
       // (the map of the hair lies under the picture: SHEET rows of paint, four of nothing, MAP of the map)
       const all = SHEET + 4 + MAP;
+      gl.uniform2f(u('uFace'), ...(P.old || [1e4, 1e4]));
       gl.uniform3f(u('uFit'), P.hair ? SHEET / all : 1, P.hair ? (SHEET + 4) / all : 1, P.hair ? MAP / all : 0);
     },
     /**
