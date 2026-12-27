@@ -10,8 +10,10 @@
 //   ask     one question for each: [what you ask, what you hear]
 //   work    { text, out: one for each, effects }
 //   owed    [{ key, text, show, need, out, effects, past }]: what the one before left open. out: one for all, or one each
-//   same    the fourth of them, who is the first over again to the letter: { ask, out } — when you tell them so
-//   echo    a sentence of the first one's, which one of the three may one day find in their own mouth
+//   same    the fourth of them, who is the first over again to the letter: { ask, out } — when you tell them so.
+//           (whatever else they say is the first one's own words: content/events/heirs.js VISITS. owed, work: where that
+//           will not do, what they say instead)
+//   echo    a sentence of the first one's, which a later one may one day find in their own mouth
 // A text is a string, a function (s, n) => string, or a list, one for each of the three.
 
 import { flag, has, favor } from './helpers.js';
@@ -218,6 +220,14 @@ export const TALK = {
     ],
     same: {
       ask: '「這張弓，是你阿爹的？」',
+      owed: {
+        // (asked of nobody before her: the twist is in the answer itself)
+        alan_asked: {
+          told: true,
+          text: '「這張弓，是你的？」',
+          out: '「我阿爹的。」阿蘭說，「三年前，他追一頭白狼王進了冰原，往東，一直往東。他說三天就回來。」\n\n她說得很順。說完了，皺起了眉頭。\n\n「不對。」她說，「我沒有阿爹。我是部裡的人在雪地上撿來的，撿來的時候，懷裡就抱著這張弓。」\n\n她望著東邊的冰原，過了一會兒，又說：「可是那把刀，我記得很清楚。刀柄上纏著紅繩，是我阿娘纏的。……你要是看見了，替我帶回來。」',
+        },
+      },
       out: '她的手停了一下。\n\n「你怎麼知道？」她說。過了一會兒，又搖了搖頭，「不對。我沒有阿爹。我是部裡的人在雪地上撿來的，撿來的時候，懷裡就抱著這張弓。」\n\n她望著東邊的冰原。\n\n「可是我每天早上醒過來，」她說，「都覺得有人剛剛跟我說過：三天就回來。」',
     },
     echo: '南邊來的？你身上沒有狼皮的味道。',
@@ -494,6 +504,22 @@ export const TALK = {
     ],
     same: {
       ask: '「你在等人？」',
+      owed: {
+        yue_story: {
+          text: '「這驛站，你一個人撐著？」',
+          out: '「十年前，我男人跟著駝隊去西邊販葡萄乾，說好了秋天回來。」她說，「駝隊回來了，他沒有。駝隊的人說，在黑戈壁上走散了。」\n\n她說得很順。說完了，自己愣了一下。\n\n「我沒有嫁過人。」月娘說，「這是從前那個月娘的事。可是你一問，我就這麼答了。」\n\n她朝泉邊看了一眼，那裡有一座小墳，墳前點著一盞燈。\n\n「要是有了他的消息，」她說，「跟她說一聲。」',
+        },
+        yue_closure: [
+          {
+            text: '把禿鷲賬簿上的那一頁，交給她。',
+            out: '月娘接過那一頁紙。紙上有一個名字，被人劃了一道紅線。\n\n「阿行。」她念了一遍。\n\n她的眼淚掉了下來。她拿手背擦了擦，看著手背，很奇怪的樣子。\n\n「我不認得他。」她說。\n\n傍晚，她端出一碗麵放在你面前：「吃吧。」門口那盞燈，她那天夜裡沒有點。第二天，又點上了。\n\n「不等了，」月娘說，「也可以點著。」',
+          },
+          {
+            text: '「禿鷲寨當年搶走的貨，都送回來了。」',
+            out: '禿鷲寨送回來的貨，有一堆一直沒有人來認，擱在泉邊的棚子底下。月娘走過去，沒有翻，一伸手，就從最底下抽出一把琵琶：琴頸斷了，琴身上刻著一個「月」字。\n\n「我怎麼知道它在那裡？」她問你。\n\n她的眼淚掉了下來。她拿手背擦了擦，看著手背，很奇怪的樣子。\n\n「我又不會彈琵琶。」她說。\n\n傍晚，她端出一碗麵放在你面前：「吃吧。」',
+          },
+        ],
+      },
       out: '她朝西邊看了一眼，看得很快，像是順便。\n\n「嗯。」她說。\n\n「等誰？」\n\n她手裡的菜停了一下。她想了很久，眉頭皺了起來，像在找一樣明明放在這裡的東西。\n\n「不記得了。」她說，「就是覺得該等。」\n\n她把擇好的菜放進籃子裡。門口的燈，大白天也點著。',
     },
     echo: '打尖還是住店？要水的話，泉邊自己打，不要錢。',
@@ -571,6 +597,8 @@ export const TALK = {
     ],
     same: {
       ask: '「什麼忙？」',
+      // (it is the very thing he was going to ask: told, it is asked)
+      for: 'kang_asked',
       out: (s) =>
         flag(s, 'vulture_done') || flag(s, 'kang_paid')
           ? '康駝頭張著嘴，想了很久。他蹲下去，又站起來，看了看貨堆，又看了看西邊。\n\n「……沒有忙。」他說，「駝道太平了好幾代人了，貨也沒有少。」\n\n他抓了抓他的捲鬍子，比你還要納悶：「可是我一看見你，就想請你幫個忙。」\n\n你說，那就喝茶。\n\n「喝茶，喝茶！」他鬆了一大口氣。'
@@ -737,6 +765,12 @@ export const TALK = {
     ],
     same: {
       ask: '「阿水？」',
+      owed: {
+        a_shui_home: {
+          text: '把那個小小的包袱，放在他面前。',
+          out: '阿山看著那個包袱，沒有伸手。\n\n竹樓裡有人喊：「哥，吃飯了。」一個十四五歲的少年走了出來，腰上插著一支竹笛。\n\n包袱裡也有一支竹笛，跟他那一支一模一樣，只是裂了。\n\n三個人誰也沒有說話。過了很久，少年蹲下來，把自己的那一支，也放進了包袱裡。\n\n「他先來的。」阿水說。\n\n林子邊上那座空了很多年的墳，那天填上了。墳前放著一塊雞腿，最大的那一塊。',
+        },
+      },
       out: '竹樓裡有人喊：「哥，吃飯了。」\n\n一個十四五歲的少年端著一鍋湯走了出來，看見你，笑了一下，腰上插著一支竹笛。\n\n「我弟弟。」阿山說，「阿水。」\n\n你看著那個少年。阿山也看著他，眉頭慢慢地皺了起來。\n\n「……我剛才說他什麼？」\n\n「說他進了瘴林，四天沒有回來。」\n\n「我沒有進過瘴林。」阿水把湯放下，「我怕蜘蛛。」',
     },
     echo: '白絲洞，在瘴林的南邊。',
@@ -877,12 +911,12 @@ export const TALK = {
     ],
     knows: '阿椿從櫃檯後頭跑出來，看了你一眼，又跑回去，端了一杯茶出來。\n\n「師父說，你來了，先倒茶。」他說。\n\n茶很淡。\n\n「淡吧？」他很得意，「這一樣，我學會了。」',
     again: [
-      ['「有貨？」阿椿說，眼皮抬得高高的。\n\n「師父說這句話的時候，眼皮是不抬的。」他嘆了口氣，「我學不會。」', '阿椿算帳算到一半，賣豆腐的大娘走進來，拿過他手裡的筆，替他算完了，順便把自己家欠的那一筆也添了上去。'],
+      [(s, n) => `「有貨？」阿椿說，眼皮抬得高高的。\n\n「${n.empty ? '鎮上的老人說，從前的掌櫃' : '師父'}說這句話的時候，眼皮是不抬的。」他嘆了口氣，「我學不會。」`, '阿椿算帳算到一半，賣豆腐的大娘走進來，拿過他手裡的筆，替他算完了，順便把自己家欠的那一筆也添了上去。'],
       ['阿楝一隻手抓藥，一隻手記帳，嘴裡還在跟人說話，三件事，一件也沒有錯。', '有人來還三年前的藥錢。阿楝翻都沒有翻：「七文。」\n\n「利錢呢？」\n\n「病好了沒有？」她問。\n\n「好了。」\n\n「那就是利錢。」她說。'],
       ['「最近苦不苦？」阿柏問你。你還在想，他已經抓了一把甘草，遞過來了。', '一個孩子捏著鼻子喝藥，喝了一口，睜開眼睛，又喝了一口。\n\n阿柏在櫃檯後頭笑，沒有出聲。'],
     ],
     ask: [
-      ['「帳算成這樣，鋪子怎麼開得下去？」', '「鎮上的人自己記。」阿椿說，「賣豆腐的記在門板上，打鐵的記在水缸上。到了年底，他們扛著門板、抬著水缸來，我照著抄。」\n\n「沒有人少記？」\n\n「有人多記。」他說，「師父給他們都看過病。」'],
+      ['「帳算成這樣，鋪子怎麼開得下去？」', '「鎮上的人自己記。」阿椿說，「賣豆腐的記在門板上，打鐵的記在水缸上。到了年底，他們扛著門板、抬著水缸來，我照著抄。」\n\n「沒有人少記？」\n\n「有人多記。」他說，「從前的掌櫃，給他們都看過病。」'],
       ['「帳記得這麼清楚，還讓人欠？」', '「記清楚了，才好欠。」阿楝說，「欠多少，兩邊都知道，心裡就不慌。」\n\n她把筆擱下，從櫃檯底下抽出另一本，封皮都油了：「我爹的那一本，一百多頁，沒有一個數目是對的。」\n\n「有人賴嗎？」\n\n「沒有。」她說，「所以我不知道，到底是誰錯了。」'],
       ['「甘草，治什麼病？」', '「什麼病也不治。」阿柏說，「書上管它叫『國老』，是個和事佬。別的藥在肚子裡吵架，它去勸一勸。」\n\n「有用嗎？」\n\n「人喝完了，會說：也沒有那麼苦嘛。」他把抽屜推上，「說得出這句話的，好得比較快。」'],
     ],
@@ -941,6 +975,12 @@ export const TALK = {
     ],
     same: {
       ask: '「孫掌櫃。」',
+      owed: {
+        chun_invite: {
+          text: '「百草谷的谷主，有一封信給孫掌櫃。」',
+          out: '他拆開信，看完了，眼皮抬了一下。\n\n「『葛雲山的徒弟，就是百草谷的人。』」他念了一遍，「我不認得什麼葛雲山。」\n\n他把信折好，收進櫃檯底下的一個抽屜裡。抽屜裡滿滿的，都是沒有燒掉的香。\n\n「可是這封信，」他說，「我好像等了很久。」\n\n過了一會兒，他鋪開一張紙，寫了兩行回信：「回春堂不關門。谷主若是有空，請來喝茶。茶很淡。」',
+        },
+      },
       out: '「其實我姓周。」他說，眼皮還是沒有抬。\n\n算盤響了兩聲。\n\n「我頂下這間鋪子，頭一天開門，進來的人就叫我孫掌櫃。」他說，「我糾正了三年。」\n\n「後來呢？」\n\n「後來就算了。」他撥了一顆算珠，「叫久了，有人在街上喊周什麼的，我還要想一想，是在叫誰。」\n\n他又撥了一顆。\n\n「有貨？」他說。',
     },
     echo: '凡人的藥鋪，也得吃飯。',
@@ -1107,6 +1147,7 @@ export const TALK = {
     owed: [],
     same: {
       ask: '「東荒的靈米好吃。」',
+      work: '他站在街邊，跟你說了一會兒話。身後的人都在等他走，他沒有走。\n\n「你剛才說的那種靈米，」他忽然問，「是蒸著吃，還是煮著吃？」\n\n你說，蒸著吃。\n\n他點點頭，好像記住了一件很要緊的事。',
       out: '他的笑停在了臉上，像是被人搶走了下一句。\n\n「……對。」他說，「東荒的靈米，好吃。」\n\n他身後的人還在笑。他回過頭，看了他們一眼。街邊的麵攤，正在收攤，收得很急，碗都打翻了一個。\n\n「你收什麼？」他問。\n\n老闆不敢說話。\n\n他站在那裡，站了一會兒，把摺扇合上了。\n\n「算了。」他說，「下回再吃。」',
     },
     echo: '東荒？那個種靈米的地方？',
@@ -1132,7 +1173,7 @@ export const TALK = {
     ],
     work: {
       text: '有沒有活？',
-      show: (s) => s.vars.shigu_work == null || s.day - s.vars.shigu_work >= 25,
+      show: (s) => s.vars.shigu_work == null || s.day - s.vars.shigu_work >= 30,
       ore: true,
       out: [
         (s, n, ctx) => `阿錨扔給你一把鋸子，伸出三根指頭。\n\n三天裡，她拉著你的手，按在骨頭的紋上，告訴你從哪裡下鋸。\n\n第三天傍晚，她數了一包靈石給你${ctx.ore ? '，又從你鋸下來的骨頭裡摳出一塊黑色的礦，在褲子上擦了擦，塞到你手裡，寫：「你鋸的。」' : '，寫：「牠說，不疼。」'}`,
@@ -1266,6 +1307,16 @@ export const TALK = {
     ],
     same: {
       ask: '「不是新來的。」',
+      owed: {
+        dengsou_story: {
+          text: '「從前守燈的那個人，有沒有留下什麼？」',
+          out: '燈叟想了想，從燈座底下抽出一本很厚的簿子，紙都脆了。\n\n「我來的時候，就在這裡了。」他說，「字倒是跟我的很像。」\n\n你翻開頭一頁。\n\n「從秘境門口走到這裡，走了三個月。戒指扔了。」\n\n第二行：「燈點上了。」\n\n第三行：「那個聲音說，有人在寫我。如今聽不見了。海上的墨，寫不住。」\n\n再往後，一天一行，記了五百年，就都是：「晴。」「有霧。」「船三條。」「船一條，不急著靠岸。」\n\n燈叟湊過來看了看：「後來呢？」\n\n「後來他走了。」你說。\n\n「哦。」他說，「走去哪裡了？」',
+        },
+        dengsou_name_done: {
+          text: '「我在海市，找到了一個名字。」',
+          out: '他接過那枚貝殼，貼在耳朵邊上，聽了聽。\n\n「叫得很好聽。」燈叟說，「是誰？」\n\n你看著他，沒有說話。\n\n他又聽了一會兒，把貝殼放在了燈塔門口的那塊石頭上。「替他放在這裡。」他說，「他要是想起來了，自己會來拿。」\n\n夜裡漲潮，浪一直打到石頭底下。天亮的時候，貝殼不見了。\n\n燈叟坐在那塊石頭上擦燈罩。他的鞋是濕的。',
+        },
+      },
       out: '「哦。」他說，「我不記得了。」\n\n他把燈罩轉了一面，接著擦。\n\n「我連自己是怎麼來的，都不記得。」他說，「就記得走了很久，走了三個月，好像是從一本書裡走出來的。」\n\n他想了想，又說：「不是什麼好書。」\n\n他的左手上，從前戴戒指的地方，有一圈淡淡的白印。',
     },
     echo: '新來的。',
@@ -1301,11 +1352,46 @@ export const HEARD_OF = {
   h_lie2: () => '阿木看了你一會兒，站起來，把火邊最暖和的那個位子，讓給了你。',
 };
 
-/** Everyone of the three has words of their own (content/events/heirs.js, tests/heirtalk.test.js). */
-export const talkOf = (id) => TALK[id] || null;
+/**
+ * Round again (the fifth is the second of them over again, to the letter): you have heard all this, from somebody of the
+ * same name who has been dead a hundred years. (s, n)
+ */
+export const SAID = [
+  (s, n) => `「哪一句？」${n.name}問。\n\n你說了一遍。\n\n${n.name}跟著你又說了一遍，一個字也沒有錯。說完了，${ta(n)}自己也笑了。\n\n「好像本來就該這麼說。」${ta(n)}說。`,
+  (s, n) => `${n.name}看了你一會兒。\n\n「你也說過。」${ta(n)}說。\n\n「我說過什麼？」\n\n「你說：『你說過這句話。』」\n\n你想了想。你不記得你說過。`,
+  (s, n) => `「是嗎？」${n.name}想了想，「那就是真的了。」\n\n「什麼是真的？」\n\n「我家裡的人說，祖上也有一個${n.name}，也是${HEIRS[n.id].post}的。」${ta(n)}說，「取名字的時候沒有人記得，後來翻出來，才發現重了。」`,
+];
+/** (the one who does not speak, and the one who cannot: by which of the three it is) */
+export const SAID_OF = {
+  h_lie2: () => '阿木點了點頭。\n\n「嗯。」他說。\n\n那一聲「嗯」，跟一百多年前的那一聲，也是一模一樣的。',
+  h_mao1: () => '她看著你寫在沙地上的那一行字，看了很久，伸手抹平了。\n\n她寫：「牠也這麼說。」',
+};
+
+/** A sentence of the first one's, in the mouth of somebody who never heard it: how it comes out. (s, n, the sentence) */
+export const ECHO = [
+  (s, n, line) => `${n.name}正背對著你忙。\n\n「${line}」\n\n你站住了。這一句你聽過，在這個地方，一百年前，一字不差。那時候說這句話的人，早就不在了。\n\n${n.name}回過頭來，有點疑惑地看著你。\n\n「……我剛才說什麼？」`,
+  (s, n, line) => `${n.name}看見你，像平常一樣，要跟你打一聲招呼。\n\n「${line}」${ta(n)}說。\n\n說完了，${ta(n)}自己先愣住了，伸手摸了摸自己的嘴。\n\n「……我剛才說什麼？」\n\n那是從前那個人，第一次見到你的時候說的話。`,
+  (s, n, line) => `你們說著話，說到一半，${n.name}停了一下。\n\n「${line}」\n\n聲音是${ta(n)}的，語氣不是。說完，${ta(n)}接著往下說，好像什麼也沒有發生。\n\n過了一會兒，${ta(n)}看見了你的臉色。\n\n「……我剛才說什麼？」`,
+];
+export const ECHO_OF = {
+  h_lie2: (s, n, line) => `阿木在擦弓。你在他旁邊坐著。\n\n「${line}」\n\n這是他這輩子說過最長的一句話。他說得很流利，連氣都沒有換。\n\n弓掉在了地上。阿木看著你，臉都白了。\n\n「……我？」他說。`,
+};
+/** And what comes of it: told, or let be. */
+export const ECHO_TOLD = [
+  (s, n) => `你把那一句，照樣說了一遍。\n\n${n.name}聽完了，搖搖頭。\n\n「這不是我說的話。」${ta(n)}說。想了想，又說：「可是，是我說的。」`,
+  (s, n) => `你把那一句，照樣說了一遍。\n\n「誰教我的？」${n.name}問你。\n\n你沒有回答。你記得那個人，${ta(n)}不記得。`,
+];
+export const ECHO_LET = (s, n) => `「沒什麼。」你說。\n\n「哦。」${n.name}說。${ta(n)}轉過身去，走了兩步，又回過頭來，看了你一眼。`;
+
+/** The fourth, once you have told them: on other days. (line: the sentence everyone in that place knows by heart) */
+export const TOLD = [
+  (s, n, line) => `「${line}」${n.name}說。\n\n說完，${ta(n)}看了看你。\n\n「……說過了，是不是？」\n\n你點點頭。`,
+  (s, n) => `${n.name}看見你，張了張嘴，又閉上了。\n\n「算了。」${ta(n)}說，「你都知道了。」`,
+  (s, n) => `「你又來了。」${n.name}說。\n\n${ta(n)}愣了一下，好像沒有料到自己會這麼說。\n\n這一句，是新的。`,
+];
+
 /** What is said of you and an heir on the people page: what you did for the one before, with them. */
 export function heirPast(s, n) {
   const T = TALK[n.id];
   return (n.did || []).map((i) => T?.owed[i]?.past).filter(Boolean);
 }
-export const heirPlaces = Object.keys(TALK).filter((id) => HEIRS[id]);

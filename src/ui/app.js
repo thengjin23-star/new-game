@@ -46,6 +46,7 @@ import { npcAge, npcRealm, pastOf } from '../world/npcs.js';
 import { HEIRS, bioOf, kinOf, whoNow } from '../world/heirs.js';
 import { yearWords } from '../world/tianqing.js';
 import { storiesOf, GROUPS as STORY_GROUPS } from '../content/stories.js';
+import { heirPast } from '../content/heirs.js';
 import { annalsOf, ERAS as ANNAL_ERAS } from '../content/annals.js';
 import { saveGame, loadGame, clearGame, exportCode, importCode, migrate, saveMeta, loadMeta, parseSave } from '../core/save.js';
 import { connectCloud } from '../platform/cloud.js';
@@ -2884,6 +2885,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         now && HEIRS[now.id] ? h('p.muted.small', `現在${HEIRS[now.id].post}的，是${who}。`) : null,
       ];
     };
+    // (an heir has no past in the book: what there is to tell of them is what you did for the one before, with them)
+    const known = (n) => (n.heir ? heirPast(s, n) : n.named ? pastOf(s, n.id) : []);
     const person = (n) =>
       h('li' + (n.alive ? '' : '.dead'),
         faceFor(n),
@@ -2893,7 +2896,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           h('p.muted.small', n.alive ? `${npcRealm(n)}・${npcAge(s, n)} 歲・${favorWord(n.favor)}${n.loc && NODES[n.loc] ? `・在${NODES[n.loc].name}` : ''}` : `已故・${favorWord(n.favor)}${L?.gone?.[n.id] ? `・${yearWords(dateOf(goneOn(n)).year)}` : ''}`),
           h('p', n.named ? bioOf(n) : `性情${n.trait}。相識於${NODES[n.metAt]?.name || '路上'}。`),
           // (0.25) what you have come to know of them since
-          n.named && pastOf(s, n.id).length ? h('ul.past', pastOf(s, n.id).map((line) => h('li', line))) : null,
+          known(n).length ? h('ul.past', known(n).map((line) => h('li', line))) : null,
           END.fateLine(s, n.id) ? h('p.fate', END.fateLine(s, n.id)) : null,
           // (1.2) 命簿全頁: a line you have changed, its ink still wet
           END.fateWet(s, n.id) && !/墨跡還是濕的/.test(END.fateLine(s, n.id) || '') ? h('p.fate.wet', '命簿全頁：這一行，是你改的。墨跡還是濕的。') : null,
