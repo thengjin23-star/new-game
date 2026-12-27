@@ -1,0 +1,8 @@
+env/
+models/
+raw/
+up/
+fig/
+__pycache__/
+*.png
+*.npz

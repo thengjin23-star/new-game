@@ -1,0 +1,19 @@
+{
+"hero_m5": {"halo":1,"robe":1},
+"hero_f5": {"halo":1,"robe":1},
+"haishi": {"poly":[[[556,702],[627,705],[600,772],[556,772]],[52,62,66]]},
+"yun_niang": {"steam":[540,565,645,712]},
+"a_tu": {"gone":[[505,800,548,862]]},
+"hero_m0": {"robe":1},
+"hero_f0": {"robe":1},
+"hero_m1": {"robe":1},
+"hero_f1": {"robe":1},
+"hero_m2": {"robe":1},
+"hero_f2": {"robe":1},
+"hero_m3": {"robe":1},
+"hero_f3": {"robe":1},
+"hero_m4": {"robe":1},
+"hero_f4": {"robe":1},
+"man": {"gone":[[222,378,252,420]]},
+"hermit": {"gone":[[557,477,592,533]]}
+}
