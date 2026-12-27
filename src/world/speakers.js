@@ -3,6 +3,7 @@
 // Nobody, rather than somebody wrong: a letter, a stone, the system's voice, a page with no one in it have no face.
 
 import { NAMED } from './npcs.js';
+import { whoNow } from './heirs.js';
 
 /** Those of no name: [what they are called, what they look like (art/portrait/sitters.js), 男 or 女 if it is said]. The first that fits counts. */
 export const CALLINGS = [
@@ -209,6 +210,7 @@ export const TOLD = {
   market_auction: nobody,
   market_alchemy_job: nobody,
   market_fake_pill: as('sly'),
+  market_mystery_stall: as('stall_elder'),
   xuesha_inquiry: as('xuesha'),
   xuesha_return: as('xuesha'),
   sect_chores: as('disciple'),
@@ -285,6 +287,41 @@ export const TOLD = {
   xu_double: as('ink_you'),
   xu_reef: as('xuanwei'),
 };
+
+/** (3.0.6) Who keeps a shop (content/items.js SHOPS): an id, or what they look like. */
+export const KEEPERS = {
+  luoxia: as('keeper'),
+  talisman: as('taoist'),
+  smithy: as('smith'),
+  qingzhu: 'a_luo',
+  yuequan: 'yue_niang',
+  caravan: 'kang_tuotou',
+  hantie: as('keeper'),
+  hantie_smith: as('smith'),
+  linjiang: as('steward'),
+  linjiang_smith: as('smith'),
+  baicao: as('youth'),
+  tianjian: as('sect_elder'),
+  ty_auction: as('clerk'),
+  ty_market: as('vendor'),
+  ty_smith: as('smith'),
+  ty_temple: as('taoist'),
+  wangchao: as('hostess'),
+  wangchao_smith: as('smith'),
+  jingluo: 'shigu',
+  houmen: 'yun_niang',
+  guyu: as('sanxiu'),
+  guishi: as('vendor'),
+};
+
+/** Whoever stands behind the counter there now, as speakerOf says it; null: nobody. */
+export function keeperOf(s, shop) {
+  const k = KEEPERS[shop];
+  if (!k) return null;
+  // (3.1) one of the named, or whoever keeps the place after them; nobody, while there is no one
+  if (typeof k === 'string') return whoNow(s, k) ? { id: whoNow(s, k).id } : null;
+  return { ...k, key: `shop|${shop}` };
+}
 
 /** Here, one of a calling is a particular one: event → { a calling's look → theirs }. */
 export const HERE = { wh_guild: { steward: 'one_eared', woman: 'sword_woman' }, tj_gate: { disciple: 'zhou_yan' } };

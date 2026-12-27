@@ -1,10 +1,18 @@
 // Offline support: precache the files listed in precache.json (written by
 // `npm run build`), then serve same-origin files from cache while refreshing
 // them in the background. Fonts are cached on first use.
+//
+// (3.0.6) The painted portraits (pictures.json) are large: they are not needed
+// to play, and are kept in a store of their own that outlives a new version.
+// Each is kept as it is seen; the rest are gathered one by one, once the page
+// says there is time for it. Their names change with what is in them, so that
+// one that is kept never has to be asked for again.
 
-const VERSION = 'v305';
+const VERSION = 'v306';
 const CACHE = `yijie-${VERSION}`;
 const FONT_CACHE = 'yijie-fonts';
+const PICTURES = 'yijie-pictures';
+const isPicture = (url) => url.pathname.includes('/assets/faces/');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -34,6 +42,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+async function gather() {
+  const res = await fetch('./pictures.json', { cache: 'no-cache' });
+  if (!res.ok) return;
+  const files = (await res.json()).map((f) => new URL(f, self.registration.scope).href);
+  const cache = await caches.open(PICTURES);
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  for (const url of have) if (!files.includes(url)) await cache.delete(url);
+  for (const url of files) {
+    if (have.has(url)) continue;
+    const got = await fetch(url);
+    if (!got.ok) return;
+    await cache.put(url, got);
+  }
+}
+
+let gathering = null;
+self.addEventListener('message', (event) => {
+  if (event.data !== 'pictures') return;
+  // (no network, no room: they come another time)
+  gathering ||= gather().catch(() => {}).finally(() => (gathering = null));
+  event.waitUntil(gathering);
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -51,6 +82,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return;
+  if (isPicture(url)) {
+    event.respondWith(
+      caches.open(PICTURES).then(async (cache) => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) event.waitUntil(cache.put(req, res.clone()).catch(() => {}));
+        return res;
+      }),
+    );
+    return;
+  }
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });

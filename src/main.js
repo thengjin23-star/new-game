@@ -17,4 +17,10 @@ if (params.has('debug')) window.__debug = { app, E, Ev, CB, blinkOf };
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.__EMBEDDED__) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // (3.0.6) the painted portraits, five megabytes, are gathered for playing without a network once the game has long been open;
+  // not where the network is paid for by what is taken: there each is kept as it is seen
+  const net = navigator.connection;
+  if (!net?.saveData && net?.type !== 'cellular') {
+    setTimeout(() => navigator.serviceWorker.ready.then((r) => r.active?.postMessage('pictures')).catch(() => {}), 45000);
+  }
 }

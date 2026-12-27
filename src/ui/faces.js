@@ -2,7 +2,10 @@
 // beside the talking card (art/portrait/), its head only, painted once, a few to a frame, as they come into view.
 
 import { PAPER, paintBust } from '../art/portrait/bust.js';
+import { HEADS, headAt } from '../art/portrait/gallery.js';
+import { CARD, createPainting } from '../art/portrait/painting.js';
 import { toneOf } from '../art/portrait/wash.js';
+import { pictured } from '../art/pictures.js';
 
 /** Of the paper, what the round shows: its middle and how far it reaches, in the paper's units. */
 const ROUND = { x: 160, y: 142, r: 92 };
@@ -18,6 +21,31 @@ export function createFaces({ seal }) {
   let raf = 0;
   let eye = null;
 
+  /** (3.0.6) One easel for all the heads that are wanted larger than on the sheet of heads, or gone grey. */
+  let easel = null;
+  const large = (pic, px) => pic.grey > 0 || pic.ink || px > HEADS.size * 1.15;
+  /** Their painting's head on ctx; false: it is not to be had. */
+  function paintedHead(ctx, pic, px, k) {
+    if (large(pic, px)) {
+      easel ||= createPainting(document.createElement('div'));
+      if (easel.state(pic) !== 'here') return false;
+      easel.size(Math.ceil(CARD.w * k), Math.ceil(CARD.h * k));
+      if (!easel.draw(pic, { t: 1 }, { shade: 0.2 })) return false;
+      ctx.drawImage(easel.canvas, px / 2 - ROUND.x * k, px / 2 - ROUND.y * k);
+      return true;
+    }
+    const at = headAt(pic.key);
+    if (!sheet || !at) return false;
+    ctx.drawImage(sheet, at[0], at[1], HEADS.size, HEADS.size, 0, 0, px, px);
+    return true;
+  }
+  let sheet = null;
+  /** What has to be there before this face can be painted: asked for once, and then the face is painted either way. */
+  async function fetchFor(who, px) {
+    if (large(who.pic, px)) await pictured(who.pic.file);
+    else sheet ||= await pictured(`faces/${HEADS.file}`);
+  }
+
   function paint(who, px) {
     const kept = done.get(who);
     if (kept && kept.width >= px) return kept;
@@ -28,15 +56,19 @@ export function createFaces({ seal }) {
     const day = toneOf(12);
     ctx.fillStyle = `rgb(${day.paper.map(Math.round).join(',')})`;
     ctx.fillRect(0, 0, px, px);
+    if (who.pic && paintedHead(ctx, who.pic, px, k)) {
+      done.set(who, cv);
+      return cv;
+    }
     // (a sheet of its own: the figure puts its body down by the sheet's corner, not by the round's)
-    const sheet = document.createElement('canvas');
-    sheet.width = Math.ceil(PAPER.w * k);
-    sheet.height = Math.ceil(PAPER.h * k);
-    const g = sheet.getContext('2d');
+    const own = document.createElement('canvas');
+    own.width = Math.ceil(PAPER.w * k);
+    own.height = Math.ceil(PAPER.h * k);
+    const g = own.getContext('2d');
     g.setTransform(k, 0, 0, k, PAPER.x * k, PAPER.y * k);
     paintBust(g, who, { t: 1, scale: k });
-    ctx.drawImage(sheet, px / 2 - ROUND.x * k, px / 2 - ROUND.y * k);
-    sheet.width = sheet.height = 0;
+    ctx.drawImage(own, px / 2 - ROUND.x * k, px / 2 - ROUND.y * k);
+    own.width = own.height = 0;
     done.set(who, cv);
     return cv;
   }
@@ -45,8 +77,14 @@ export function createFaces({ seal }) {
     raf = 0;
     const until = performance.now() + 9;
     while (waiting.length && performance.now() < until) {
-      const { el, who, px } = waiting.shift();
-      if (el.isConnected) show(el, who, px);
+      const { el, who, px, there } = waiting.shift();
+      if (!el.isConnected) continue;
+      if (who.pic && !there && !done.has(who)) {
+        fetchFor(who, px).then(() => {
+          waiting.push({ el, who, px, there: true });
+          raf ||= requestAnimationFrame(next);
+        });
+      } else show(el, who, px);
     }
     if (waiting.length) raf = requestAnimationFrame(next);
   }
