@@ -543,6 +543,7 @@ p {
     margin: 0 0 -8px;
     padding: 14px 0 10px;
     background: linear-gradient(transparent, var(--paper) 14px);
+    box-shadow: 0 24px 0 var(--paper);
   }
 }
 
