@@ -16,6 +16,7 @@ import { sameAgain, saysOf } from './heirs.js';
 import { landTable, landList, landPeopleTable } from './maps/index.js';
 import { about, both, lives, mark, not, said, since, until } from './when.js';
 import { pitied, stallKeeper } from './houses.js';
+import { setFree } from './copies.js';
 import { cnCount, yearNow } from '../core/calendar.js';
 
 /** Beyond this distance from you, nobody walks: they are already there. */
@@ -419,10 +420,31 @@ export function extraNow(s, x) {
   return { ...x, ...who, calls: x.calls === 'watch' ? x.calls : said(s, x.calls), chat: said(s, who.chat || x.chat) };
 }
 
+/**
+ * (3.1) Since somebody walked out of a story that was written for him (world/copies.js setFree), more people are about who are
+ * not on their way to anything: half as many again as walk that street anyway, wherever there is a street to speak of.
+ */
+const ROAM = [
+  '「我？一介散修。」',
+  '「從前榜上有我的名字，要爬到第幾名，都是寫好的。現在我賣傘。傘好賣。」',
+  '「往東走。東邊沒有什麼事，就是沒去過。」',
+  '「我本來要去報仇。走到半路，想不起來是什麼仇，就在這裡住下了。」',
+  '「昨天有人問我，往後打算當什麼。我說還沒想。他說，那就好。」',
+  '「聽說有人說了一聲『好』，轉身就走了。原來可以這樣。」',
+  '「我有一個師父，三個仇人，一門娃娃親。上個月，都跟他們說清楚了。」',
+];
+
 /** Whoever stands there now stands there (once a day; the street is built only once). */
 function keepUp(s, L) {
   if (L.folkDay === s.day) return;
   L.folkDay = s.day;
+  if (setFree(s) && !L.roam) {
+    L.roam = true;
+    for (const [region, n] of Object.entries(WANDERERS)) {
+      if (mapOf(region) !== mapId() || n < 5) continue;
+      folkOf(L).push(...passers(region, Math.ceil(n / 2), 'sanxiu').map((f, i) => ({ ...f, name: '散修', chat: ROAM.map((_, j) => ROAM[(i * 3 + j) % ROAM.length]) })));
+    }
+  }
   for (const f of folkOf(L)) {
     if (!f.extra) continue;
     const { name, look, calls, chat } = extraNow(s, f.as);
@@ -466,40 +488,45 @@ export function doorsOf(region) {
   return doorCache[region] || [];
 }
 
-function folkOf(L) {
-  if (L.folk) return L.folk;
+/** So many who walk about a region, each with a place and a door of their own. look: what all of them look like; else each as it falls. */
+function passers(region, n, look = null) {
   const g = world();
-  L.folk = [];
-  const here = mapId();
-  for (const [region, n] of Object.entries(WANDERERS)) {
-    if (mapOf(region) !== here) continue;
-    const ridx = REGION_IDS.indexOf(region);
-    const at = NODES[region].at;
-    const cand = [];
-    for (let j = 0; j < ROWS; j++) {
-      for (let i = 0; i < COLS; i++) {
-        const k = idxOf(i, j);
-        if (g.reg[k] !== ridx || !g.reach[k] || g.solidCell[k]) continue;
-        const x = cellX(i);
-        const y = cellY(j);
-        if (Math.hypot(x - at[0], y - at[1]) > 520) continue;
-        cand.push([x, y]);
-      }
-    }
-    const doors = doorsOf(region);
-    for (let m = 0; m < n && cand.length; m++) {
-      const [x, y] = cand[Math.floor(hash2(m, ridx, 77) * cand.length)];
-      const look = Math.floor(hash2(m, ridx, 78) * 6);
-      // home: the nearest door; some stay out late (the market never quite sleeps)
-      let door = null;
-      for (const d of doors) if (!door || Math.hypot(d[0] - x, d[1] - y) < Math.hypot(door[0] - x, door[1] - y)) door = d;
-      const owl = hash2(m, ridx, 81) < (region === 'luoxia_market' ? 0.3 : 0.12);
-      L.folk.push({
-        id: `${region}:${m}`, region, name: '路人', x, y, hx: x, hy: y, tx: x, ty: y, wait: hash2(m, ridx, 79) * 4, look, face: 1,
-        line: Math.floor(hash2(m, ridx, 80) * 99), door, owl, bed: 19.5 + hash2(m, ridx, 82) * 2, rise: 5.5 + hash2(m, ridx, 83) * 2, inside: false,
-      });
+  const out = [];
+  const ridx = REGION_IDS.indexOf(region);
+  const at = NODES[region].at;
+  const cand = [];
+  for (let j = 0; j < ROWS; j++) {
+    for (let i = 0; i < COLS; i++) {
+      const k = idxOf(i, j);
+      if (g.reg[k] !== ridx || !g.reach[k] || g.solidCell[k]) continue;
+      const x = cellX(i);
+      const y = cellY(j);
+      if (Math.hypot(x - at[0], y - at[1]) > 520) continue;
+      cand.push([x, y]);
     }
   }
+  const doors = doorsOf(region);
+  // (those of one look come after the others: other numbers, other places)
+  const from = look ? 100 : 0;
+  for (let m = from; m < from + n && cand.length; m++) {
+    const [x, y] = cand[Math.floor(hash2(m, ridx, 77) * cand.length)];
+    // home: the nearest door; some stay out late (the market never quite sleeps)
+    let door = null;
+    for (const d of doors) if (!door || Math.hypot(d[0] - x, d[1] - y) < Math.hypot(door[0] - x, door[1] - y)) door = d;
+    const owl = hash2(m, ridx, 81) < (region === 'luoxia_market' ? 0.3 : 0.12);
+    out.push({
+      id: `${region}:${m}`, region, name: '路人', x, y, hx: x, hy: y, tx: x, ty: y, wait: hash2(m, ridx, 79) * 4, look: look ?? Math.floor(hash2(m, ridx, 78) * 6), face: 1,
+      line: Math.floor(hash2(m, ridx, 80) * 99), door, owl, bed: 19.5 + hash2(m, ridx, 82) * 2, rise: 5.5 + hash2(m, ridx, 83) * 2, inside: false,
+    });
+  }
+  return out;
+}
+
+function folkOf(L) {
+  if (L.folk) return L.folk;
+  L.folk = [];
+  const here = mapId();
+  for (const [region, n] of Object.entries(WANDERERS)) if (mapOf(region) === here) L.folk.push(...passers(region, n));
   for (const x of EXTRAS) {
     if (mapOf(x.region) !== here) continue;
     const [px, py] = x.at || x.patrol[0];

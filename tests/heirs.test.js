@@ -18,10 +18,12 @@ import { HEIRS, LINE, bioOf, kinOf, sameAgain, saysOf, whoNow } from '../src/wor
 import { LIVES, LIVES_FROM, NOTICE_DAYS, WAIT_DAYS, heirOf, knownAs, leftFor, livesOf, openWith } from '../src/world/lives.js';
 import { NAMED } from '../src/world/npcs.js';
 import { NODES, mapOf } from '../src/world/map.js';
+import { POIS } from '../src/world/places.js';
 import { useMap } from '../src/world/atlas.js';
 import { nextGoal } from '../src/world/guide.js';
 import { keeperOf, KEEPERS } from '../src/world/speakers.js';
 import { fresh, resolvePending, waitUntil } from './helpers.js';
+import { put } from './heirkit.js';
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 const SAVES = ['1.3', '2.0', '2.1-sea', '2.1', '2.2-guixu', '2.2', '2.3.1', '2.3.1-by'];
@@ -274,6 +276,49 @@ test('every shop has its wares still, whoever stands behind the counter', () => 
     assert.equal(HEIRS[now.id].of, k, `${shop}: whoever came after ${NAMED[k].name}`);
     assert.ok(s.npcs[now.id].alive);
   }
+});
+
+test('…and the shop says who that is: over its wares, and when something is made for you', () => {
+  const at = (s, map, shop) => {
+    s.world.map = map;
+    useMap(map);
+    const p = POIS.find((x) => x.action === 'shop' && (x.shop || NODES[x.region]?.shop) === shop);
+    Object.assign(s.world, { x: p.x, y: p.y });
+    s.vars.sky = 'clear';
+  };
+  const make = (s, id) => {
+    const c = ITEMS[id].craft;
+    s.player.ls = 99999;
+    for (const [k, n] of Object.entries(c.items)) s.player.items[k] = n;
+    s.pending = null;
+    A.craft(s, id);
+    return s.pending.text;
+  };
+  for (const [map, shop, id, first, piece] of [['nanling', 'qingzhu', 'h_gu', '阿蘿', 'silk_vest'], ['ximo', 'yuequan', 'h_yi', '月娘'], ['ximo', 'caravan', 'h_tuo', '康駝頭', 'jiao_armor'], ['guixu', 'jingluo', 'h_mao', '拾骨人', 'jinggu_armor']]) {
+    const s = late(30);
+    at(s, map, shop);
+    assert.equal(A.keeperHere(s), first, `${shop}: as it was`);
+    for (const gen of [1, 2, 3, 4]) {
+      const x = late(200);
+      put(x, id, gen);
+      at(x, map, shop);
+      const n = x.npcs[id];
+      assert.equal(A.keeperHere(x), n.name, `${shop}, ${gen}`);
+      if (!piece) continue;
+      const t = make(x, piece);
+      assert.ok(t.includes(n.name), t);
+      if (gen < 4) assert.ok(!t.includes(first), t); // (the fourth is called as the first was)
+      assert.doesNotMatch(t.replace(/老人[^，。]*|他的鞍子/g, ''), n.gender === '女' ? /他/ : /她/, `${n.name} (${n.gender}): ${t}`);
+      assert.doesNotMatch(t, /[{}]|undefined/);
+    }
+  }
+  // those of no name are who they always were
+  const s = late(200);
+  useMap('donghuang');
+  s.world.map = 'donghuang';
+  const p = POIS.find((x) => x.action === 'shop');
+  Object.assign(s.world, { x: p.x, y: p.y });
+  assert.equal(A.keeperHere(s), A.shopHere(s).keeper);
 });
 
 test('the guide: a letter first of all for a few days, then in its turn, and again in the last month', () => {

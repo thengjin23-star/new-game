@@ -4,6 +4,7 @@
 import { dayAt } from '../../core/calendar.js';
 import { ELDER_DAY } from '../../world/onward.js';
 import { alive, flag, met, needLs, variant } from '../helpers.js';
+import { askGirl } from './copied.js';
 
 const once = (mark, fx = []) => [['flag', mark], ...fx];
 
@@ -85,6 +86,8 @@ const SHEN = {
           show: (s) => met(s, 'lin_chen') && !flag(s, 'shen_asked_lin'),
           out: { text: LIN, effects: once('shen_asked_lin', [['favor', 'shen_qingge', 2], ['mind', 1]]) },
         },
+        // (3.1) the girl she took, the day it was all played again
+        { ...askGirl, show: (s) => elder(s) && askGirl.show(s) },
         {
           text: '替她挑一擔水上去。',
           show: (s) => !elder(s),

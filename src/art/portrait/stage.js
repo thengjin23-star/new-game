@@ -389,7 +389,7 @@ export function createStage(canvas) {
       gl.uniform2f(u('uGrey'), P.hair ? how.grey || 0 : 0, P.hair ? 1 : 0);
       gl.uniform1f(u('uShade'), how.shade ?? 0.26);
       gl.uniform1f(u('uInk'), how.ink || 0);
-      gl.uniform4f(u('uDye'), ...(how.dye || [1, 1, 1]), how.dye ? P.chin[1] + 4 : 0);
+      gl.uniform4f(u('uDye'), ...(how.dye || [1, 1, 1]), how.dye ? P.chin[1] + (how.low ?? 4) : 0);
       gl.drawElements(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0);
     },
     /** What the last drawing went wrong with, if it did (asked in tests). */

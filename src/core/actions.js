@@ -21,6 +21,9 @@ import { WANGER_ILL } from '../world/beats3.js';
 import { yzNightDay, yzNightDone } from '../world/finger.js';
 import { lifeWake, yearsAway } from '../world/lives.js';
 import { letterFrom } from '../content/lives.js';
+import { copyWake } from '../world/beats4.js';
+import { keeperOf } from '../world/speakers.js';
+import { ta } from '../world/heirs.js';
 
 export const MS_PER_DAY = 3000;
 
@@ -164,6 +167,9 @@ function wakers(s) {
   // turned off with the same switch)
   const lw = s.flags.wake_letters_off ? null : lifeWake(s);
   if (lw) out.push({ at: lw.at, until: lw.until, why: 'letter', say: `叮——${letterFrom(s, lw.id)}。`, mark: lw.mark });
+  // (3.1) three days before the page is copied again, once in a life (world/beats4.js: turned off with the same switch)
+  const cw = s.flags.wake_letters_off ? null : copyWake(s);
+  if (cw) out.push({ at: cw.at, until: cw.until, why: 'copy', say: '叮——青石鎮的氣運波動，與天元三〇一二年二月相同。本系統建議宿主：出關，去看一眼。', mark: cw.mark });
   const pw = pageWake(s);
   if (pw) {
     out.push({ at: pw.at, until: pw.until, why: 'page', say: wakeWords(s, pw.line), mark: () => { lineOf(s, pw.line).woke = true; } });
@@ -428,6 +434,11 @@ export function shopIdHere(s) {
   return best ? best.shop || NODES[best.region]?.shop || null : null;
 }
 
+/** (3.1) Whoever keeps it now, where it is one of the named who did (or whoever came after them): their record; null: nobody of a name. */
+const keeping = (s) => s.npcs[keeperOf(s, shopIdHere(s))?.id] || null;
+/** …and what they are called, over the wares. */
+export const keeperHere = (s) => keeping(s)?.name || shopHere(s)?.keeper || '師傅';
+
 /** What a shop asks of you for it (the 坊市 prices by your standing there). */
 export function priceOf(s, id) {
   const it = ITEMS[id];
@@ -470,7 +481,7 @@ export function craft(s, id) {
   applyEffects(s, [['ls', -(c.ls || 0)], ...Object.entries(c.items || {}).map(([k, n]) => ['item', k, -n]), ['item', id, 1]], {}, report);
   const shop = shopHere(s);
   const made = (typeof shop?.made === 'function' ? shop.made(id) : shop?.made) || '{keeper}收下東西，叮叮噹噹敲了大半天，把一件{item}交到你手上。';
-  notice(s, '打造', made.replace('{keeper}', shop?.keeper || '師傅').replace('{item}', ITEMS[id].name), { chips: report.chips });
+  notice(s, '打造', made.replace('{keeper}', keeperHere(s)).replace('{ta}', ta(keeping(s))).replace('{item}', ITEMS[id].name), { chips: report.chips });
 }
 
 export function sellPrice(s, id) {

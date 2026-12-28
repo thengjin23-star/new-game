@@ -841,7 +841,7 @@ export function displayItem(s, id) {
 /**
  * Shops: what they sell (stock), and what they make from what you bring (recipes, see craft;
  * a shop that makes things refines them too, unless refine is false). made: how the making goes
- * ({keeper}, {item}). share: what it asks, as a share of the price (the 坊市's by your standing
+ * ({keeper}, {ta} — 他 or 她, whichever they are — and {item}). share: what it asks, as a share of the price (the 坊市's by your standing
  * there, if not its own).
  */
 export const SHOPS = {
@@ -868,7 +868,7 @@ export const SHOPS = {
     stock: ['bizhang_pill', 'detox_pill', 'heal_pill', 'juqi_pill', 'miasma_talisman'],
     recipes: ['silk_vest', 'gu_armor'],
     refine: false,
-    made: '{keeper}收下東西，進了竹樓後頭，關上門。大半天之後她出來，把一件{item}交到你手上，手指上全是細細的口子。',
+    made: '{keeper}收下東西，進了竹樓後頭，關上門。大半天之後{ta}出來，把一件{item}交到你手上，手指上全是細細的口子。',
     share: (s) => (s.flags.gu_cleared ? 0.8 : s.flags.zhai_trust ? 0.9 : 1),
   },
   // 西漠・月泉: 月娘's 驛站 has what you need to go out on the sand
@@ -988,7 +988,7 @@ export const SHOPS = {
     refine: false,
     made: (id) => (id === 'buzhou_sword'
       ? '雲娘看了看那幾塊柱石，沒有收，往棋盤那邊努了努嘴。不鞘放下棋子，把石頭接了過去。\n\n他磨了三天。衍九看著棋盤，等了三天。\n\n第四天早上，一把黑色的石劍放在火邊。「它立過。」不鞘說。'
-      : '{keeper}收下東西，看了看，坐到爐子邊上，穿針引線。水開了三回，她把一件{item}放在你膝上：「試試。」'),
+      : '{keeper}收下東西，看了看，坐到爐子邊上，穿針引線。水開了三回，{ta}把一件{item}放在你膝上：「試試。」'),
   },
   guyu: {
     name: '孤嶼的攤子',

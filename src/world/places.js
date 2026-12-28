@@ -9,6 +9,7 @@ import { T } from './geo.js';
 import { omenAt } from './happenings.js';
 import { liesHere } from './stars.js';
 import { both, since } from './when.js';
+import { copyCrowd } from './copies.js';
 import { burialGround, chenYard, goldGone, linGate, linGateWords, shenGate, shenGateWords, stallKeeper, stoneWords, wangYard } from './houses.js';
 import { LANDS, landTable, landPeopleTable } from './maps/index.js';
 
@@ -120,12 +121,12 @@ export let POIS = [
   // 青石鎮
   {
     id: 'lin_gate', region: 'qingshi_town', x: 2010, y: 3066, name: '林家大門', verb: '查看', auto: 150,
-    crowd: (s) => (s.day >= 30 && s.day < 60 && !s.flags.lin_breakup_seen) || (s.day >= 180 && s.day < 210 && !s.flags.lin_test_seen),
+    crowd: (s) => (s.day >= 30 && s.day < 60 && !s.flags.lin_breakup_seen) || (s.day >= 180 && s.day < 210 && !s.flags.lin_test_seen) || copyCrowd(s, 'lin_gate'),
     rename: (s) => `${linGate(s)}家大門`, text: linGateWords,
   },
   {
     id: 'shen_gate', region: 'qingshi_town', x: 2510, y: 3066, name: '沈家大門', verb: '查看', auto: 150,
-    crowd: (s) => s.day >= 1099 && s.day < 1125 && !s.flags.pact_seen,
+    crowd: (s) => (s.day >= 1099 && s.day < 1125 && !s.flags.pact_seen) || copyCrowd(s, 'shen_gate'),
     rename: (s) => `${shenGate(s)}家大門`, text: shenGateWords,
   },
   { id: 'tofu_stall', region: 'qingshi_town', x: 2305, y: 3132, name: '豆花攤', verb: '查看', auto: 110, text: (s) => `${stallKeeper(s).name}的豆花，三文錢一碗，加糖不加錢。` },

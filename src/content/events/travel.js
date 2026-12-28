@@ -1,4 +1,4 @@
-import { needLs, needItem, npcPower, variant } from '../helpers.js';
+import { needLs, needItem, npcPower, variant, roaming } from '../helpers.js';
 
 const day = (s) => s.tod >= 6 && s.tod < 19;
 
@@ -70,7 +70,7 @@ export default [
   {
     id: 'travel_rain',
     trigger: 'travel',
-    weight: 9,
+    weight: roaming(9),
     cooldown: 60,
     title: '避雨',
     steps: {
@@ -94,7 +94,7 @@ export default [
   {
     id: 'travel_old_friend',
     trigger: 'travel',
-    weight: 12,
+    weight: roaming(12),
     cooldown: 120,
     cond: (s) => Object.values(s.npcs).some((n) => !n.named && n.alive && n.met && n.favor >= 10),
     title: '故人',
@@ -228,7 +228,7 @@ export default [
   {
     id: 'travel_wounded',
     trigger: 'travel',
-    weight: 6,
+    weight: roaming(6),
     cooldown: 120,
     cond: (s) => s.player.realm >= 1,
     title: '負傷的人',

@@ -22,6 +22,8 @@ import { nameNow, whoNow } from '../../world/heirs.js';
 import { nightDone } from '../../world/night.js';
 import { firstOnBoard, onBoard, sixtySeventh, uncopied } from '../../world/board.js';
 import { SWORD_DAY } from '../../world/onward.js';
+import { climbers } from '../../world/beats4.js';
+import { setFree } from '../../world/copies.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -79,20 +81,25 @@ const ancestorsChoices = [
 
 /** The 天驕榜 as it hangs today. */
 export function boardText(s) {
-  const lin = linRank(s);
+  // (3.1) a hundred years on, another one climbs it as he did; the third place is the last one's who got so far
+  const again = climbers(s);
+  const lin = linRank(s) === 3 && again.some(([r]) => r === 3) ? null : linRank(s);
+  // (…and since somebody walked out of his story, those who can do without a place have taken their names down)
+  const free = setFree(s);
   // ([rank, row], in the board's order once sorted: (2.3) your name may climb in among them)
   const [first, of] = firstOnBoard(s);
   const rows = [[1, `第一名：${first}（${of}）`]];
   if (lin === 3) rows.push([3, '第三名：林塵（上官家客卿）——名字後頭，有人用小字補了一句：東荒來的。']);
   if (lin === 37) rows.push([37, '第三十七名：林塵（上官家客卿）']);
-  rows.push([50, `第五十名：${onBoard(s, 'bang_50')}（南宮家）`]);
+  for (const [r, name] of again) rows.push([r, `第${cnNum(r)}名：${name}（上官家客卿）${r === 3 ? '——名字後頭，有人用小字補了一句：東荒來的。' : ''}`]);
+  rows.push([50, free ? `第五十名：　　　　（空著。${onBoard(s, 'bang_50')}自己來揭走的。人還在台下喝茶，想打，還是可以打。）` : `第五十名：${onBoard(s, 'bang_50')}（南宮家）`]);
   const xie = sixtySeventh(s);
   if (xie != null) rows.push([67, xie ? `第六十七名：${xie}` : '第六十七名：　　　　（劃掉了。謝家的當家自己來劃的。他說，他打不過第六十八。）']);
   // (2.1) the rival the 命簿 wrote for you, once he has come to you: on the board, the ink under his name still wet
   const R = rivalOf(s);
   if (R?.met && !R.washed) rows.push([90, `第九十名：${R.name}（不知師承）——名字底下的墨，還是濕的。`]);
   if (lin === 91) rows.push([91, '第九十一名：林塵（上官家客卿）']);
-  rows.push([100, `第一百名：${onBoard(s, 'bang_100')}（散修）`]);
+  rows.push([100, free ? `第一百名：　　　　（空著。${onBoard(s, 'bang_100')}自己來揭走的。他說，榜上有沒有名字，鐵棍都是一樣重。）` : `第一百名：${onBoard(s, 'bang_100')}（散修）`]);
   // (2.1) the ink on your page come to 3: the blank under the hundredth has a name in it now; (2.3) your page kept at
   // 歸墟's bottom, it climbs as the ink does, and the ink has dried; your own line on it, the blank says so
   let rank = boardRank(s);
@@ -1347,7 +1354,8 @@ export default [
     npc: 'lin_chen',
     nodes: SG,
     priority: 7,
-    cond: (s) => flag(s, 'voice_met') && alive(s, 'lin_chen') && flag(s, 'lin_zz_met') && !flag(s, 'lin_ring_thrown') && (!flag(s, 'lin_ring_asked') || (favor(s, 'lin_chen') >= RING_FAVOR && !flag(s, 'lin_ring_again'))),
+    // ((3.1) nor once he has handed it on: events/copied.js cp_ring)
+    cond: (s) => flag(s, 'voice_met') && alive(s, 'lin_chen') && flag(s, 'lin_zz_met') && !flag(s, 'lin_ring_thrown') && s.vars.copy?.ring !== 'passed' && (!flag(s, 'lin_ring_asked') || (favor(s, 'lin_chen') >= RING_FAVOR && !flag(s, 'lin_ring_again'))),
     title: '黑戒指',
     text: (s) =>
       flag(s, 'lin_ring_asked')

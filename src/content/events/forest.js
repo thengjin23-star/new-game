@@ -1,5 +1,5 @@
 import { dayAt } from '../../core/calendar.js';
-import { has, flag, alive, needLs, npcPower, variant, mpNow } from '../helpers.js';
+import { has, flag, alive, needLs, npcPower, variant, mpNow, roaming } from '../helpers.js';
 import { banditsFriendly } from '../../world/factions.js';
 
 const F = ['black_forest'];
@@ -215,7 +215,7 @@ export default [
     trigger: 'explore',
     nodes: F,
     cooldown: 120,
-    weight: 9,
+    weight: roaming(9),
     title: '血參',
     steps: {
       start: {

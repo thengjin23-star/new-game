@@ -84,6 +84,12 @@ const AS = {
   granny: ['chao_niang', { grey: 1, dye: [1, 0.86, 0.74] }],
   stall_elder: ['old_sanxiu', { grey: 0.5, dye: [0.92, 0.82, 0.68], lids: [0.05, 0.92] }],
   blind_granny: ['chao_niang', { grey: 1, dye: [0.82, 0.78, 0.76], lids: [0.16, 0.16] }],
+  // (3.1) these two are not waiting for paintings of their own: they have those faces (sitters.js)
+  lu_ran: ['lin_chen', { dye: [1, 0.86, 0.62] }],
+  // (low: her skin is as pale as her clothes: the dye begins below the throat)
+  gu_wan: ['shen_qingge', { dye: [0.79, 0.95, 1], low: 46 }],
+  lin_again: ['lin_chen'],
+  shen_again: ['shen_qingge'],
 };
 
 /** Someone of no name, by what they look like (sitters.js); key tells two of a kind apart. */

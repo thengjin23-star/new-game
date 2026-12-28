@@ -1,5 +1,5 @@
 import { ago } from '../../core/calendar.js';
-import { has, flag, favor, met, needLs, needItem, variant } from '../helpers.js';
+import { has, flag, favor, met, needLs, needItem, variant, roaming } from '../helpers.js';
 
 const M = ['luoxia_market'];
 
@@ -64,7 +64,7 @@ export default [
     trigger: 'explore',
     nodes: M,
     cooldown: 180,
-    weight: 4,
+    weight: roaming(4),
     cond: (s) => s.tod >= 8 && s.tod < 19,
     title: '賣劍',
     steps: {

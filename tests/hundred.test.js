@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { EVENTS, EVENT_LIST } from '../src/content/index.js';
 import { STORIES, storiesOf } from '../src/content/stories.js';
 import { nextGoal } from '../src/world/guide.js';
+import { copyGoal } from '../src/world/beats4.js';
 import { startEvent, choose, continueEvent, endRealFight, resolve } from '../src/core/events.js';
 import { POI_BY_ID } from '../src/world/places.js';
 import { useMap } from '../src/world/atlas.js';
@@ -62,7 +63,7 @@ const GOALS = [
 function stand(s, map, things) {
   s.world.map = map;
   useMap(map);
-  while (happenings(s, 6).length) s.day += 7; // (a week with nothing else going on)
+  while (happenings(s, 6).length || copyGoal(s)) s.day += 7; // (a week with nothing else going on)
   for (const t of things.split(' ')) {
     const [k, v] = t.split(':');
     if (!v) s.flags[k] = true;

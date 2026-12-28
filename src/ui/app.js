@@ -2718,7 +2718,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     if (shop) {
       put(wrap, 
         h('section.card.shop',
-          h('h3', `${shop.name}・${shop.keeper}`),
+          h('h3', `${shop.name}・${A.keeperHere(s)}`),
           h('ul.items', shop.stock.map((id) => {
             const it = ITEMS[id];
             const stats = statLine(id);
@@ -3125,7 +3125,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       // (2.2) letters from old friends (王二's, world/beats3.js) may wake you from seclusion, or not
       h('section.card',
         h('h3', '閉關叫醒'),
-        h('p.muted.small', '天象異常、大江水氣異常的前三天，系統一定會叫醒你。故人來信（例如青石鎮的信）也會叫醒你——這一項可以關。'),
+        h('p.muted.small', '天象異常、大江水氣異常的前三天，系統一定會叫醒你。故人來信、青石鎮有事，也會叫醒你——這一項可以關。'),
         h('div.btn-row',
           h('button.btn.small' + (s.flags.wake_letters_off ? '' : '.on'), { type: 'button', onclick: () => { s.flags.wake_letters_off = !s.flags.wake_letters_off; persist(); renderLayer(); } }, s.flags.wake_letters_off ? '故人來信叫醒我：關' : '故人來信叫醒我：開'),
         ),

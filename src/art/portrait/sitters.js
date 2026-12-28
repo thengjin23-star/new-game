@@ -108,6 +108,12 @@ export const SITTERS = {
   herb_girl: { L: { robe: [44, 54, 96], trim: [176, 58, 56], hair: 'wrap', silver: true, fem: true, basket: true, hemBand: 2.6 }, F: { eh: 7.8, blush: 0.4 }, skin: [240, 208, 180], mood: { smile: 0.7 }, pose: { tilt: 0.06 } },
   a_shui: { L: { robe: [66, 78, 104], trim: [168, 62, 50], hair: 'wrap', wrapCol: [58, 66, 92], short: true }, F: { cheek: 41, jaw: 29.6, long: 54, eh: 6, hollow: 0.5, blush: 0, lipCol: [128, 104, 150] }, skin: [222, 194, 172], mood: { open: 0.7, lift: 0.6 }, pose: { nod: 0.12, tilt: 0.09 } },
   lost_merchant: { L: { robe: [164, 120, 78], trim: [104, 68, 46], hair: 'turban', wrapCol: [214, 200, 172] }, F: { hollow: 0.8, lipCol: [168, 118, 100] }, skin: [204, 154, 116], beardKind: 'short', mood: { open: 0.7, lift: 0.7, mouth: 0.3 }, pose: { nod: 0.1, tilt: -0.08 } },
+  // (3.1) the two in the play copied a hundred years on (world/copies.js): the same faces, in other clothes; and the time after
+  // that, when it does not trouble to change the names either, the very same
+  lu_ran: { ...FACES.lin_chen, L: { ...LOOKS.lin_chen, robe: [58, 74, 58], trim: [40, 38, 34], ribbon: [150, 66, 48], ring: false } },
+  gu_wan: { ...FACES.shen_qingge, L: { ...LOOKS.shen_qingge, robe: [188, 202, 224], trim: [70, 84, 132], skirt: [142, 160, 198], shawl: [228, 236, 246] } },
+  lin_again: { ...FACES.lin_chen, L: LOOKS.lin_chen },
+  shen_again: { ...FACES.shen_qingge, L: LOOKS.shen_qingge },
   // 阿土, 王二's grandson: dark and thin; he has his grandfather's eyes
   a_tu: { L: { robe: [112, 104, 86], trim: [72, 64, 52], hair: 'bun', short: true, pack: [122, 104, 80] }, F: { cheek: 41.6, jaw: 32, chin: 14, long: 55.5, gap: 11.6, ew: 9.4, eh: 5.6, el: 2.6, tilt: 0.6, single: true, iris: 5.8, brow: [4.8, 13.4, 1.8, -1.2], nose: 1.2, wide: 10.6, hollow: 0.35 }, skin: [206, 162, 124], mood: { lift: 0.4, smile: 0.2 }, pose: { yaw: 0.22, nod: 0.05 } },
 

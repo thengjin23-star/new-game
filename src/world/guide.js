@@ -21,6 +21,7 @@ import { cnCount, tqOf, tqDay, skyTouched, knocks, gateListens } from './tianqin
 import { MAPS } from './atlas.js';
 import { WAIT_DAYS, byeDay, leftFor, openWith } from './lives.js';
 import { nameNow, stillThere, ta, whoNow } from './heirs.js';
+import { copyGoal } from './beats4.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -392,6 +393,9 @@ export function nextGoal(s) {
   if (!s.vars.jiazi?.seen && JIAZI_DAY >= s.day && JIAZI_DAY - s.day <= 3) {
     return { key: 'jiazi', text: '甲子七夕：七月初七，到江邊去', why: '六十年一回，那一夜大江倒著流。白鶴渡、鶴歸渡、江心洲、江口，天黑以後站在岸上，都看得見。' };
   }
+  // (3.1) the same page once more: a month in a hundred years
+  const again = copyGoal(s);
+  if (again) return again;
   // (2.0) 第三章: with the second done (or the book begun on you), the sea, down the river
   if (nightDone(s) && (s.flags.finger_done || s.flags.page_first) && !s.flags.wuhai_crossed && p.realm >= 2) {
     return { key: 'sea', text: '出海：順江而下', why: `大江往下游走，就是海。白鶴渡、鶴歸渡的老船夫都能載你順江而下${seaRoute(s) ? '；臨江碼頭也有上官家的樓船，三天到海邊的望潮城' : ''}。` };

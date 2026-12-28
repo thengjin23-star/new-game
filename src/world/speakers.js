@@ -4,6 +4,7 @@
 
 import { NAMED } from './npcs.js';
 import { whoNow } from './heirs.js';
+import { castOf, copyOf, playSeen } from './copies.js';
 
 /** Those of no name: [what they are called, what they look like (art/portrait/sitters.js), 男 or 女 if it is said]. The first that fits counts. */
 export const CALLINGS = [
@@ -187,8 +188,28 @@ const rival = (s, text) => (/沒有人/.test(text) ? null : { look: 'tianjiao', 
 const dying = (s, text) => (/沒有發生/.test(text) ? null : { look: 'old_sanxiu', sex: '男' });
 
 /**
+ * (3.1) The play copied a hundred years on (events/copied.js): the two in it, by the names they have that time. They are nobody
+ * the save knows, and look like 林塵 and 沈清歌 when it all began (art/portrait/sitters.js) — also when they are called so.
+ */
+const play = (s) => playSeen(s, copyOf(s)) || {};
+const boy = (s) => ({ look: castOf(copyOf(s)).boy === '林塵' ? 'lin_again' : 'lu_ran', sex: '男', name: castOf(copyOf(s)).boy });
+const girl = (s) => ({ look: castOf(copyOf(s)).girl === '沈清歌' ? 'shen_again' : 'gu_wan', sex: '女', name: castOf(copyOf(s)).girl });
+/** Before the gate: the steward with his paper, as the first time; then whoever it was done to, or 沈清歌, come up the steps. */
+function breaking(s, text, said) {
+  const P = play(s);
+  if (!said) return !P.gone ? as('steward') : copyOf(s) === 1 ? boy(s) : as('child');
+  if (P.how === 'up') return P.up === 'him' ? boy(s) : girl(s);
+  if (P.how === 'took') return girl(s);
+  if (P.shen && s.npcs?.shen_qingge?.alive) return id('shen_qingge');
+  return P.how === 'saw' ? girl(s) : P.how === 'jeer' ? as('steward') : boy(s);
+}
+/** Three years after: him, whatever he brings; her, where he has not come, and where it is she who is looked at. */
+const settling = (s, text, said = '') => (play(s).pact === 'gone' || /的劍落在地上|坐在轎子裡|桌子有一點晃/.test(said) ? girl(s) : boy(s));
+
+/**
  * Pages whose words alone would mislead, or where the story says who it is only later, or someone stands there and says
- * nothing: the event, or event/step → an id, { id, dressed }, { look }, a function of the save, or null for nobody.
+ * nothing: the event, or event/step → an id, { id, dressed }, { look }, a function of the save, the page and what came of it,
+ * or null for nobody.
  */
 export const TOLD = {
   // ── 東荒 ──
@@ -196,6 +217,10 @@ export const TOLD = {
   temple_songhe_farewell: id('song_he', 'abed'),
   town_lin_test: 'lin_chen',
   town_lin_pact: 'lin_chen',
+  cp_breakup: breaking,
+  cp_test: boy,
+  cp_pact: settling,
+  cp_ring: 'lin_chen',
   town_wanger_wedding: id('wang_er', 'groom'),
   town_wanger_deathbed: id('wang_er', 'abed'),
   town_zhao_changed: 'zhao_hu',
@@ -347,7 +372,7 @@ export function speakerOf(s, pend, { before = null, scene = null } = {}) {
   if (!pend || pend.notice || !pend.id) return null;
   const told = TOLD[`${pend.id}/${pend.step}`] !== undefined ? TOLD[`${pend.id}/${pend.step}`] : TOLD[pend.id];
   if (told !== undefined) {
-    const t = typeof told === 'function' ? told(s, pend.text || '') : typeof told === 'string' ? { id: told } : told;
+    const t = typeof told === 'function' ? told(s, pend.text || '', pend.result?.text) : typeof told === 'string' ? { id: told } : told;
     if (!t) return null;
     // (one who is gone does not stand there: whoever else speaks may)
     if (!t.id) return { key: pend.id, ...t };

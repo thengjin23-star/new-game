@@ -85,7 +85,7 @@ export function createPainting(box) {
         }
       }
       if (stage) {
-        stage.draw(p, { ...light, grey: pic.grey, dye: pic.dye, ink: pic.ink });
+        stage.draw(p, { ...light, grey: pic.grey, dye: pic.dye, low: pic.low, ink: pic.ink });
         return true;
       }
       const k = cv.height / CARD.h;

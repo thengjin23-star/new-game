@@ -16,6 +16,8 @@ import { addRep, seaShuns } from './factions.js';
 import { runBeats3 } from './beats3.js';
 import { livesDay } from './lives.js';
 import { onwardDay } from './onward.js';
+import { runBeats4 } from './beats4.js';
+import { FIRST } from '../content/copied.js';
 
 // The world's own timeline. These beats happen whether or not the player is
 // there; content events let the player witness or change them inside their
@@ -53,7 +55,7 @@ const BEATS = [
     at: WINDOWS.breakup[1],
     run(s) {
       if (!s.flags.lin_breakup_seen) {
-        rumor(s, '林家少爺林塵被沈家當眾退婚。沈家小姐親手撕了婚書，說：「你如今，配不上我。」', 'arc', 'lin_chen');
+        rumor(s, FIRST.breakup, 'arc', 'lin_chen');
       }
     },
   },
@@ -61,7 +63,7 @@ const BEATS = [
     at: dayAt(0, 8),
     run(s) {
       if (!s.flags.lin_test_seen) {
-        rumor(s, '林家族比，林塵被堂兄林浩一掌打下擂台，吐了三口血。全鎮都在笑，只有他自己沒笑。', 'arc', 'lin_chen');
+        rumor(s, FIRST.test, 'arc', 'lin_chen');
       }
     },
   },
@@ -141,7 +143,7 @@ const BEATS = [
         lin.title = '青雲宗親傳弟子';
         lin.loc = 'qingyun_sect';
         if (!s.flags.recruit_attended) {
-          rumor(s, '青雲宗收徒大典上，林家那個「廢物」林塵，測出了萬中無一的雷靈根！大長老當場收他為親傳。', 'arc', 'lin_chen');
+          rumor(s, FIRST.recruit, 'arc', 'lin_chen');
         }
       }
     },
@@ -154,7 +156,7 @@ const BEATS = [
       lin.stage = 6;
       s.npcs.shen_qingge.title = '沈家小姐';
       if (!s.flags.pact_seen) {
-        rumor(s, '三年之約！林塵一劍敗沈清歌，只說了一句：「三年前你撕的婚書，今天我還給你。」沈家顏面掃地。', 'arc', 'lin_chen');
+        rumor(s, FIRST.pact, 'arc', 'lin_chen');
       }
     },
   },
@@ -441,6 +443,8 @@ export function recurring(s) {
   // (3.1) the people of the first three chapters grow old (world/lives.js); those who live on go on (world/onward.js)
   livesDay(s);
   onwardDay(s);
+  // (3.1) the same page, copied again: every hundred years
+  runBeats4(s);
   // (0.25) 孫掌櫃, three months after his master's letter came back to him: out of seclusion, a layer up
   if (s.flags.sun_master_done && !s.flags.sun_out && s.day >= (s.vars.sun_secl_day ?? Infinity) + 90) {
     s.flags.sun_out = true;
