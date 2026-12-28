@@ -14,6 +14,7 @@ import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
+import { about, afterNight, both, lives, mark, noOffice, not, since, until } from '../when.js';
 
 // ── the land ──
 
@@ -433,7 +434,7 @@ const POIS = [
   { id: 'ld_wharf', region: 'linjiang_docks', x: 760, y: 2900, name: '碼頭', verb: '查看', crowd: (s) => s.tod >= 6 && s.tod < 18, text: '碼頭上人聲鼎沸。腳夫扛著貨箱，一路小跑；船家扯著嗓子喊價，十幾種口音混在一起。' },
   { id: 'ld_porters', region: 'linjiang_docks', x: 900, y: 3060, name: '腳夫', verb: '打聽', action: 'inquire' },
   // 臨江城
-  { id: 'lj_board', region: 'linjiang', x: 1790, y: 2850, name: '天驕榜', verb: '看榜', crowd: (s) => s.tod >= 8 && s.tod < 19, text: '榜樓的牆上貼著一張大榜，從第一名一直排到一百名。榜頭蓋著欽天監的大印。' },
+  { id: 'lj_board', region: 'linjiang', x: 1790, y: 2850, name: '天驕榜', verb: '看榜', crowd: (s) => s.tod >= 8 && s.tod < 19, text: (s) => `榜樓的牆上貼著一張大榜，從第一名一直排到一百名。${noOffice(s) ? '榜頭蓋印的地方，空著。' : '榜頭蓋著欽天監的大印。'}` },
   { id: 'lj_lord', region: 'linjiang', x: 1550, y: 2600, name: '城主府', verb: '查看', text: '城主府門口站著兩排衛兵，門前的石階擦得發亮。門房說，城主不見閒人。' },
   // (1.2) to 天衍城 in a moment, for 靈石 and papers (content/events/tianyan.js lj_array; world/atlas.js CROSSINGS.linjiang)
   { id: 'lj_array', region: 'linjiang', x: 1380, y: 2600, name: '傳送陣', verb: '坐陣', glow: () => true, text: '城主府旁邊的空地上立著兩根黑石柱子，柱子中間的地上刻著陣紋。陣師說：往天衍城，一百五十塊靈石，還要看令牌。' },
@@ -468,7 +469,7 @@ const POIS = [
   // 龍脊嶺
   { id: 'lg_mine', region: 'longji', x: 3820, y: 2430, name: '靈石礦', verb: '查看', text: '礦口上架著木頭框，框上貼著兩張封條，一張蓋著謝家的印，一張蓋著上官家的印。' },
   // 官道關
-  { id: 'gd_gate', region: 'guandao_guan', x: 4780, y: 2700, name: '關門', verb: '查看', text: '關門緊閉，關樓上的兵丁居高臨下地看著你。門口貼著一張告示：「天衍城戒嚴，閒人止步。」' },
+  { id: 'gd_gate', region: 'guandao_guan', x: 4780, y: 2700, name: '關門', verb: '查看', text: (s) => (afterNight(s) ? '關門開著，關樓上的兵丁居高臨下地看著你。門口的告示換過了：「過關驗牌。無牌者，回去。」' : '關門緊閉，關樓上的兵丁居高臨下地看著你。門口貼著一張告示：「天衍城戒嚴，閒人止步。」') },
   // 百草谷
   { id: 'bc_mouth', region: 'baicao', x: 2700, y: 3780, name: '谷口', verb: '查看', text: '谷口的石頭上刻著「百草谷」三個字。谷裡飄出來的風，帶著一股說不出的藥香。' },
   { id: 'bc_hall', region: 'baicao', x: 2620, y: 4120, name: '藥廬', verb: '看看', action: 'shop', shop: 'baicao', text: '谷裡的藥廬，門口晾著一排一排的藥草。一個背著藥簍的少年從裡頭跑出來，看了你一眼又跑了。' },
@@ -544,17 +545,44 @@ const gather = {
 
 /** How many people walk about (places.js WANDERERS), what they say, and what they call out (world/people.js). */
 const wanderers = { linjiang: 9, linjiang_docks: 5, shangguan: 3, lingtian: 3, heguidu: 2, xiejia: 2 };
+/** What 謝家's head was up to yesterday, after 謝玄朗. */
+const XIE_NOW = {
+  謝無咎: '謝家當家的昨天在東市排隊吃麵，排了半個時辰。賣麵的手抖得，湯灑了一半。',
+  謝無憂: '謝家把大門拆了一扇。當家的自己拆的，說進出方便。',
+  謝無妄: '謝家當家的昨天來還錢，還的是他曾祖打人的醫藥錢。我都不知道我們家被打過。',
+  謝玄朗: '謝家的少主昨天在東市打了人，城主府一聲不吭。',
+};
 const folk = {
   linjiang: [
-    '天驕榜又換了，第三名換成了一個姓林的。', '謝家的少主昨天在東市打了人，城主府一聲不吭。', '欽天監的星官來了，就住在榜樓上。',
-    '洞府又漲價了，一個月三十塊靈石，搶錢啊。', '聽說天衍城戒嚴了，官道關不放人。', '茶樓的說書先生，今天講的是劍仙斷天河。',
+    ['天驕榜又換了，第三名換成了一個姓林的。', both(mark('lin_zz_grown'), until(3030))],
+    ['謝家的少主昨天在東市打了人，城主府一聲不吭。', both(lives('xie_xuanlang'), until(3050))],
+    ['欽天監的星官來了，就住在榜樓上。', not(noOffice)],
+    '洞府又漲價了，一個月三十塊靈石，搶錢啊。', ['聽說天衍城戒嚴了，官道關不放人。', not(afterNight)], '茶樓的說書先生，今天講的是劍仙斷天河。',
     '散修？散修在中州，連條狗都不如。', '東荒來的？東荒那種地方，也出得了修士？',
+    ['天驕榜上那幾個名字，跟我爺爺小時候看的，也差不了幾個。', since(3080)],
+    ['謝家的老太爺年輕的時候，在東市打過人。現在他出門，是東市的人扶著他過街。', both(lives('xie_xuanlang'), since(3090))],
+    (s) => XIE_NOW[s.npcs.h_xie?.alive && !s.npcs.xie_xuanlang?.alive ? s.npcs.h_xie.name : ''],
   ],
-  linjiang_docks: ['上官家的樓船又要開了，往天衍城。', '扛一包十文，扛一天，夠吃兩頓。', '江裡那東西，最近夜裡老翻身。', '鶴歸渡那個老船夫，在這江上划了一百年了吧？'],
-  shangguan: ['當家的在船上算帳呢。', '龍脊嶺的官司，又打輸了一場。', '謝家的人，又來壓價了。'],
-  lingtian: ['靈稻快熟了，謝家的管事又要來收租。', '今年的租，比去年又多了一成。', '水車壞了，要是誤了水，一家人就完了。'],
-  heguidu: ['東荒來的？瞧你這身衣裳就知道。', '老船夫說，他年輕時候，江裡沒那東西。'],
-  xiejia: ['少主今天又不在莊裡。', '天劍宗的人來過了，跟老太爺說了半天話。'],
+  linjiang_docks: [
+    '上官家的樓船又要開了，往天衍城。', '扛一包十文，扛一天，夠吃兩頓。', '江裡那東西，最近夜裡老翻身。',
+    (s) => `鶴歸渡那個老船夫，在這江上划了${ago(s, 100)}年了吧？`,
+    ['我爺爺也在這裡扛包。扛一包，那時候是八文。', since(3070)],
+  ],
+  shangguan: [
+    '當家的在船上算帳呢。', ['龍脊嶺的官司，又打輸了一場。', not(mark('lg_side'))], '謝家的人，又來壓價了。',
+    ['樓船換過三回龍骨了。名字沒換，漆也沒換。', since(3070)],
+  ],
+  lingtian: ['靈稻快熟了，謝家的管事又要來收租。', '今年的租，比去年又多了一成。', '水車壞了，要是誤了水，一家人就完了。', ['這塊田，我們家種了四代了。田還是謝家的。', since(3080)]],
+  heguidu: ['東荒來的？瞧你這身衣裳就知道。', '老船夫說，他年輕時候，江裡沒那東西。', ['我小時候，老船夫就是這個樣子。我爺爺說，他小時候也是。', since(3070)]],
+  xiejia: [
+    ['少主今天又不在莊裡。', both(lives('xie_xuanlang'), until(3070))], ['天劍宗的人來過了，跟老太爺說了半天話。', until(3050)],
+    ['老太爺今天又不在莊裡。他說他還年輕。', both(lives('xie_xuanlang'), since(3070))],
+    [(s) => `莊裡的老祖宗閉關${ago(s, 300)}年了。送飯的換了好幾代，碗都是空著出來的。`, both(since(3050), until(3230), not(mark('xie_ancestor_beaten')))],
+    ['老祖宗出過一回關。回來以後，飯量小了。', both(since(3030), until(3230), mark('xie_ancestor_beaten'))],
+    [(s) => `莊裡的老祖宗閉關${ago(s, 300)}年了。飯送進去，還是空碗出來。沒有人敢進去看看，是誰吃的。`, since(3230)],
+    ['當家的今天又不在莊裡。', (s) => s.npcs.h_xie?.alive && !s.npcs.xie_xuanlang?.alive],
+    ['謝家的規矩，一共三百六十條。我進來三十年，背到第兩百條。', since(3060)],
+  ],
 };
 const calls = {
   linjiang: ['糖葫蘆——', '看榜嘍——新榜！', '讓一讓，讓一讓！', '上好的龍鬚草，十文一把！', '算命——不準不要錢——'],
@@ -577,8 +605,13 @@ const extras = [
   },
   {
     id: 'lj_crier', region: 'linjiang', name: '看榜的', look: 'villager', at: [1760, 2880], face: 1, hours: [7, 21], act: 'stand',
-    calls: ['新榜！新榜！', '第一名還是葉孤寒！'],
-    chat: ['看榜的人指著榜說：「你看，第一名，天劍宗葉孤寒；第二名，大衍的三皇子；第三名……這個林塵是誰？去年還沒有他。」'],
+    calls: ['新榜！新榜！', ['第一名還是葉孤寒！', lives('ye_guhan')], ['第一名還是大衍的三皇子！', not(lives('ye_guhan'))]],
+    chat: [
+      ['看榜的人指著榜說：「你看，第一名，天劍宗葉孤寒；第二名，大衍的三皇子；第三名……這個林塵是誰？去年還沒有他。」', both(lives('ye_guhan'), until(3030))],
+      ['看榜的人指著榜說：「你看，第一名，天劍宗葉孤寒。」他打了個呵欠，「我站在這裡喊了二十年，嗓子換過三副，這一句沒換過。」', both(lives('ye_guhan'), since(3030), until(3070))],
+      ['看榜的人指著榜說：「你看，第一名，天劍宗葉孤寒。我爺爺看榜那會兒，第一名也是他。我爺爺的爺爺看榜那會兒……」他扳著指頭數了一會兒，不數了。', both(lives('ye_guhan'), since(3070))],
+      ['看榜的人指著榜說：「第一名，大衍的三皇子。三皇子換過好幾個了，第一名一直是三皇子。」', not(lives('ye_guhan'))],
+    ],
   },
   {
     id: 'lt_tenant', region: 'lingtian', name: '佃農', look: 'farmer', at: [2500, 3530], face: -1, hours: [6, 19], act: 'stand',

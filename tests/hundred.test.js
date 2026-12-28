@@ -11,7 +11,7 @@ import { POI_BY_ID } from '../src/world/places.js';
 import { useMap } from '../src/world/atlas.js';
 import { happenings } from '../src/world/happenings.js';
 import { fresh } from './helpers.js';
-import { GONE_NAMES, nightOver, put, world } from './heirkit.js';
+import { GONE_NAMES, NEEDS_DATA, SETTLED, everySay, nightOver, put, world } from './heirkit.js';
 import { dayAt } from '../src/core/calendar.js';
 
 const goneIn = (t, allowed = []) => GONE_NAMES.filter((n) => t.includes(n) && !allowed.includes(n));
@@ -174,43 +174,6 @@ const MAY_NAME = {
   // on a day of their own (or a turn of one's own card), long before this
   zz_duel: 'all', night_boat: 'all', town_wanger_deathbed: 'all', yr_wanger_letter: 'all', yr_zhao: 'all', dengsou_name: 'all',
 };
-const text = (f) => (typeof f === 'function' ? String(f) : '');
-const marksIn = (t) => [...t.matchAll(/(?:flag|f)\(s, '([^']+)'\)|flags\.(\w+)|flags\[?'(\w+)'/g)].map((m) => m[1] || m[2] || m[3]);
-
-/** Everything ev could say in the world of s, over the marks it looks at: say(what is said, where). */
-function everySay(ev, base, say, fixed = []) {
-  const steps = ev.steps || { start: { text: ev.text, choices: ev.choices } };
-  const all = new Set(marksIn(text(ev.cond)));
-  const things = [...text(ev.cond).matchAll(/has\(s, '([^']+)'/g)].map((m) => m[1]);
-  for (const st of Object.values(steps)) {
-    for (const x of marksIn(text(st.text))) all.add(x);
-    for (const c of st.choices || []) for (const x of marksIn(text(c.show) + text(c.text) + text(c.out?.text))) all.add(x);
-  }
-  const some = [...all].slice(0, 9);
-  for (let k = 0; k < 1 << some.length; k++) {
-    const s = { ...base, flags: { ...base.flags }, player: { ...base.player, items: { ...base.player.items } }, vars: { ...base.vars, kills: { ...base.vars.kills } } };
-    for (const x of [...all].slice(9)) s.flags[x] = true;
-    some.forEach((x, i) => { s.flags[x] = !!(k >> i & 1); });
-    for (const x of fixed) s.flags[x] = base.flags[x];
-    for (const it of things) s.player.items[it] = 5;
-    if (ev.cond && !ev.cond(s)) continue;
-    const n = ev.npc ? s.npcs[ev.npc] : null;
-    if (ev.npc && !n?.alive) return false;
-    const ctx = { data: {}, npcId: ev.npc, npc: n };
-    const tell = (t, where) => { const x = resolve(t, s, ctx); if (typeof x === 'string') say(x, where); };
-    for (const [id, st] of Object.entries(steps)) {
-      tell(st.text, id);
-      (st.choices || []).forEach((c, i) => {
-        if (c.show && !c.show(s, ctx)) return;
-        tell(c.text, `${id}.${i}`);
-        for (const o of [c.out, c.ok, c.fail]) if (o?.text) tell(o.text, `${id}.${i}`);
-      });
-    }
-  }
-  return true;
-}
-/** (cards that cannot be read without what they were called up with) */
-const NEEDS_DATA = new Set(['night_rise', 'night_watch', 'hs_stall', 'pg_match_break', 'lv_letter', 'lv_night', 'lv_grave', 'lv_years']);
 
 test('every event, two hundred years on: whoever has gone is not there to speak, nor spoken of as if they were', () => {
   const base = world();
@@ -221,7 +184,7 @@ test('every event, two hundred years on: whoever has gone is not there to speak,
       const names = goneIn(x, MAY_NAME[ev.id] || []);
       if (names.length) wrong.push(`${ev.id} ${where}: ${names.join('、')} — ${x.slice(Math.max(0, x.indexOf(names[0]) - 20), x.indexOf(names[0]) + 24).replace(/\n/g, ' ')}`);
       if (/undefined|NaN|\[object/.test(x)) wrong.push(`${ev.id} ${where}: ${x.slice(0, 60)}`);
-    });
+    }, SETTLED);
   }
   assert.deepEqual([...new Set(wrong)], []);
 });

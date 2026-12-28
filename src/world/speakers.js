@@ -23,7 +23,11 @@ export const CALLINGS = [
   [/小賊|小偷/, 'thief', '男'],
   [/小女孩|小姑娘|女娃|小丫頭/, 'girl', '女'],
   [/孩子|小孩|娃娃|小男孩|童子|小乞丐|小子/, 'child', '男'],
-  [/老李頭|賣豆花的/, 'lao_li', '男'],
+  [/老李頭/, 'lao_li', '男'],
+  // ((3.1) those who had the stall after him: world/houses.js)
+  [/賣豆花的[王李]小滿/, 'woman', '女'],
+  [/賣豆花的[王李][小大二石]/, 'vendor', '男'],
+  [/賣豆花的/, 'lao_li', '男'],
   [/星官/, 'star_officer', '男'],
   [/星衛/, 'star_guard', '男'],
   [/禁軍/, 'imperial_guard', '男'],

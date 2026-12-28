@@ -8,6 +8,8 @@
 import { T } from './geo.js';
 import { omenAt } from './happenings.js';
 import { liesHere } from './stars.js';
+import { both, not, since } from './when.js';
+import { burialGround, chenYard, linGate, linGateWords, shenGate, shenGateWords, stallKeeper, stoneWords, wangYard } from './houses.js';
 import { LANDS, landTable, landPeopleTable } from './maps/index.js';
 
 const night = (s) => s.tod >= 19.5 || s.tod < 5;
@@ -119,14 +121,14 @@ export let POIS = [
   {
     id: 'lin_gate', region: 'qingshi_town', x: 2010, y: 3066, name: '林家大門', verb: '查看', auto: 150,
     crowd: (s) => (s.day >= 30 && s.day < 60 && !s.flags.lin_breakup_seen) || (s.day >= 180 && s.day < 210 && !s.flags.lin_test_seen),
-    text: '林家的朱漆大門緊閉著，門前的石獅子缺了一隻耳朵。',
+    rename: (s) => `${linGate(s)}家大門`, text: linGateWords,
   },
   {
     id: 'shen_gate', region: 'qingshi_town', x: 2510, y: 3066, name: '沈家大門', verb: '查看', auto: 150,
     crowd: (s) => s.day >= 1099 && s.day < 1125 && !s.flags.pact_seen,
-    text: '沈家的門楣比林家高出一截，門口兩個家丁斜眼看人。',
+    rename: (s) => `${shenGate(s)}家大門`, text: shenGateWords,
   },
-  { id: 'tofu_stall', region: 'qingshi_town', x: 2305, y: 3132, name: '豆花攤', verb: '查看', auto: 110, text: '老李頭的豆花，三文錢一碗，加糖不加錢。' },
+  { id: 'tofu_stall', region: 'qingshi_town', x: 2305, y: 3132, name: '豆花攤', verb: '查看', auto: 110, text: (s) => `${stallKeeper(s).name}的豆花，三文錢一碗，加糖不加錢。` },
   { id: 'teahouse_town', region: 'qingshi_town', x: 2400, y: 3232, name: '茶館', verb: '打聽', action: 'inquire' },
   { id: 'earth_temple', region: 'qingshi_town', x: 1965, y: 3332, name: '土地廟', verb: '查看', text: '小小的土地廟，香爐裡插著三根燒了一半的香。' },
   {
@@ -137,8 +139,11 @@ export let POIS = [
   {
     id: 'wanger_house', region: 'qingshi_town', x: 2600, y: 3330, name: '王二家', verb: '查看', auto: 130,
     festive: (s) => s.day >= 400 && s.day < 450 && !s.flags.wanger_wedding_seen,
-    text: '王二家的院門開著，幾隻雞在院子裡踱步。',
+    rename: (s) => wangYard(s)[0], text: (s) => wangYard(s)[1],
   },
+  // (3.1) a stone for the town's great man, when nobody who knew him is left; and those who did, on the slope to the east
+  { id: 'lin_stone', region: 'qingshi_town', x: 1854, y: 3064, name: '石碑', verb: '查看', sprite: 'stele_gilt', show: both(since(3100), (s) => !s.npcs.lin_chen?.nightTorn), text: stoneWords },
+  { id: 'town_graves', region: 'qingshi_town', x: 2700, y: 3420, name: '鎮東的墳地', verb: '查看', sprite: 'graves_row', show: since(3060), text: burialGround },
   // 清虛觀
   { id: 'temple_hall', region: 'qingxu_temple', x: 1060, y: 3156, name: '清虛觀', verb: '查看', auto: 120, text: '正殿供著三清，泥塑的金身斑駁脫落。香爐裡的灰是新的。', rest: true },
   { id: 'temple_yard', region: 'qingxu_temple', x: 1000, y: 3226, name: '庭院', verb: '灑掃', text: '院子裡的松針又落了一地。' },
@@ -233,7 +238,7 @@ export let POIS = [
   // god's shrine in the dykes, an old 散修's hut, a sword's grave with no name on it
   {
     id: 'chen_house', region: 'farmland', x: 2050, y: 3600, name: '陳家', verb: '查看',
-    text: (s) => (s.flags.chen_letter ? '陳家的柴門開著。院子裡曬著衣裳，小石在餵雞，看見你，朝你揮了揮手。' : '一間孤零零的農舍，柴門半掩。門口的石墩上，坐著一個十來歲的孩子，望著北邊。'),
+    text: chenYard,
   },
   { id: 'find_landgod', region: 'farmland', x: 1750, y: 3700, name: '田埂邊的土地廟', verb: '查看', hidden: { r: 90 }, treasure: { text: '田埂邊有一座小小的土地廟，只比膝蓋高一點。廟裡的土地公缺了一隻耳朵，笑瞇瞇的；供桌上擺著一碗冷飯，飯上插著三根燒完的香。\n\n你蹲下來，把歪了的香爐扶正。一陣風吹過稻田，沙沙地響，像是有人在笑。', effects: [['mind', 3], ['insight', 1]] } },
   { id: 'wd_hut', region: 'wilds', x: 3000, y: 2750, name: '草屋', verb: '拜訪', hidden: { r: 110 } },
@@ -292,6 +297,9 @@ export const NPC_SPOTS = {
   wang_er: { qingshi_town: [2556, 3326] },
   sun_zg: { qingshi_town: [2190, 3226] },
   su_qingyao: { luoxia_market: [3910, 2612], ancient_ruins: [2560, 720] },
+  // (3.1) where the two of them are a life later (world/onward.js: a person's `hours`)
+  shen_up: { qingyun_sect: [4260, 1540] },
+  su_home: { luoxia_market: [4044, 2528] },
   hu_sanniang: { fox_shrine: [3080, 3040] },
   qian_banxian: { luoxia_market: [4090, 2516] },
   zhao_hu: { qingshi_town: [2340, 3172] },

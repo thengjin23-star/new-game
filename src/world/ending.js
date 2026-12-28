@@ -110,6 +110,9 @@ export function chapter2Self(s) {
   };
 }
 
+/** 葉孤寒, as his house has him now ((3.1) from 三〇六〇 the sword of it is his: world/onward.js). */
+const swordOf = (Y) => `天劍宗的${Y.title === '天劍宗掌劍人' ? '掌劍人' : '劍子'}。`;
+
 /** What became of each of them, after the night and the peak: [who, how it stands]. */
 export function chapter2Fates(s) {
   const out = [];
@@ -135,7 +138,7 @@ export function chapter2Fates(s) {
   }
   // 葉孤寒
   const Y = npc(s, 'ye_guhan');
-  if (Y.met && Y.alive) out.push(['葉孤寒', f(s, 'finger_sealed') ? '天劍宗的劍子。玉指峰頂那一池合上的墨，他帶著師弟們守著。' : f(s, 'finger_destroyed') ? '天劍宗的劍子。門規碑上那一條「指在一日，劍不入鞘」——劍，可以入鞘了。' : '天劍宗的劍子。']);
+  if (Y.met && Y.alive) out.push(['葉孤寒', f(s, 'finger_sealed') ? `${swordOf(Y)}玉指峰頂那一池合上的墨，他帶著師弟們守著。` : f(s, 'finger_destroyed') ? `${swordOf(Y)}門規碑上那一條「指在一日，劍不入鞘」——劍，可以入鞘了。` : swordOf(Y)]);
   // 衛長庚
   if (npc(s, 'wei_changgeng').met || f(s, 'wei_beaten')) {
     out.push(['衛長庚', f(s, 'finger_destroyed') ? '留在玉指峰頂，看著風把那捧灰吹乾淨。' : f(s, 'finger_sealed') ? '把監正的印放在池邊，一個人下了山。欽天監散了。' : f(s, 'finger_thrown') ? '還是欽天監的監正。聽說他常常一個人笑：有人替他把一件事做完了。' : f(s, 'finger_taken') ? '還是欽天監的監正，只是不再上峰。' : '官復原職。']);
@@ -234,6 +237,7 @@ export function chapter3Fates(s) {
   if (S.met) {
     out.push(['蘇清瑤', !S.alive ? gone(S, '她那一行舊的字，留了下來。')
       : f(s, 'su_next_page') ? '她那一頁寫到三〇二二年，就沒有了。後面多了一頁，字跡不是那隻手的。她沒有問你寫了什麼。'
+        : f(s, 'su_home') ? '落霞坊市的茶樓，如今是她的。她的書，沒有人猜得到結局。'
         : f(s, 'su_at_sea') ? '她跟你出了海。望潮城的碼頭上，多了一個看海的女子。'
           : f(s, 'su_free') ? '她沒有下一頁了。她說，她從來沒有這麼想睡覺過。'
             : '重活一世的人。這一世，她活過了血月。']);
@@ -248,7 +252,7 @@ export function chapter3Fates(s) {
   const Y = npc(s, 'ye_guhan');
   if (Y.met) {
     const held = YZ_HELD[s.vars.finger?.held] || (f(s, 'finger_sealed') ? '玉指峰頂那一池合上的墨，他帶著師弟們守著。' : f(s, 'finger_destroyed') ? '門規碑上那一條「指在一日，劍不入鞘」——劍，可以入鞘了。' : '');
-    out.push(['葉孤寒', !Y.alive ? '不在了。' : `${held}${duelsSaid(s, 'ye')}` || '天劍宗的劍子。']);
+    out.push(['葉孤寒', !Y.alive ? '不在了。' : `${held}${duelsSaid(s, 'ye')}` || swordOf(Y)]);
   }
   // 衛長庚: the finger, and after
   if (npc(s, 'wei_changgeng').met || f(s, 'wei_beaten')) {

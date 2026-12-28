@@ -256,6 +256,8 @@ export default [
     npc: 'su_qingyao',
     nodes: M,
     cooldown: 60,
+    // ((3.1) once the teahouse is hers, she has other things to say: onward.js su_tea)
+    cond: (s) => !flag(s, 'su_home'),
     title: '蘇清瑤',
     text: (s) =>
       flag(s, 'realm_closed')

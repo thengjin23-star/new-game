@@ -3,6 +3,8 @@ import { has, flag, alive, season, variant, onMap } from '../helpers.js';
 import { weatherNow } from '../../world/weather.js';
 
 const H = ['qingshi_hill'];
+/** (3.1) 趙大叔 himself; or, thirty years on, some other old man of the hills, who tells you the same. */
+const oldHunter = (s) => s.day < dayAt(30);
 
 export default [
   {
@@ -83,19 +85,19 @@ export default [
     once: true,
     title: '老獵戶',
     text: (s) =>
-      `山道上遇見了老獵戶趙大叔，他背上扛著一頭剛打的山羊。${s.player.origin === 'hunter' ? '\n\n「是你小子！」他認出了你，「你爹要是知道你從斷魂崖摔下來還活著，得在墳裡笑醒。」' : ''}\n\n「往北別去了。」他說，「翻過兩道梁就是黑風林。上個月劉家老三進去採藥，就沒出來。」\n\n他頓了頓，壓低聲音：「我年輕時在林子邊上，見過會飛的人。」`,
+      `山道上遇見了${oldHunter(s) ? '老獵戶趙大叔' : '一個老獵戶'}，他背上扛著一頭剛打的山羊。${oldHunter(s) && s.player.origin === 'hunter' ? '\n\n「是你小子！」他認出了你，「你爹要是知道你從斷魂崖摔下來還活著，得在墳裡笑醒。」' : ''}\n\n「往北別去了。」他說，「翻過兩道梁就是黑風林。上個月劉家老三進去採藥，就沒出來。」\n\n他頓了頓，壓低聲音：「我年輕時在林子邊上，見過會飛的人。」`,
     choices: [
       {
         text: '打聽黑風林的事。',
         out: {
-          text: '「林子裡有劫道的，也有吃人的東西。」趙大叔說，「那些會飛的人，好像就是去林子裡找什麼。找到的人少，死在裡面的人多。」',
+          text: (s) => `「林子裡有劫道的，也有吃人的東西。」${oldHunter(s) ? '趙大叔' : '老獵戶'}說，「那些會飛的人，好像就是去林子裡找什麼。找到的人少，死在裡面的人多。」`,
           effects: [['discover', 'black_forest']],
         },
       },
       {
         text: '打聽會飛的人。',
         out: {
-          text: '「踩著一把劍，嗖地一下就過去了。」趙大叔比劃著，「後來我在落霞坊市那邊見過一回，說是修士的集市，凡人進不去。」\n\n他看了你一眼：「你小子……眼神跟以前不一樣了。」',
+          text: (s) => `「踩著一把劍，嗖地一下就過去了。」${oldHunter(s) ? '趙大叔' : '老獵戶'}比劃著，「後來我在落霞坊市那邊見過一回，說是修士的集市，凡人進不去。」\n\n他看了你一眼：「${oldHunter(s) ? '你小子……眼神跟以前不一樣了' : '你這眼神……跟他有點像'}。」`,
           effects: [['discover', 'black_forest'], ['insight', 1]],
         },
       },

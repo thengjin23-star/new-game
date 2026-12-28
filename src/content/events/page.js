@@ -377,14 +377,16 @@ export default [
     trigger: 'scheduled',
     cond: (s) => !!s.npcs?.su_qingyao?.alive && !flag(s, 'su_nopage_seen'),
     title: '蘇清瑤',
-    text: [
-      '蘇清瑤來找你。她瘦了一點，眼睛卻比從前亮。',
-      '「我去欽天監，偷看了自己的那一頁。」她說，「舊的那一段，字跡淡得快看不見了。新的那一段……只寫到三〇二二年。」',
+    // ((3.1) from her teahouse, if it is hers by now: world/onward.js)
+    text: (s) => [
+      flag(s, 'su_home') ? '蘇清瑤來找你。茶樓交給夥計看著，她的袖子還是用帶子紮起來的。' : '蘇清瑤來找你。她瘦了一點，眼睛卻比從前亮。',
+      `「${flag(s, 'su_home') ? '我託人把我的那一頁抄了出來。' : '我去欽天監，偷看了自己的那一頁。'}」她說，「舊的那一段，字跡淡得快看不見了。新的那一段……只寫到三〇二二年。」`,
       '她笑了一下，像是卸下了一副很重的擔子：「我沒有下一頁了。從今以後，我和你一樣，不知道明天。」',
     ].join('\n\n'),
     choices: [
       {
         text: '「跟我出海吧。海上，墨寫不住。」',
+        show: (s) => !flag(s, 'su_home'),
         out: {
           text: '她想了一會兒，點了點頭：「好。我還沒看過海。」\n\n半個月以後，望潮城的碼頭上，多了一個看海的女子。',
           effects: [(x) => { x.npcs.su_qingyao.loc = 'wangchao'; }, ['flag', 'su_nopage_seen'], ['flag', 'su_at_sea'], ['favor', 'su_qingyao', 5], ['log', '蘇清瑤說，她沒有下一頁了。她跟你出了海，住在望潮城']],
@@ -393,7 +395,7 @@ export default [
       {
         text: '「那很好。」',
         out: {
-          text: '「是很好。」她說，「我從來沒有這麼想睡覺過。」\n\n她走的時候，腳步很輕。',
+          text: (s) => `「是很好。」她說，「我從來沒有這麼想睡覺過。」\n\n她走的時候，腳步很輕。${flag(s, 'su_home') ? '走到路口，她又回過頭來：「明天，我也不知道要說哪一段。你來聽。」' : ''}`,
           effects: [['flag', 'su_nopage_seen'], ['flag', 'su_free'], ['favor', 'su_qingyao', 3], ['log', '蘇清瑤說，她沒有下一頁了']],
         },
       },

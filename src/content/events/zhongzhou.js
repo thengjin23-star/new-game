@@ -21,6 +21,7 @@ import { rideFx, rideText, ASK, DOWN, TILT } from './ferryman.js';
 import { nameNow, whoNow } from '../../world/heirs.js';
 import { nightDone } from '../../world/night.js';
 import { firstOnBoard, onBoard, sixtySeventh, uncopied } from '../../world/board.js';
+import { SWORD_DAY } from '../../world/onward.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -235,7 +236,7 @@ export default [
       const home = [];
       home.push('「你過江那天，我在渡口站到天黑。回去以後，豆花賣了一半，剩下一半，我自己吃了。」');
       if (flag(s, 'wanger_married')) home.push(s.day >= 2 * 360 + 60 ? '「翠花問你在那邊吃得好不好。小石會叫叔叔了，我教的，就是叫得不太準。」' : '「翠花問你在那邊吃得好不好。我說你是仙師，仙師不用吃飯。她打了我一下。」');
-      if (flag(s, 'zhao_changed')) home.push('「趙虎還在老李頭那裡推磨。上個月下大雨，他一個人把攤子搬進了屋。我請他吃了一碗豆花，他吃完，哭了。」');
+      if (flag(s, 'zhao_changed')) home.push(`「趙虎還在${s.day < dayAt(19) ? '老李頭那裡' : '豆花攤'}推磨。上個月下大雨，他一個人把攤子搬進了屋。我請他吃了一碗豆花，他吃完，哭了。」`);
       if (alive(s, 'song_he') && flag(s, 'songhe_zhuji')) home.push('「清虛觀的老道長來買過一回豆花，問你好。他走路比從前直了。」');
       if (s.day >= dayAt(5, 9)) home.push('「鎮上的老人說，這兩年夜裡的月亮，邊上老是帶一圈紅。我不懂這些。你在那邊，自己小心。」');
       home.push('「中州的豆花要是不好吃，你就回來。豆花管夠。」');
@@ -975,7 +976,7 @@ export default [
         out: {
           text: (s) =>
             `「沒怎麼。」他說，「東荒的靈米好吃。沈家的靈米，我們家一年要買三千石。」\n\n他湊近了一點，聲音低了下去，笑容沒變：「說起來，沈家的生意，我爹看上很久了。」\n\n他拍了拍你的肩膀，走了。身後的人跟著走了，街上的人又合攏了。${
-              met(s, 'shen_qingge') ? '\n\n你想起青雲宗外門的沈清歌。' : ''
+              met(s, 'shen_qingge') ? `\n\n你想起青雲宗${s.npcs.shen_qingge.title === '青雲宗外門長老' ? '的沈長老' : '外門的沈清歌'}。` : ''
             }\n\n叮——偵測到氣運之子……不對。偵測到的是，借來的氣運。`,
           effects: [['meet', 'xie_xuanlang'], ['flag', 'xie_met'], ['flag', 'xie_shen_heard'], ['sysexp', 10], ['log', '在臨江城的街上碰見謝家少主謝玄朗：他說，沈家的生意，他爹看上了']],
         },
@@ -1218,7 +1219,7 @@ export default [
         text: '「你說的『中州見』，我來了。」',
         show: (s) => !flag(s, 'ye_zz_met') && flag(s, 'ye_lineage'),
         out: {
-          text: '「本宗不收外人。」他說，「劍冢碑的事，我跟長老說了。長老說：東荒來的散修，說什麼都行。」\n\n他說得很平靜，像在說別人的事。\n\n「我不信長老。」他說，「我信那道劍痕。」\n\n他看著山門裡的劍階，沉默了一會兒：「改天，我帶你上去看一樣東西。現在還不行。」\n\n說完，他又坐下來擦劍了。',
+          text: (s) => `「本宗不收外人。」他說，「${s.day >= SWORD_DAY ? '這條規矩，是我師父的師父立的。我改了三次，改不掉。」\n\n他說得很平靜，像在說別人的事。\n\n「長老們說，東荒來的散修，說什麼都行。我不信他們。」他說，「我信那道劍痕。」' : '劍冢碑的事，我跟長老說了。長老說：東荒來的散修，說什麼都行。」\n\n他說得很平靜，像在說別人的事。\n\n「我不信長老。」他說，「我信那道劍痕。」'}\n\n他看著山門裡的劍階，沉默了一會兒：「改天，我帶你上去看一樣東西。現在還不行。」\n\n說完，他又坐下來擦劍了。`,
           effects: [['flag', 'ye_zz_met'], ['flag', 'ye_promise'], ['favor', 'ye_guhan', 10], ['sysexp', 12], ['log', '在天劍宗山門外與葉孤寒重逢：他說，改天帶你上去看一樣東西']],
         },
       },
@@ -1235,7 +1236,7 @@ export default [
         show: (s) => !flag(s, 'ye_zz_met') && !met(s, 'ye_guhan'),
         out: {
           text: '他愣了一下，然後——你很難說那是不是笑——嘴角動了一下。\n\n「三千年來，」他說，「你是第二個這麼說的人。」\n\n「第一個呢？」\n\n「刻那道劍痕的人。」他把劍背回背上，「我叫葉孤寒。」',
-          effects: [['meet', 'ye_guhan'], ['flag', 'ye_met'], ['flag', 'ye_zz_met'], ['favor', 'ye_guhan', 8], ['sysexp', 10], ['log', '在天劍宗山門外，認識了劍子葉孤寒']],
+          effects: [['meet', 'ye_guhan'], ['flag', 'ye_met'], ['flag', 'ye_zz_met'], ['favor', 'ye_guhan', 8], ['sysexp', 10], ['log', '在天劍宗山門外，認識了葉孤寒']],
         },
       },
       {

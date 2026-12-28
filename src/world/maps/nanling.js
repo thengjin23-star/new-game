@@ -11,6 +11,7 @@
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
+import { about, both, mark, not, since, until } from '../when.js';
 
 // ── the land ──
 
@@ -174,8 +175,13 @@ const gather = {
 const wanderers = { qingzhu_village: 6 };
 const folk = {
   qingzhu_village: [
-    '今年的蠱蟲，比往年多。', '別往萬蠱谷那邊走，那是蠱母的地方。', '阿蘿姐的藥，比山外的郎中靈。',
-    '寨井的水，最近有點苦……', '東荒來的？你們那邊的人，說話都快。', '阿山又進山了，一去就是半個月。',
+    ['今年的蠱蟲，比往年多。', not(mark('gu_cleared'))], ['別往萬蠱谷那邊走，那是蠱母的地方。', not(mark('gu_cleared'))],
+    about('a_luo', '阿蘿姐', 'h_gu', (name) => `${name}的藥，比山外的郎中靈。`),
+    ['寨井的水，最近有點苦……', not(mark('gu_cleared'))], '東荒來的？你們那邊的人，說話都快。',
+    about('a_shan', '阿山', 'h_lie', (name) => `${name}又進山了，一去就是半個月。`),
+    ['萬蠱谷現在走得過去了。就是沒有人想去。', both(mark('gu_cleared'), until(3060))],
+    ['寨井的水甜。老人說從前苦過，我們不信。', both(mark('gu_cleared'), since(3050))],
+    ['山外來的人，每一個都問蠱母。寨子裡的小孩，沒有一個見過。', both(mark('gu_cleared'), since(3070))],
   ],
 };
 const calls = {
@@ -187,7 +193,7 @@ const extras = [
   {
     id: 'zhai_rice', region: 'qingzhu_village', name: '賣竹筒飯的阿妹', look: 'villager_f', at: [3000, 1140], face: 1, hours: [7, 19], act: 'stand',
     calls: ['竹筒飯——香噴噴的竹筒飯！', '一文錢一筒，自家的糯米！'],
-    chat: ['「東荒來的客人？嚐一筒竹筒飯吧，一文錢。」她把竹筒劈開，糯米飯的香氣一下子冒了出來。', '「寨井的水苦了，我們現在都要走好遠，去山溝裡挑水。」'],
+    chat: ['「東荒來的客人？嚐一筒竹筒飯吧，一文錢。」她把竹筒劈開，糯米飯的香氣一下子冒了出來。', ['「寨井的水苦了，我們現在都要走好遠，去山溝裡挑水。」', not(mark('gu_cleared'))], ['「飯香？水好，米就香。這口井的水，煮什麼都香。」', mark('gu_cleared')]],
   },
   {
     id: 'zhai_lusheng', region: 'qingzhu_village', name: '吹蘆笙的老人', look: 'elder', at: [3440, 1176], face: -1, hours: [18, 22.5], act: 'sit',

@@ -1,6 +1,7 @@
 // (3.1) for the tests of 換代 and of those who came after: lives that have gone on long enough.
 import { DAYS_PER_YEAR, dayAt } from '../src/core/calendar.js';
 import { advance, newReport } from '../src/core/time.js';
+import { resolve } from '../src/core/events.js';
 import { HEIRS, heirComes } from '../src/world/heirs.js';
 import { LIVES } from '../src/world/lives.js';
 import { NAMED } from '../src/world/npcs.js';
@@ -45,6 +46,10 @@ export function put(s, id, gen = 1, { favor = 0, met = false, empty = false } = 
   return n;
 }
 
+/** What settles by itself in the first fifty years, whatever you do (world/arcs.js, beats3.js). */
+export const SETTLED = ['wanger_married', 'su_left_market', 'realm_closed', 'recruit_notice', 'su_left', 'lin_zz', 'lin_zz_grown', 'ye_core', 'shen_fall', 'lin_zz_core',
+  'duel_notice', 'duel_done', 'duel2_notice', 'duel2_done', 'duel3_done', 'banxian_gone', 'exit_hint_south', 'exit_hint_far', 'sea_route_news'];
+
 /**
  * The world two hundred years on: everyone of 換代 gone (and those whose stories were over before that: 錢半仙, 王二, 趙虎),
  * and the gen-th of those who came after in every place. (what the story has settled on its own by then, settled)
@@ -54,6 +59,8 @@ export function world(year = 200, { gen = 2, known = ALL, met = false } = {}) {
   for (const id of ['qian_banxian', 'wang_er', 'zhao_hu', ...ALL]) if (s.npcs[id]) Object.assign(s.npcs[id], { alive: false, diedDay: s.day - 360 });
   for (const id of Object.keys(HEIRS)) if (id !== 'a_tu') put(s, id, gen, { met });
   Object.assign(s.flags, { lg_side: 'xie_default', opening_done: true, chapter1_done: true, zhongzhou_crossed: true, chapter2_done: true, finger_done: true, finger_taken: true });
+  for (const x of SETTLED) s.flags[x] = true;
+  s.arcIdx = 99;
   return nightOver(s);
 }
 
@@ -66,3 +73,43 @@ export function nightOver(s) {
 
 /** The names of all of them who have gone. */
 export const GONE_NAMES = [...ALL.map((id) => NAMED[id]?.name || '阿土'), '王二', '趙虎', '錢半仙', '松鶴', '孫長春', '康老大'];
+
+// ── every event, tried once ──
+
+const text = (f) => (typeof f === 'function' ? String(f) : '');
+const marksIn = (t) => [...t.matchAll(/(?:flag|f)\(s, '([^']+)'\)|flags\.(\w+)|flags\[?'(\w+)'/g)].map((m) => m[1] || m[2] || m[3]);
+
+/** Everything ev could say in the world of s, over the marks it looks at: say(what is said, where). */
+export function everySay(ev, base, say, fixed = []) {
+  const steps = ev.steps || { start: { text: ev.text, choices: ev.choices } };
+  const all = new Set(marksIn(text(ev.cond)));
+  const things = [...text(ev.cond).matchAll(/has\(s, '([^']+)'/g)].map((m) => m[1]);
+  for (const st of Object.values(steps)) {
+    for (const x of marksIn(text(st.text))) all.add(x);
+    for (const c of st.choices || []) for (const x of marksIn(text(c.show) + text(c.text) + text(c.out?.text))) all.add(x);
+  }
+  const some = [...all].slice(0, 9);
+  for (let k = 0; k < 1 << some.length; k++) {
+    const s = { ...base, flags: { ...base.flags }, player: { ...base.player, items: { ...base.player.items } }, vars: { ...base.vars, kills: { ...base.vars.kills } } };
+    for (const x of [...all].slice(9)) s.flags[x] = true;
+    some.forEach((x, i) => { s.flags[x] = !!(k >> i & 1); });
+    for (const x of fixed) s.flags[x] = base.flags[x];
+    for (const it of things) s.player.items[it] = 5;
+    if (ev.cond && !ev.cond(s)) continue;
+    const n = ev.npc ? s.npcs[ev.npc] : null;
+    if (ev.npc && !n?.alive) return false;
+    const ctx = { data: {}, npcId: ev.npc, npc: n };
+    const tell = (t, where) => { const x = resolve(t, s, ctx); if (typeof x === 'string') say(x, where); };
+    for (const [id, st] of Object.entries(steps)) {
+      tell(st.text, id);
+      (st.choices || []).forEach((c, i) => {
+        if (c.show && !c.show(s, ctx)) return;
+        tell(c.text, `${id}.${i}`);
+        for (const o of [c.out, c.ok, c.fail]) if (o?.text) tell(o.text, `${id}.${i}`);
+      });
+    }
+  }
+  return true;
+}
+/** (cards that cannot be read without what they were called up with) */
+export const NEEDS_DATA = new Set(['night_rise', 'night_watch', 'hs_stall', 'pg_match_break', 'lv_letter', 'lv_night', 'lv_grave', 'lv_years']);

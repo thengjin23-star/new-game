@@ -6,6 +6,7 @@
 import { flag, has, alive, night } from '../helpers.js';
 import { WINDOWS } from '../../world/arcs.js';
 import { ago, dayAt } from '../../core/calendar.js';
+import { stallKeeper } from '../../world/houses.js';
 
 const awake = (s) => flag(s, 'sys_awakened');
 
@@ -137,12 +138,12 @@ export default [
     once: true,
     cond: (s) => flag(s, 'beat_zhao') && flag(s, 'zhao_done') && s.day >= dayAt(2, 0) && alive(s, 'zhao_hu'),
     title: '豆花攤',
-    text: '老李頭的豆花攤後面，有人在推石磨。推得很慢，一圈一圈，滿頭大汗——是趙虎。\n\n鎮上的人說，他舅舅收黑錢，被縣衙革了差；那個會使短劍的表舅，去年在黑風林撞上了劫修，再也沒回來。沒了靠山，趙虎來老李頭的攤子上推磨，說是要還那些年掀翻的豆花。\n\n他看見你，手停了一下，低下了頭。',
+    text: (s) => `${stallKeeper(s).name}的豆花攤後面，有人在推石磨。推得很慢，一圈一圈，滿頭大汗——是趙虎。\n\n鎮上的人說，他舅舅收黑錢，被縣衙革了差；那個會使短劍的表舅，${s.day < dayAt(8) ? '去年' : '那一年'}在黑風林撞上了劫修，再也沒回來。沒了靠山，趙虎來老李頭的攤子上推磨，說是要還那些年掀翻的豆花。\n\n他看見你，手停了一下，低下了頭。`,
     choices: [
       {
         text: '坐下來，要一碗豆花，加糖。',
         out: {
-          text: '老李頭端來一碗豆花，糖放得滿滿的。\n\n你吃完，趙虎過來收碗。他站了半天，憋出一句：「那時候……對不住。」\n\n「推你的磨吧，」老李頭在一邊說，「還差得遠呢。」',
+          text: (s) => `${stallKeeper(s).name}端來一碗豆花，糖放得滿滿的。\n\n你吃完，趙虎過來收碗。他站了半天，憋出一句：「那時候……對不住。」\n\n「推你的磨吧，」${stallKeeper(s).name}在一邊說，「還差得遠呢。」`,
           effects: [['meet', 'zhao_hu'], ['flag', 'zhao_changed'], ['favor', 'zhao_hu', 30], ['mind', 3]],
         },
       },
@@ -161,7 +162,8 @@ export default [
     nodes: ['qingshi_town'],
     auto: true,
     once: true,
-    cond: (s) => s.day >= WINDOWS.pact[1] && !flag(s, 'lin_ruined') && alive(s, 'shen_qingge') && night(s),
+    // ((3.1) till she goes up the mountain: world/onward.js)
+    cond: (s) => s.day >= WINDOWS.pact[1] && !flag(s, 'lin_ruined') && alive(s, 'shen_qingge') && !flag(s, 'shen_gone_up') && night(s),
     title: '老槐樹下',
     text: (s) =>
       '夜深了。老槐樹下坐著一個人，抱著膝，背靠著樹幹——是沈清歌。\n\n三年之約以後，鎮上的人背地裡都叫她「那個退婚的」。白天她不出門，只有夜裡，才到這棵樹下坐一坐。\n\n她看見你，沒有走。過了很久，她開口了：\n\n「婚書是我自己撕的。我爹要我嫁，林家要我等。我不想等一個廢人等一輩子——我想修仙，就這麼簡單。」\n\n「那句『你如今，配不上我』，也是我自己想的。與其讓他來退，不如我先撕，撕得難看一點。他會恨我。恨，總比被人可憐好。」\n\n她笑了一下：「後來他成了天才，全鎮的人都說我活該。你說，要是那天我沒撕，他還會變成天才嗎？」' +

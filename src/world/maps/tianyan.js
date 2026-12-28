@@ -11,6 +11,7 @@
 
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { afterNight, both, either, lives, mark, noOffice, not, since } from '../when.js';
 
 // ── the land ──
 
@@ -391,8 +392,8 @@ const POIS = [
   // 天衍城
   { id: 'wc_array', region: 'waicheng', x: 2430, y: 3110, name: '傳送陣', verb: '坐陣', glow: () => true, text: '兩根黑石柱子立在廣場正中，柱子中間的地面上刻著一圈一圈的陣紋，陣紋裡的光像水一樣流。陣師說：往臨江城，一百塊靈石。' },
   { id: 'wc_post', region: 'waicheng', x: 1800, y: 3130, name: '驛館', verb: '歇腳', rest: true, text: '驛館的院子裡拴著十幾匹馬，驛丞坐在門口翻冊子。住一晚，要看令牌；沒有令牌的，加錢。' },
-  { id: 'wc_board', region: 'waicheng', x: 2980, y: 2840, name: '天驕榜', verb: '看榜', crowd: (s) => s.tod >= 8 && s.tod < 19, text: '天驕閣的牆上貼著天下的天驕榜，比臨江城的那一張大三倍，榜頭的欽天監大印紅得發亮。' },
-  { id: 'wc_yamen', region: 'waicheng', x: 2420, y: 2850, name: '京兆府', verb: '查看', text: '京兆府的門口站著兩排衙役。照壁上貼著告示：「京師戒嚴，凡入城者，驗看令牌。」' },
+  { id: 'wc_board', region: 'waicheng', x: 2980, y: 2840, name: '天驕榜', verb: '看榜', crowd: (s) => s.tod >= 8 && s.tod < 19, text: (s) => (noOffice(s) ? '天驕閣的牆上貼著天下的天驕榜，比臨江城的那一張大三倍。榜頭蓋印的地方，只剩一塊洗不掉的紅。' : '天驕閣的牆上貼著天下的天驕榜，比臨江城的那一張大三倍，榜頭的欽天監大印紅得發亮。') },
+  { id: 'wc_yamen', region: 'waicheng', x: 2420, y: 2850, name: '京兆府', verb: '查看', text: (s) => (afterNight(s) ? '京兆府的門口站著兩排衙役。照壁上的告示一張蓋著一張，最底下那張，還露著「戒嚴」兩個字。' : '京兆府的門口站著兩排衙役。照壁上貼著告示：「京師戒嚴，凡入城者，驗看令牌。」') },
   { id: 'wc_auction', region: 'waicheng', x: 2960, y: 3135, name: '拍賣行', verb: '看看', action: 'shop', shop: 'ty_auction', text: '拍賣行的門口掛著一塊牌子：「本月十五，拍凝金丹一枚。」門口排隊的人，從台階一直排到了街上。' },
   { id: 'wc_market', region: 'waicheng', x: 2400, y: 3380, name: '坊市', verb: '逛逛', action: 'shop', shop: 'ty_market', crowd: (s) => s.tod >= 7 && s.tod < 20, text: '坊市裡人擠著人，賣什麼的都有：符、丹、法器、妖獸的皮、不知道哪一朝的古錢。叫賣的口音天南地北。' },
   { id: 'wc_tavern', region: 'waicheng', x: 2900, y: 3455, name: '醉仙樓', verb: '打聽', action: 'inquire', glow: (s) => s.tod >= 17 || s.tod < 2 },
@@ -412,9 +413,9 @@ const POIS = [
   { id: 'hc_garden', region: 'huangcheng', x: 3070, y: 1840, name: '御花園', verb: '查看', text: '御花園裡種的花，你一種也叫不出名字。亭子底下有一口井，井口蓋著鐵蓋，蓋上貼著欽天監的封條。' },
   // 欽天監
   { id: 'qt_hall', region: 'qintianjian', x: 2560, y: 1670, name: '星官署', verb: '拜訪', text: '星官署的門開著，裡頭的星官們低著頭抄寫，一屋子都是翻紙的聲音。沒有人抬頭看你。' },
-  { id: 'qt_archive', region: 'qintianjian', x: 2850, y: 1645, name: '抄本閣', verb: '查看', text: '抄本閣的門上掛著三把鎖，門前的星衛按著劍。閣頂上的窗開著，夜裡會亮燈。' },
+  { id: 'qt_archive', region: 'qintianjian', x: 2850, y: 1645, name: '抄本閣', verb: '查看', text: (s) => (noOffice(s) ? '抄本閣的門上掛著三把鎖，鎖都鏽了。門前沒有人。閣頂上的窗開著，風大的時候，聽得見裡頭翻紙的聲音。' : '抄本閣的門上掛著三把鎖，門前的星衛按著劍。閣頂上的窗開著，夜裡會亮燈。') },
   { id: 'qt_stele', region: 'qintianjian', x: 2700, y: 1700, name: '監規碑', verb: '查看', text: '碑上只刻了四個字：「照簿行事」。' },
-  { id: 'qt_stair', region: 'qintianjian', x: 2700, y: 1560, name: '天梯', verb: '查看', text: '星官署後面，一道石階貼著山壁往上爬，爬進了雲裡。石階口橫著一道鐵柵，柵上掛著一塊木牌：「奉監正令，封山。」' },
+  { id: 'qt_stair', region: 'qintianjian', x: 2700, y: 1560, name: '天梯', verb: '查看', text: (s) => (afterNight(s) && !s.flags.finger_court ? '星官署後面，一道石階貼著山壁往上爬，爬進了雲裡。石階口的鐵柵開著，木牌翻了過去，背面什麼也沒寫。' : '星官署後面，一道石階貼著山壁往上爬，爬進了雲裡。石階口橫著一道鐵柵，柵上掛著一塊木牌：「奉監正令，封山。」') },
   // 玉指峰
   { id: 'yz_platform', region: 'yuzhi', x: 2700, y: 1250, name: '觀星台', verb: '登台', text: '觀星台的台面上刻著星圖，比舊觀星台的那一張大，也新。台心有一口圓池，池子是乾的，池底一層紅色的垢，刮不下來。' },
   // 大衍皇陵
@@ -496,12 +497,20 @@ const gather = {
 const wanderers = { waicheng: 12, jingjiao: 3, ty_road: 2 };
 const folk = {
   waicheng: [
-    '玉指峰又封山了，欽天監說是天象。', '今年的血月，聽說又多了兩回。', '拍賣行這個月拍凝金丹，起價三千。',
-    '別在城上飛，禁軍的箭可不長眼。', '天驕榜換了，第一名還是葉孤寒。', '京兆府又在查令牌了，沒令牌的都被趕出城了。',
-    '世家這兩年都在囤靈石，囤來做什麼？', '東荒？東荒在哪兒？', '欽天監的星官，走路都是看天的。',
+    ['玉指峰又封山了，欽天監說是天象。', either(not(afterNight), mark('finger_court'))], ['今年的血月，聽說又多了兩回。', not(afterNight)], '拍賣行這個月拍凝金丹，起價三千。',
+    '別在城上飛，禁軍的箭可不長眼。', ['天驕榜換了，第一名還是葉孤寒。', lives('ye_guhan')], '京兆府又在查令牌了，沒令牌的都被趕出城了。',
+    ['世家這兩年都在囤靈石，囤來做什麼？', not(afterNight)], '東荒？東荒在哪兒？', ['欽天監的星官，走路都是看天的。', not(noOffice)],
+    ['欽天監關了以後，雨說來就來，也沒有人先說一聲。', noOffice],
+    ['觀星台上長了草。小孩子爬上去，看的是城裡。', both(noOffice, since(3060))],
+    ['欽天監又換監正了。新來的也看天，脖子比舊的還酸。', both(not(noOffice), afterNight, since(3060))],
+    ['玉指峰少了一截？沒有吧。我生下來，它就是這個樣子。', both(afterNight, since(3060), either(mark('finger_taken'), mark('finger_destroyed'), mark('finger_thrown')))],
   ],
-  jingjiao: ['御田的米，進宮的。', '欽天監說今年有大雨，叫我們早點收。', '收工嘍，天黑了別往皇陵那邊走。'],
-  ty_road: ['往京城去的？令牌帶好。', '過了十里亭，就看得見玉指峰了。'],
+  jingjiao: [
+    '御田的米，進宮的。', ['欽天監說今年有大雨，叫我們早點收。', not(noOffice)], '收工嘍，天黑了別往皇陵那邊走。',
+    ['今年什麼時候收？看膽子。沒有人算給你聽了。', noOffice],
+    ['宮裡換了皇上，米還是要白的。', since(3060)],
+  ],
+  ty_road: ['往京城去的？令牌帶好。', '過了十里亭，就看得見玉指峰了。', ['這條路上的茶棚，換過三塊招牌，沒換過茶葉。', since(3060)]],
 };
 const calls = {
   waicheng: ['糖人兒——', '看榜嘍——天下的天驕榜！', '讓道！讓道！', '上好的符紙，京城的貨！', '算命——算不準不要錢——'],
@@ -523,12 +532,19 @@ const extras = [
   {
     id: 'wc_crier', region: 'waicheng', name: '看榜的', look: 'villager', at: [2940, 2870], face: 1, hours: [7, 21], act: 'stand',
     calls: ['新榜！天下的新榜！'],
-    chat: ['看榜的人說：「臨江城的榜？那是抄本的抄本。這裡的，才是欽天監親筆的。」他指著榜上的一個空位，「你看，第一百名後面多了一格，空的。欽天監從來不留空格。」'],
+    chat: [
+      ['看榜的人說：「臨江城的榜？那是抄本的抄本。這裡的，才是欽天監親筆的。」他指著榜上的一個空位，「你看，第一百名後面多了一格，空的。欽天監從來不留空格。」', not(noOffice)],
+      ['看榜的人說：「欽天監關了以後，這榜還在換。早上一來，字就不一樣了。」他壓低了聲音，「我在這裡守過一夜。沒有人來。」', noOffice],
+    ],
   },
   {
     id: 'ty_shed_keeper', region: 'ty_road', name: '茶棚老闆', look: 'villager', at: [770, 3110], face: -1, hours: [6, 20], act: 'stand',
     calls: ['喝碗茶再走——'],
-    chat: ['茶棚老闆給你倒了一碗茶：「進京的？早些年還好，這幾年，令牌查得嚴。」他朝東努了努嘴，「玉指峰封了山，欽天監的人說，是要下大雨。下什麼雨，要封山？」'],
+    chat: [
+      ['茶棚老闆給你倒了一碗茶：「進京的？早些年還好，這幾年，令牌查得嚴。」他朝東努了努嘴，「玉指峰封了山，欽天監的人說，是要下大雨。下什麼雨，要封山？」', not(afterNight)],
+      ['茶棚老闆給你倒了一碗茶：「進京的？」他朝東努了努嘴，「上玉指峰的？山上的路開了。什麼也沒有，就是高。」他想了想，「看完了回來，記得再喝一碗。上去的人，回來都渴。」', both(afterNight, not(mark('finger_court')))],
+      ['茶棚老闆給你倒了一碗茶：「進京的？」他朝東努了努嘴，「玉指峰還封著。封久了，都忘了是為什麼封的。」', both(afterNight, mark('finger_court'))],
+    ],
   },
 ];
 

@@ -3,6 +3,7 @@
 import { tideTonight, omenNear, takeOmen, OMEN_WHERE } from '../../world/happenings.js';
 import { POI_BY_ID } from '../../world/places.js';
 import { power } from '../../core/cultivation.js';
+import { stallKeeper } from '../../world/houses.js';
 
 /** This 獸潮 is over for you, one way or another. */
 const tideDone = (s) => {
@@ -39,7 +40,7 @@ export default [
         check: { kind: 'power', diff: (s) => Math.max(14, Math.round(power(s) * 0.95)) },
         fight: { foes: [['demon_wolf', 2], ['wolf', 3]], allies: [['escort', 2, { name: '獵戶' }]] },
         ok: {
-          text: '天亮的時候，狼群退回了山裡。鎮口的石橋下橫七豎八躺著十幾具狼屍，獵戶們坐在地上喘氣，看你的眼神不一樣了。\n\n賣豆花的老李頭給每個人都盛了一碗，你那碗加了兩勺糖。',
+          text: (s) => `天亮的時候，狼群退回了山裡。鎮口的石橋下橫七豎八躺著十幾具狼屍，獵戶們坐在地上喘氣，看你的眼神不一樣了。\n\n賣豆花的${stallKeeper(s).name}給每個人都盛了一碗，你那碗加了兩勺糖。`,
           effects: [['ls', 30], ['mind', 6], ['sysexp', 10], ['rumor', '獸潮夜襲青石鎮，有個年輕修士守在鎮口，一夜沒退。', 'world'], ['log', '在獸潮之夜守住了青石鎮'], ['flag', 'tide_held'], tideDone],
         },
         fail: {

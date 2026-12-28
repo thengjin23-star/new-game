@@ -13,6 +13,7 @@ import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
+import { about, both, lives, mark, not, since, until } from '../when.js';
 
 // ── the land ──
 
@@ -379,7 +380,7 @@ const POIS = [
   // 沙海
   { id: 'yq_sing', region: 'ximo_wilds', x: 3720, y: 2390, name: '鳴沙', verb: '聆聽', text: '沙丘的背風面又陡又滑。風從沙丘頂上吹過去的時候，沙子會唱歌。' },
   { id: 'yardang_wind', region: 'ximo_wilds', x: 4330, y: 3200, name: '魔鬼城', verb: '聆聽', text: '一排一排的土台，被風削成了城牆、樓閣、人的模樣。風從縫裡穿過去，嗚嗚地響，像有人在哭。' },
-  { id: 'west_road_end', region: 'ximo_wilds', x: 90, y: 1440, name: '西去的駝道', verb: '眺望', text: '駝道往西，一直沒進黃沙裡。再往西，是駝隊才走得到的地方——康老大說，要走半年。' },
+  { id: 'west_road_end', region: 'ximo_wilds', x: 90, y: 1440, name: '西去的駝道', verb: '眺望', text: (s) => `駝道往西，一直沒進黃沙裡。再往西，是駝隊才走得到的地方——${about('kang_tuotou', '康老大', 'h_tuo', (name) => name)(s) || '駝隊的人'}說，要走半年。` },
   // small things found off the road
   { id: 'find_xm_skull', region: 'ximo_wilds', x: 3220, y: 2900, name: '駝骨', verb: '查看', hidden: { r: 90 }, treasure: { text: '一副駱駝的骨架，半埋在沙丘背後。肋骨底下壓著一個羊皮口袋，口袋裡是幾塊靈石，和一株曬乾的鎖陽。\n\n不知道牠的主人，最後走到了哪裡。', effects: [['ls', 30], ['item', 'suoyang', 1]] } },
   { id: 'find_xm_jar', region: 'ximo_wilds', x: 4500, y: 2520, name: '里程石', verb: '查看', hidden: { r: 90 }, treasure: { text: '一塊倒在沙裡的里程石，上面刻著「西去接天城　二百里」。石頭底下埋著一個陶罐，罐裡是一把古錢，和幾塊溫潤的靈石。\n\n接天城？你沒聽過這個名字。', effects: [['ls', 45], ['flag', 'heard_jietian'], ['sysexp', 8]] } },
@@ -455,8 +456,13 @@ const gather = {
 const wanderers = { yuequan: 5 };
 const folk = {
   yuequan: [
-    '沙暴要來之前，駱駝會先跪下。', '月泉的水，一千年沒乾過。', '別一個人往西南邊的峽谷走。', '康老大的駝隊，這回在泉邊歇了一個月了。',
-    '戈壁上那夥沙盜，越來越凶了。', '宋夫子又進古城去了？那老頭不要命。', '夜裡別看天上的天河，看久了，心裡會空。',
+    '沙暴要來之前，駱駝會先跪下。', '月泉的水，一千年沒乾過。', '別一個人往西南邊的峽谷走。',
+    ['康老大的駝隊，這回在泉邊歇了一個月了。', both(lives('kang_tuotou'), not(mark('vulture_done')))],
+    ['戈壁上那夥沙盜，越來越凶了。', not(mark('vulture_done'))],
+    about('song_fuzi', '宋夫子', 'h_bei', (name, s) => (s.npcs.song_fuzi.alive ? '宋夫子又進古城去了？那老頭不要命。' : `${name}又進古城去了？抄碑的，一個比一個不要命。`)),
+    '夜裡別看天上的天河，看久了，心裡會空。',
+    ['沙盜？散了。戈壁上清靜得，連自己的腳步聲都嫌吵。', both(mark('vulture_done'), until(3060))],
+    ['沙盜？早沒了。現在那地方有人收過路錢，收得比沙盜還準時。', both(mark('vulture_done'), since(3060))],
   ],
 };
 const calls = {

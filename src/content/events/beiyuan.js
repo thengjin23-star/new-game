@@ -10,6 +10,7 @@ import { has, flag, favor, mpNow, variant, night } from '../helpers.js';
 import { ago } from '../../core/calendar.js';
 import { weatherNow, hoursToClear } from '../../world/weather.js';
 import { nameNow, stillThere } from '../../world/heirs.js';
+import { chenOf } from '../../world/houses.js';
 import { FRAGMENTS } from '../fragments.js';
 
 /** Out in the open, where the cold gets at you (world/explore.js exposure: not in the fort, the mine, the camp or the rift). */
@@ -793,7 +794,7 @@ export default [
         out: {
           text: (s) =>
             `信封凍得發硬，上面的字是用炭條寫的，歪歪扭扭：\n\n「青石鎮南，陳家小石收。」\n\n是東荒的青石鎮。你認得那個地方。${
-              flag(s, 'chen_met') ? '\n\n陳家。門口石墩上，那個望著北邊的孩子。' : ''
+              flag(s, 'chen_met') ? `\n\n陳家。${{ child: '門口石墩上，那個望著北邊的孩子', man: '門口石墩上，那個望著北邊的人', old: '門口石墩上，那個望著北邊的老頭', after: '門口那塊磨得發亮的石墩' }[chenOf(s)]}。` : ''
             }\n\n他身上的衣服，是寒鐵堡礦工穿的那種。大概是礦停了，發不出工錢，想翻過雁回嶺回家去；走到這裡，走不動了，坐下來歇一歇。\n\n你把他背到背風的地方，用雪埋了，壘了一堆石頭。`,
           effects: [['item', 'frozen_letter', 1], ['flag', 'frozen_found'], ['mind', 3], ['sysexp', 8], ['log', '在北原的雪地裡，從一個凍死的礦工懷裡取出一封寄往青石鎮的信']],
         },

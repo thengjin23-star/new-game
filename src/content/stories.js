@@ -262,8 +262,12 @@ export const STORIES = [
       ['沈家敗落', f('shen_fall')],
       ['託你帶過江的信', f('shen_letter_offered')],
       ['信送到了', f('shen_letter_given')],
+      // (3.1) up the mountain with a carrying pole, and at last one of its elders (world/onward.js)
+      ['一個人，一根扁擔，上了青雲山', f('shen_gone_up')],
+      ['青雲宗，外門長老', f('shen_elder_met')],
     ],
     end: (s) =>
+      s.flags.shen_elder_met ? '沒有天象，也沒有人算到。那天下小雨，飯堂蒸的是蘿蔔。' :
       s.flags.shen_letter_given && s.flags.lin_warned ? '那封信，沒有遲。'
         : s.flags.shen_letter_late ? '那封信，遲了三年。'
           : s.flags.shen_zhuji && !s.flags.shen_fall ? '她自己寫了自己的那一頁。'
@@ -307,9 +311,15 @@ export const STORIES = [
       ['「我沒有下一頁了」', f('su_nopage_seen')],
       // (2.3) at 歸墟's bottom, with the finger (content/events/xu.js xd_end)
       ['下一頁，是你寫的', f('su_next_page')],
+      // (3.1) the teahouse is hers (world/onward.js; content/events/onward.js)
+      ['茶樓的老闆娘', f('su_home')],
+      ['她把她自己的那一段也說了', f('su_told_all')],
+      ['「今天，我說一段」', f('su_your_tale')],
     ],
     end: (s) =>
       dead(s, 'su_qingyao') ? '她沒有活過這一世。'
+        : s.flags.su_your_tale ? '「後來呢？」「不知道。」「那就對了。」'
+        : s.flags.su_home ? null
         : s.flags.su_next_page ? '她那一頁後面，多了一頁。字跡不是那隻手的。'
           : s.flags.su_at_sea ? '她跟你出了海。望潮城的碼頭上，多了一個看海的女子。'
             : s.flags.su_free ? '她沒有下一頁了。她說，她從來沒有這麼想睡覺過。'
@@ -319,6 +329,7 @@ export const STORIES = [
         : !s.flags.zhongzhou_crossed ? '她去了中州。'
           : !s.flags.su_zz_met ? '她在中州。臨江城的榜樓下，也許找得到她。'
             : s.flags.su_token && !s.flags.su_archive ? '天衍城，欽天監，星官署。'
+              : s.flags.su_home ? (s.flags.su_told_all ? '她把醒木推了過來。輪到你說一段。' : '落霞坊市的茶樓，如今是她的。去聽一段。')
               : s.flags.su_archive ? '那一夜，她在觀星台上。' : null,
   },
   // (1.2) 欽天監's 監正

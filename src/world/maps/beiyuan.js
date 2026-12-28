@@ -14,6 +14,8 @@ import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
+import { about, both, mark, not, since, until } from '../when.js';
+import { chenFetched } from '../houses.js';
 
 // ── the land ──
 
@@ -367,7 +369,7 @@ const POIS = [
   { id: 'bz_west', region: 'buzhou', x: 836, y: 470, name: '斷口西沿', verb: '往西看' },
   { id: 'bz_gate', region: 'buzhou', x: 900, y: 480, name: '天門', verb: '查看', text: '一道石門，孤零零地立在斷口上。門的這一邊是雪，那一邊也是雪。可是門裡，看不見那一邊。' },
   // 北原雪野: by the road from the pass to the fort, a man sitting against a rock (content/events/beiyuan.js by_frozen_miner)
-  { id: 'frozen_man', region: 'beiyuan_wilds', x: 2760, y: 3960, name: '大石頭', verb: '查看', hidden: { r: 140 }, text: '路邊一塊大石頭，背風的那一面，雪壘得高高的。' },
+  { id: 'frozen_man', region: 'beiyuan_wilds', x: 2760, y: 3960, name: '大石頭', verb: '查看', hidden: { r: 140 }, text: (s) => (chenFetched(s) ? '路邊一塊大石頭。背風的那一面，那堆石頭搬開過，又整整齊齊地堆了回去。底下是空的——有人來，把他接走了。' : '路邊一塊大石頭，背風的那一面，雪壘得高高的。') },
   // 北原雪野
   { id: 'bw_post', region: 'beiyuan_wilds', x: 2640, y: 2540, name: '路標', verb: '查看', text: '一根木杆，杆上釘著三塊木牌：西，北冥；北，雪山；東，白狼部。牌子底下還有一行小字：「莫夜行」。' },
 ];
@@ -443,12 +445,23 @@ const gather = {
 
 /** How many people walk about (places.js WANDERERS), what they say, and what they call out (world/people.js). */
 const wanderers = { hantie_fort: 5, bailang_camp: 3 };
+const wolfDead = (s) => (s.vars.kills?.bailang_king || 0) > 0;
 const folk = {
   hantie_fort: [
-    '今年冬天，比哪年都冷。', '深巷封了，工錢少了一半。', '半夜裡，礦裡有人唱歌——你信不信？', '青雲宗那個小子，又在酒館裡喝悶酒。',
-    '寒鐵打的劍，砍木頭像切豆腐。', '堡主說了，誰也不許再下深巷。', '白狼部的人又拿皮子來換鐵了。',
+    '今年冬天，比哪年都冷。', ['深巷封了，工錢少了一半。', not(mark('mine_cleared'))], ['半夜裡，礦裡有人唱歌——你信不信？', not(mark('mine_cleared'))],
+    ['青雲宗那個小子，又在酒館裡喝悶酒。', both((s) => s.npcs.gu_yuan?.alive && s.npcs.gu_yuan.loc === 'hantie_fort', until(3030))],
+    '寒鐵打的劍，砍木頭像切豆腐。', ['堡主說了，誰也不許再下深巷。', not(mark('mine_cleared'))], '白狼部的人又拿皮子來換鐵了。',
+    ['深巷開了，工錢漲回來了。就是沒有人願意排夜班。', both(mark('mine_cleared'), until(3060))],
+    ['深巷挖到底了，底下是石頭。石頭底下，還是石頭。', both(mark('mine_cleared'), since(3060))],
   ],
-  bailang_camp: ['白狼王回來了。', '阿蘭又一個人出去了。', '冰叟說北冥要開了，誰信？', '雪山上的雪猿，今年下山了。'],
+  bailang_camp: [
+    ['白狼王回來了。', not(wolfDead)],
+    about('a_lan', '阿蘭', 'h_lang', (name) => `${name}又一個人出去了。`),
+    about('bing_sou', '冰叟', 'h_ming', (name) => `${name}說北冥要開了，誰信？`),
+    '雪山上的雪猿，今年下山了。',
+    ['狼王沒了，狼還在。夜裡聽見牠們叫，聲音比從前散。', both(wolfDead, until(3060))],
+    ['我們的狗，沒有我爺爺那時候的狗大。我爺爺說，他那時候的狗，也沒有他爺爺那時候的大。', since(3060)],
+  ],
 };
 const calls = {
   hantie_fort: ['熱酒——燒刀子！', '上工了！', '鐵——好鐵——', '誰的鎬頭落在礦口了？'],
@@ -465,12 +478,18 @@ const extras = [
   {
     id: 'ht_miner', region: 'hantie_fort', name: '老礦工', look: 'villager', at: [2560, 3400], face: 1, hours: [7, 19], act: 'sit',
     calls: ['（咳嗽）'],
-    chat: ['老礦工咳了半天，才喘過氣來：「我在礦裡挖了四十年，什麼聲音沒聽過？石頭響，水滴，風……可那個聲音不一樣。那是有人在唱。」'],
+    chat: [
+      ['老礦工咳了半天，才喘過氣來：「我在礦裡挖了四十年，什麼聲音沒聽過？石頭響，水滴，風……可那個聲音不一樣。那是有人在唱。」', not(mark('mine_cleared'))],
+      ['老礦工咳了半天，才喘過氣來：「現在好了，什麼聲音也沒有。」他側著耳朵聽了一會兒，「夜裡反倒睡不著。」', mark('mine_cleared')],
+    ],
   },
   {
     id: 'bl_herder', region: 'bailang_camp', name: '牧人', look: 'porter', at: [4120, 3010], face: 1, hours: [6, 21], act: 'stand',
     calls: ['（吆喝狗）'],
-    chat: ['「我們白狼部，不殺白狼。」牧人說，「白狼是天上派下來的。可是那頭白狼王，牠先殺了我們的人。」'],
+    chat: [
+      ['「我們白狼部，不殺白狼。」牧人說，「白狼是天上派下來的。可是那頭白狼王，牠先殺了我們的人。」', not(wolfDead)],
+      ['「我們白狼部，不殺白狼。」牧人說，「只有一頭，是外頭的人替我們殺的。每年冬天，我們在雪裡給牠留一份肉。第二天早上，都沒有了。」', wolfDead],
+    ],
   },
 ];
 

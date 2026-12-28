@@ -14,6 +14,9 @@ import { NODES, PEOPLE_PLACES, mapOf } from './map.js';
 import { mapId, onMapChange } from './atlas.js';
 import { sameAgain, saysOf } from './heirs.js';
 import { landTable, landList, landPeopleTable } from './maps/index.js';
+import { about, both, lives, mark, not, said, since, until } from './when.js';
+import { pitied, stallKeeper } from './houses.js';
+import { cnCount, yearNow } from '../core/calendar.js';
 
 /** Beyond this distance from you, nobody walks: they are already there. */
 const SEE = 700;
@@ -103,6 +106,23 @@ export const ROUTINES = {
       [19, [3830, 2366], 'home'],
     ],
   },
+  // (3.1) 沈清歌 up at the sect: on the landing of the steps before the gate, where the outer disciples carry their water up
+  shen_up: {
+    qingyun_sect: [
+      [0, [4260, 1470], 'home'],
+      [5.5, [4260, 1540], 'stand', -1],
+      [19, [4260, 1470], 'home'],
+    ],
+  },
+  // (3.1) 蘇清瑤's teahouse in the market: at the door from morning, at the teller's table when the lamps are lit
+  su_home: {
+    luoxia_market: [
+      [0, [4100, 2380], 'home'],
+      [7, [4044, 2528], 'stand'],
+      [20, [4128, 2532], 'tell'],
+      [23, [4100, 2380], 'home'],
+    ],
+  },
   // (3.1) home from the sea, with a broom (world/heirs.js); those who keep the others' places keep the others' hours
   a_tu: {
     qingxu_temple: [
@@ -125,6 +145,8 @@ const SAYS = {
   zhao_hu: { stand: ['看什麼看？', '喲，今天手頭寬裕？'], sit: ['記帳上。'], drink: ['再……再來一壺！'] },
   shen_qingge: { stand: ['哼。'] },
   song_he: { sweep: ['掃地，也是修行。'], stand: ['井水甜得很。'] },
+  shen_up: { stand: ['桶，拿穩。', '腳下。看腳下。', '灑了半桶，再挑一趟。'] },
+  su_home: { stand: ['裡面坐。', '茶錢先付。', '今天晚上，說一段新的。'], tell: ['話說——', '後來呢？後來我也不知道。', '說到這裡。後頭的，你們自己想。'] },
   qian_banxian: { tell: ['話說那一日，天降異象——', '欲知後事如何——', '且聽下回分解！', '啪！'], stand: ['這位客官，印堂發亮啊。'], drink: ['想當年，老夫也見過金丹真人……'] },
 };
 
@@ -134,8 +156,11 @@ export function entryAt(list, tod) {
   return e;
 }
 
-/** (3.1) Whose hours, or whose places, someone keeps: their own, or those of the one they came after (world/heirs.js). */
-const asWho = (npc, table) => (table[npc.id] ? npc.id : npc.of);
+/**
+ * (3.1) Whose hours, or whose places, someone keeps: their own; or those of the one they came after (world/heirs.js); or, of
+ * the named, those of the life they have taken up since (npc.hours: world/onward.js).
+ */
+const asWho = (npc, table) => (table[npc.hours] ? npc.hours : table[npc.id] ? npc.id : npc.of);
 
 export function routineOf(npc) {
   return ROUTINES[asWho(npc, ROUTINES)]?.[npc.loc] || null;
@@ -301,19 +326,47 @@ export function peopleNow(s, L) {
 
 // ── townsfolk ──
 
+/**
+ * What they talk about, by region. (3.1) A line: words; or [words, when they are said]; or (s) => words, or nothing: whom
+ * they speak of comes and goes, and so does what there was to say (world/when.js, houses.js).
+ */
+const elder = (s) => s.npcs.shen_qingge?.alive && s.npcs.shen_qingge.loc === 'qingyun_sect';
 export const FOLK_LINES = {
   qingshi_town: [
-    '今年的雨水不錯，稻子長得好。', '聽說林家那個少爺……唉，可惜了。', '王二那小子又去河邊摸魚了。',
-    '回春堂的孫掌櫃，收草藥從不壓價。', '趙虎那幫人又在街口收份子錢了。', '夜裡別往鎮東走，那邊的荒廟不乾淨。',
+    '今年的雨水不錯，稻子長得好。',
+    (s) => pitied(s) && `聽說${pitied(s)}家那個少爺……唉，可惜了。`,
+    ['王二那小子又去河邊摸魚了。', both(lives('wang_er'), until(3030))],
+    about('sun_zg', '孫掌櫃', 'h_chun', (name) => `回春堂的${name}，收草藥從不壓價。`),
+    ['趙虎那幫人又在街口收份子錢了。', both(lives('zhao_hu'), until(3030), not(mark('zhao_changed')))],
+    ['夜裡別往鎮東走，那邊的荒廟不乾淨。', lives('hu_sanniang')],
+    ['豆花三文錢一碗，我爺爺小時候就是三文錢。', since(3060)],
+    [(s) => `那棵老槐樹底下，下棋的換了${cnCount(2 + Math.floor((yearNow(s) - 3060) / 40))}代人，棋還沒下完。`, since(3060)],
+    ['搬來的那戶人家姓陸，搬來那天，連門口的石獅子都沒換。', both(since(3090, 3), until(3110))],
+    ['老人說，這鎮上出過三個神仙。一個姓林，一個姓沈，還有一個，沒人記得姓什麼了。', since(3100)],
+    ['林家大門又姓林了。同一個姓，不是同一家。', both(since(3190, 3), until(3210))],
   ],
   luoxia_market: [
-    '一顆聚氣丹三十塊？搶錢啊。', '聽說黑風林最近又死了人。', '茶樓的錢半仙，嘴裡沒一句真話，可就是好聽。',
+    '一顆聚氣丹三十塊？搶錢啊。', '聽說黑風林最近又死了人。',
+    ['茶樓的錢半仙，嘴裡沒一句真話，可就是好聽。', lives('qian_banxian')],
     '拍賣會每年十月開，壓軸的東西，一年比一年邪乎。', '別在坊市裡動手，執法隊可不是吃素的。', '想去中州？先活到築基再說吧。',
+    ['茶樓的老闆娘說書，說到一半就不說了，說後頭的她也不知道。', both(mark('su_home'), lives('su_qingyao'))],
+    ['茶樓的老闆娘，頭髮一根也沒白。我爺爺小時候，她就坐在那張桌子上。', both(mark('su_home'), lives('su_qingyao'), since(3110))],
+    ['執法隊換了一任又一任隊長，規矩一個字沒換。', since(3060)],
   ],
-  farmland: ['靈溪的水澆出來的稻子，特別香。', '前些天田埂邊挖出個瓦罐，可惜是空的。', '天要下雨了，得趕緊收。'],
-  qingyun_sect: ['外門大比快到了，師兄們都在閉關。', '藏經閣的老執事，脾氣古怪得很。', '聽說丹房又炸爐了。'],
+  farmland: [
+    '靈溪的水澆出來的稻子，特別香。', '前些天田埂邊挖出個瓦罐，可惜是空的。', '天要下雨了，得趕緊收。',
+    ['那塊石墩別坐。陳家的人，都坐那裡。', both(since(3066), not(mark('chen_letter')))],
+    ['陳家門口那塊石墩？從前天天有人坐。現在曬蘿蔔乾。', both(since(3030), mark('chen_letter'))],
+  ],
+  qingyun_sect: [
+    '外門大比快到了，師兄們都在閉關。', '藏經閣的老執事，脾氣古怪得很。', '聽說丹房又炸爐了。',
+    ['沈長老罰起人來，從來不抬嗓子。你寧可她罵你。', both(elder, since(3060))],
+    ['掃廣場的那把掃帚，比掌門的年紀還大。', since(3060)],
+  ],
   ...landTable('folk'),
 };
+/** What is talked of in the street there now. */
+export const folkLines = (s, region) => said(s, FOLK_LINES[region] || FOLK_LINES.qingshi_town);
 
 /** What the street sounds like: short things people call out as you pass. */
 const CALLS = {
@@ -323,13 +376,17 @@ const CALLS = {
   qingyun_sect: ['師兄早。', '又要挑水了……', '噓，執事來了。'],
   ...landTable('calls'),
 };
+/** What is called out there now. */
+export const callLines = (s, region) => said(s, CALLS[region]);
 
-/** Townsfolk with a place and an hour of their own. */
+/**
+ * Townsfolk with a place and an hour of their own. (3.1) who: (s) => who has it now, { name, look, chat }; their lines come and
+ * go as the street's do.
+ */
 export const EXTRAS = [
   {
-    id: 'tofu_li', region: 'qingshi_town', name: '老李頭', look: 'vendor', at: [2318, 3100], face: 1, hours: [6, 19.5], act: 'stand',
+    id: 'tofu_li', region: 'qingshi_town', name: '老李頭', look: 'vendor', at: [2318, 3100], face: 1, hours: [6, 19.5], act: 'stand', who: stallKeeper,
     calls: ['豆花——熱豆花——', '三文錢一碗，加糖不加錢！'],
-    chat: ['「三文錢一碗，加糖不加錢。客官，來一碗？」', '「我這豆花，賣了三十年了。林家少爺小時候，一口氣能吃五碗。」'],
   },
   {
     id: 'chess_a', region: 'qingshi_town', name: '下棋的老頭', look: 'elder', at: [2492, 3200], face: 1, hours: [8, 17.5], act: 'sit',
@@ -341,7 +398,11 @@ export const EXTRAS = [
   },
   {
     id: 'watchman', region: 'qingshi_town', name: '更夫', look: 'watchman', hours: [19.5, 5], act: 'gong', patrol: [[1900, 3130], [2680, 3125]], calls: 'watch',
-    chat: ['「夜裡少出門。鎮東的荒廟，前些天又有人看見鬼火。」', '「我打了二十年的更，什麼沒見過？就是沒見過太平年。」'],
+    chat: [
+      ['「夜裡少出門。鎮東的荒廟，前些天又有人看見鬼火。」', lives('hu_sanniang')],
+      '「我打了二十年的更，什麼沒見過？就是沒見過太平年。」',
+      ['「我師父那面鑼，扣在他自己的碑上了。我這面是新打的。新的，沒有舊的傳得遠。」', since(3060)],
+    ],
   },
   {
     id: 'drunk', region: 'luoxia_market', name: '醉漢', look: 'drunk', at: [3725, 2490], hours: [20, 2.5], act: 'stagger', wander: 46,
@@ -351,6 +412,23 @@ export const EXTRAS = [
   // (the other maps' own: world/maps/)
   ...landList('extras'),
 ];
+
+/** One of them as they are now: who it is, and what they have to say. */
+export function extraNow(s, x) {
+  const who = x.who?.(s) || {};
+  return { ...x, ...who, calls: x.calls === 'watch' ? x.calls : said(s, x.calls), chat: said(s, who.chat || x.chat) };
+}
+
+/** Whoever stands there now stands there (once a day; the street is built only once). */
+function keepUp(s, L) {
+  if (L.folkDay === s.day) return;
+  L.folkDay = s.day;
+  for (const f of folkOf(L)) {
+    if (!f.extra) continue;
+    const { name, look, calls, chat } = extraNow(s, f.as);
+    Object.assign(f, { name, look, calls, chat });
+  }
+}
 
 const GENG = ['一', '二', '三', '四', '五'];
 function watchCall(s, n) {
@@ -425,7 +503,7 @@ function folkOf(L) {
   for (const x of EXTRAS) {
     if (mapOf(x.region) !== here) continue;
     const [px, py] = x.at || x.patrol[0];
-    L.folk.push({ ...x, extra: true, x: px, y: py, face: x.face || 1, leg: 1, wait: 0, line: 0, inside: false, tx: px, ty: py });
+    L.folk.push({ ...x, as: x, extra: true, x: px, y: py, face: x.face || 1, leg: 1, wait: 0, line: 0, inside: false, tx: px, ty: py });
   }
   return L.folk;
 }
@@ -563,6 +641,7 @@ function updateExtra(s, L, f, dt, far) {
 
 /** Townsfolk out and about now (the ones indoors are not). */
 export function folkNow(s, L) {
+  keepUp(s, L);
   return folkOf(L).filter((f) => folkOut(s, f));
 }
 
@@ -570,7 +649,7 @@ export function folkNow(s, L) {
 export function folkChat(s, f) {
   f.line += 1;
   if (f.chat) return f.chat[f.line % f.chat.length];
-  const lines = FOLK_LINES[f.region] || FOLK_LINES.qingshi_town;
+  const lines = folkLines(s, f.region);
   const fresh = s.rumors.find((r) => !r.read && r.kind !== 'npc');
   if (fresh && f.line % 3 === 0) {
     fresh.read = true;
@@ -592,6 +671,7 @@ function speak(L, ent, text) {
 
 function updateChatter(s, L, dt) {
   const w = s.world;
+  keepUp(s, L);
   // the watchman calls the hours whether anyone listens or not
   for (const f of folkOf(L)) {
     if (f.calls !== 'watch' || !inHours(f.hours, s.tod)) continue;
@@ -613,15 +693,15 @@ function updateChatter(s, L, dt) {
   for (const f of folkOf(L)) {
     if (!folkOut(s, f) || f.calls === 'watch' || f.sayUntil > L.t) continue;
     if (Math.hypot(f.x - w.x, f.y - w.y) > 300) continue;
-    const lines = f.calls || CALLS[f.region];
-    if (lines) cands.push([f, lines]);
+    const lines = f.calls || callLines(s, f.region);
+    if (lines.length) cands.push([f, lines]);
   }
   for (const k of Object.values(walkersOf(L))) {
     if (k.inside || k.moving || k.sayUntil > L.t) continue;
     if (Math.hypot(k.x - w.x, k.y - w.y) > 300) continue;
     // ((3.1) the fourth of a line says what the first said)
     const n = s.npcs[k.id];
-    const lines = SAYS[sameAgain(n) ? n.of : k.id]?.[k.act] || saysOf(n);
+    const lines = SAYS[sameAgain(n) ? n.of : n?.hours || k.id]?.[k.act] || saysOf(n);
     if (lines?.length) cands.push([k, lines]);
   }
   if (!cands.length) return;

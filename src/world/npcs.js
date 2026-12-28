@@ -92,6 +92,10 @@ const PAST = {
     [f('shen_letter_offered'), '她寫了一封信給林塵：別喝謝家的東西。她過不了江。'],
     [(s) => !!(s.flags.shen_letter_given && s.flags.lin_warned), '那封信，沒有遲。'],
     [f('shen_letter_late'), '那封信，遲了三年。'],
+    // (3.1) a life later (world/onward.js, content/events/onward.js)
+    [f('shen_gone_up'), '一個人挑著行李，上了青雲山。'],
+    [f('shen_elder_met'), '青雲宗的外門長老。沒有人算到，也沒有人替她寫。'],
+    [f('shen_asked_regret'), '撕婚書，她不後悔。她後悔的是那天說的話：「太順了，像背過。」'],
   ],
   song_he: [
     [f('songhe_story'), (s) => `${ago(s, 60)}年前衝擊築基，最後一刻想起一個答應過要回去娶的人，分了心。後來回去，她已經嫁人了。`],
@@ -134,6 +138,10 @@ const PAST = {
     [f('su_at_sea'), '她跟你出了海，住在望潮城。'],
     [f('su_free'), '她說，她從來沒有這麼想睡覺過。'],
     [f('su_next_page'), '她那一頁後面，多了一頁。是你寫的。'],
+    // (3.1) (world/onward.js, content/events/onward.js)
+    [f('su_home'), '買下了落霞坊市的茶樓。她只說一種書：沒有人知道結局的。'],
+    [f('su_tomorrow'), '你問她還知不知道明天的事。她很得意地說：「不知道。」'],
+    [f('su_told_all'), '她把她自己的那一段也說了。她最喜歡的，是後來。'],
   ],
   // (1.2) 欽天監's 監正
   wei_changgeng: [
@@ -173,7 +181,7 @@ const PAST = {
     [f('ye_met'), '在斷劍峰的劍痕前遇見過他。那道劍痕，他看了三天還沒看完。'],
     [f('ye_lineage'), '他說，天劍宗的第一招，是祖師照著斷劍峰的劍痕練的。'],
     // (1.0) in 中州
-    [f('ye_zz_met'), '天劍宗的劍子，天驕榜第一名。常坐在山門外的石階上擦劍。'],
+    [f('ye_zz_met'), (s) => `天劍宗的${s.npcs.ye_guhan?.title === '天劍宗掌劍人' ? '掌劍人' : '劍子'}，天驕榜第一名。常坐在山門外的石階上擦劍。`],
     [f('ye_promise'), '他說，改天帶你上山，去看一樣東西。'],
     [f('ye_lin_asked'), '林塵在天劍宗山門外站了一整天。葉孤寒知道他想打一場；「還不到時候。」'],
     [(s) => !!s.vars.duel3, '和林塵的三戰，打完了。'],

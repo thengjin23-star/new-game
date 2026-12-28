@@ -184,7 +184,8 @@ export default [
     auto: true,
     nodes: T,
     once: true,
-    cond: (s) => !!s.seen.town_return && s.day >= 5,
+    // ((3.1) while there is somebody to turn it over, and 老李頭 to have it turned over)
+    cond: (s) => !!s.seen.town_return && s.day >= 5 && s.day < dayAt(19) && alive(s, 'zhao_hu') && !flag(s, 'zhao_changed'),
     title: '豆花攤',
     text: '街口傳來哭喊聲。趙虎帶著兩個跟班，把賣豆花的老李頭的攤子掀翻在地，白花花的豆花灑了一地。\n\n「這個月的份子錢，少了三文。」趙虎一腳踩在老李頭手上。',
     choices: [

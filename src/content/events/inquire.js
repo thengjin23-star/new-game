@@ -1,5 +1,7 @@
 import { NODES } from '../../world/map.js';
-import { flag, known, variant } from '../helpers.js';
+import { flag, known, variant, alive } from '../helpers.js';
+import { dayAt } from '../../core/calendar.js';
+import { stallKeeper, turned } from '../../world/houses.js';
 
 const TOWN = ['qingshi_town'];
 const MARKET = ['luoxia_market'];
@@ -31,9 +33,9 @@ export default [
     trigger: 'inquire',
     nodes: TOWN,
     once: true,
-    cond: (s) => !known(s, 'fox_shrine') && s.day > 30,
+    cond: (s) => !known(s, 'fox_shrine') && s.day > 30 && alive(s, 'hu_sanniang'),
     title: '更夫',
-    text: '打更的老周說，鎮東那座荒廟，半夜常常亮著燈。藍色的燈。\n\n「我年輕時候好奇，進去看過一次。」他說，「裡頭坐著一個白衣服的女人，衝我笑了笑。我就什麼都不記得了。醒來時，我躺在自家床上，枕頭邊多了一隻燒雞。」',
+    text: (s) => `${s.day < dayAt(25) ? '打更的老周說' : '打更的說'}，鎮東那座荒廟，半夜常常亮著燈。藍色的燈。\n\n「我年輕時候好奇，進去看過一次。」他說，「裡頭坐著一個白衣服的女人，衝我笑了笑。我就什麼都不記得了。醒來時，我躺在自家床上，枕頭邊多了一隻燒雞。」`,
     choices: [{ text: '記下了。', out: { effects: [['discover', 'fox_shrine']] } }],
   },
   {
@@ -45,8 +47,14 @@ export default [
     title: '鎮上的閒話',
     text: (s) => {
       const lin = s.npcs.lin_chen;
+      // (3.1) the years go by: 老李頭's stall has other hands, and the gate another name (world/houses.js)
+      const who = `賣豆花的${stallKeeper(s).name}`;
+      if (turned(s)) return turned(s) % 2 ? `「林家？早就搬走了。」${who}往街那頭努了努嘴，「那扇門，現在姓陸。」` : `「林家？搬來沒有幾年。」${who}說，「從前這裡也有一個林家。同一個姓，不是同一家。」`;
+      if (lin.nightTorn) return `「林家那個……」${who}想了半天，勺子停在半空，「叫什麼來著？」`;
+      if (!lin.alive) return `「林塵，死在天劍宗山門外了。」${who}說，「他愛吃甜的。我每年都給他留一碗。」`;
+      if (s.day >= dayAt(19)) return `「林塵啊。」${who}一邊盛豆花一邊說，「老人說，他小時候吃豆花，從來不剩一口。」${s.day < dayAt(48) ? '' : '又想了想，'}「如今在中州，是個大人物了。不知道那邊的豆花，加不加糖。」`;
       if (lin.realm === 0) return '「林家那個廢物？每天天不亮就上山，天黑了才回來，渾身是傷。」賣豆花的老李頭搖搖頭，「也不知道在折騰什麼。」';
-      if (lin.stage < 6) return '「你聽說了沒？林家那小子，進青雲宗了！還是親傳！」老李頭說得眉飛色舞，「我早說那孩子不簡單，你看他小時候吃豆花，從來不剩一口！」';
+      if (lin.realm === 1 && lin.stage < 6) return '「你聽說了沒？林家那小子，進青雲宗了！還是親傳！」老李頭說得眉飛色舞，「我早說那孩子不簡單，你看他小時候吃豆花，從來不剩一口！」';
       if (lin.loc) return '「林塵回來過一趟，三年之約，一劍就把沈家小姐打下了台。」老李頭說，「沈家現在大門緊閉，連買菜都走後門。」';
       return '「林塵去中州了。」老李頭說，「走的那天，林家祠堂的燈亮了一夜。」';
     },

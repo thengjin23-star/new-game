@@ -16,6 +16,8 @@
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
+import { ago } from '../../core/calendar.js';
+import { about, since } from '../when.js';
 
 // ── the land ──
 
@@ -418,8 +420,9 @@ const gather = {
 const wanderers = { jingluo: 4 };
 const folk = {
   jingluo: [
-    '這根肋骨，我們鋸了三年，還沒鋸到一半。', '上官家的船，這個月該來了。', '晚上別往東邊看太久。',
-    '鰲背島又往東挪了，老頭子天天去量。', '月圓那一夜，西南邊的海上有燈。', '鋸到黑的，就是海鐵。鋸子崩了也值。',
+    (s) => `這根肋骨，我們鋸了${ago(s, 3)}年，還沒鋸到一半。`, '上官家的船，這個月該來了。', '晚上別往東邊看太久。',
+    about('shigu', '老頭子', 'h_mao', (name) => `鰲背島又往東挪了，${name}天天去量。`), '月圓那一夜，西南邊的海上有燈。', '鋸到黑的，就是海鐵。鋸子崩了也值。',
+    ['這裡的人，墳都不朝海。朝骨頭。', since(3060)],
   ],
 };
 const calls = {

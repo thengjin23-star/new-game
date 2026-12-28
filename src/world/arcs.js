@@ -15,6 +15,7 @@ import { isScheduled } from '../core/schedule.js';
 import { addRep, seaShuns } from './factions.js';
 import { runBeats3 } from './beats3.js';
 import { livesDay } from './lives.js';
+import { onwardDay } from './onward.js';
 
 // The world's own timeline. These beats happen whether or not the player is
 // there; content events let the player witness or change them inside their
@@ -437,8 +438,9 @@ export function recurring(s) {
   seaYears(s);
   // (2.2) 第三章's days (world/beats3.js)
   runBeats3(s);
-  // (3.1) the people of the first three chapters grow old (world/lives.js)
+  // (3.1) the people of the first three chapters grow old (world/lives.js); those who live on go on (world/onward.js)
   livesDay(s);
+  onwardDay(s);
   // (0.25) 孫掌櫃, three months after his master's letter came back to him: out of seclusion, a layer up
   if (s.flags.sun_master_done && !s.flags.sun_out && s.day >= (s.vars.sun_secl_day ?? Infinity) + 90) {
     s.flags.sun_out = true;
@@ -453,8 +455,7 @@ export function recurring(s) {
     s.flags.shen_zhuji = true;
     const shen = s.npcs.shen_qingge;
     if (shen?.alive) {
-      shen.realm = Math.max(shen.realm, 2);
-      shen.stage = 0;
+      if (shen.realm < 2) Object.assign(shen, { realm: 2, stage: 0 });
       rumor(s, '青雲宗外門的沈清歌閉關三個月，築基了。她沒有回沈家報喜，直接搬進了內門。', 'arc', 'shen_qingge');
     }
   }
