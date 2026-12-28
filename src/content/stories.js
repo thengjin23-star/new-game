@@ -282,7 +282,7 @@ export const STORIES = [
     start: met('song_he'),
     steps: [
       ['傳你《長春功》', f('opening_done')],
-      ['說起六十年前的那一次築基', f('songhe_story')],
+      [(s) => `說起${ago(s, 60)}年前的那一次築基`, f('songhe_story')],
       ['壽元將盡', (s) => !!(s.flags.songhe_dying || s.flags.songhe_saved || s.flags.songhe_dead)],
       ['吃了壽元果', f('songhe_saved')],
       ['再衝一次築基', (s) => !!(s.flags.songhe_zhuji || (s.flags.songhe_saved && s.flags.songhe_dead))],
@@ -368,7 +368,7 @@ export const STORIES = [
     id: 'hu', group: '人物', title: '胡三娘',
     start: met('hu_sanniang'),
     steps: [
-      ['三百年前的獵戶', f('hu_story_hunter')],
+      [(s) => `${ago(s, 300)}年前的獵戶`, f('hu_story_hunter')],
       ['天上的縫', f('hu_story_crack')],
       ['偷雞的祖師', f('hu_story_founder')],
       ['青雲宗的人來獵狐', (s) => !!(s.flags.fox_protected || s.flags.fox_betrayed || s.flags.fox_fled)],
@@ -406,7 +406,7 @@ export const STORIES = [
     start: f('sun_revealed'),
     steps: [
       ['他也是修士', f('sun_revealed')],
-      ['三十年前的那一爐丹', f('sun_past')],
+      [(s) => `${ago(s, 30)}年前的那一爐丹`, f('sun_past')],
       ['鏡湖邊的墳', f('ge_letter_found')],
       ['師父的字條', f('sun_master_done')],
       ['出關', f('sun_out')],
@@ -646,7 +646,7 @@ export const STORIES = [
     id: 'by_alan', group: '北原', title: '阿蘭的阿爹',
     start: f('alan_asked'),
     steps: [
-      ['三年前追白狼王去了', f('alan_asked')],
+      [(s) => `${ago(s, 3)}年前追白狼王去了`, f('alan_asked')],
       ['冰原東邊的雪丘', (s) => !!(s.player.items.alan_knife || s.flags.alan_closure)],
       ['把獵刀還給阿蘭', f('alan_closure')],
     ],
@@ -832,7 +832,7 @@ export const STORIES = [
       [(s) => (s.flags.dengsou_name_read ? '他看了一眼：我記得了' : s.flags.dengsou_name_sea ? '名字回到了海裡' : '名字，你替他收著'), f('dengsou_name_done')],
     ],
     end: (s) => {
-      if (s.flags.dengsou_name_read) return '三百年前，有人這麼叫過他。他把貝殼放進了燈座底下。';
+      if (s.flags.dengsou_name_read) return `${ago(s, 300)}年前，有人這麼叫過他。他把貝殼放進了燈座底下。`;
       if (s.flags.dengsou_name_done) return s.flags.dengsou_name_sea ? '他花了三百年，才把它忘掉。這一回，是你替他扔的。' : '他說，哪天想知道了，再問你要。他說不會有那一天的。';
       return s.flags.dengsou_story ? '他在秘境門口轉身走了，走到海邊，把戒指扔進了海裡。' : null;
     },
@@ -1131,7 +1131,7 @@ export const STORIES = [
     id: 'tq_yunniang', group: '天傾', title: '煮茶的女人',
     start: (s) => !!(s.flags.yn_wait || s.flags.yn_plain),
     steps: [
-      ['三百多年前，他從天上的縫裡走了進去', f('yn_wait')],
+      [(s) => `${ago(s, 300)}多年前，他從天上的縫裡走了進去`, f('yn_wait')],
       ['有人看見過他。「那很好。他最怕吵了。」', f('yn_fox')],
       ['七月初七，在落星原上走了一夜', f('yn_walked')],
       ['她在天上，寫過一封信', f('yn_letter')],

@@ -8,9 +8,10 @@
 import { FRAGMENT_TOTAL } from '../content/fragments.js';
 import { ORIGINS } from '../core/state.js';
 import { realmLabel, age } from '../core/cultivation.js';
-import { ago, DAYS_PER_YEAR, dayAt } from '../core/calendar.js';
+import { ago, cnCount, DAYS_PER_YEAR, dayAt } from '../core/calendar.js';
 import { FEATS } from './feats.js';
 import { pageEnd } from './page.js';
+import { npcAge } from './npcs.js';
 import { yearWords, YAN_JIU_LEFT_3060 } from './tianqing.js';
 
 const f = (s, k) => !!s.flags[k];
@@ -269,7 +270,9 @@ export function chapter3Fates(s) {
   const W2 = npc(s, 'wang_er');
   if (W2.met) {
     const A = s.vars.atu;
-    const atu = A?.met != null ? ATU_GOT[A.gift] || '' : A?.left != null ? '他的孫子阿土出海來找過你，在望潮城的碼頭上等了四個月，沒有等到。' : '';
+    // ((3.1) and he has grown old himself, and gone)
+    const over = npc(s, 'a_tu').alive === false;
+    const atu = A?.met != null ? (over && A.gift === 'disciple' ? '他的孫子阿土，叫過你師父。' : ATU_GOT[A.gift] || '') : A?.left != null ? '他的孫子阿土出海來找過你，在望潮城的碼頭上等了四個月，沒有等到。' : '';
     out.push(['王二一家', `${W2.alive ? (f(s, 'wanger_married') ? '王二還在青石鎮。豆花管夠。' : '王二還在青石鎮的豆花攤上。') : W2.nightTorn ? '王二沒有熬過血月那一夜。' : '王二過完了他的一生。'}${atu}`]);
   }
   // 錢半仙
@@ -291,9 +294,11 @@ export function chapter3Fates(s) {
   }
   // 燈叟: the name he threw into the sea
   if (npc(s, 'deng_sou').met) {
-    out.push(['燈叟', f(s, 'dengsou_name_read') ? `${ago(s, 300)}年前，有人這麼叫過他。他把那枚貝殼，放進了燈座底下。`
+    const D = npc(s, 'deng_sou');
+    const over = D.alive === false;
+    out.push(['燈叟', (over ? `${cnCount(npcAge({ day: D.diedDay ?? s.day }, D))}歲，走了。` : '') + (f(s, 'dengsou_name_read') ? `${ago(s, 300)}年前，有人這麼叫過他。他把那枚貝殼，放進了燈座底下。`
       : f(s, 'dengsou_name_done') ? (f(s, 'dengsou_name_sea') ? `他的名字，你替他扔回了海裡。他花了${ago(s, 300)}年，才把它忘掉。` : '他的名字，你替他收著。他說，不會有問你要的那一天。')
-        : f(s, 'dengsou_story') ? '還在燈塔底下。他也被寫過：他在秘境門口轉身走了，把戒指扔進了海裡。' : '還在燈塔底下。他忘了自己叫什麼。']);
+        : f(s, 'dengsou_story') ? `${over ? '' : '還在燈塔底下。'}他也被寫過：他在秘境門口轉身走了，把戒指扔進了海裡。` : `${over ? '' : '還在燈塔底下。'}他忘了自己叫什麼。`)]);
   }
   // 潮娘, and her city's night of the red moon (world/night.js seaNight)
   if (npc(s, 'chao_niang').met) out.push(['潮娘', f(s, 'chaoniang_name') ? '望潮城的城主。她原本叫什麼，她記得，可是她不說。' : '望潮城的城主。不問名字，不問來歷。']);
@@ -306,10 +311,12 @@ export function chapter3Fates(s) {
   if (f(s, 'alian_met')) out.push(['阿漣', f(s, 'talang_learned') ? '月圓的夜裡，鮫人礁上還有歌聲。是她教你踏浪的。' : f(s, 'alian_pearl') ? '月圓的夜裡，鮫人礁上還有歌聲。她給過你一顆鮫珠。' : '月圓的夜裡，鮫人礁上還有歌聲。生在海裡的，命簿上都沒有。']);
   // 上官瑾, and 上官家's boats
   if (npc(s, 'shangguan_jin').met) {
-    out.push(['上官瑾', {
-      shangguan: '上官家的當家。龍脊嶺的靈脈歸了上官家；上官家的樓船，欠你一回。',
-      xie: '上官家的當家。龍脊嶺那一回，你站在謝家那一邊。她記著。',
-    }[s.flags.lg_side] || '上官家的當家。上官家的樓船，照舊在大江和海上來來去去。']);
+    const G = npc(s, 'shangguan_jin');
+    const was = G.alive === false ? `${cnCount(npcAge({ day: G.diedDay ?? s.day }, G))}歲，走了。` : '上官家的當家。';
+    out.push(['上官瑾', was + ({
+      shangguan: '龍脊嶺的靈脈歸了上官家；上官家的樓船，欠你一回。',
+      xie: `龍脊嶺那一回，你站在謝家那一邊。她記${G.alive === false ? '了一輩子' : '著'}。`,
+    }[s.flags.lg_side] || '上官家的樓船，照舊在大江和海上來來去去。')]);
   }
   // 蕭七
   if (npc(s, 'xiao_qi').met) out.push(['蕭七', f(s, 'xiaoqi_arm') ? '鬼市的蕭七。他換回一顆金丹；那個人換回一條狗。' : '鬼市的蕭七，還在中州當散修。']);

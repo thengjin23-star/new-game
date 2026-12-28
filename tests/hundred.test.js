@@ -14,6 +14,9 @@ import { LIVES } from '../src/world/lives.js';
 import { NAMED, PAST } from '../src/world/npcs.js';
 import { bioOf, whoNow } from '../src/world/heirs.js';
 import { ambientRumor } from '../src/world/rumors.js';
+import { ANNALS } from '../src/content/annals.js';
+import { chapter3Fates } from '../src/world/ending.js';
+import { onwardDay } from '../src/world/onward.js';
 import fs from 'node:fs';
 import { NODES, descOf } from '../src/world/map.js';
 import { fresh } from './helpers.js';
@@ -470,4 +473,76 @@ test('the old scholar who has been copying steles for thirty years: talked about
   assert.ok(heard(a).length > 0, 'in the first years he is spoken of');
   assert.ok(heard(late(50)).every((t) => t.includes('八十年')), 'and for as long as he has been at it');
   assert.equal(heard(world(200)).length, 0, 'and not when he has gone');
+});
+
+/** (a story that has not begun has nobody in it yet) */
+const ifAny = (say) => {
+  try {
+    return say();
+  } catch {
+    return null;
+  }
+};
+
+test('見聞: how long ago it was goes by the day in the annals and the stories as well', () => {
+  const N = /(?<!幾)[兩一二三四五六七八九十百千]+多?年前|等了他[兩一二三四五六七八九十百千]+年/g;
+  const said = (year) => {
+    const s = year < 60 ? late(year) : world(year);
+    for (const k of ['dengsou_name_read', 'yn_wait']) s.flags[k] = true;
+    const out = {};
+    for (const a of ANNALS) out[`annals ${a.id}`] = String(resolve(a.text, s));
+    for (const t of STORIES) out[`story ${t.id}`] = [...t.steps.map(([label]) => (typeof label === 'function' ? ifAny(() => label(s)) : label)), ifAny(() => t.end(s)), ifAny(() => t.next(s))].filter(Boolean).join('\n');
+    return Object.fromEntries(Object.entries(out).map(([k, t]) => [k, t.replace(/「[^」]*」/g, '').match(N) || []]));
+  };
+  const [then, now] = [said(1), said(200)];
+  const wrong = [];
+  for (const k of Object.keys(now)) for (const m of now[k]) if (then[k]?.includes(m) && !SAME_YET.test(m) && !/等了他五十年/.test(m)) wrong.push(`${k}: ${m}`);
+  assert.deepEqual(wrong, []);
+});
+
+test('the third chapter told two hundred years late: those who have gone are said to have gone', () => {
+  const s = world(200, { met: true });
+  for (const id of ['deng_sou', 'shangguan_jin', 'wang_er', 'lin_chen', 'su_qingyao', 'ye_guhan', 'xiao_qi', 'chao_niang', 'wei_changgeng', 'qian_banxian', 'zhao_hu']) s.npcs[id].met = true;
+  s.vars.atu = { met: 1, gift: 'disciple' };
+  put(s, 'a_tu', 1);
+  s.npcs.a_tu.alive = false;
+  for (const id of ['deng_sou', 'shangguan_jin']) s.npcs[id].diedDay = dayAt(LIVES[id].year - 3012, LIVES[id].month);
+  const told = Object.fromEntries(chapter3Fates(s));
+  assert.match(told.燈叟, /五百二十歲，走了/);
+  assert.match(told.上官瑾, /兩百二十歲，走了/);
+  assert.match(told.王二一家, /阿土，叫過你師父/);
+  assert.doesNotMatch(told.蕭七, /走了/, 'he is still there');
+  s.flags.dengsou_name_read = true;
+  assert.match(Object.fromEntries(chapter3Fates(s)).燈叟, /走了[^]*有人這麼叫過他/);
+  const early = late(30);
+  for (const id of ['deng_sou', 'shangguan_jin']) early.npcs[id].met = true;
+  const then = Object.fromEntries(chapter3Fates(early));
+  assert.match(then.燈叟, /還在燈塔底下/);
+  assert.match(then.上官瑾, /當家/);
+});
+
+test('the teahouse, once it is hers: she sits behind the story table; and the book 錢半仙 left you, she has kept', () => {
+  const at = (s) => resolve(POI_BY_ID.teahouse_market.text, s);
+  assert.equal(at(late(1)), '茶樓裡坐滿了人。');
+  const now = world(200);
+  onwardDay(now);
+  assert.match(at(now), /說書的桌子後頭/);
+  const open = (s) => {
+    s.flags.banxian_gone = true;
+    startEvent(s, 'yr_banxian_book');
+    return s.pending.text;
+  };
+  const a = late(30);
+  assert.match(open(a), /夥計認出了你/);
+  const b = world(200);
+  onwardDay(b);
+  assert.ok(b.flags.su_home);
+  const t = open(b);
+  assert.match(t, /蘇清瑤/);
+  assert.doesNotMatch(t, /夥計認出了你|年輕，嗓門大/);
+  choose(b, 0);
+  continueEvent(b);
+  choose(b, 0);
+  assert.equal(b.player.items.banxian_book, 1);
+  assert.doesNotMatch(b.pending.result.text, /年輕的說書人/);
 });

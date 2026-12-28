@@ -178,7 +178,7 @@ export let POIS = [
   // 落霞坊市
   { id: 'market_shop', region: 'luoxia_market', x: 3820, y: 2504, name: '百草堂', verb: '購物', action: 'shop' },
   { id: 'tavern', region: 'luoxia_market', x: 3690, y: 2454, name: '酒肆', verb: '進入', text: '酒肆裡人聲嘈雜，有人在划拳，有人趴在桌上睡覺。' },
-  { id: 'teahouse_market', region: 'luoxia_market', x: 4090, y: 2496, name: '茶樓', verb: '聽書', text: '茶樓裡坐滿了人。' },
+  { id: 'teahouse_market', region: 'luoxia_market', x: 4090, y: 2496, name: '茶樓', verb: '聽書', text: (s) => (s.flags?.su_home ? '茶樓裡坐滿了人。說書的桌子後頭坐著老闆娘，一身白衣，手邊擱著醒木。' : '茶樓裡坐滿了人。') },
   { id: 'market_square', region: 'luoxia_market', x: 3960, y: 2600, name: '坊市路口', verb: '打聽', action: 'inquire' },
   { id: 'auction_house', region: 'luoxia_market', x: 4220, y: 2441, name: '聚寶閣', verb: '查看', festive: (s) => !!s.flags.auction_open, text: '聚寶閣大門緊閉。門口的告示寫著：拍賣會，每年十月中旬。' },
   { id: 'alchemy_shop', region: 'luoxia_market', x: 3760, y: 2680, name: '丹坊', verb: '查看', text: '丹爐的熱氣從門縫裡冒出來。' },
