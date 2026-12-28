@@ -2,10 +2,12 @@
 // sits on the 陳 family's stone, what is said in the street; and where those who live on have got to by then.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { hasProp } from '../src/art/sprites.js';
 import { readFileSync } from 'node:fs';
 import { EVENTS, EVENT_LIST } from '../src/content/index.js';
-import { startEvent, choose, continueEvent, resolve } from '../src/core/events.js';
+import { startEvent, choose, continueEvent } from '../src/core/events.js';
 import { POI_BY_ID } from '../src/world/places.js';
+import { poiSprite } from '../src/world/explore.js';
 import { stallKeeper, linGate, shenGate, chenOf } from '../src/world/houses.js';
 import { EXTRAS, extraNow, folkLines, callLines } from '../src/world/people.js';
 import { onwardDay } from '../src/world/onward.js';
@@ -14,7 +16,7 @@ import { LIVES } from '../src/world/lives.js';
 import { runArcs, recurring } from '../src/world/arcs.js';
 import { dayAt } from '../src/core/calendar.js';
 import { fresh } from './helpers.js';
-import { GONE_NAMES, NEEDS_DATA, SETTLED, everySay, late, nightOver, put, world } from './heirkit.js';
+import { GONE_NAMES, NEEDS_DATA, SETTLED, everySay, late, nightOver, world } from './heirkit.js';
 
 const at = (year, change = null) => {
   const s = year < 53 ? fresh(31) : world(year);
@@ -371,4 +373,18 @@ test('her stories: nobody can guess how they end; when she has told them all she
   assert.ok(heard.size >= 6 && s.flags.su_told_all, `${heard.size}`);
   startEvent(s, 'su_tea', { npcId: 'su_qingyao' });
   assert.ok(s.pending.choices.some((c) => /你說一段|我說一段/.test(c.text)), s.pending.choices.map((c) => c.text).join());
+});
+
+test('everything that stands on the map to be looked at is drawn', () => {
+  const missing = new Set();
+  for (const year of [0, 60, 100, 140, 200]) {
+    const s = world(year, { gen: 1 });
+    for (const p of Object.values(POI_BY_ID)) {
+      const kind = poiSprite(s, p);
+      if (kind && !hasProp(kind)) missing.add(`${p.id}: ${kind}`);
+    }
+  }
+  assert.deepEqual([...missing], []);
+  const stone = (year) => poiSprite(world(year), POI_BY_ID.lin_stone);
+  assert.deepEqual([100, 140, 200].map(stone), ['stele_gilt', 'stele_gilt_worn', 'stele_gilt'], 'the gold goes, and is gone over again');
 });

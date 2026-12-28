@@ -6,7 +6,7 @@
 // night of the full moon — its stalls, true goods and false, the stall of names, and the one who owns the street. One
 // of the names there is 燈叟's. (The ferryman at 歸墟邊上: 2.2's next step.)
 import { flag, has, favor, variant, needLs } from '../helpers.js';
-import { ago } from '../../core/calendar.js';
+import { ago, agoN, cnCount } from '../../core/calendar.js';
 import { power } from '../../core/cultivation.js';
 import { rand, stream, hashStr } from '../../core/rng.js';
 import { inTide } from '../../world/weather.js';
@@ -50,7 +50,7 @@ const SHIGU_EVENTS = [
         text: '「老人家怎麼稱呼？」',
         show: (s) => !flag(s, 'shigu_met'),
         out: {
-          text: '「拾骨的。」他說，「在這裡，沒有名字，只有活。鋸骨頭的叫拾骨的，搬骨頭的叫搬骨的，划船的叫划船的。」\n\n「你不是這裡的人？」\n\n「上官家的。」他拿鋸子朝最高的那根肋骨指了指，「十年前，上官家頭一回往鯨落派船，當家的親自坐在船頭——那時候她才二十出頭。我是船上鋸骨頭的。那根骨頭上刻的那一行字，是她刻的。」\n\n「後來船回去了，我沒回去。」\n\n「為什麼？」\n\n他把耳朵貼到膝蓋上的一段骨頭上，聽了一會兒：「骨頭鋸不完。再說，它還在說話。」',
+          text: (s) => `「拾骨的。」他說，「在這裡，沒有名字，只有活。鋸骨頭的叫拾骨的，搬骨頭的叫搬骨的，划船的叫划船的。」\n\n「你不是這裡的人？」\n\n「上官家的。」他拿鋸子朝最高的那根肋骨指了指，「${ago(s, 10)}年前，上官家頭一回往鯨落派船，當家的親自坐在船頭——那時候她才二十出頭。我是船上鋸骨頭的。那根骨頭上刻的那一行字，是她刻的。」\n\n「後來船回去了，我沒回去。」\n\n「為什麼？」\n\n他把耳朵貼到膝蓋上的一段骨頭上，聽了一會兒：「骨頭鋸不完。再說，它還在說話。」`,
           effects: [['meet', 'shigu'], ['flag', 'shigu_met'], ['favor', 'shigu', 3], ['sysexp', 8], ['log', '在鯨落認識了上官家的老拾骨人：他說鯨骨會說話']],
         },
       },
@@ -66,7 +66,7 @@ const SHIGU_EVENTS = [
         text: '「鰲背島……」',
         show: (s) => flag(s, 'shigu_met') && !flag(s, 'shigu_aobei'),
         out: {
-          text: '「那不是島。」他說，「是一隻鰲。睡著了。」\n\n他領你到最東邊的一根肋骨底下。骨頭上刻著一道一道的痕，一年一道，一共十道，一道比一道往東偏，十道偏出去一指寬。\n\n「每年靈潮那天，我對著鰲背島的頭，在這裡刻一道。」他說，「十年，牠往東走了一指。牠也是往東去的，只是走得慢。」\n\n他壓低了聲音：「三月、九月的初十到十二，靈潮那三天，你到牠頭那邊去看看。牠會張一次嘴。」',
+          text: (s) => `「那不是島。」他說，「是一隻鰲。睡著了。」\n\n他領你到最東邊的一根肋骨底下。骨頭上刻著一道一道的痕，一年一道，一共${ago(s, 10)}道，一道比一道往東偏，${ago(s, 10)}道偏出去${cnCount(agoN(s, 10) / 10)}指寬。\n\n「每年靈潮那天，我對著鰲背島的頭，在這裡刻一道。」他說，「${ago(s, 10)}年，牠往東走了${cnCount(agoN(s, 10) / 10)}指。牠也是往東去的，只是走得慢。」\n\n他壓低了聲音：「三月、九月的初十到十二，靈潮那三天，你到牠頭那邊去看看。牠會張一次嘴。」`,
           effects: [['flag', 'shigu_aobei'], ['discover', 'aobei'], ['favor', 'shigu', 2], ['sysexp', 6]],
         },
       },

@@ -416,7 +416,7 @@ export const BEIYUAN_PEOPLE = {
   },
   a_lan: {
     name: '阿蘭', title: '白狼部的獵人', gender: '女', age: 19, realm: 1, stage: 3, loc: 'bailang_camp',
-    bio: '白狼部最好的獵手，弓比她的人還高。三年前，她的阿爹進冰原追一頭白狼王，就再也沒有回來。',
+    bio: '白狼部最好的獵手，弓比她的人還高。她的阿爹進冰原追一頭白狼王，就再也沒有回來。',
   },
   bing_sou: {
     name: '冰叟', title: '北冥的老漁翁', gender: '男', age: 90, realm: 0, stage: 0, loc: 'beiming',

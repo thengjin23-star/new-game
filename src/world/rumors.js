@@ -1,3 +1,4 @@
+import { ago } from '../core/calendar.js';
 import { chance, pick } from '../core/rng.js';
 import { NODES } from './map.js';
 
@@ -30,7 +31,8 @@ const TEMPLATES = [
   (s) => [`${pick(s, SECTS)}的一位真傳弟子和凡人女子私奔了，宗門正在滿世界找人。`, 'world'],
   (s) => ['西漠的黃沙下，據說埋著一整座佛國。每隔六十年，佛塔的尖頂會露出沙面。', 'world'],
   (s) => ['古戰場上的散修說，出了西風口一直往西，走一天一夜，沙海裡有一眼泉，彎得像月牙。駝隊都在那裡歇腳。', 'hint'],
-  (s) => ['西漠的沙子底下有一座古城，城裡的石碑刻滿了沒人認得的字。有個中州來的老書生，在那裡抄了三十年。', 'world'],
+  // ((3.1) while he does: world/lives.js)
+  (s) => (s.npcs?.song_fuzi?.alive ? [`西漠的沙子底下有一座古城，城裡的石碑刻滿了沒人認得的字。有個中州來的老書生，在那裡抄了${ago(s, 30)}年。`, 'world'] : null),
   (s) => ['都說西漠的流沙底下住著一條老蛟，是古時西海裡剩下的最後一條。', chance(s, 0.4) ? 'false' : 'world'],
   // (3.0) the way west out of 北原 (world/atlas.js: 斷雲崖 → 天傾)
   (s) => ['北原的獵人說，斷雲崖西邊的山腳裂了一道口子。風從裡面往外吹，不冷，有股舊書的味道。', 'hint'],
@@ -46,6 +48,7 @@ function near(s) {
 /** A background rumor about the wider world, now and then. */
 export function ambientRumor(s) {
   if (!chance(s, 0.3)) return;
-  const [text, kind] = pick(s, TEMPLATES)(s);
-  rumor(s, text, kind);
+  let said = null;
+  while (!said) said = pick(s, TEMPLATES)(s);
+  rumor(s, ...said);
 }

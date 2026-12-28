@@ -29,7 +29,7 @@ import * as SK from '../world/skills.js';
 import { ROOTS, INJURY, BUFFS, REALMS, BEYOND, realmLabel, stageReq, age, lifespan, rateParts, breakthroughInfo, power, atBottleneck, atCeiling, coreOf, techOf } from '../core/cultivation.js';
 import { SLOTS, STAT_WORD, gearOf, slotOf } from '../core/body.js';
 import { dateOf, fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
-import { NODES, canSecludeAt, nodeQi, mapOf } from '../world/map.js';
+import { NODES, canSecludeAt, descOf, nodeQi, mapOf } from '../world/map.js';
 import { MAPS, CROSSINGS, mapId, wayFrom } from '../world/atlas.js';
 import { pageCard, setPageWake, yingOpen, pageEnd, pageKept } from '../world/page.js';
 import { WORLD_W, WORLD_H, COLS, ROWS, CELL } from '../world/geo.js';
@@ -1779,7 +1779,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     showCaption({
       title: n.name,
       text: [
-        n.desc,
+        descOf(s, id),
         `探索 ${exploredPct(s, id)}%・靈氣 ${nodeQi(s, id).toFixed(1)}${blocker ? '' : '・可在此閉關'}`,
         here.length ? `認識的人：${here.join('、')}` : '',
       ].filter(Boolean).join('\n\n'),
@@ -2928,7 +2928,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const list = (of) => h('ul.places', of.map((id) =>
       h('li',
         h('div.row-between', h('b', NODES[id].name), h('span.muted.small', s.nodes[id].visited ? `探索 ${exploredPct(s, id)}%` : '未曾去過')),
-        h('p', typeof NODES[id].desc === 'function' ? NODES[id].desc(s) : NODES[id].desc),
+        h('p', descOf(s, id)),
       )));
     // (once you know places on more than one map: each map's under its name, the one you are on first)
     const maps = [...new Set([s.world.map, ...ids.map(mapOf)])].filter((m) => ids.some((id) => mapOf(id) === m));

@@ -403,7 +403,7 @@ export const GUIXU_PLACES = { STRUCTURES, POIS, BEASTS };
 export const GUIXU_PEOPLE = {
   shigu: {
     name: '拾骨人', title: '鯨落的老拾骨人', gender: '男', age: 63, realm: 2, stage: 1, loc: 'jingluo',
-    bio: '上官家的老人。十年前，上官家頭一趟鯨骨船到鯨落，當家的親自坐在船上，他是船上鋸骨頭的；後來船走了，他沒走。他說鯨骨會說話，只是說得很慢。',
+    bio: '上官家的老人。上官家頭一趟鯨骨船到鯨落，當家的親自坐在船上，他是船上鋸骨頭的；後來船走了，他沒走。他說鯨骨會說話，只是說得很慢。',
   },
 };
 

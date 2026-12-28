@@ -79,8 +79,14 @@ const firstWords = (s, id) => {
 /** That choice of the first one's: the j-th that leaves this mark, or the one of these words. */
 function choiceOf(id, key, j = 0) {
   const all = original(id)?.choices || [];
-  if (BY_TEXT[key]) return all.find((c) => c.text === BY_TEXT[key]) || null;
-  return all.filter((c) => Array.isArray(c.out?.effects) && c.out.effects.some((e) => Array.isArray(e) && e[0] === 'flag' && e[1] === key))[j] || null;
+  if (BY_TEXT[key]) return asThen(all.find((c) => c.text === BY_TEXT[key]));
+  return asThen(all.filter((c) => Array.isArray(c.out?.effects) && c.out.effects.some((e) => Array.isArray(e) && e[0] === 'flag' && e[1] === key))[j]);
+}
+/** That choice, asked and answered in the first year of all: 四十年前 is 四十年前 to the fourth, whatever the year. */
+function asThen(c) {
+  if (!c) return null;
+  const at = (t) => (typeof t === 'function' ? (s, ...rest) => t({ ...s, day: 7 + (s.day % 350) }, ...rest) : t);
+  return { ...c, text: at(c.text), out: c.out && { ...c.out, text: at(c.out.text) } };
 }
 const outOf = (c, s, n, ctx) => {
   const t = c?.out?.text;
@@ -236,9 +242,9 @@ function choicesOf(id) {
 /** A day (or an hour) beside them. */
 function workOf(id) {
   const W = TALK[id].work;
-  const first = () => (VISITS[id][1] ? original(id)?.choices.find((c) => c.text === VISITS[id][1]) : null);
+  const first = () => (VISITS[id][1] ? asThen(original(id)?.choices.find((c) => c.text === VISITS[id][1])) : null);
   return {
-    text: (s) => (sameAgain(s.npcs[id]) && first() ? first().text : W.text),
+    text: (s) => (sameAgain(s.npcs[id]) && first() ? say(first().text, s, s.npcs[id]) : W.text),
     show: W.show,
     out: {
       before: true,

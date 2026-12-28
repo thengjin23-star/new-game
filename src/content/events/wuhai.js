@@ -7,6 +7,7 @@ import { ago, dayAt } from '../../core/calendar.js';
 import { power } from '../../core/cultivation.js';
 import { seaRoute } from '../../world/searoute.js';
 import { atSea } from '../../world/page.js';
+import { nightYear } from '../../world/night.js';
 import { weatherAt } from '../../world/weather.js';
 import { seaShuns } from '../../world/factions.js';
 import { rideFx, rideText, ASK, DOWN, TILT, CLOTH, clothFx } from './ferryman.js';
@@ -498,10 +499,10 @@ export const PEOPLE_EVENTS = [
     title: '江上漂下來的紙',
     text: (s) => {
       const pages = tornPages(s);
-      if (!pages.length) return '漁網收上來，網底下粘著幾張濕透的紙。紙上的字都被江水洇開了，一個也認不出來。\n\n「這幾年，江上漂下來的紙特別多。」收網的漁民說，「去年七月以後，一下子多了好幾張。可是你看，都是白的。」\n\n他把紙一張一張揭下來，扔回水裡：「上頭的人，都還好好的吧。」';
+      if (!pages.length) return `漁網收上來，網底下粘著幾張濕透的紙。紙上的字都被江水洇開了，一個也認不出來。\n\n「這幾年，江上漂下來的紙特別多。」收網的漁民說，「${nightYear(s)}七月以後，一下子多了好幾張。可是你看，都是白的。」\n\n他把紙一張一張揭下來，扔回水裡：「上頭的人，都還好好的吧。」`;
       return [
         '漁網收上來，網底下粘著幾張濕透的紙。漁民一張一張揭下來，鋪在灘上曬。',
-        '「去年七月十五以後，江上漂下來好多這種紙。」他說，「紙上的字，大半被江水洇開了。你看看，有你認得的沒有？」',
+        `「${nightYear(s)}七月十五以後，江上漂下來好多這種紙。」他說，「紙上的字，大半被江水洇開了。你看看，有你認得的沒有？」`,
         ...pages.map(([, name, line]) => `${name}：${line}`),
         '你蹲在灘上看了很久。',
       ].join('\n\n');

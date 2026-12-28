@@ -67,6 +67,7 @@ export function world(year = 200, { gen = 2, known = ALL, met = false } = {}) {
 /** The night of the blood moon gone by (world/night.js), with nobody taken. */
 export function nightOver(s) {
   s.flags.blood_night_done = true;
+  s.vars.bloodNight = dayAt(10, 7, 15);
   s.vars.night = { day: dayAt(10, 7, 15), phase: 9, done: true, place: 'qingshi', ink: 0, landed: {}, inked: {}, total: 4, blocked: 4, cut: 0, eaten: 0, stoppedAt: null, fled: false, fell: 0, held: {}, fates: {} };
   return s;
 }

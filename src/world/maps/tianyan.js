@@ -9,6 +9,7 @@
 // and behind the peak the long slope under its north face; east, the 禁苑, the hunting park of the
 // emperors, round its lake; south, the capital's fields. Region ids are this map's own.
 
+import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { afterNight, both, either, lives, mark, noOffice, not, since } from '../when.js';
@@ -478,7 +479,11 @@ export function tianyanRegion(s, to) {
 export const TIANYAN_PEOPLE = {
   wei_changgeng: {
     name: '衛長庚', title: '欽天監監正', gender: '男', age: 412, realm: 4, stage: 1, loc: 'qintianjian',
-    bio: '欽天監的監正，看上去不過五十，鬢角白了一半。管了天下的星象兩百年，天驕榜上的每一個名字，都是他點過頭的。說話很慢，像是每一個字都先在命簿上查過。',
+    // ((3.1) and after he has laid it down: 從前)
+    bio: (s) => {
+      const out = !!(s.flags?.finger_destroyed || s.flags?.finger_sealed);
+      return `${out ? '從前是欽天監的監正' : '欽天監的監正'}，看上去不過五十，鬢角白了一半。管了天下的星象${out ? '兩百' : ago(s, 200)}年，天驕榜上的每一個名字，都是他點過頭的。說話很慢，像是每一個字都先在命簿上查過。`;
+    },
   },
 };
 

@@ -13,7 +13,7 @@ import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
-import { about, since, until } from '../when.js';
+import { since, until } from '../when.js';
 
 // ── the land ──
 

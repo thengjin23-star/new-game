@@ -1,5 +1,5 @@
-import { dayAt } from '../../core/calendar.js';
-import { has, flag, favor, met, needLs, needItem, npcPower, variant } from '../helpers.js';
+import { ago } from '../../core/calendar.js';
+import { has, flag, favor, met, needLs, needItem, variant } from '../helpers.js';
 
 const M = ['luoxia_market'];
 
@@ -179,8 +179,8 @@ export default [
         text: '問他：你那段「劍仙斷天河」，是聽誰說的？',
         show: (s) => ['banxian_tale_nl', 'banxian_tale_xm', 'banxian_tale_by'].filter((k) => flag(s, k)).length >= 2 && !flag(s, 'banxian_past'),
         out: {
-          text: '錢半仙把扇子合上了，很久沒有說話。\n\n「不是聽誰說的。」他說，「是我自己看見的。」\n\n「五十年前，我煉氣九層，跟著一夥人進了古戰場的秘境。走到最深那一層，石頭上留著一道劍痕。他們都繞過去了，我偏要看。」\n\n「我只看了一眼。」他伸出一根手指，「一眼。一身修為，就像被那道劍光削掉了，散得乾乾淨淨。」\n\n「後來我就只會說書了。說了五十年，沒有一個人信。」他笑了笑，「你信嗎？」\n\n你點了點頭。他愣了一下，然後轉過身去，給自己倒了一杯茶，倒得太滿，溢了一桌子。',
-          effects: [['meet', 'qian_banxian'], ['flag', 'banxian_past'], ['favor', 'qian_banxian', 10], ['insight', 2], ['sysexp', 12], ['log', '聽錢半仙說了五十年前，他在古戰場秘境看見的那道劍光']],
+          text: (s) => `錢半仙把扇子合上了，很久沒有說話。\n\n「不是聽誰說的。」他說，「是我自己看見的。」\n\n「${ago(s, 50)}年前，我煉氣九層，跟著一夥人進了古戰場的秘境。走到最深那一層，石頭上留著一道劍痕。他們都繞過去了，我偏要看。」\n\n「我只看了一眼。」他伸出一根手指，「一眼。一身修為，就像被那道劍光削掉了，散得乾乾淨淨。」\n\n「後來我就只會說書了。說了五十年，沒有一個人信。」他笑了笑，「你信嗎？」\n\n你點了點頭。他愣了一下，然後轉過身去，給自己倒了一杯茶，倒得太滿，溢了一桌子。`,
+          effects: [['meet', 'qian_banxian'], ['flag', 'banxian_past'], ['favor', 'qian_banxian', 10], ['insight', 2], ['sysexp', 12], ['log', '聽錢半仙說了年輕時，他在古戰場秘境看見的那道劍光']],
         },
       },
       {

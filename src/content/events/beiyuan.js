@@ -7,11 +7,18 @@
 // father, who went after the 白狼王; the gate on the broken pillar of 不周山,
 // and the page under its threshold; a dead man's letter for 東荒.
 import { has, flag, favor, mpNow, variant, night } from '../helpers.js';
-import { ago } from '../../core/calendar.js';
+import { START_YEAR, ago, cnCount, dayAt, yearNow } from '../../core/calendar.js';
 import { weatherNow, hoursToClear } from '../../world/weather.js';
 import { nameNow, stillThere } from '../../world/heirs.js';
 import { chenOf } from '../../world/houses.js';
+import { npcAge } from '../../world/npcs.js';
 import { FRAGMENTS } from '../fragments.js';
+
+/** When it was that 老陳 set out for home over the ridge: the last snow of 三千零一十一. */
+function lastWinter(s) {
+  const y = yearNow(s) - START_YEAR;
+  return s.day < 60 ? '一個多月前' : y ? `${cnCount(y + 1)}年前冬天` : '去年冬天';
+}
 
 /** Out in the open, where the cold gets at you (world/explore.js exposure: not in the fort, the mine, the camp or the rift). */
 const OPEN = ['xueling_kou', 'beiming', 'bingyuan', 'duanyun_cliffs', 'xueshan', 'tianjing_peak', 'buzhou', 'beiyuan_wilds'];
@@ -250,7 +257,7 @@ export default [
         text: '「堡裡有沒有一個姓陳的礦工？東荒青石鎮來的。」',
         show: (s) => flag(s, 'chen_met') && !flag(s, 'huo_chen') && !flag(s, 'frozen_found'),
         out: {
-          text: '「老陳？」霍堡主想了想，「有。一個悶葫蘆，幹活不惜力氣，一有空就給家裡寫信。」\n\n「礦停了以後，工錢發不出來。他說要翻嶺回家，過年前到家。」霍堡主皺起眉頭，「那是一個多月前的事了。那天下著大雪，我叫他等雪停了再走，他不肯。」\n\n「要是沒到家……」他沒有說下去，「下嶺那條路，雪嶺口到堡門口，你留意著點。」',
+          text: (s) => `「老陳？」霍堡主想了想，「有。一個悶葫蘆，幹活不惜力氣，一有空就給家裡寫信。」\n\n「礦停了以後，工錢發不出來。他說要翻嶺回家，過年前到家。」霍堡主皺起眉頭，「那是${lastWinter(s)}的事了。那天下著大雪，我叫他等雪停了再走，他不肯。」\n\n「要是沒到家……」他沒有說下去，「下嶺那條路，雪嶺口到堡門口，你留意著點。」`,
           effects: [['flag', 'huo_chen']],
         },
       },
@@ -258,7 +265,7 @@ export default [
         text: '「寒鐵堡是怎麼來的？」',
         show: (s) => favor(s, 'huo_bao') >= 10 && !flag(s, 'huo_story'),
         out: {
-          text: '「六十年前，這裡是邊軍的一個哨所。」霍堡主往炭盆裡添了一塊炭，「後來朝廷不要北原了，兵撤了，有幾個人沒走：在鐵山裡挖出了寒鐵。」\n\n「寒鐵打的劍，砍木頭像切豆腐；寒鐵打的鍋，燒不化。南邊的人出大價錢買。」他笑了笑，「我爹是那幾個沒走的人裡頭的一個。我這兩根指頭，是十二歲那年，跟他守夜凍掉的。」',
+          text: (s) => `「${ago(s, 60)}年前，這裡是邊軍的一個哨所。」霍堡主往炭盆裡添了一塊炭，「後來朝廷不要北原了，兵撤了，有幾個人沒走：在鐵山裡挖出了寒鐵。」\n\n「寒鐵打的劍，砍木頭像切豆腐；寒鐵打的鍋，燒不化。南邊的人出大價錢買。」他笑了笑，「我爹是那幾個沒走的人裡頭的一個。我這兩根指頭，是十二歲那年，跟他守夜凍掉的。」`,
           effects: [['flag', 'huo_story'], ['favor', 'huo_bao', 3]],
         },
       },
@@ -436,7 +443,7 @@ export default [
         text: '「老人家，在這裡釣了多少年魚了？」',
         show: (s) => !flag(s, 'bingsou_met'),
         out: {
-          text: '「七十年？八十年？」冰叟想了想，「記不清了。我爹在這裡釣，我爺爺也在這裡釣。」\n\n「我爹說，北冥底下睡著一條魚。」他終於轉過頭來看你，眼睛渾濁得像兩塊舊冰，「大得看不見頭，看不見尾。牠一翻身，整個北冥的冰都會響。」\n\n「我爹等了一輩子，沒見著。我也等了一輩子。」他又轉回去，看著冰洞，「我就想在死之前，看牠一眼。」',
+          text: (s) => `「${ago(s, 70)}年？${ago(s, 80)}年？」冰叟想了想，「記不清了。我爹在這裡釣，我爺爺也在這裡釣。」\n\n「我爹說，北冥底下睡著一條魚。」他終於轉過頭來看你，眼睛渾濁得像兩塊舊冰，「大得看不見頭，看不見尾。牠一翻身，整個北冥的冰都會響。」\n\n「我爹等了一輩子，沒見著。我也等了一輩子。」他又轉回去，看著冰洞，「我就想在死之前，看牠一眼。」`,
           effects: [['flag', 'bingsou_met'], ['favor', 'bing_sou', 3], ['sysexp', 3]],
         },
       },
@@ -444,7 +451,7 @@ export default [
         text: '「我看見了。冰底下的那條魚。」',
         show: (s) => flag(s, 'kun_seen') && !flag(s, 'bingsou_told'),
         out: {
-          text: '冰叟的手抖了一下，釣竿掉在了冰上。\n\n他沒有去撿。他看著你，看了很久，眼淚從那兩塊舊冰一樣的眼睛裡流出來，流到鬍子上，凍成了冰珠。\n\n「真的有。」他說，「真的有……」\n\n他從懷裡摸出一個油布包，一層一層打開。裡面是一根羽毛，比人還長，白中帶青。\n\n「六十年前的一個夜裡，北冥的冰響了一整夜。第二天早上，冰上落著這根羽毛。」他把羽毛放在你手裡，「我爹說，魚化成了鳥，飛走了一條；底下還睡著一條。」\n\n「我留著它，是想等。現在不用等了。給你吧——你看見了牠，牠也看見了你。」',
+          text: (s) => `冰叟的手抖了一下，釣竿掉在了冰上。\n\n他沒有去撿。他看著你，看了很久，眼淚從那兩塊舊冰一樣的眼睛裡流出來，流到鬍子上，凍成了冰珠。\n\n「真的有。」他說，「真的有……」\n\n他從懷裡摸出一個油布包，一層一層打開。裡面是一根羽毛，比人還長，白中帶青。\n\n「${ago(s, 60)}年前的一個夜裡，北冥的冰響了一整夜。第二天早上，冰上落著這根羽毛。」他把羽毛放在你手裡，「我爹說，魚化成了鳥，飛走了一條；底下還睡著一條。」\n\n「我留著它，是想等。現在不用等了。給你吧——你看見了牠，牠也看見了你。」`,
           effects: [['flag', 'bingsou_told'], ['item', 'peng_feather', 1], ['favor', 'bing_sou', 30], ['mind', 4], ['sysexp', 20], ['rumor', '聽說北冥的冰叟哭了一場。他說北冥底下真的有一條魚。'], ['log', '把冰下的鯤告訴了冰叟：他給了你一根鵬羽']],
         },
       },
@@ -719,14 +726,16 @@ export default [
     text: (s) => {
       if (flag(s, 'alan_closure')) return '阿蘭坐在帳門口削箭桿，腰上掛著一把纏紅繩的獵刀。看見你，她抬起下巴點了點頭：「來了？奶茶在火上。」';
       if (flag(s, 'alan_asked')) return '阿蘭在營火邊擦弓，擦了一遍又一遍。';
-      return '一個十八九歲的姑娘坐在營火邊削箭桿，身邊立著一張弓，比她的人還高。她抬起頭，一雙眼睛又黑又亮，像冰原上的夜。\n\n「南邊來的？」她說，「你身上沒有狼皮的味道。」';
+      const age = npcAge(s, s.npcs.a_lan);
+      const who = age < 26 ? '一個十八九歲的姑娘' : age < 45 ? '一個女子' : age < 75 ? '一個兩鬢灰白的婦人' : '一個滿頭白髮的老婦人';
+      return `${who}坐在營火邊削箭桿，身邊立著一張弓，比她的人還高。她抬起頭，一雙眼睛又黑又亮，像冰原上的夜。\n\n「南邊來的？」她說，「你身上沒有狼皮的味道。」`;
     },
     choices: [
       {
         text: '「這張弓，是你的？」',
         show: (s) => !flag(s, 'alan_asked') && !flag(s, 'alan_closure'),
         out: {
-          text: '「我阿爹的。」阿蘭把弓拿起來，撫著弓背，「三年前，他追一頭白狼王進了冰原，往東，一直往東。他說三天就回來。」\n\n「部裡的老人說，白狼王是天狼，打不得。阿爹不信。他說天狼吃了部裡二十頭羊，他要討回來。」\n\n她把弓放下：「三年了。我一個人往東找過兩回，都被狼群趕回來了。」\n\n「你要是往東邊去……」她猶豫了一下，「阿爹有一把獵刀，刀柄上纏著紅繩，是我阿娘纏的。你要是看見了，替我帶回來。」',
+          text: (s) => `「我阿爹的。」阿蘭把弓拿起來，撫著弓背，「${ago(s, 3)}年前，他追一頭白狼王進了冰原，往東，一直往東。他說三天就回來。」\n\n「部裡的老人說，白狼王是天狼，打不得。阿爹不信。他說天狼吃了部裡二十頭羊，他要討回來。」\n\n她把弓放下：「${ago(s, 3)}年了。我一個人往東找過${s.day < dayAt(15) ? '兩' : '好多'}回，都被狼群趕回來了。」\n\n「你要是往東邊去……」她猶豫了一下，「阿爹有一把獵刀，刀柄上纏著紅繩，是我阿娘纏的。你要是看見了，替我帶回來。」`,
           effects: [['flag', 'alan_asked'], ['discover', 'bingyuan'], ['favor', 'a_lan', 3], ['sysexp', 5], ['log', '答應阿蘭，往冰原東邊找她阿爹的獵刀']],
         },
       },

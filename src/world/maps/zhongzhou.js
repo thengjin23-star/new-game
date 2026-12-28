@@ -14,7 +14,7 @@ import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
-import { about, afterNight, both, lives, mark, noOffice, not, since, until } from '../when.js';
+import { afterNight, both, lives, mark, noOffice, not, since, until } from '../when.js';
 
 // ── the land ──
 
@@ -521,7 +521,7 @@ export const ZHONGZHOU_PEOPLE = {
   // (1.1) out of her seclusion
   ge_yunheng: {
     name: '葛雲蘅', title: '百草谷谷主', gender: '女', age: 88, realm: 3, stage: 2, loc: 'baicao',
-    bio: '百草谷的谷主，看上去不過四十，頭髮卻全白了。丹術是中州第一，脾氣也是。五十年前，她的哥哥離開百草谷去了東荒，再也沒有回來。',
+    bio: (s) => `百草谷的谷主，看上去不過四十，頭髮卻全白了。丹術是中州第一，脾氣也是。${ago(s, 50)}年前，她的哥哥離開百草谷去了東荒，再也沒有回來。`,
   },
   xie_xuanlang: {
     name: '謝玄朗', title: '謝家少主', gender: '男', age: 24, realm: 2, stage: 2, loc: 'linjiang',

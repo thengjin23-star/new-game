@@ -10,8 +10,14 @@ import { startEvent, choose, continueEvent, endRealFight, resolve } from '../src
 import { POI_BY_ID } from '../src/world/places.js';
 import { useMap } from '../src/world/atlas.js';
 import { happenings } from '../src/world/happenings.js';
+import { LIVES } from '../src/world/lives.js';
+import { NAMED, PAST } from '../src/world/npcs.js';
+import { bioOf, whoNow } from '../src/world/heirs.js';
+import { ambientRumor } from '../src/world/rumors.js';
+import fs from 'node:fs';
+import { NODES, descOf } from '../src/world/map.js';
 import { fresh } from './helpers.js';
-import { GONE_NAMES, NEEDS_DATA, SETTLED, everySay, nightOver, put, world } from './heirkit.js';
+import { ALL, GONE_NAMES, NEEDS_DATA, SETTLED, everySay, late, nightOver, put, world } from './heirkit.js';
 import { dayAt } from '../src/core/calendar.js';
 
 const goneIn = (t, allowed = []) => GONE_NAMES.filter((n) => t.includes(n) && !allowed.includes(n));
@@ -165,7 +171,11 @@ test('the white hollow, once 阿山 has gone: nobody to save any more, somebody 
 // ── every event, tried once ──
 
 /** Those that may name somebody who has gone: a memory, a page read, a trade that goes by the name; or only on a day of their own. */
+/** What must never be read on a card: a number that is none, a thing for its name, the code itself. */
+const NOT_WORDS = /undefined|NaN|\[object|=>|\$\{/;
+
 const MAY_NAME = {
+  temple_legacy: ['松鶴'], // (whose book it was)
   // remembered, or written somewhere
   sect_lin_visit: ['趙虎'], bc_mouth: ['孫掌櫃'], wc_board: ['王二'], ls_ge_read: ['孫掌櫃'], ls_star_read: 'all', lake_ge_grave: ['孫掌櫃', '孫長春'],
   zhai_inquire: ['岩伯'], xm_lost_merchant: [], ge_meet: ['孫長春'],
@@ -183,10 +193,25 @@ test('every event, two hundred years on: whoever has gone is not there to speak,
     everySay(ev, base, (x, where) => {
       const names = goneIn(x, MAY_NAME[ev.id] || []);
       if (names.length) wrong.push(`${ev.id} ${where}: ${names.join('、')} — ${x.slice(Math.max(0, x.indexOf(names[0]) - 20), x.indexOf(names[0]) + 24).replace(/\n/g, ' ')}`);
-      if (/undefined|NaN|\[object/.test(x)) wrong.push(`${ev.id} ${where}: ${x.slice(0, 60)}`);
+      if (NOT_WORDS.test(x)) wrong.push(`${ev.id} ${where}: ${x.slice(0, 60)}`);
     }, SETTLED);
   }
   assert.deepEqual([...new Set(wrong)], []);
+});
+
+test('every event, whatever became of the finger: words, and nothing of how they were come by', () => {
+  const wrong = new Set();
+  for (const f of [['finger_destroyed'], ['finger_sealed', 'qintian_disbanded'], ['finger_taken'], ['finger_taken', 'finger_thrown'], ['finger_court']]) {
+    const base = nightOver(late(12));
+    for (const k of f) base.flags[k] = true;
+    for (const ev of EVENT_LIST) {
+      if (NEEDS_DATA.has(ev.id)) continue;
+      everySay(ev, base, (x, where) => {
+        if (typeof x !== 'string' || NOT_WORDS.test(x)) wrong.add(`${ev.id} ${where} (${f}): ${String(x).slice(0, 60)}`);
+      }, SETTLED);
+    }
+  }
+  assert.deepEqual([...wrong], []);
 });
 
 // ── what is over is over ──
@@ -293,4 +318,156 @@ test('how long ago it was goes by the day you hear it', () => {
     assert.ok(said(late200).includes(now), `${id}: ${said(late200).slice(0, 200)}`);
     if (npcId) assert.ok(late200.npcs[npcId].alive, npcId);
   }
+});
+
+/** (the year of a battle, a tree or a tale; how long somebody has to live yet) */
+const SAME_YET = /三千年/;
+test('those who go late: as long as they are there, what they tell of long ago lies further back each year', () => {
+  const N = /(?<!幾)[兩一二三四五六七八九十百千]+多?年(?:前|了|來|沒)/g;
+  const said = (id, year) => {
+    const s = late(year);
+    const out = {};
+    for (const ev of EVENT_LIST) if (ev.npc === id && !ev.id.startsWith('lv_') && !NEEDS_DATA.has(ev.id)) everySay(ev, s, (x, where) => { for (const m of x.matchAll(N)) (out[`${ev.id} ${where}`] ||= new Set()).add(m[0]); });
+    return out;
+  };
+  const wrong = [];
+  for (const id of ALL.filter((x) => x !== 'a_tu')) {
+    const then = said(id, 1);
+    const now = said(id, LIVES[id].year - 3012 - 1);
+    for (const k of Object.keys(now)) for (const m of now[k]) if (then[k]?.has(m) && !SAME_YET.test(m)) wrong.push(`${k}: ${m}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+/** [the event, the choice, as told in 三千零一十三, the last year it can be told, and then] */
+const STILL_THERE = [
+  ['bm_bingsou', /釣了多少年/, '「七十年？八十年？」', 3064, '「一百二十年？一百三十年？」'],
+  ['xm_laoqin', 0, '四十年前就撤了關', 3065, '九十年前就撤了關'],
+  ['zhai_elder', /怎麼封住/, '那年我四十四', 3067, '那年我四十四'],
+  ['xm_songfuzi', 0, '抄了三十年', 3068, '抄了九十年'],
+  ['xm_liaokong', 0, '「六十年前，我是沙陀寺的小沙彌，九歲', 3070, '「一百二十年前，我是沙陀寺的小沙彌，九歲'],
+  ['xm_yueniang', 0, '「十年前，我男人', 3073, '「七十年前，我男人'],
+  ['ht_master', /怎麼來的/, '「六十年前，這裡是邊軍的一個哨所', 3075, '「一百二十年前，這裡是邊軍的一個哨所'],
+  ['town_pharmacy', /發生了什麼事/, '三十年前，我煉氣二層', 3079, '一百年前，我煉氣二層'],
+  ['temple_lesson', /年輕時/, '「六十年前，」他說', 3115, '「一百六十年前，」他說'],
+  ['bl_alan', /這張弓/, '「三年前，他追一頭白狼王', 3112, '「一百年前，他追一頭白狼王'],
+  ['shigu_talk', /怎麼稱呼/, '「十年前，上官家頭一回往鯨落派船', 3168, '「一百七十年前，上官家頭一回往鯨落派船'],
+];
+test('and these are their words', () => {
+  for (const [id, which, then, last, now] of STILL_THERE) {
+    const said = (year) => {
+      const s = late(year - 3012);
+      const ev = EVENTS[id];
+      const ctx = { npcId: ev.npc, npc: s.npcs[ev.npc] };
+      const c = typeof which === 'number' ? ev.choices[which] : ev.choices.find((x) => which.test(resolve(x.text, s, ctx)));
+      assert.ok(c, `${id} ${which} in ${year}`);
+      return resolve((c.ok || c.out).text, s, ctx);
+    };
+    assert.ok(said(3013).includes(then), `${id}: ${said(3013)}`);
+    assert.ok(said(last).includes(now), `${id}: ${said(last)}`);
+  }
+});
+
+test('阿蘭: a girl of eighteen or nineteen by the fire; and in forty years, and in ninety, she is as old as she is', () => {
+  const seen = (year) => resolve(EVENTS.bl_alan.text, late(year), {});
+  assert.match(seen(1), /^一個十八九歲的姑娘坐在營火邊削箭桿/);
+  for (const y of [15, 45, 95]) assert.doesNotMatch(seen(y), /姑娘/, `${3012 + y}`);
+  assert.equal(new Set([1, 15, 45, 95].map(seen)).size, 4);
+  assert.match(seen(95), /一雙眼睛又黑又亮/);
+});
+
+test('the 人物 page: how long ago it was goes by the day there, too — who they are, and what you know of them', () => {
+  const N = /[兩一二三四五六七八九十百千]+多?年(?:前|了|來)|等了[兩一二三四五六七八九十百千]+多?年|來了[兩一二三四五六七八九十百千]+多?年/g;
+  const wrong = [];
+  for (const id of Object.keys(NAMED)) {
+    const last = LIVES[id] ? LIVES[id].year - 3012 - 1 : 200;
+    const said = (year) => {
+      const s = late(year);
+      // (what somebody said, one day, stays said)
+      return [bioOf(s.npcs[id], s), ...(PAST[id] || []).map(([, line]) => resolve(line, s))].join('\n').replace(/「[^」]*」/g, '').match(N) || [];
+    };
+    if (id === 'a_tu') continue;
+    const then = said(1);
+    for (const m of said(last)) if (then.includes(m) && !SAME_YET.test(m)) wrong.push(`${id}: ${m}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('what a place is, on its card: words, by the day where they go by the day', () => {
+  for (const year of [0, 200]) {
+    const s = late(year);
+    for (const id of Object.keys(NODES)) {
+      const d = descOf(s, id);
+      assert.equal(typeof d, 'string', id);
+      assert.ok(d.length > 5 && !/=>|undefined|\$\{/.test(d), `${id}: ${d.slice(0, 40)}`);
+    }
+  }
+  assert.match(descOf(late(0), 'houmen'), /下了八百年的棋/);
+  assert.match(descOf(late(200), 'houmen'), /下了一千年的棋/);
+  // …and it is asked for in no other way (the page once showed how it was worked out)
+  const app = fs.readFileSync(new URL('../src/ui/app.js', import.meta.url), 'utf8');
+  assert.ok(!/NODES\[[^\]]+\]\??\.desc|\bn\.desc\b/.test(app));
+});
+
+test('the papers in the river: since July of the year it was', () => {
+  const said = (y, m) => resolve(EVENTS.jk_paper.text, Object.assign(nightOver(late(0)), { day: dayAt(y, m) }), {});
+  for (const [y, m, words] of [[10, 9, '今年七月'], [11, 3, '去年七月'], [12, 3, '前年七月'], [60, 3, '那一年七月']]) assert.ok(said(y, m).includes(words), said(y, m));
+});
+
+test('sweeping the yard: 松鶴 is glad of it, or whoever has the temple after him — and if nobody has it, nobody', () => {
+  const swept = (s) => {
+    startEvent(s, 'temple_chores');
+    choose(s, 0);
+    s.pending = null;
+    return s;
+  };
+  const a = swept(late(1));
+  assert.equal(a.npcs.song_he.favor, 22);
+  const b = world(200);
+  const n = whoNow(b, 'song_he');
+  const [was, his] = [n.favor, b.npcs.song_he.favor];
+  swept(b);
+  assert.equal(whoNow(b, 'song_he').favor, was + 2, n.name);
+  assert.equal(b.npcs.song_he.favor, his, 'he is not there to be glad');
+  const c = late(20);
+  Object.assign(c.npcs.song_he, { alive: false, diedDay: c.day - 900 });
+  const [d] = [c.npcs.song_he.favor];
+  swept(c);
+  assert.equal(c.npcs.song_he.favor, d);
+});
+
+test("松鶴's book, come for late: dust, and 「你來晚了」 — but once somebody sweeps there, it is they who have kept it", () => {
+  const open = (s) => {
+    s.flags.songhe_legacy = true;
+    s.flags.legacy_taken = false;
+    assert.ok(EVENTS.temple_legacy.cond(s));
+    startEvent(s, 'temple_legacy');
+    return s.pending;
+  };
+  const a = late(20);
+  Object.assign(a.npcs.song_he, { alive: false, diedDay: a.day - 900 });
+  const dust = open(a);
+  assert.match(dust.text, /積滿了落葉[^]*你來晚了/);
+  const b = world(200);
+  const n = whoNow(b, 'song_he');
+  const kept = open(b);
+  assert.ok(!/積滿了落葉/.test(kept.text), kept.text);
+  assert.ok(kept.text.includes(n.name), kept.text);
+  assert.match(kept.text, /手札/);
+  choose(b, 0);
+  assert.equal(b.player.items.book_songhe, 1);
+  assert.ok(b.flags.legacy_taken);
+  assert.ok(!/關好觀門/.test(b.pending.result.text), b.pending.result.text);
+});
+
+test('the old scholar who has been copying steles for thirty years: talked about while he does', () => {
+  const heard = (s) => {
+    const out = [];
+    for (let i = 0; i < 1200; i++) { s.rumors = []; ambientRumor(s); out.push(...s.rumors.map((r) => r.text)); }
+    return out.filter((t) => t.includes('老書生'));
+  };
+  const a = late(1);
+  assert.ok(heard(a).length > 0, 'in the first years he is spoken of');
+  assert.ok(heard(late(50)).every((t) => t.includes('八十年')), 'and for as long as he has been at it');
+  assert.equal(heard(world(200)).length, 0, 'and not when he has gone');
 });

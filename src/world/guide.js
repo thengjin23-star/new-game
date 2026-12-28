@@ -3,7 +3,7 @@
 // at the buttons (each shown once on this device).
 
 import { atBottleneck, REALMS } from '../core/cultivation.js';
-import { nightDay, nightDone, nightDate, seaNightDone, seaNightDate } from './night.js';
+import { nightDay, nightDone, nightDate, nightYear, seaNightDone, seaNightDate } from './night.js';
 import { pools } from '../core/body.js';
 import { NODES, mapOf } from './map.js';
 import { happenings, tideTonight } from './happenings.js';
@@ -13,7 +13,7 @@ import * as SECT from './sect.js';
 import { WINDOWS } from './arcs.js';
 import { seaRoute } from './searoute.js';
 import { JIAZI_DAY, ferryTold, mayAsk, hasClue } from './ferryman.js';
-import { ago, dateOf, fmtDate } from '../core/calendar.js';
+import { ago, fmtDate } from '../core/calendar.js';
 import { yzNightDay, yzNightDone } from './finger.js';
 import { pageEnd } from './page.js';
 import { inXudi, xuKnows, boatWaits, inkSelfDown, canWrite, canThrow } from './xu.js';
@@ -87,9 +87,6 @@ function lifeGoal(s, when) {
   }
   return null;
 }
-
-/** The year of 血月's night, as one would say it now. */
-const nightYear = (s) => ['今年', '去年', '前年'][dateOf(s.day).year - dateOf(nightDay(s)).year] || '那一年';
 
 /** (2.0) 無盡海・望潮一帶: the city and its master, the old man at the lighthouse, the paper at the river's mouth, a night on the sea. */
 function wuhaiGoal(s) {

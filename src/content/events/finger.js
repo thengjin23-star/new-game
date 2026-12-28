@@ -3,7 +3,7 @@
 // out of the crack in the sky, three strokes on the peak, and what climbs up out of them till dawn.
 import { flag, alive, variant } from '../helpers.js';
 import { power } from '../../core/cultivation.js';
-import { fmtDate } from '../../core/calendar.js';
+import { ago, fmtDate } from '../../core/calendar.js';
 import { SEA_MAPS } from '../../world/page.js';
 import { ferryTold } from '../../world/ferryman.js';
 import { setYzNight, yzNightDay, yzNightNow, yzNightDone, yzNightMissed, yeOnPeak } from '../../world/finger.js';
@@ -58,14 +58,14 @@ const WANGCHAO = {
   title: '衛長庚',
   text: (s) =>
     flag(s, 'wei_wc_met')
-      ? variant(s, ['衛長庚在酒肆的角落裡喝酒。看見你，他把那碟花生推過來一點。', '衛長庚跟鄰桌的漁夫下棋，輸了，把兩桌的酒錢都付了。他說，這是他兩百年來第一回輸棋。', '衛長庚坐在酒肆門口曬太陽，看著街上的人來來去去。「這個人，」他指著一個挑擔子的，「我不知道他明天會怎麼樣。」他笑了，「真好。」'])
+      ? variant(s, ['衛長庚在酒肆的角落裡喝酒。看見你，他把那碟花生推過來一點。', `衛長庚跟鄰桌的漁夫下棋，輸了，把兩桌的酒錢都付了。他說，這是他${ago(s, 200)}年來第一回輸棋。`, '衛長庚坐在酒肆門口曬太陽，看著街上的人來來去去。「這個人，」他指著一個挑擔子的，「我不知道他明天會怎麼樣。」他笑了，「真好。」'])
       : '酒肆的角落裡，一個灰袍的老人一個人喝酒。桌上一壺酒，一個杯子，一碟花生。\n\n你認了好一會兒才認出來——衛長庚。\n\n他也認出了你，給你倒了一杯：「坐。這裡沒有人叫我監正。」\n\n「讀了兩百年別人的命。」他說，「每一個人的那一行，我都看得見；看見了，就要替它寫完。」\n\n他把杯子裡的酒喝了：「現在，我住在命寫不住的地方。這一城的人，我一個也看不見。」\n\n「兩百年來，我第一回不知道明天會怎麼樣。」',
   choices: [
     {
       text: '「好過嗎？」',
       show: (s) => !flag(s, 'wei_wc_met'),
       out: {
-        text: '他想了很久：「不知道。」\n\n然後他笑了。你沒見過他笑。\n\n「不知道——這三個字，我兩百年沒有說過了。」',
+        text: (s) => `他想了很久：「不知道。」\n\n然後他笑了。你沒見過他笑。\n\n「不知道——這三個字，我${ago(s, 200)}年沒有說過了。」`,
         effects: [['meet', W], ['flag', 'wei_wc_met'], ['mind', 3], ['insight', 2], ['sysexp', 20], ['log', '在望潮城的酒肆遇見衛長庚：他現在是一介散修']],
       },
     },

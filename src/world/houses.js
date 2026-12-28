@@ -27,11 +27,13 @@ export function shenGateWords(s) {
   return `${shenGate(s)}家的門楣比${linGate(s)}家高出一截，門口兩個家丁斜眼看人。`;
 }
 
-/** The stone at the mouth of the town, from 3100: gilt, then not so gilt; and the gate it points at has been another's, and is again 林. */
+/** Is the gold off the stone at the mouth of the town by now? (gone over again when the house it points at is 林家's once more) */
+export const goldGone = (s) => turned(s) % 2 === 1 && s.day >= day(3130);
+/** That stone, from 3100: gilt, then not so gilt; and the gate it points at has been another's, and is again 林. */
 export function stoneWords(s) {
   const at = '底下一行小字：「林氏祖宅由此往北三十步。」';
   if (turned(s) % 2 === 0) return `石碑上的金粉是重新描過的，四個字：「林塵故里」。\n\n${at}旁邊那句炭筆寫的，叫人刮掉了。`;
-  const gold = s.day < day(3130) ? '一塊新立的石碑，字是描金的，四個字：「林塵故里」。' : '石碑上的金粉掉得差不多了，還認得出四個字：「林塵故里」。';
+  const gold = !goldGone(s) ? '一塊新立的石碑，字是描金的，四個字：「林塵故里」。' : '石碑上的金粉掉得差不多了，還認得出四個字：「林塵故里」。';
   return `${gold}\n\n${at}\n\n再底下，有人拿炭補了一句：「那是我們家的門。再有人來敲，放狗。${linGate(s)}。」`;
 }
 

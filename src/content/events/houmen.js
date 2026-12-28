@@ -7,7 +7,7 @@
 // And the gate itself (poi bz_gate, on 不周山 in 北原), which can be knocked at, once 玄微's page is taken from under it:
 // 「又來一個。」 Who it is that answers is not said here, nor who cut the river (docs/第四章規劃.md 二; 3.3) — only that he
 // is there, that he hears, and that he has not slept.
-import { has, flag, favor, met, alive, variant, night } from '../helpers.js';
+import { has, flag, met, alive, variant, night } from '../helpers.js';
 import { ago, dateOf } from '../../core/calendar.js';
 import {
   tqOf, tqState, skyTouched, yanjiuLeft, yourYears, boardMoves, boardTurn, cnWhole, cnCount, yearNow, yearWords, knocks, gateListens, knocked, ownPit,
@@ -260,11 +260,11 @@ function playedGame(s, won, by) {
 
 /** What he says to what became of the finger his founder's rule is about. */
 const BU_FINGER = {
-  destroyed: '「那根手指，」你說，「化成灰了。」\n\n他抬起頭，看著你。這是他頭一回，這麼看你。\n\n「灰？」\n\n「風吹走了。」\n\n他低下頭，看著膝上的劍，看了一盞茶的工夫。\n\n「那，」他說，「可以收起來了。」\n\n他伸手往腰上摸了摸，摸了個空。\n\n「我沒有鞘。」他說。\n\n九百年，他沒有想過這件事。\n\n雲娘在爐子那邊說：「我給你縫一個。」',
-  sealed: '「封回玉指峰底下了。」你說。\n\n「那就還在。」他說。\n\n劍還是橫在他的膝上。',
-  taken: '「在我身上。」你說。\n\n他的手，放到了劍柄上。\n\n火堆啪地響了一聲。雲娘和衍九都沒有動。\n\n「祖訓說，指在一日，劍不入鞘。」他慢慢地說，「沒有說，帶著它的人，要不要斬。」\n\n「那你斬不斬？」\n\n他想了很久。這一回，比一步棋還要久。\n\n「茶涼了。」他說。他把手從劍柄上拿開，端起了碗。',
-  thrown: '「我把它扔進歸墟了。」你說。\n\n「歸墟，是什麼地方？」\n\n「水流到頭的地方。」\n\n他想了想：「那是還在，還是不在了？」\n\n「不知道。」\n\n「那我再等等。」他說。可是他把劍，往下放低了一點。',
-  court: '「還在皇朝手裡。」你說。\n\n不鞘看了一眼衍九。衍九看著棋盤，好像沒有聽見。\n\n「那就還在。」不鞘說。',
+  destroyed: (s) => `「那根手指，」你說，「化成灰了。」\n\n他抬起頭，看著你。這是他頭一回，這麼看你。\n\n「灰？」\n\n「風吹走了。」\n\n他低下頭，看著膝上的劍，看了一盞茶的工夫。\n\n「那，」他說，「可以收起來了。」\n\n他伸手往腰上摸了摸，摸了個空。\n\n「我沒有鞘。」他說。\n\n${ago(s, 900)}年，他沒有想過這件事。\n\n雲娘在爐子那邊說：「我給你縫一個。」`,
+  sealed: () => '「封回玉指峰底下了。」你說。\n\n「那就還在。」他說。\n\n劍還是橫在他的膝上。',
+  taken: () => '「在我身上。」你說。\n\n他的手，放到了劍柄上。\n\n火堆啪地響了一聲。雲娘和衍九都沒有動。\n\n「祖訓說，指在一日，劍不入鞘。」他慢慢地說，「沒有說，帶著它的人，要不要斬。」\n\n「那你斬不斬？」\n\n他想了很久。這一回，比一步棋還要久。\n\n「茶涼了。」他說。他把手從劍柄上拿開，端起了碗。',
+  thrown: () => '「我把它扔進歸墟了。」你說。\n\n「歸墟，是什麼地方？」\n\n「水流到頭的地方。」\n\n他想了想：「那是還在，還是不在了？」\n\n「不知道。」\n\n「那我再等等。」他說。可是他把劍，往下放低了一點。',
+  court: () => '「還在皇朝手裡。」你說。\n\n不鞘看了一眼衍九。衍九看著棋盤，好像沒有聽見。\n\n「那就還在。」不鞘說。',
 };
 
 const buqiao = {
@@ -298,7 +298,7 @@ const buqiao = {
       text: '告訴他那根手指後來怎麼了。',
       show: (s) => flag(s, 'bq_rule') && !!fingerIs(s) && tqOf(s)?.fingerSaid !== fingerIs(s),
       out: {
-        text: (s) => BU_FINGER[fingerIs(s)],
+        text: (s) => BU_FINGER[fingerIs(s)](s),
         effects: (s) => [
           ['favor', 'bu_qiao', fingerIs(s) === 'destroyed' ? 20 : 5], ['mind', fingerIs(s) === 'destroyed' ? 5 : 2], ['sysexp', 20],
           ...(fingerIs(s) === 'destroyed' ? [['flag', 'bq_sheath'], ['log', '不鞘的劍，可以入鞘了。可是他沒有鞘']] : []),
@@ -444,7 +444,7 @@ const yunniang = {
       show: (s) => !flag(s, 'yn_wait'),
       out: {
         text: (s) => `「我的道侶。」她說。\n\n「${ago(s, 300)}多年前，他在東荒渡劫。最後一道雷劈下來，天上裂開了一道縫。他沒有躲，也沒有接。他看了我一眼，就從那道縫裡，走進去了。」\n\n「縫合上以後，天上乾乾淨淨的，連一片雲也沒有。」\n\n「那扇門的後面，不知道是什麼地方。」她把壺蓋蓋好，「進去的地方不一樣，出來的，說不定是同一個。」\n\n「所以我在這裡等。」`,
-        effects: [...told('yn_wait', 'yun_niang', 8), ['mind', 3], ['insight', 1], ['sysexp', 20], ['log', '雲娘在等她的道侶：三百多年前，他從天上的縫裡走了進去']],
+        effects: [...told('yn_wait', 'yun_niang', 8), ['mind', 3], ['insight', 1], ['sysexp', 20], ['log', '雲娘在等她的道侶：很多年以前，他從天上的縫裡走了進去']],
       },
     },
     {
@@ -556,7 +556,7 @@ const board = {
     const n = boardMoves(s);
     return join([
       seen == null ? '棋盤是一整塊黑石頭磨的，邊上磨得發亮。盤上黑白交錯，你數了數。' : seen === n ? '盤上還是老樣子。' : null,
-      seen == null ? `${cnWhole(n)}手。\n\n「下了八百年。」衍九說，「我走一步，一盞茶。他走一步，三年。」` : seen === n ? `${cnWhole(n)}手。${boardTurn(s) === 'bu_qiao' ? '輪到不鞘。' : '輪到衍九。'}` : `${cnWhole(n)}手。你上回來的時候，是${cnWhole(seen)}手。`,
+      seen == null ? `${cnWhole(n)}手。\n\n「下了${ago(s, 800)}年。」衍九說，「我走一步，一盞茶。他走一步，三年。」` : seen === n ? `${cnWhole(n)}手。${boardTurn(s) === 'bu_qiao' ? '輪到不鞘。' : '輪到衍九。'}` : `${cnWhole(n)}手。你上回來的時候，是${cnWhole(seen)}手。`,
       boardTurn(s) === 'bu_qiao' ? '不鞘捏著一枚白子，看著右下角。他已經這樣看了很久。' : '衍九捏著一枚黑子，抬手，又放下了。「他這一步，」他說，「想了三年。我總得裝作想一想。」',
     ]);
   },

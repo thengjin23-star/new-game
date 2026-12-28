@@ -1,6 +1,14 @@
 import { has, flag, favor, alive, variant, night, onMap } from '../helpers.js';
+import { ago } from '../../core/calendar.js';
+import { sameAgain, ta, whoNow } from '../../world/heirs.js';
 
 const P = ['qingxu_temple'];
+
+/** (3.1) Whoever keeps the temple after 松鶴 (null: nobody has come yet, and the leaves lie there). */
+const sweeps = (s) => {
+  const n = whoNow(s, 'song_he');
+  return n?.alive && n.id !== 'song_he' ? n : null;
+};
 
 export default [
   {
@@ -26,7 +34,7 @@ export default [
           text: (s) =>
             variant(s, [
               '「修行修行，修的是心，行的是路。」他說，「你資質差，就走慢點。走慢點，才看得清路邊的花。」',
-              '「靈氣不是吸進來的，是請進來的。」他指著松樹，「你看它，從來不急。三百年了，長得比誰都高。」',
+              (s) => `「靈氣不是吸進來的，是請進來的。」他指著松樹，「你看它，從來不急。${ago(s, 300)}年了，長得比誰都高。」`,
               '「突破這種事，越想越不成。」他說，「什麼時候你忘了要突破，就成了。」',
             ], 1),
           effects: [['insight', 1], ['favor', 'song_he', 3], ['mind', 2]],
@@ -36,7 +44,7 @@ export default [
       {
         text: '陪他下一盤棋。',
         out: {
-          text: '老道下棋很臭，悔棋的時候卻理直氣壯：「老道活了一百多年，悔一步棋怎麼了？」',
+          text: (s) => `老道下棋很臭，悔棋的時候卻理直氣壯：「老道活了${ago(s, 100)}多年，悔一步棋怎麼了？」`,
           effects: [['days', 1], ['favor', 'song_he', 5], ['mind', 4]],
         },
       },
@@ -56,7 +64,7 @@ export default [
         text: '問他年輕時的事。',
         show: (s) => favor(s, 'song_he') >= 20 && !flag(s, 'songhe_story'),
         out: {
-          text: '老道沉默了很久。\n\n「六十年前，」他說，「我也衝過築基。」\n\n「丹藥、靈地、心法，該準備的都準備了。最後那一刻，我想起了一個人——一個我答應過要回去娶她的人。我分了心。」\n\n他笑了笑，滿臉皺紋都擠在一起：「後來我回去了。她已經嫁人了，孩子都會打醬油了。」\n\n「所以啊，」他拍拍你的手，「突破的時候，別想別的。」',
+          text: (s) => `老道沉默了很久。\n\n「${ago(s, 60)}年前，」他說，「我也衝過築基。」\n\n「丹藥、靈地、心法，該準備的都準備了。最後那一刻，我想起了一個人——一個我答應過要回去娶她的人。我分了心。」\n\n他笑了笑，滿臉皺紋都擠在一起：「後來我回去了。她已經嫁人了，孩子都會打醬油了。」\n\n「所以啊，」他拍拍你的手，「突破的時候，別想別的。」`,
           effects: [['flag', 'songhe_story'], ['insight', 2], ['favor', 'song_he', 5], ['mind', 3]],
         },
       },
@@ -82,7 +90,11 @@ export default [
         text: '慢慢做完。',
         out: {
           text: '做完的時候，太陽剛好落山。你坐在台階上，看著被掃乾淨的院子，心裡很靜。',
-          effects: [['days', 2], ['mind', 3], ['favor', 'song_he', 2]],
+          // (3.1: whoever has the temple by now is glad of it)
+          effects: (s) => {
+            const n = whoNow(s, 'song_he');
+            return [['days', 2], ['mind', 3], ...(n?.alive ? [['favor', n.id, 2]] : [])];
+          },
         },
       },
     ],
@@ -161,13 +173,19 @@ export default [
     once: true,
     priority: 15,
     cond: (s) => flag(s, 'songhe_legacy') && !flag(s, 'legacy_taken'),
-    title: '空觀',
-    text: '觀門虛掩著。院子裡積滿了落葉，松針鋪了厚厚一層。\n\n竹榻上，壓著一本手札。扉頁上歪歪扭扭地寫著：\n\n「贈{name}。」\n\n你來晚了。',
+    title: (s) => (sweeps(s) ? '清虛觀' : '空觀'),
+    text: (s) => {
+      const n = sweeps(s);
+      if (!n) return '觀門虛掩著。院子裡積滿了落葉，松針鋪了厚厚一層。\n\n竹榻上，壓著一本手札。扉頁上歪歪扭扭地寫著：\n\n「贈{name}。」\n\n你來晚了。';
+      // (the fourth of them, who is 松鶴 over again)
+      if (n.heir && sameAgain(n)) return `院子掃得乾乾淨淨。${n.name}捧著一本手札，翻過來，翻過去，看見你，就遞了過來。\n\n「在樑上找到的。」他說，「寫著，是給你的。」\n\n扉頁上歪歪扭扭地寫著：\n\n「贈{name}。」\n\n他湊過來，跟你一起看，看了半天。\n\n「怪了。」他說，「這字，怎麼像是我寫的？」`;
+      return `院子掃得乾乾淨淨。${n.name}看見你，把手在衣服上擦了擦，進屋去，捧出一本手札。\n\n「松鶴道長留下的。」${ta(n)}說，「說會有人來拿。每年六月，拿出來曬一回。」\n\n扉頁上歪歪扭扭地寫著：\n\n「贈{name}。」`;
+    },
     choices: [
       {
         text: '收下手札。',
         out: {
-          text: '你在竹榻邊坐了很久。然後把院子掃乾淨，關好觀門，才離開。',
+          text: (s) => (sweeps(s) ? `你接過來，在台階上坐了很久。\n\n${sweeps(s).name}沒有問什麼，只在你旁邊放了一碗茶。` : '你在竹榻邊坐了很久。然後把院子掃乾淨，關好觀門，才離開。'),
           effects: [['item', 'book_songhe', 1], ['flag', 'legacy_taken'], ['mind', -2], ['insight', 1], ['log', '收下松鶴道人的遺物']],
         },
       },

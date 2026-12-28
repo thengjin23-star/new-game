@@ -18,7 +18,7 @@
 // its cards. What goes by "the night" here, in the fight and in the cards, goes by tonight's (tonight): 1.3's is the
 // first of them, and goes exactly as it went.
 
-import { dayAt, DAYS_PER_YEAR, START_YEAR } from '../core/calendar.js';
+import { dateOf, dayAt, DAYS_PER_YEAR, START_YEAR } from '../core/calendar.js';
 import { mapOf } from './map.js';
 import { rumor } from './rumors.js';
 
@@ -365,6 +365,9 @@ export function nightDay(s) {
   if (s.vars.bloodNight == null) s.vars.bloodNight = firstNight(s);
   return s.vars.bloodNight;
 }
+
+/** The year it was in, as one would say it now (今年, 去年, 前年, 那一年). */
+export const nightYear = (s) => ['今年', '去年', '前年'][dateOf(s.day).year - dateOf(nightDay(s)).year] || '那一年';
 
 function firstNight(s) {
   const day = s.day || 0;

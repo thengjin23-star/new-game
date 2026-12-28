@@ -2053,6 +2053,60 @@ function xuanweiOnReef(ctx, rnd, page) {
   ctx.restore();
 }
 
+/** 「林塵故里」 (world/houses.js stoneWords): a slab on two steps, a carved cap, and under it what somebody added in charcoal. */
+function giltStone(ctx, rnd, worn) {
+  const GOLD = [214, 172, 76];
+  const SLAB = worn ? [96, 102, 98] : [72, 80, 82];
+  const LIT = worn ? [124, 128, 120] : [102, 112, 112];
+  shadow(ctx, 19, 53, 18, 4, 0.28);
+  const block = (x, y, w, h, col) => {
+    ctx.fillStyle = rgba(col, 1);
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = rgba(INK, 0.16);
+    ctx.fillRect(x, y, w * 0.24, h);
+    ctx.strokeStyle = rgba(INK, 0.85);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+  };
+  block(3, 49, 32, 5, [142, 138, 126]);
+  block(6, 44.5, 26, 4.5, [158, 154, 142]);
+  block(9, 13, 20, 31.5, SLAB);
+  ctx.fillStyle = rgba(LIT, 0.9);
+  ctx.fillRect(25.4, 14, 3, 30);
+  // the cap: two dragons, if you have good eyes
+  ctx.fillStyle = rgba(worn ? [112, 116, 108] : [92, 100, 98], 1);
+  ctx.beginPath();
+  ctx.moveTo(6.5, 14);
+  ctx.bezierCurveTo(7, 7, 13, 3.5, 19, 3.5);
+  ctx.bezierCurveTo(25, 3.5, 31, 7, 31.5, 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(INK, 0.85);
+  ctx.stroke();
+  const gilt = (a) => rgba(GOLD, worn ? a * 0.42 : a);
+  line(ctx, [[10, 12], [13, 8.4], [17, 9.6], [19, 7.4], [21, 9.6], [25, 8.4], [28, 12]], 0.9, gilt(0.95));
+  dab(ctx, 19, 10.6, 1.4, GOLD, worn ? 0.4 : 0.95, 1);
+  ctx.strokeStyle = gilt(0.7);
+  ctx.lineWidth = 0.6;
+  ctx.strokeRect(11.4, 15.4, 13, 27);
+  // the four characters, one below the other
+  const CH = [
+    [[-2.6, -1.4, -0.4, -1.4], [-1.5, -2.6, -1.5, 2.6], [-1.5, -0.6, -2.7, 1.2], [0.4, -1.4, 2.7, -1.4], [1.5, -2.6, 1.5, 2.6], [1.5, -0.8, 0.3, 1.2], [1.5, -0.8, 2.8, 1.2]],
+    [[-2.4, -2.2, 2.4, -2.2], [-2, -2.2, -2.4, 0.6], [-0.8, -1.2, 1.8, -1.2], [-0.8, -0.2, 1.8, -0.2], [0.4, -2.4, 0.4, 2.4], [-1.6, 1.2, 2.2, 1.2], [-2.6, 2.5, 2.6, 2.5]],
+    [[-2.8, -1.4, -0.2, -1.4], [-1.5, -2.6, -1.5, 0.2], [-2.5, 0.2, -0.5, 0.2], [-2.5, 0.2, -2.5, 2.2], [-0.5, 0.2, -0.5, 2.2], [-2.5, 2.2, -0.5, 2.2], [1.2, -2.6, 0.4, -0.6], [0.8, -1.2, 2.8, -1.2], [2.2, -1.2, 0.4, 2.5], [1, 0.2, 2.8, 2.5]],
+    [[-2, -2.4, 2, -2.4], [-2, -2.4, -2, 0.4], [2, -2.4, 2, 0.4], [-2, -1, 2, -1], [-2, 0.4, 2, 0.4], [0, -2.4, 0, 2.5], [-1.9, 1.5, 1.9, 1.5], [-2.7, 2.6, 2.7, 2.6]],
+  ];
+  CH.forEach((strokes, i) => {
+    for (const [a, b, c, d] of strokes) {
+      if (worn && rnd() < 0.4) continue;
+      line(ctx, [[18 + a, 19.6 + i * 6.3 + b], [18 + c, 19.6 + i * 6.3 + d]], 0.85, gilt(1));
+    }
+  });
+  // …and the charcoal
+  for (let j = 0; j < 5; j++) line(ctx, [[11 + j * 3.2, 46], [12.6 + j * 3.2, 47.6 - rnd()]], 0.8, rgba(INK, 0.75));
+  if (worn) for (let i = 0; i < 8; i++) dab(ctx, 8 + rnd() * 22, 40 + rnd() * 10, 1.5, [76, 110, 74], 0.8, 0.8);
+}
+
 const PROPS = {
   // (3.0) 天傾's
   ...skyProps({ dab, shadow, line }),
@@ -2130,6 +2184,9 @@ const PROPS = {
     for (let y = 17; y < 41; y += 4) line(ctx, [[11, y], [19, y]], 0.6, rgba(INK, 0.38));
     for (let i = 0; i < 7; i++) dab(ctx, 7 + rnd() * 16, 9 + rnd() * 4, 1.5, [76, 110, 74], 0.85, 0.8);
   } },
+  // (3.1) the stone at the mouth of 青石鎮: dark, polished, the four characters in gold; and thirty years on, most of the gold gone
+  stele_gilt: { w: 38, h: 58, fx: 19, fy: 53, draw(ctx, rnd) { giltStone(ctx, rnd, false); } },
+  stele_gilt_worn: { w: 38, h: 58, fx: 19, fy: 53, draw(ctx, rnd) { giltStone(ctx, rnd, true); } },
   // (0.25) 古戰場's 劍冢碑: a black stone leaning in the earth, rusted swords stuck round it pointing at it
   sword_tomb: { w: 54, h: 46, fx: 27, fy: 40, draw(ctx, rnd) {
     shadow(ctx, 27, 40, 24, 5, 0.28);

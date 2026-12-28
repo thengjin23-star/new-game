@@ -6,7 +6,7 @@
 // with frost on it, that somebody in 北原 has been looking for these forty years and more (寒衣: content/events/beiyuan.js).
 import { flag, variant, night, alive } from '../helpers.js';
 import { STAR_SLOTS, starAt, starsOf, starRead, readStar, wentHow, placeName, ownOf, ownPit, tqState, yearWords, cnCount } from '../../world/tianqing.js';
-import { dateOf } from '../../core/calendar.js';
+import { ago, dateOf } from '../../core/calendar.js';
 import { HEIRS, LINE, starBack } from '../../world/heirs.js';
 import { goneAs } from '../../world/lives.js';
 import { LAST, lastWord } from '../lives.js';
@@ -379,7 +379,7 @@ export default [
         text: '（靈脈裂谷的石洞裡，有一個人在找他。）',
         show: (s) => (flag(s, 'hanyi_story') || flag(s, 'hanyi_met')) && alive(s, 'han_yi') && !flag(s, 'snow_star'),
         out: {
-          text: (s) => `你把它用布包好，收進懷裡。隔著幾層衣服，還是涼的。\n\n${flag(s, 'hanyi_story') ? '她說過：他死在北原的雪裡，我來找他，找了一路，找到這裡。\n\n他沒有走遠。他在這裡。' : '你想起了那個頭髮全白的道姑。她在石洞裡坐了四十年，每天看著的，就是那一隻冰麟。'}`,
+          text: (s) => `你把它用布包好，收進懷裡。隔著幾層衣服，還是涼的。\n\n${flag(s, 'hanyi_story') ? '她說過：他死在北原的雪裡，我來找他，找了一路，找到這裡。\n\n他沒有走遠。他在這裡。' : `你想起了那個頭髮全白的道姑。她在石洞裡坐了${ago(s, 40)}年，每天看著的，就是那一隻冰麟。`}`,
           effects: [['item', 'xing_xuelian', 1], ['flag', 'snow_star'], ['mind', 3], ['insight', 1], ['sysexp', 25], ['log', '在落星原，找到了寒衣要找的那個人的星']],
         },
       },

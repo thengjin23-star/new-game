@@ -8,8 +8,8 @@
 import { T } from './geo.js';
 import { omenAt } from './happenings.js';
 import { liesHere } from './stars.js';
-import { both, not, since } from './when.js';
-import { burialGround, chenYard, linGate, linGateWords, shenGate, shenGateWords, stallKeeper, stoneWords, wangYard } from './houses.js';
+import { both, since } from './when.js';
+import { burialGround, chenYard, goldGone, linGate, linGateWords, shenGate, shenGateWords, stallKeeper, stoneWords, wangYard } from './houses.js';
 import { LANDS, landTable, landPeopleTable } from './maps/index.js';
 
 const night = (s) => s.tod >= 19.5 || s.tod < 5;
@@ -142,7 +142,7 @@ export let POIS = [
     rename: (s) => wangYard(s)[0], text: (s) => wangYard(s)[1],
   },
   // (3.1) a stone for the town's great man, when nobody who knew him is left; and those who did, on the slope to the east
-  { id: 'lin_stone', region: 'qingshi_town', x: 1854, y: 3064, name: '石碑', verb: '查看', sprite: 'stele_gilt', show: both(since(3100), (s) => !s.npcs.lin_chen?.nightTorn), text: stoneWords },
+  { id: 'lin_stone', region: 'qingshi_town', x: 1854, y: 3064, name: '石碑', verb: '查看', sprite: (s) => (goldGone(s) ? 'stele_gilt_worn' : 'stele_gilt'), show: both(since(3100), (s) => !s.npcs.lin_chen?.nightTorn), text: stoneWords },
   { id: 'town_graves', region: 'qingshi_town', x: 2700, y: 3420, name: '鎮東的墳地', verb: '查看', sprite: 'graves_row', show: since(3060), text: burialGround },
   // 清虛觀
   { id: 'temple_hall', region: 'qingxu_temple', x: 1060, y: 3156, name: '清虛觀', verb: '查看', auto: 120, text: '正殿供著三清，泥塑的金身斑駁脫落。香爐裡的灰是新的。', rest: true },

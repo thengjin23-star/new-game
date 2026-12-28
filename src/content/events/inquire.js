@@ -1,6 +1,6 @@
 import { NODES } from '../../world/map.js';
 import { flag, known, variant, alive } from '../helpers.js';
-import { dayAt } from '../../core/calendar.js';
+import { ago, dayAt } from '../../core/calendar.js';
 import { stallKeeper, turned } from '../../world/houses.js';
 
 const TOWN = ['qingshi_town'];
@@ -121,7 +121,7 @@ export default [
       variant(s, [
         '守山弟子說，宗門大比快到了，內門的師兄們最近都在閉關。',
         '守山弟子說，最近宗門裡丟了一頭靈鶴，執事長老氣得鬍子都翹起來了。',
-        '守山弟子說，掌門已經閉關七十年了，有人說他早就坐化了，只是沒人敢開門看。',
+        `守山弟子說，掌門已經閉關${ago(s, 70)}年了，有人說他早就坐化了，只是沒人敢開門看。`,
       ]),
     choices: [{ text: '聽完。', out: {} }],
   },

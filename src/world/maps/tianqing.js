@@ -11,6 +11,7 @@
 // Laid down once, here, with what 3.1–3.3 would need. (What is behind the gate is not on this map: 3.3's own.)
 // Region ids are this map's own.
 
+import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { STAR_SLOTS, starAt } from '../stars.js';
@@ -250,7 +251,7 @@ export const TIANQING_NODES = {
   },
   houmen: {
     name: '候門坡', kind: 'camp', qi: 2.1, danger: 0, at: [4640, 3420], label: [4650, 3560],
-    desc: '斷柱腳下的一片緩坡。三間石屋，一爐茶，一盤下了八百年的棋，一堆不滅的火。住在這裡的人，都在等山頂上那道門開。',
+    desc: (s) => `斷柱腳下的一片緩坡。三間石屋，一爐茶，一盤下了${ago(s, 800)}年的棋，一堆不滅的火。住在這裡的人，都在等山頂上那道門開。`,
   },
   daozhu: {
     name: '倒柱脊', kind: 'ruins', qi: 1.8, danger: 3, secludeRisk: 0.3, at: onPillar(700), label: onPillar(2250, 230),
@@ -417,15 +418,15 @@ export const TIANQING_PLACES = { STRUCTURES, POIS, BEASTS };
 export const TIANQING_PEOPLE = {
   yan_jiu: {
     name: '衍九', title: '退了位的皇帝', gender: '男', age: 2111, realm: 5, stage: 3, loc: 'houmen',
-    bio: '大衍第九個皇帝。在位五十年，忽然有一天沒有去上朝，往西走了。他在候門坡等門開，等了一千四百年。知道自己還剩多少年，一年也不差。',
+    bio: (s) => `大衍第九個皇帝。在位五十年，忽然有一天沒有去上朝，往西走了。他在候門坡等門開，等了${ago(s, 1400)}年。知道自己還剩多少年，一年也不差。`,
   },
   bu_qiao: {
     name: '不鞘', title: '天劍宗的太上長老', gender: '男', age: 1452, realm: 5, stage: 1, loc: 'houmen',
-    bio: '天劍宗輩分最高的人，宗裡已經沒有人記得他還活著。他的劍沒有鞘。在候門坡等了九百年，一步棋要想三年。',
+    bio: (s) => `天劍宗輩分最高的人，宗裡已經沒有人記得他還活著。他的劍沒有鞘。在候門坡等了${ago(s, 900)}年，一步棋要想三年。`,
   },
   yun_niang: {
     name: '雲娘', title: '煮茶的人', gender: '女', age: 712, realm: 5, stage: 0, loc: 'houmen',
-    bio: '候門坡煮茶的女人，來了三百多年。倒在這一帶的人，都是她撿回來的。她在等一個從天上的縫裡走進去的人。',
+    bio: (s) => `候門坡煮茶的女人，來了${ago(s, 300)}多年。倒在這一帶的人，都是她撿回來的。她在等一個從天上的縫裡走進去的人。`,
   },
 };
 

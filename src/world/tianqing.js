@@ -5,7 +5,7 @@
 // All of it is in s.vars.tq, made the first time it is needed and only ever added to; a save from before has none, and
 // nothing here gives it one by being asked.
 
-import { DAYS_PER_YEAR, ago, cnCount, cnWhole, dateOf, yearNow, yearWords } from '../core/calendar.js';
+import { DAYS_PER_YEAR, ago, cnCount, cnWhole, yearNow, yearWords } from '../core/calendar.js';
 import { yearsLeft } from '../core/cultivation.js';
 import { NODES } from './map.js';
 import { pageEnd, pageOf } from './page.js';

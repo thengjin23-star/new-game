@@ -105,6 +105,11 @@ export const NODES = {
 for (const m of LANDS) for (const [id, n] of Object.entries(m.nodes)) NODES[id] = { ...n, map: m.id };
 
 /** Which map a place (a region) is on. */
+/** What a place is, in a few lines ((3.1) some go by the day: a function of s). */
+export const descOf = (s, id) => {
+  const d = NODES[id]?.desc;
+  return (typeof d === 'function' ? d(s) : d) || '';
+};
 export function mapOf(id) {
   return NODES[id]?.map || 'donghuang';
 }

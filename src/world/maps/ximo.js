@@ -429,11 +429,11 @@ export const XIMO_PEOPLE = {
   },
   yue_niang: {
     name: '月娘', title: '月泉驛的老闆娘', gender: '女', age: 41, realm: 0, stage: 0, loc: 'yuequan',
-    bio: '月泉邊上那間驛站的老闆娘。丈夫十年前跟著駝隊出去，沒有回來。她一個人守著驛站，給來來往往的人煮茶、補鞋、指路。',
+    bio: '月泉邊上那間驛站的老闆娘。丈夫跟著駝隊出去，沒有回來。她一個人守著驛站，給來來往往的人煮茶、補鞋、指路。',
   },
   song_fuzi: {
     name: '宋夫子', title: '抄碑的老書生', gender: '男', age: 67, realm: 0, stage: 0, loc: 'yuequan',
-    bio: '中州來的老書生。三十年前為了看一眼沉沙古城的碑，跟著駝隊進了沙海，就再沒回去。他抄了一屋子的碑文，一個字也不認得。',
+    bio: '中州來的老書生。年輕時為了看一眼沉沙古城的碑，跟著駝隊進了沙海，就再沒回去。他抄了一屋子的碑文，一個字也不認得。',
   },
   liao_kong: {
     name: '了空', title: '老和尚', gender: '男', age: 81, realm: 1, stage: 2, loc: 'yuequan',

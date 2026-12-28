@@ -3,7 +3,7 @@
 // scarecrow that walks the furrows by moonlight; the harvest; an old 散修 in a
 // hut in the wilds who never made 築基; an ox gone astray; a wedding on the road.
 import { has, flag, variant, night, season } from '../helpers.js';
-import { START_YEAR, cnNum, yearNow } from '../../core/calendar.js';
+import { START_YEAR, ago, cnNum, yearNow } from '../../core/calendar.js';
 import { chenOf } from '../../world/houses.js';
 
 /** What the father wrote. */
@@ -179,7 +179,7 @@ export default [
         text: '「前輩一個人住在這裡？」',
         show: (s) => !flag(s, 'hermit_met'),
         out: {
-          text: '「住了四十年了。」老人說，「我年輕的時候，跟你一樣，一心想築基。衝了三回，三回都沒衝過去。第三回傷了經脈，就再也衝不動了。」\n\n他指了指菜地：「後來就種蘿蔔。蘿蔔比瓶頸好說話。」\n\n「你要是想聽，我把那三回是怎麼輸的，說給你聽。」',
+          text: (s) => `「住了${ago(s, 40)}年了。」老人說，「我年輕的時候，跟你一樣，一心想築基。衝了三回，三回都沒衝過去。第三回傷了經脈，就再也衝不動了。」\n\n他指了指菜地：「後來就種蘿蔔。蘿蔔比瓶頸好說話。」\n\n「你要是想聽，我把那三回是怎麼輸的，說給你聽。」`,
           effects: [['flag', 'hermit_met'], ['sysexp', 4]],
         },
       },

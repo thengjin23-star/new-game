@@ -105,7 +105,9 @@ export function cnWhole(n) {
 /** The same as a count of something, the way it is said aloud: 兩年, 兩百年, 兩千五百年 (never of a year's own name). */
 export const cnCount = (n) => (Math.floor(n) === 2 ? '兩' : cnWhole(n).replace(/^二(?=[百千])/, '兩'));
 /** (3.1) A number of years as the stories tell it (in 三千零一十二), as one would say it now: 四十 then, 兩百四十 two hundred years on. */
-export const ago = (s, n) => {
+export const ago = (s, n) => cnCount(agoN(s, n));
+/** (the same, as a number) */
+export const agoN = (s, n) => {
   const past = yearNow(s) - START_YEAR;
-  return cnCount(past < 15 ? n : Math.round((n + past) / 10) * 10);
+  return past < 15 ? n : Math.round((n + past) / 10) * 10;
 };

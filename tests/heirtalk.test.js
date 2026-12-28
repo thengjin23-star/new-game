@@ -199,7 +199,7 @@ const OTHERWISE = ['sell', 'a_shui_home', 'chun_invite', 'han_pack_returned', 'd
 test('whatever the first of them had for you, any who came after gives you: the same marks, the same things', () => {
   for (const id of PLACES) {
     const T = TALK[id];
-    for (const [i, o] of T.owed.entries()) {
+    for (const o of T.owed) {
       if (OTHERWISE.includes(o.key)) continue;
       const stands = STANDS[o.key];
       assert.ok(stands, `${id}.${o.key}: how things stand`);
@@ -358,6 +358,24 @@ test('the fourth says what the first of them said when you met, to the letter �
     const told = sit(s, id).text;
     assert.notEqual(told, text, `${n.name}: told, they stop at it`);
     assert.ok(!s.pending.choices.some((c) => c.text === resolve(TALK[id].same.ask, s, {})), 'said once');
+  }
+});
+
+/** [the place, the mark its question leaves, the year it was, the way the first of them said it in 三千零一十二] */
+const AS_IT_WAS = [
+  ['h_ming', '釣了多少年', '七十年？八十年？'], ['h_sui', '烽燧', '四十年前就撤了關'], ['h_bei', '認得', '抄了三十年'],
+  ['h_deng', '為誰', '「六十年前，我是沙陀寺的小沙彌'], ['h_chun', '三十年前', '「我師父姓葛，叫葛雲山'],
+];
+test('how many years ago it was, the fourth says as the first of them said it when you met: four hundred years on it is still forty', () => {
+  for (const [id, asked, words] of AS_IT_WAS) {
+    const s = hush(late(400));
+    put(s, id, LINE);
+    sit(s, id);
+    const all = s.pending.choices.map((c) => c.text);
+    const c = s.pending.choices.find((x) => x.text.includes(asked) && !x.disabled) || s.pending.choices.find((x) => !x.disabled);
+    assert.ok(c, `${id}: ${all}`);
+    choose(s, c.i);
+    assert.ok(s.pending.result.text.includes(words), `${id} 「${c.text}」 of ${all}: ${s.pending.result.text}`);
   }
 });
 
