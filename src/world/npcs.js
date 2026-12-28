@@ -2,6 +2,7 @@ import { ago, DAYS_PER_YEAR } from '../core/calendar.js';
 import { rand, randInt, pick, chance } from '../core/rng.js';
 import { NODES, PEOPLE_PLACES, mapOf } from './map.js';
 import { LANDS } from './maps/index.js';
+import { huFox, huOver, huWhole } from './foxnight.js';
 
 // 命名人物. `luck` marks 氣運之子.
 export const NAMED = {
@@ -31,7 +32,10 @@ export const NAMED = {
   },
   hu_sanniang: {
     name: '胡三娘', title: '狐仙', gender: '女', age: 300, realm: 1, stage: 8, loc: 'fox_shrine',
-    bio: (s) => `狐仙廟裡修行了${ago(s, 300)}年的白狐。化成人形時，眼角有一顆紅痣。`,
+    // (3.1) what came of her 雷劫 (world/foxnight.js)
+    bio: (s) => (huWhole(s) ? `狐仙廟裡修行了${ago(s, 300)}年，渡過了雷劫。尾巴沒有了，眼角的紅痣也沒有了。白天也看得見她。`
+      : huFox(s) ? '狐仙廟裡的一隻白狐。從前她叫胡三娘。'
+        : `狐仙廟裡修行了${ago(s, 300)}年的白狐。化成人形時，眼角有一顆紅痣。`),
   },
   ye_guhan: {
     name: '葉孤寒', title: '天劍宗劍子', gender: '男', age: 20, realm: 2, stage: 0, loc: 'tianjian', luck: true,
@@ -53,6 +57,18 @@ export const NAMED = {
 
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
 const f = (k) => (s) => !!s.flags[k];
+
+/** (3.1) How 胡三娘's 雷劫 went, by where you were and how it ended (world/foxjie.js). */
+const HU_PAST = {
+  you: { won: '雷劫那一夜，你站在她旁邊。她過了。', lost: '雷劫那一夜，你站在她旁邊。她還是變回了一隻白狐。' },
+  fell: { won: '雷劫那一夜，你替她接雷，接到昏了過去。剩下的，她自己接了。', lost: '雷劫那一夜，你替她接雷，接到昏了過去。醒過來的時候，供桌上是一隻白狐。' },
+  left: { won: '雷劫那一夜，你走到一半。剩下的，她自己過了。', lost: '雷劫那一夜，你走到一半。她變回了一隻白狐。' },
+  watched: { won: '雷劫那一夜，你在旁邊看著。她自己過了。', lost: '雷劫那一夜，你在旁邊看著。她變回了一隻白狐。' },
+  away: { lost: '雷劫那一夜，你不在。她變回了一隻白狐，還守在廟裡。' },
+  enemy: { won: '雷劫那一夜，她一個人過了，天亮以前往南去了。再也沒有人見過她。' },
+  any: { won: '雷劫，她過了。', lost: '雷劫，她沒有過。廟裡只剩一隻白狐。', none: '九月初九，雷在狐仙廟頂上轉了半夜，沒有找到她。' },
+};
+const huPast = (H) => HU_PAST[H.how]?.[H.end] || HU_PAST.any[H.end] || '';
 
 /**
  * What you know of each of 東荒's people beyond their first look: [known?, line], in the order of
@@ -159,6 +175,9 @@ export const PAST = {
     [f('hu_story_founder'), '青雲宗的開山祖師，年輕時偷過她的雞。'],
     [f('fox_protected'), '青雲宗的人來獵狐那一回，你護住了她。'],
     [f('fox_betrayed'), '青雲宗的人來獵狐那一回，你把她賣了。'],
+    // (3.1)
+    [f('hu_mole'), '眼角那顆不是痣，是血。獵戶掰開獸夾的時候劃破了手，滴在她臉上。'],
+    [huOver, (s) => huPast(s.vars.hujie || {})],
   ],
   qian_banxian: [
     [f('banxian_secret'), '早就看出那個白衣女修在記古戰場的事。'],

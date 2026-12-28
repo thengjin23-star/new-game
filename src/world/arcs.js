@@ -17,6 +17,7 @@ import { runBeats3 } from './beats3.js';
 import { livesDay } from './lives.js';
 import { onwardDay } from './onward.js';
 import { runBeats4 } from './beats4.js';
+import { runFox } from './foxjie.js';
 import { FIRST } from '../content/copied.js';
 
 // The world's own timeline. These beats happen whether or not the player is
@@ -445,6 +446,8 @@ export function recurring(s) {
   onwardDay(s);
   // (3.1) the same page, copied again: every hundred years
   runBeats4(s);
+  // (3.1) 「再修行一百年，渡雷劫。」
+  runFox(s);
   // (0.25) 孫掌櫃, three months after his master's letter came back to him: out of seclusion, a layer up
   if (s.flags.sun_master_done && !s.flags.sun_out && s.day >= (s.vars.sun_secl_day ?? Infinity) + 90) {
     s.flags.sun_out = true;

@@ -10,6 +10,8 @@ import { WORLD_W, WORLD_H, CELL } from './geo.js';
 import { regionAt, collides, isReachable } from './terrain.js';
 import { groundOk } from './director.js';
 import { landTable } from './maps/index.js';
+import { huFox } from './foxnight.js';
+import { POI_BY_ID } from './places.js';
 
 const isNight = (s) => s.tod >= 19.5 || s.tod < 5;
 
@@ -109,6 +111,10 @@ function updateSpawns(s, L, dt) {
 
 function updateCritter(s, c, dt, walking) {
   const w = s.world;
+  if (c.keeps) {
+    c.face = w.x < c.x ? -1 : 1;
+    return;
+  }
   const shy = SHY[c.kind];
   const d = Math.hypot(c.x - w.x, c.y - w.y);
   c.t += dt;
@@ -176,11 +182,22 @@ function updateCritter(s, c, dt, walking) {
   }
 }
 
+/** (3.1) The white fox that keeps 狐仙廟, once 胡三娘 is no more than that: before the altar by night, and it does not run from you. */
+function keeper(s, L) {
+  const p = POI_BY_ID.hu_fox;
+  const list = critters(L);
+  const at = list.findIndex((c) => c.keeps);
+  const here = huFox(s) && isNight(s) && s.world.map === 'donghuang' && Math.hypot(p.x - s.world.x, p.y - s.world.y) < 1000;
+  if (here && at < 0) spawnCritter(L, 'fox', p.x, p.y)[0].keeps = true;
+  if (!here && at >= 0) list.splice(at, 1);
+}
+
 /** The wild around you, for a frame. */
 export function updateWild(s, L, dt) {
   const walking = !!L.moving;
   const w = s.world;
   updateSpawns(s, L, dt);
+  keeper(s, L);
   const list = critters(L);
   for (let i = list.length - 1; i >= 0; i--) {
     const c = list[i];

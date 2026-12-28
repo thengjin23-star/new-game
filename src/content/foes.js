@@ -613,6 +613,11 @@ export const FOES = {
     name: '天上的書', hp: 1, atk: 1, boss: true,
     rt: { tier: 1, speed: 0, walk: 0, sight: 4000, lose: 99999, loseT: 99, leash: 99999, body: 12, tall: 60, notice: 0, moves: [], phases: [] },
   },
+  // (3.1) the sky over 胡三娘 (world/foxfight.js): its blood is the bolts there are left; what falls, foxfight lets fall
+  tianlei: {
+    name: '天雷', hp: 1, atk: 1, boss: true,
+    rt: { tier: 1, speed: 0, walk: 0, sight: 4000, lose: 99999, loseT: 99, leash: 99999, body: 12, tall: 60, notice: 0, moves: [], phases: [] },
+  },
   // (1.3) 朱墨傀: up out of the ink where a stroke of the red brush came down on the page — slow, hard, and ink
   // where it has walked (world/combat.js kuiRises)
   zhumo_kui: {

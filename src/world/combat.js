@@ -41,6 +41,8 @@ import { inkOf, luckOf, pageClosed } from './page.js';
 import { GAP, SHARE, ALLY_SHARE, ALLY_LIFT, BOSS_HP, biteOver, takenOver } from './odds.js';
 import { darkAt } from './dark.js';
 import { hash2 } from './noise.js';
+// ((3.1) it and this file lend each other a hand: only ever called while a fight runs, never as they load)
+import { beginGuard, boltsNow, endGuard, guardFell, guardOn, guardTick } from './foxfight.js';
 
 /** A beast of your own strength falls to about this many plain blows… */
 const HITS = 18;
@@ -113,7 +115,7 @@ export function combatOf(s) {
   if (!C) {
     C = {
       on: false, t: 0, me: null, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, notes: [], signals: [],
-      beaten: 0, foes: new Set(), quiet: 0, outcome: null, trial: null, jie: null, night: null, rt: null, heard: {}, told: {}, uid: 0, bursts: [],
+      beaten: 0, foes: new Set(), quiet: 0, outcome: null, trial: null, jie: null, night: null, guard: null, rt: null, heard: {}, told: {}, uid: 0, bursts: [],
     };
     LIVE.set(s, C);
   }
@@ -128,7 +130,7 @@ export function inCombat(s) {
 /** You crossed into another map: its beasts are another lot, and nothing from the last one is in the air. */
 export function leaveMap(s) {
   const C = combatOf(s);
-  Object.assign(C, { on: false, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, foes: new Set(), trial: null, jie: null, outcome: null, whirl: null, bursts: [] });
+  Object.assign(C, { on: false, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, foes: new Set(), trial: null, jie: null, guard: null, outcome: null, whirl: null, bursts: [] });
   if (C.me) Object.assign(C.me, { act: null, dash: null, kb: null, target: null, auto: false, hold: false, press: 0, steer: null, trail: [] });
 }
 
@@ -255,7 +257,7 @@ function homeState(b) {
  * from a story names each of its own: kinds, who (name, realm, the person they
  * are), at (where each stands); side: 'ally' for those who fight beside you.
  */
-function spawn(s, def, k = 0) {
+export function spawn(s, def, k = 0) {
   const kind = def.kinds?.[k] ?? (k === 0 && def.lead ? def.lead : def.kind);
   const K = FOES[kind];
   const n = def.n || 1;
@@ -287,7 +289,7 @@ function spawn(s, def, k = 0) {
   return b;
 }
 
-function beastsOf(s, C = combatOf(s)) {
+export function beastsOf(s, C = combatOf(s)) {
   if (!C.beasts) C.beasts = BEASTS.flatMap((def) => Array.from({ length: def.n || 1 }, (_, k) => spawn(s, def, k)));
   return C.beasts;
 }
@@ -337,9 +339,9 @@ export function beastsInWorld(s, radius = 1400) {
   return beastsOf(s).filter((b) => b.state !== 'gone' && b.state !== 'vanished' && !b.def.cloud && present(s, b) && Math.abs(b.x - w.x) < radius && Math.abs(b.y - w.y) < radius);
 }
 
-/** The people (by id) in a fight the story started, or still standing there after it: drawn as fighters, not where they would be. */
+/** The people (by id) in a fight the story started, or still standing there after it ((3.1) or whom you stand by): drawn as fighters, not where they would be. */
 export function fightingPeople(s) {
-  return new Set(beastsOf(s).filter((b) => b.story && b.npcId && b.state !== 'vanished').map((b) => b.npcId));
+  return new Set(beastsOf(s).filter((b) => (b.story || b.def.guarded) && b.npcId && b.state !== 'vanished').map((b) => b.npcId));
 }
 
 /** The boss you are fighting, if it is one (for the bar across the top): its blood, the marks where it changes, its rage. */
@@ -403,7 +405,7 @@ function movesNow(b) {
  * the gap between your realms. A group shares out what a fight with all of it
  * asks of you (its leader a larger part), as the old fights did.
  */
-function arm(s, C, b) {
+export function arm(s, C, b) {
   if (b.side === 'ally') return armAlly(b);
   const me = hero(s, C);
   const K = b.K;
@@ -632,7 +634,7 @@ function clearShot(x0, y0, x1, y1) {
   return true;
 }
 
-function pop(C, x, y, text, kind, up) {
+export function pop(C, x, y, text, kind, up) {
   C.pops.push({ x, y, up, text, kind, t0: C.t });
 }
 
@@ -894,7 +896,7 @@ function phaseUp(s, C, b, io) {
  * distance] it knocks you; M: the move (its venom, what it drinks). Returns
  * the blood it took, or -1 if you stepped out of it.
  */
-function hurtMe(s, C, b, mult, io, push = null, M = null) {
+export function hurtMe(s, C, b, mult, io, push = null, M = null) {
   const me = C.me;
   const w = s.world;
   if (!b.armed) arm(s, C, b);
@@ -988,7 +990,8 @@ function hurtMe(s, C, b, mult, io, push = null, M = null) {
 
 /** A blow lands on one of those at your side: they turn on whoever struck them; enough, and they are down. */
 function hurtAlly(s, C, a, b, mult, io, M = null) {
-  if (!alive(a)) return;
+  // ((3.1) nothing but the thunder touches whoever sits under it)
+  if (!alive(a) || a.def.guarded) return;
   if (!b.armed) arm(s, C, b);
   const dmg = Math.max(1, Math.round(b.dmg * mult * (0.85 + rand(s) * 0.3) * (b.enraged ? 1.2 : 1)));
   a.hp -= dmg;
@@ -1004,7 +1007,7 @@ function hurtAlly(s, C, a, b, mult, io, M = null) {
 }
 
 /** It is no longer the one you were going for. */
-function untarget(C, b) {
+export function untarget(C, b) {
   if (C.me?.target !== b.uid) return;
   C.me.target = null;
   C.me.auto = false;
@@ -1302,6 +1305,7 @@ function fallen(s, C, b, io) {
   C.outcome = 'fell';
   io.signal({ combat: 'fell' });
   if (C.jie) return endJie(s, C, io, 'fell');
+  if (C.guard) return guardFell(s, C);
   if (C.trial) return endTrial(s, C, io, 'fell');
   if (C.night) return nightFell(s, C, io);
   hero(s, C);
@@ -1351,7 +1355,7 @@ function fightOf(ev) {
 // ── the fight begins and ends ──
 
 /** It (and its whole group) is after you now. */
-function engage(s, C, b, io, line = null) {
+export function engage(s, C, b, io, line = null) {
   const start = !C.on;
   if (start) {
     C.on = true;
@@ -1408,6 +1412,7 @@ function finish(s, C, io) {
   Object.assign(C.me, { auto: false, hold: false, press: 0, target: null, steer: null });
   io.signal({ combat: C.outcome });
   if (C.jie) return endJie(s, C, io, C.outcome);
+  if (C.guard) return endGuard(s, C);
   if (C.night) return endNight(s, C, io);
   if (C.trial) return endTrial(s, C, io, C.outcome);
   if (C.rt) {
@@ -1635,6 +1640,9 @@ export function updateCombat(s, dt, io) {
   // middle of one, that watch begins again
   if (!C.night && watchOn(s) && !C.on && !s.pending && !s.rtFight && !s.secl && !w.fly && !s.jie) beginNight(s, C, io);
   if (C.night) nightTick(s, C, dt, io);
+  // (3.1) somebody else's 雷劫, and you beside them (foxfight.js; the game closed in the middle: from the first bolt again)
+  if (!C.guard && guardOn(s) && !C.on && !s.pending && !s.rtFight && !s.secl && !w.fly && !w.swim && !s.jie) beginGuard(s, C, io);
+  if (C.guard) guardTick(s, C, dt, io);
   if (s.pending || s.dead) return STILL;
   const steering = !!(io.input && (io.input.x || io.input.y));
   me.press = Math.max(0, me.press - dt);
@@ -1643,7 +1651,7 @@ export function updateCombat(s, dt, io) {
     me.auto = false;
     me.steer = null;
   }
-  C.allies = list.filter((b) => b.side === 'ally' && alive(b)).length;
+  C.allies = list.filter((b) => b.side === 'ally' && alive(b) && !b.def.guarded).length;
   const heard = new Set();
   for (const b of list) {
     // (days gone by since it went down — you slept, or read: it lies there no longer)
@@ -1765,7 +1773,7 @@ function think(s, C, b, dt, io) {
   for (const k of Object.keys(b.cds)) b.cds[k] = Math.max(0, b.cds[k] - dt);
   // (0.26) the 劫雲: it pours itself out in thunder (its blood is what is left of it), and keeps over you
   // wherever you run
-  if (b.def.cloud && alive(b) && b.armed && b.aggro) {
+  if (b.def.cloud && !b.def.guard && alive(b) && b.armed && b.aggro) {
     b.hp -= (b.maxHp / b.def.cloud) * dt;
     phaseUp(s, C, b, io);
     if (b.hp <= 0) return fell(s, C, b, io);
@@ -2498,7 +2506,7 @@ function targetFor(s, C, b) {
   let best = w;
   let bd = Math.hypot(w.x - b.x, w.y - b.y) * 0.85;
   for (const a of beastsOf(s, C)) {
-    if (a.side !== 'ally' || !alive(a)) continue;
+    if (a.side !== 'ally' || !alive(a) || a.def.guarded) continue;
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     if (d < bd) {
       bd = d;
@@ -4227,6 +4235,8 @@ function leftAt(s, C, N) {
 export function strokesOf(s) {
   return (combatOf(s).night?.strokes || []).filter((k) => !k.done);
 }
+/** (3.1) …and the rings of thunder about whoever you stand by. */
+export const boltsOut = (s) => boltsNow(combatOf(s));
 
 /** You went down in the middle of a watch: the rest of the night goes on without you (you come to at dawn, hurt). */
 function nightFell(s, C, io) {

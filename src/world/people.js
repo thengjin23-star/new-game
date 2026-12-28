@@ -9,12 +9,13 @@
 
 import { CELL, COLS, ROWS, WORLD_W, WORLD_H } from './geo.js';
 import { world, regionAt, regionIdAt, collides, isReachable, findPath, hash2, REGION_IDS, idxOf, cellX, cellY, PLAYER_R } from './terrain.js';
-import { STRUCTURES, NPC_SPOTS, NPC_SHOW, WANDERERS } from './places.js';
+import { STRUCTURES, NPC_SPOTS, NPC_NOW, NPC_SHOW, WANDERERS } from './places.js';
 import { NODES, PEOPLE_PLACES, mapOf } from './map.js';
 import { mapId, onMapChange } from './atlas.js';
 import { sameAgain, saysOf } from './heirs.js';
 import { landTable, landList, landPeopleTable } from './maps/index.js';
 import { about, both, lives, mark, not, said, since, until } from './when.js';
+import { huFox, huOver, huState, huWhole } from './foxnight.js';
 import { pitied, stallKeeper } from './houses.js';
 import { setFree } from './copies.js';
 import { cnCount, yearNow } from '../core/calendar.js';
@@ -314,8 +315,8 @@ export function peopleNow(s, L) {
       }
       const spot = NPC_SPOTS[asWho(npc, NPC_SPOTS)]?.[npc.loc];
       if (!spot) continue;
-      const [x, y] = typeof spot === 'function' ? spot(s) : spot;
-      out.push({ id: npc.id, x, y, named: true, met: npc.met, name: npc.met ? npc.name : npc.title, npc, act: 'stand' });
+      const [x, y, act = 'stand'] = NPC_NOW[npc.id]?.(s) || (typeof spot === 'function' ? spot(s) : spot);
+      out.push({ id: npc.id, x, y, named: true, met: npc.met, name: npc.met ? npc.name : npc.title, npc, act });
     } else if (npc.met && npc.role !== 'robber' && PEOPLE_PLACES.includes(npc.loc)) {
       // (a robber you met on the road does not stand about afterwards waiting for a chat)
       const [x, y] = strangerSpot(s, npc);
@@ -339,7 +340,11 @@ export const FOLK_LINES = {
     ['王二那小子又去河邊摸魚了。', both(lives('wang_er'), until(3030))],
     about('sun_zg', '孫掌櫃', 'h_chun', (name) => `回春堂的${name}，收草藥從不壓價。`),
     ['趙虎那幫人又在街口收份子錢了。', both(lives('zhao_hu'), until(3030), not(mark('zhao_changed')))],
-    ['夜裡別往鎮東走，那邊的荒廟不乾淨。', lives('hu_sanniang')],
+    ['夜裡別往鎮東走，那邊的荒廟不乾淨。', both(lives('hu_sanniang'), not(huOver))],
+    // (3.1) after her 雷劫
+    ['鎮東那間廟有人住了。一個姑娘，白衣服，冬天也光著腳。', huWhole],
+    ['鎮東的廟裡真有一隻狐狸，白的。擱隻雞在門口，隔天就剩骨頭。', huFox],
+    [(s) => (huState(s).end === 'none' ? null : '那一年九月初九，雷在鎮東落了半夜。我家的雞三天沒下蛋。'), huOver],
     ['豆花三文錢一碗，我爺爺小時候就是三文錢。', since(3060)],
     [(s) => `那棵老槐樹底下，下棋的換了${cnCount(2 + Math.floor((yearNow(s) - 3060) / 40))}代人，棋還沒下完。`, since(3060)],
     ['搬來的那戶人家姓陸，搬來那天，連門口的石獅子都沒換。', both(since(3090, 3), until(3110))],
@@ -400,7 +405,8 @@ export const EXTRAS = [
   {
     id: 'watchman', region: 'qingshi_town', name: '更夫', look: 'watchman', hours: [19.5, 5], act: 'gong', patrol: [[1900, 3130], [2680, 3125]], calls: 'watch',
     chat: [
-      ['「夜裡少出門。鎮東的荒廟，前些天又有人看見鬼火。」', lives('hu_sanniang')],
+      ['「夜裡少出門。鎮東的荒廟，前些天又有人看見鬼火。」', both(lives('hu_sanniang'), not(huOver))],
+      ['「鎮東那位姑娘，夜裡也不點燈。她說她看得見。」', huWhole],
       '「我打了二十年的更，什麼沒見過？就是沒見過太平年。」',
       ['「我師父那面鑼，扣在他自己的碑上了。我這面是新打的。新的，沒有舊的傳得遠。」', since(3060)],
     ],

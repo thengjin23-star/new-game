@@ -24,6 +24,7 @@ import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, f
 import { weatherNow, frigid } from './weather.js';
 import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
 import { jiaziWants } from './ferryman.js';
+import { HU, foxStep } from './foxjie.js';
 import { underEye, eyeDark, stepBlink, blinkOf, lidAt, isDark } from './candle.js';
 import { darkAt } from './dark.js';
 import { power } from '../core/cultivation.js';
@@ -400,6 +401,14 @@ export function step(s, dt, input) {
     stopWalking(L);
     L.moving = false;
     startEvent(s, 'jz_river');
+    return;
+  }
+  // (3.1) come upon 胡三娘 on the night of her 雷劫, or that night gone by without you (world/foxjie.js)
+  const fox = inCombat(s) ? null : foxStep(s);
+  if (fox) {
+    stopWalking(L);
+    L.moving = false;
+    startEvent(s, fox, { npcId: HU });
     return;
   }
   updatePeople(s, L, dt);

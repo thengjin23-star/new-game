@@ -13,6 +13,7 @@ import { FEATS } from './feats.js';
 import { pageEnd } from './page.js';
 import { npcAge } from './npcs.js';
 import { yearWords, YAN_JIU_LEFT_3060 } from './tianqing.js';
+import { huFox, huWhole } from './foxnight.js';
 
 const f = (s, k) => !!s.flags[k];
 const npc = (s, id) => s.npcs[id] || {};
@@ -460,7 +461,11 @@ export function fateLine(s, id) {
       if (s.flags.blood_night_done && s.vars.night?.fates?.su_qingyao?.fate === 'fine') return '命簿：這一頁有兩段字跡疊在一起。——舊的那一段，淡得快看不見了。';
       return '命簿：這一頁有兩段字跡疊在一起，看不清哪一段才是真的。';
     case 'hu_sanniang':
-      return f(s, 'fox_betrayed') ? '命簿：記仇三百年。' : '命簿：再修行一百年，渡雷劫。';
+      if (f(s, 'fox_betrayed')) return '命簿：記仇三百年。';
+      // (3.1) the ninth of the ninth month (world/foxjie.js): there was nothing after it
+      if (huWhole(s)) return '命簿：再修行一百年，渡雷劫。——這一行後面，本來沒有字。現在有了，墨是濕的，寫得很慢。';
+      if (huFox(s)) return '命簿：再修行一百年，渡雷劫。——寫完了。後面，是空的。';
+      return '命簿：再修行一百年，渡雷劫。';
     case 'ye_guhan': {
       const held = s.vars.finger?.held;
       return yeLine(s) + (held ? YZ_YE[held === 'together' ? 'together' : 'hurt'] : '');

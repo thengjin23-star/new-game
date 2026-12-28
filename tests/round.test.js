@@ -107,9 +107,9 @@ test('every beast can be shaped, and none of it stands up through the name writt
     assert.ok(hi <= S.top + 6, `${id}: ${hi.toFixed(1)} high, its name at ${S.top}`);
     for (const a of frame.auras || []) for (const v of a.p) assert.ok(Number.isFinite(v), `${id}: where its ${a.kind || 'aura'} sits`);
   }
-  // (a cloud and a book in the sky stay painted; people have bodies of their own)
+  // (two clouds and a book in the sky have none; people have bodies of their own)
   const flat = Object.keys(FOES).filter((k) => !SPECIES[k] && !CB_person(k));
-  assert.deepEqual(flat.sort(), ['jieyun', 'mingbu']);
+  assert.deepEqual(flat.sort(), ['jieyun', 'mingbu', 'tianlei']);
 });
 
 /** Whether a kind of foe is a person. */

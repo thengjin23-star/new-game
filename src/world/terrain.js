@@ -9,6 +9,7 @@ import {
   ISLES, DEEP, SUNK, POCKETS, RIDGES, SKY,
 } from './geo.js';
 import { STRUCTURES, POIS, GATHER, NPC_SPOTS } from './places.js';
+import { HU_AT } from './foxnight.js';
 import { hash2, vnoise, fbm } from './noise.js';
 import { tideCovers, sunkCovers } from './tide.js';
 import { mapId, onMapChange } from './atlas.js';
@@ -995,6 +996,8 @@ function clearings() {
   const pts = POIS.map((p) => [p.x, p.y, 60]);
   for (const spots of Object.values(NPC_SPOTS)) for (const [x, y] of Object.values(spots)) pts.push([x, y, 50]);
   for (const st of STRUCTURES) pts.push([st.x, st.y, Math.max(st.w, st.h) / 2 + 30]);
+  // (3.1) the grass where 胡三娘 sits out her 雷劫
+  pts.push([...HU_AT, 100]);
   return pts;
 }
 

@@ -1,5 +1,6 @@
 import { flag, favor, alive } from '../helpers.js';
 import { ago } from '../../core/calendar.js';
+import { foxNight, huFox, huOver, huWhole } from '../../world/foxnight.js';
 
 const X = ['fox_shrine'];
 
@@ -12,6 +13,8 @@ export default [
     nodes: X,
     once: true,
     priority: 8,
+    // (not once she is gone, nor when her 雷劫 is on or over: content/events/foxjie.js)
+    cond: (s) => alive(s, 'hu_sanniang') && !foxNight(s) && !huOver(s),
     title: '狐仙廟',
     steps: {
       start: {
@@ -69,7 +72,7 @@ export default [
     id: 'fox_hunters',
     trigger: 'scheduled',
     nodes: ['qingshi_town', 'fox_shrine', 'luoxia_market'],
-    cond: (s) => alive(s, 'hu_sanniang') && !flag(s, 'fox_attacked'),
+    cond: (s) => alive(s, 'hu_sanniang') && !flag(s, 'fox_attacked') && !huOver(s),
     title: '獵狐人',
     steps: {
       start: {
@@ -131,7 +134,7 @@ export default [
   {
     id: 'fox_gift',
     trigger: 'scheduled',
-    cond: (s) => alive(s, 'hu_sanniang') && favor(s, 'hu_sanniang') > 0,
+    cond: (s) => alive(s, 'hu_sanniang') && favor(s, 'hu_sanniang') > 0 && !huFox(s),
     title: '狐火',
     text: (s) =>
       flag(s, 'fox_fled')
@@ -183,6 +186,8 @@ export default [
     npc: 'hu_sanniang',
     nodes: X,
     cooldown: 50,
+    // ((3.1) with no tail to dangle once she has come through: hl_visit)
+    cond: (s) => !huWhole(s),
     title: '胡三娘',
     text: (s) =>
       ({

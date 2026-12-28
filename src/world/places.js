@@ -10,6 +10,7 @@ import { omenAt } from './happenings.js';
 import { liesHere } from './stars.js';
 import { both, since } from './when.js';
 import { copyCrowd } from './copies.js';
+import { HU_AT, foxShuns, foxSits, huFox, huState, huWhole } from './foxnight.js';
 import { burialGround, chenYard, goldGone, linGate, linGateWords, shenGate, shenGateWords, stallKeeper, stoneWords, wangYard } from './houses.js';
 import { LANDS, landTable, landPeopleTable } from './maps/index.js';
 
@@ -216,6 +217,8 @@ export let POIS = [
   { id: 'sword_tomb', region: 'ancient_ruins', x: 3020, y: 700, name: '劍冢碑', verb: '查看', sprite: 'sword_tomb', hidden: { r: 100 }, text: '黑石碑前插著一圈鏽劍，劍尖都朝著碑。' },
   // 狐仙廟
   { id: 'fox_shrine_poi', region: 'fox_shrine', x: 3110, y: 3003, name: '狐仙廟', verb: '查看', auto: 100, glow: night, text: '供桌上的灰被擦過。狐仙像的眼睛，好像在看你。' },
+  // (3.1) what is left of 胡三娘, if she did not get through (content/events/foxjie.js hl_fox): at the altar, by night
+  { id: 'hu_fox', region: 'fox_shrine', x: 3080, y: 3040, name: '白狐', verb: '靠近', show: (s) => huFox(s) && night(s), text: '白狐蹲在供桌上，看著你。' },
   // 白鶴渡
   { id: 'ferry_pier', region: 'crane_ferry', x: 4590, y: 3950, name: '白鶴渡口', verb: '查看', text: '江風很大。' },
   // 鏡湖
@@ -308,9 +311,19 @@ export const NPC_SPOTS = {
 // (the other maps' people, and where 東荒's people stand on the other maps: world/maps/)
 Object.assign(NPC_SPOTS, landPeopleTable('spots', NPC_SPOTS));
 
+/** (3.1) …and where they are just now, if not there: [x, y, how]. 胡三娘: out on the grass before the shrine, on the night of her 雷劫. */
+export const NPC_NOW = {
+  hu_sanniang: (s) => foxSits(s) && [...HU_AT, 'sit'],
+};
+
 /** People who only show up under conditions. */
 export const NPC_SHOW = {
-  hu_sanniang: (s) => night(s) && s.npcs.hu_sanniang.met,
+  // by night, to one who knows her; (3.1) not to one she keeps away from; by day too once she has come through her 雷劫 —
+  // and not at all if she did not (a white fox keeps the shrine then: hu_fox), nor while you stand by her (world/foxfight.js)
+  hu_sanniang: (s) => {
+    if (foxShuns(s) || huFox(s) || huState(s)?.on) return false;
+    return foxSits(s) || (s.npcs.hu_sanniang.met && (night(s) || huWhole(s)));
+  },
 };
 
 /**

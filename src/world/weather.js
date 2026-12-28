@@ -5,7 +5,8 @@
 // mists longer, and the high peaks stand above the clouds.
 
 import { seasonOf, dateOf, dayAt, DAYS_PER_YEAR } from '../core/calendar.js';
-import { NODES } from './map.js';
+import { NODES, mapOf } from './map.js';
+import { foxStorm } from './foxnight.js';
 import { landTable } from './maps/index.js';
 import { nightDay } from './night.js';
 
@@ -100,6 +101,8 @@ export function weatherAt(s, region = s.player?.loc, hour = hourOf(s)) {
   if (s.vars?.sky && WEATHER[s.vars.sky]) return s.vars.sky;
   // (0.26) a 雷劫 under way: the 劫雲 over everything — dark, the rain, the thunder
   if (s.jie?.on && s.jie.kind === 'leijie') return 'storm';
+  // (3.1) …and over 東荒, on the night 胡三娘's comes down
+  if (foxStorm(s, hour) && mapOf(region) === 'donghuang') return 'storm';
   if (STILL[region]) return eyeWeather(STILL[region], ((hour % 24) + 24) % 24);
   const seed = (s.seed | 0) ^ 0x5bd1e995;
   const day = Math.floor(hour / 24);

@@ -14,6 +14,7 @@ import { CLUE_NAME, cluesOf, hasClue, sawSwallow, ferryTold } from '../world/fer
 import { xuDown, xuKnows, climbedReef } from '../world/xu.js';
 import { tqOf, tqDay, skyTouched, knocks, gateListens, cnWhole } from '../world/tianqing.js';
 import { nameNow, stillThere, whoNow } from '../world/heirs.js';
+import { foxShuns, huOver, huState } from '../world/foxnight.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -48,6 +49,20 @@ const LINE_HOW = { follow: '照著走了', refuse: '沒有照著走', sea: '那�
 function lineStep(s, id) {
   const how = lineOf(s, id)?.how;
   return how === 'follow' || how === 'refuse' ? `${LINE_SEEN[id]}：${LINE_HOW[how]}` : `命簿上的一行：${LINE_HOW[how] || '日子還沒到'}`;
+}
+
+/** What it came to between you and 胡三娘 ((3.1) with her 雷劫 at the end of it: world/foxjie.js). */
+function huEnd(s) {
+  const H = huState(s);
+  const f = s.flags;
+  if (H?.end) {
+    if (H.how === 'enemy') return '她一個人過了雷劫，往南去了。一次也沒有回頭。';
+    if (H.end === 'none') return '九月初九，雷沒有找到她。';
+    if (H.end === 'lost') return '她沒有過去。廟裡有一隻白狐。';
+    return H.how === 'you' ? '你站在她旁邊。她過去了。' : '她過去了。白天也看得見她。';
+  }
+  if (H?.told && !foxShuns(s)) return null;
+  return f.fox_protected ? '你護住了她。' : f.fox_betrayed ? '你把她賣了。' : f.fox_fled && !H?.back ? '她走了，狐仙廟空了。' : null;
 }
 
 /** (2.3) How your page ended (world/page.js pageEnd), as a key: wash, keep, write_self, write_su. */
@@ -372,9 +387,16 @@ export const STORIES = [
       ['天上的縫', f('hu_story_crack')],
       ['偷雞的祖師', f('hu_story_founder')],
       ['青雲宗的人來獵狐', (s) => !!(s.flags.fox_protected || s.flags.fox_betrayed || s.flags.fox_fled)],
+      // (3.1) 「再修行一百年，渡雷劫。」
+      ['九月初九：她的雷劫', huOver],
     ],
-    end: (s) => (s.flags.fox_protected ? '你護住了她。' : s.flags.fox_betrayed ? '你把她賣了。' : s.flags.fox_fled ? '她走了，狐仙廟空了。' : null),
-    next: (s) => (['hu_story_hunter', 'hu_story_crack', 'hu_story_founder'].some((k) => !s.flags[k]) ? `她講的${ago(s, 300)}年前的事，每回不一樣。` : null),
+    end: huEnd,
+    next: (s) => {
+      if (huState(s)?.told && !huOver(s) && !foxShuns(s)) return '九月初九，入夜，狐仙廟前。定雷丹、雷擊木，有就帶去。';
+      if (huOver(s) && huState(s).end !== 'lost') return null;
+      if (huOver(s)) return huState(s).fed ? '白狐夜裡守在廟裡。牠先看你的手，再看你的臉。' : '廟裡夜裡有一隻白狐。牠不認得你。';
+      return ['hu_story_hunter', 'hu_story_crack', 'hu_story_founder'].some((k) => !s.flags[k]) ? `她講的${ago(s, 300)}年前的事，每回不一樣。` : null;
+    },
   },
   {
     id: 'wanger', group: '人物', title: '王二',

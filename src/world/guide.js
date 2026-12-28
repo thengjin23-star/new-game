@@ -22,6 +22,7 @@ import { MAPS } from './atlas.js';
 import { WAIT_DAYS, byeDay, leftFor, openWith } from './lives.js';
 import { nameNow, stillThere, ta, whoNow } from './heirs.js';
 import { copyGoal } from './beats4.js';
+import { foxGoal } from './foxjie.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -396,6 +397,9 @@ export function nextGoal(s) {
   // (3.1) the same page once more: a month in a hundred years
   const again = copyGoal(s);
   if (again) return again;
+  // (3.1) 胡三娘's 雷劫: the last month of it
+  const fox = foxGoal(s);
+  if (fox) return fox;
   // (2.0) 第三章: with the second done (or the book begun on you), the sea, down the river
   if (nightDone(s) && (s.flags.finger_done || s.flags.page_first) && !s.flags.wuhai_crossed && p.realm >= 2) {
     return { key: 'sea', text: '出海：順江而下', why: `大江往下游走，就是海。白鶴渡、鶴歸渡的老船夫都能載你順江而下${seaRoute(s) ? '；臨江碼頭也有上官家的樓船，三天到海邊的望潮城' : ''}。` };

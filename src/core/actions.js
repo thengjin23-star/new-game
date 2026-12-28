@@ -22,6 +22,7 @@ import { yzNightDay, yzNightDone } from '../world/finger.js';
 import { lifeWake, yearsAway } from '../world/lives.js';
 import { letterFrom } from '../content/lives.js';
 import { copyWake } from '../world/beats4.js';
+import { foxWake } from '../world/foxjie.js';
 import { keeperOf } from '../world/speakers.js';
 import { ta } from '../world/heirs.js';
 
@@ -114,6 +115,8 @@ export function seclusionBlocker(s) {
   if (s.jie) return '劫在等你。渡過去之前，閉不了關。';
   // (1.3) the night of the blood moon, under way — (2.2) or any night of the brush
   if (NIGHTS.some((T) => s.vars?.[T.key] && !s.vars[T.key].done)) return '血月當空，閉不了關。';
+  // (3.1) somebody else's 雷劫, and you said you would stand by them
+  if (s.vars?.hujie?.on) return '雷還沒有落完。';
   // (2.0) in the sea
   if (s.world?.swim) return '你在海裡，坐不下來。';
   return canSecludeAt(s, s.player.loc);
@@ -170,6 +173,9 @@ function wakers(s) {
   // (3.1) three days before the page is copied again, once in a life (world/beats4.js: turned off with the same switch)
   const cw = s.flags.wake_letters_off ? null : copyWake(s);
   if (cw) out.push({ at: cw.at, until: cw.until, why: 'copy', say: '叮——青石鎮的氣運波動，與天元三〇一二年二月相同。本系統建議宿主：出關，去看一眼。', mark: cw.mark });
+  // (3.1) three days before 胡三娘's 雷劫, once (world/foxjie.js: turned off with the same switch)
+  const fw = s.flags.wake_letters_off ? null : foxWake(s);
+  if (fw) out.push({ at: fw.at, until: fw.until, why: 'fox', say: '叮——狐仙廟上空劫氣聚集，九月初九入夜落下。本系統建議宿主：出關。', mark: fw.mark });
   const pw = pageWake(s);
   if (pw) {
     out.push({ at: pw.at, until: pw.until, why: 'page', say: wakeWords(s, pw.line), mark: () => { lineOf(s, pw.line).woke = true; } });
