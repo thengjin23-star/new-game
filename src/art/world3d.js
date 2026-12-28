@@ -567,11 +567,14 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
       // a crowd, a wedding's lanterns, a camp
       if (p.crowd?.(s)) {
+        // (round the place, looking at it; or off to a side of it, all looking one way: a crowd on a river bank)
+        const [cx, cy, way] = p.crowdAt || [0, 0, 0];
         for (let n = 0; n < 9; n++) {
-          const x = p.x + (hash2(n, 2, p.x) - 0.5) * 120;
-          const y = p.y + 6 + hash2(n, 1, p.x) * 50;
-          if (round) put(`crowd:${p.id}:${n}`, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 });
-          else cards.add(`crowd:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 }), { animated: true, fps: 6 });
+          const x = p.x + cx + (hash2(n, 2, p.x) - 0.5) * 120;
+          const y = p.y + cy + 6 + hash2(n, 1, p.x) * 50;
+          const face = way || (x < p.x ? 1 : -1);
+          if (round) put(`crowd:${p.id}:${n}`, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face });
+          else cards.add(`crowd:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face }), { animated: true, fps: 6 });
           foot(x, y, 8);
         }
       }

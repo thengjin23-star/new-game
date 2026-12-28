@@ -1393,7 +1393,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       if (!E.poiVisible(s, p)) continue;
       const sprite = E.poiSprite(s, p);
       if (sprite) push(p.y - 1, 'prop', p, sprite);
-      if (p.crowd?.(s)) for (let n = 0; n < 9; n++) push(p.y + 6 + hash2(n, 1, p.x) * 50, 'crowd', p, n);
+      if (p.crowd?.(s)) for (let n = 0; n < 9; n++) push(p.y + (p.crowdAt?.[1] || 0) + 6 + hash2(n, 1, p.x) * 50, 'crowd', p, n);
       if (p.festive?.(s)) push(p.y + 2, 'festive', p);
       if (p.camp?.(s)) for (let n = 0; n < 4; n++) push(p.y + 40 + n * 12, 'camp', p, n);
     }
@@ -1519,9 +1519,10 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       case 'crowd': {
         const p = it.a;
         const n = it.b;
-        const x = p.x + (hash2(n, 2, p.x) - 0.5) * 120;
+        const [cx, , way] = p.crowdAt || [0, 0, 0];
+        const x = p.x + cx + (hash2(n, 2, p.x) - 0.5) * 120;
         const y = it.y;
-        drawPerson(ctx, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: x < p.x ? 1 : -1 });
+        drawPerson(ctx, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: way || (x < p.x ? 1 : -1) });
         break;
       }
       case 'festive': {

@@ -18,6 +18,7 @@ import { about, both, lives, mark, not, said, since, until } from './when.js';
 import { huFox, huOver, huState, huWhole } from './foxnight.js';
 import { pitied, stallKeeper } from './houses.js';
 import { setFree } from './copies.js';
+import { riverBackwards } from './ferryman.js';
 import { cnCount, yearNow } from '../core/calendar.js';
 
 /** Beyond this distance from you, nobody walks: they are already there. */
@@ -386,8 +387,8 @@ const CALLS = {
 export const callLines = (s, region) => said(s, CALLS[region]);
 
 /**
- * Townsfolk with a place and an hour of their own. (3.1) who: (s) => who has it now, { name, look, chat }; their lines come and
- * go as the street's do.
+ * Townsfolk with a place and an hour of their own. (3.1) who: (s) => who has it now and what they are at, { name, look, act,
+ * face, calls, chat }; their lines come and go as the street's do.
  */
 export const EXTRAS = [
   {
@@ -422,8 +423,8 @@ export const EXTRAS = [
 
 /** One of them as they are now: who it is, and what they have to say. */
 export function extraNow(s, x) {
-  const who = x.who?.(s) || {};
-  return { ...x, ...who, calls: x.calls === 'watch' ? x.calls : said(s, x.calls), chat: said(s, who.chat || x.chat) };
+  const now = { ...x, ...x.who?.(s) };
+  return { ...now, calls: now.calls === 'watch' ? now.calls : said(s, now.calls), chat: said(s, now.chat) };
 }
 
 /**
@@ -440,10 +441,11 @@ const ROAM = [
   '「我有一個師父，三個仇人，一門娃娃親。上個月，都跟他們說清楚了。」',
 ];
 
-/** Whoever stands there now stands there (once a day; the street is built only once). */
+/** Whoever stands there now stands there (once a day, and when the great river turns; the street is built only once). */
 function keepUp(s, L) {
-  if (L.folkDay === s.day) return;
-  L.folkDay = s.day;
+  const now = riverBackwards(s) ? -s.day : s.day;
+  if (L.folkDay === now) return;
+  L.folkDay = now;
   if (setFree(s) && !L.roam) {
     L.roam = true;
     for (const [region, n] of Object.entries(WANDERERS)) {
@@ -453,8 +455,9 @@ function keepUp(s, L) {
   }
   for (const f of folkOf(L)) {
     if (!f.extra) continue;
-    const { name, look, calls, chat } = extraNow(s, f.as);
-    Object.assign(f, { name, look, calls, chat });
+    const { name, look, calls, chat, act, face } = extraNow(s, f.as);
+    Object.assign(f, { name, look, calls, chat, act });
+    if (f.as.who && face) f.face = face;
   }
 }
 

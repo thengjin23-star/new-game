@@ -12,7 +12,8 @@ import * as Q from './quests.js';
 import * as SECT from './sect.js';
 import { WINDOWS } from './arcs.js';
 import { seaRoute } from './searoute.js';
-import { JIAZI_DAY, ferryTold, mayAsk, hasClue } from './ferryman.js';
+import { ferryTold, mayAsk, hasClue } from './ferryman.js';
+import { jiaziGoal } from './jiazi.js';
 import { ago, fmtDate } from '../core/calendar.js';
 import { yzNightDay, yzNightDone } from './finger.js';
 import { pageEnd } from './page.js';
@@ -390,10 +391,9 @@ export function nextGoal(s) {
   if (yz != null && !yzNightDone(s) && yz >= s.day && yz - s.day <= 3) {
     return { key: 'yuzhi', text: `玉指峰那一夜：${fmtDate(yz).replace('天元', '')}`, why: '沒有月亮的夜。天黑以後到玉指峰頂（欽天監後面的天梯），葉孤寒在池邊守著。' };
   }
-  // (2.2) 甲子七夕, three days off (world/ferryman.js): the river runs backwards that night
-  if (!s.vars.jiazi?.seen && JIAZI_DAY >= s.day && JIAZI_DAY - s.day <= 3) {
-    return { key: 'jiazi', text: '甲子七夕：七月初七，到江邊去', why: '六十年一回，那一夜大江倒著流。白鶴渡、鶴歸渡、江心洲、江口，天黑以後站在岸上，都看得見。' };
-  }
+  // (2.2) 甲子七夕, three days off ((3.1) and every sixty years after: world/jiazi.js): the river runs backwards that night
+  const river = jiaziGoal(s);
+  if (river) return river;
   // (3.1) the same page once more: a month in a hundred years
   const again = copyGoal(s);
   if (again) return again;

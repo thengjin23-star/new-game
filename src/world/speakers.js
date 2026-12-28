@@ -5,6 +5,7 @@
 import { NAMED } from './npcs.js';
 import { whoNow } from './heirs.js';
 import { castOf, copyOf, playSeen } from './copies.js';
+import { jiaziCrowd } from './ferryman.js';
 
 /** Those of no name: [what they are called, what they look like (art/portrait/sitters.js), 男 or 女 if it is said]. The first that fits counts. */
 export const CALLINGS = [
@@ -181,6 +182,8 @@ export function voices(text, extra = [], before = null) {
 
 const nobody = null;
 const as = (look) => ({ look });
+/** The old ferryman, whichever of the two you see: at his bow, or on the sandbar with the pole. */
+const ferryman = (s) => as((s.world?.region ?? s.player?.loc) === 'river_isle' ? 'isle_fisher' : 'boatman');
 /** Someone the save knows, dressed as they are only here (art/portrait/sitters.js DRESSED). */
 const id = (who, dressed) => ({ id: who, dressed });
 /** (these two have a page for when nothing comes of it: nobody stands there then) */
@@ -315,6 +318,13 @@ export const TOLD = {
   hs_stall: nobody,
   hs_names: as('blind_granny'),
   ferry_crate: as('sailor'),
+  // (甲子七夕: he is what there is to look at, whoever else says something on the shore)
+  jz_river: ferryman,
+  jz_again: ferryman,
+  'jz_again/lamp': (s) => (jiaziCrowd(s) && ferryman(s).look === 'boatman' ? as('granny') : null),
+  'jz_again/on': (s, _, said) => (said ? ferryman(s) : null),
+  jz_pier: ferryman,
+  jz_lamp: ferryman,
   // ── 不在的人 ──
   bz_knock: nobody,
   ls_star_read: nobody,

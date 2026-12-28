@@ -10,6 +10,7 @@ import { omenAt } from './happenings.js';
 import { liesHere } from './stars.js';
 import { both, since } from './when.js';
 import { copyCrowd } from './copies.js';
+import { jiaziCrowd } from './ferryman.js';
 import { HU_AT, foxShuns, foxSits, huFox, huState, huWhole } from './foxnight.js';
 import { burialGround, chenYard, goldGone, linGate, linGateWords, shenGate, shenGateWords, stallKeeper, stoneWords, wangYard } from './houses.js';
 import { LANDS, landTable, landPeopleTable } from './maps/index.js';
@@ -220,7 +221,7 @@ export let POIS = [
   // (3.1) what is left of 胡三娘, if she did not get through (content/events/foxjie.js hl_fox): at the altar, by night
   { id: 'hu_fox', region: 'fox_shrine', x: 3080, y: 3040, name: '白狐', verb: '靠近', show: (s) => huFox(s) && night(s), text: '白狐蹲在供桌上，看著你。' },
   // 白鶴渡
-  { id: 'ferry_pier', region: 'crane_ferry', x: 4590, y: 3950, name: '白鶴渡口', verb: '查看', text: '江風很大。' },
+  { id: 'ferry_pier', region: 'crane_ferry', x: 4590, y: 3950, name: '白鶴渡口', verb: '查看', crowd: jiaziCrowd, crowdAt: [-70, 10, 1], text: '江風很大。' },
   // 鏡湖
   { id: 'lake_pavilion', region: 'mirror_lake', x: 3260, y: 3622, name: '湖心亭', verb: '歇腳', text: '湖面如鏡，倒映著天上的雲。你在亭子裡坐了一會兒，心也跟著靜了下來。', rest: true },
   // (0.25) 孫掌櫃's master, under the willow by the lake (there once you have heard of him)

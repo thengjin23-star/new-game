@@ -185,6 +185,8 @@ const MAY_NAME = {
   zhai_inquire: ['岩伯'], xm_lost_merchant: [], ge_meet: ['孫長春'],
   // 拾骨人 is what they are all called there
   jl_arrive: ['拾骨人'], jl_ship: ['拾骨人'], ab_head: ['拾骨人'], hs_arrive: ['拾骨人'], hs_stall: ['拾骨人'],
+  // whose name to write on a lantern: of those who have gone
+  jz_again: 'all',
   // on a day of their own (or a turn of one's own card), long before this
   zz_duel: 'all', night_boat: 'all', town_wanger_deathbed: 'all', yr_wanger_letter: 'all', yr_zhao: 'all', dengsou_name: 'all',
 };

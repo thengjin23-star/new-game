@@ -4,7 +4,7 @@
 // Each entry: the era, a title, where it was read, what it says (in short: or, as you know more, what it says to
 // you), and whether you have it.
 
-import { ferryTold } from '../world/ferryman.js';
+import { ferryTold, jiaziList, jiaziMore } from '../world/ferryman.js';
 import { ago } from '../core/calendar.js';
 import { tqOf, yearWords, skyTouched } from '../world/tianqing.js';
 
@@ -252,11 +252,12 @@ export const ANNALS = [
   // (2.2) 甲子七夕 (content/events/ferryman.js jz_river; or the word of it after)
   {
     id: 'jiazi', era: '近世', title: '甲子', where: '大江',
-    got: (s) => !!s.vars.jiazi?.seen || heard(s, '大江倒著流了一夜'),
-    // (why it runs back is the ferryman's to tell: till he has, what the old fishermen say)
+    got: (s) => !!s.vars.jiazi?.seen || Object.keys(s.vars.jiazi?.later || {}).length > 0 || heard(s, '大江倒著流了'),
+    // (why it runs back is the ferryman's to tell: till he has, what the old fishermen say; (3.1) and how long it took each
+    // time after that)
     text: (s) => `天元三千零六十年七月初七，大江倒著流了一夜：天黑下來的時候江水停了，然後往上游、往西流，天快亮才又往東。${
       ferryTold(s) ? '天河以前每六十年垂到西海一次；斷下來的那一截，每到這一夜，都想回去。' : '白鶴渡的老漁民說，六十年一回；他爺爺那一輩的人見過。'
-    }`,
+    }${jiaziList(s).length > 1 ? `\n\n後來每六十年一回，一回比一回久：${jiaziList(s).slice(1).join('；')}。${jiaziMore(s) ? '從那以後，回回都是三天三夜。' : ''}` : ''}`,
   },
   {
     id: 'wh_paper', era: '近世', title: '江上的紙', where: '無盡海・江口',

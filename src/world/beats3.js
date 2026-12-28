@@ -49,6 +49,8 @@ export const BEATS3 = [
   {
     id: 'jiazi_after',
     at: JIAZI_DAY + 2,
+    // ((3.1) no news to a save that comes in ten years later, when the next is on its way: world/jiazi.js)
+    until: JIAZI_DAY + 3600,
     run(s) {
       if (s.vars.jiazi?.seen) return;
       rumor(s, '七月初七那一夜，大江倒著流了一夜。江上漂的東西，全往上游漂；岸上的白鶴一夜沒睡，都朝著西邊望。', 'arc');

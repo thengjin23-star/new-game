@@ -13,6 +13,7 @@
 import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { jiaziCrowd, jiaziList, jiaziMore, lookingWest } from '../ferryman.js';
 import { liesHere } from '../stars.js';
 import { afterNight, both, lives, mark, noOffice, not, since, until } from '../when.js';
 
@@ -41,6 +42,12 @@ const REGION_SHAPES = [
   { id: 'zz_river', fromTerrain: T.WATER, river: 'great' },
   { id: 'zz_wilds', default: true },
 ];
+
+/** (3.1) On the back of 鶴歸渡's stone: each time the great river has run the other way since 三〇六〇, and for how long. */
+const steleBack = (s) => {
+  const rows = jiaziList(s);
+  return rows.length > 1 ? `\n\n碑的背面，後來的人刻了幾行小字：\n${rows.join('\n')}${jiaziMore(s) ? '\n……' : ''}` : '';
+};
 
 /** Rock: [cx, cy, rx, ry]. */
 const PEAKS = [
@@ -422,8 +429,8 @@ const POIS = [
   { id: 'gr_shangguan_jin', region: 'shangguan', x: 704, y: 2056, name: '上官瑾的墳', verb: '祭拜', sprite: 'grave_mast', show: liesHere('shangguan_jin'), text: '風吹過去，草動了一下。' },
   { id: 'gr_xie_xuanlang', region: 'xiejia', x: 2740, y: 2060, name: '謝玄朗的墳', verb: '祭拜', sprite: 'grave_grand', show: liesHere('xie_xuanlang'), text: '風吹過去，草動了一下。' },
   // 鶴歸渡
-  { id: 'hg_pier', region: 'heguidu', x: 700, y: 3906, name: '渡口', verb: '坐船', text: '老船夫的船泊在棧橋頭。江那邊，是東荒。' },
-  { id: 'hg_stele', region: 'heguidu', x: 860, y: 3870, name: '渡碑', verb: '查看', text: '碑上刻著「鶴歸」兩個大字，底下一行小字：「天元元年，大衍立渡於此。」' },
+  { id: 'hg_pier', region: 'heguidu', x: 700, y: 3906, name: '渡口', verb: '坐船', crowd: jiaziCrowd, crowdAt: [70, 14, -1], text: '老船夫的船泊在棧橋頭。江那邊，是東荒。' },
+  { id: 'hg_stele', region: 'heguidu', x: 860, y: 3870, name: '渡碑', verb: '查看', text: (s) => `碑上刻著「鶴歸」兩個大字，底下一行小字：「天元元年，大衍立渡於此。」${steleBack(s)}` },
   { id: 'hg_shed', region: 'heguidu', x: 960, y: 4050, name: '茶棚', verb: '歇腳', rest: true, text: '茶棚裡擺著幾張條凳，一壺粗茶三文錢。剛下船的人都在這裡歇口氣，打聽城裡的事。' },
   // 鬼市
   { id: 'gs_stalls', region: 'guishi', x: 880, y: 3400, name: '鬼市', verb: '逛逛', crowd: (s) => s.tod >= 20 || s.tod < 3, glow: (s) => s.tod >= 20 || s.tod < 4, text: (s) => (s.tod >= 20 || s.tod < 4 ? '燈一盞一盞亮著。攤子上擺的東西，有的認得，有的不認得；擺攤的人都戴著斗笠。' : '空地上只有幾根木樁。要等天黑，鬼市才開。') },
@@ -594,7 +601,7 @@ const calls = {
 /** People with a place and an hour of their own (world/people.js EXTRAS). */
 const extras = [
   {
-    id: 'hg_ferryman', region: 'heguidu', name: '老船夫', look: 'fisher', at: [660, 3930], face: 1, hours: [0, 24], act: 'sit',
+    id: 'hg_ferryman', region: 'heguidu', name: '老船夫', look: 'fisher', at: [660, 3930], face: 1, hours: [0, 24], act: 'sit', who: lookingWest,
     calls: ['（磕了磕旱煙）'],
     chat: ['老船夫吐了個煙圈：「這邊叫鶴歸渡，那邊叫白鶴渡，一條江兩個名字。」他看了你一眼，「回不回去，都隨你。船在這兒。」'],
   },

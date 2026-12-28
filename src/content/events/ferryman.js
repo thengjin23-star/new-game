@@ -8,10 +8,12 @@
 // down into 歸墟 (2.3).
 //
 // 甲子七夕 (天元三千零六十年七月初七): the river runs backwards from dusk to dawn. On a shore of it that night (白鶴渡,
-// 鶴歸渡, 江心洲, 江口: world/explore.js starts jz_river), you see it; on his pier, he will not row.
+// 鶴歸渡, 江心洲, 江口: world/explore.js starts jz_river), you see it; on his pier, he will not row. ((3.1) The times
+// after that, every sixty years: jiazi.js.)
 
 import { flag, variant } from '../helpers.js';
-import { cluesOf, hasClue, gainClue, sawSwallow, ferryTold, mayAsk, JIAZI_SHORES, hoursToJiaziDawn, jiaziNight } from '../../world/ferryman.js';
+import { cluesOf, hasClue, gainClue, sawSwallow, ferryTold, mayAsk, JIAZI_SHORES, hoursToJiaziDawn, jiaziNight, jiaziNow } from '../../world/ferryman.js';
+import { SIT, besideHim } from './jiazi.js';
 
 /** How far the system has come (0: none bound). */
 const sysLv = (s) => (s.sys?.bound ? s.sys.lv || 0 : 0);
@@ -281,6 +283,8 @@ const HIM = {
   jiangkou: '蘆葦邊的短棧橋上，泊著老船夫的船。他站在船頭，望著西邊，一夜沒有划槳。',
 };
 
+const byDay = (s) => (s.tod ?? 12) >= 5 && (s.tod ?? 12) < 19;
+
 const JIAZI = [
   {
     id: 'jz_river',
@@ -288,7 +292,7 @@ const JIAZI = [
     title: '甲子七夕',
     effects: [
       (s) => {
-        s.vars.jiazi = { seen: s.world?.region ?? s.player.loc, day: s.day };
+        s.vars.jiazi = { ...s.vars.jiazi, seen: s.world?.region ?? s.player.loc, day: s.day };
       },
     ],
     text: (s) => {
@@ -333,15 +337,21 @@ const JIAZI = [
     text: (s) =>
       s.player.loc === 'river_isle'
         ? '老翁站在石頭上，望著西邊。釣竿擱在腳邊。\n\n你走近了，他也沒有回頭。'
-        : `老船夫站在船頭，望著西邊。櫓擱在船舷上。\n\n${variant(s, ['「今夜不渡。」他說，頭也沒回。', '你還沒開口，他就說：「今夜不渡。」'])}`,
+        : `老船夫站在船頭，望著西邊。櫓擱在船舷上。\n\n${variant(s, ['「今夜不渡。」他說，頭也沒回。', '你還沒開口，他就說：「今夜不渡。」']).replace('今夜', byDay(s) ? '今天' : '今夜')}`,
     choices: [
       {
         text: '陪他站一會兒。',
         out: {
-          text: (s) => (ferryTold(s) ? '你在他身邊站了一個時辰。江水一直往西流。\n\n「每六十年，」他說，「它都想回去一次。」' : '你在他身邊站了一個時辰。江水一直往西流。他一句話也沒說。'),
+          before: true,
+          text: (s) =>
+            !ferryTold(s) ? '你在他身邊站了一個時辰。江水一直往西流。他一句話也沒說。'
+              : jiaziNow(s)?.n ? besideHim
+                : '你在他身邊站了一個時辰。江水一直往西流。\n\n「每六十年，」他說，「它都想回去一次。」',
           effects: [['hours', 2], ['mind', 2]],
         },
       },
+      // (3.1) the later ones may be sat through from here too (the first asked it on the shore, once)
+      SIT,
       { text: '走開。', out: {} },
     ],
   },

@@ -16,7 +16,7 @@ import { priceShare } from '../world/factions.js';
 import { nightDay, nightDone, pastNight, missNight, NIGHTS } from '../world/night.js';
 import { pageWake, wakeWords, lineOf, settleYing } from '../world/page.js';
 import { guardOf } from '../world/guard.js';
-import { JIAZI_DAY } from '../world/ferryman.js';
+import { jiaziWake } from '../world/jiazi.js';
 import { WANGER_ILL } from '../world/beats3.js';
 import { yzNightDay, yzNightDone } from '../world/finger.js';
 import { lifeWake, yearsAway } from '../world/lives.js';
@@ -153,10 +153,9 @@ function wakers(s) {
   if (sd != null && !s.vars?.seaNight && !s.flags.sn_warned) {
     out.push({ at: sd - 3, until: sd, why: 'seanight', say: '叮——天象異常。本系統建議宿主：出關。', mark: () => { s.flags.sn_warned = true; } });
   }
-  // (2.2) three days before 甲子七夕 (world/ferryman.js): the river runs backwards that night
-  if (!s.vars?.jiazi?.seen && !s.flags.jz_warned && s.day <= JIAZI_DAY) {
-    out.push({ at: JIAZI_DAY - 3, until: JIAZI_DAY, why: 'jiazi', say: '叮——偵測到大江水氣異常。本系統建議宿主：出關。', mark: () => { s.flags.jz_warned = true; } });
-  }
+  // (2.2) three days before 甲子七夕 ((3.1) each of them: world/jiazi.js): the river runs backwards that night
+  const jz = jiaziWake(s);
+  if (jz) out.push({ at: jz.at, until: jz.until, why: 'jiazi', say: '叮——偵測到大江水氣異常。本系統建議宿主：出關。', mark: jz.mark });
   // (2.2) three days before 玉指峰那一夜 (world/finger.js: the finger sealed back, 葉孤寒's letter read)
   const yz = yzNightDay(s);
   if (yz != null && !yzNightDone(s) && !s.flags.yz_warned && s.day <= yz) {

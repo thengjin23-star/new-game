@@ -396,11 +396,13 @@ export function step(s, dt, input) {
     startEvent(s, night === 'rise' ? T.cards.rise : T.cards.dawn);
     return;
   }
-  // (2.2) 甲子七夕 (world/ferryman.js): on a shore of the river that night, it is running backwards
-  if (jiaziWants(s) && !inCombat(s)) {
+  // (2.2) 甲子七夕 (world/ferryman.js): on a shore of the river that night, it is running backwards ((3.1) and every
+  // sixty years after)
+  const back = inCombat(s) ? null : jiaziWants(s);
+  if (back) {
     stopWalking(L);
     L.moving = false;
-    startEvent(s, 'jz_river');
+    startEvent(s, back);
     return;
   }
   // (3.1) come upon 胡三娘 on the night of her 雷劫, or that night gone by without you (world/foxjie.js)

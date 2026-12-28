@@ -141,7 +141,7 @@ export const FEATS = [
   { id: 'name', name: '名字', desc: '把燈叟的名字還給他，或在海市打倒了海市之主。', test: (s) => !!s.flags.dengsou_name_done || !!s.flags.hs_lord_beaten },
   { id: 'sea_night', name: '海上血月', desc: '交給皇朝的那根手指，換來海上的一場血月。那一夜你在望潮城，熬了過來。', test: (s) => !!s.vars.seaNight?.done && s.vars.seaNight.place === 'wangchao' },
   { id: 'ferryman', name: '擺渡人', desc: '老船夫說出他是誰：「我是擺渡的。原本，擺的是天河。」', test: (s) => !!s.flags.ferry_told },
-  { id: 'jiazi', name: '甲子七夕', desc: '天元三千零六十年七月初七，在江邊看著大江倒著流。', test: (s) => !!s.vars.jiazi?.seen },
+  { id: 'jiazi', name: '甲子七夕', desc: '七月初七，在江邊看著大江倒著流。六十年一回，頭一回在天元三千零六十年。', test: (s) => !!s.vars.jiazi?.seen || Object.keys(s.vars.jiazi?.later || {}).length > 0 },
   { id: 'atu', name: '替我看著他', desc: '阿土出海來找你：王二的孫子，問你修仙是為了什麼。', test: (s) => !!s.flags.atu_met },
   { id: 'zhao_end', name: '無人收屍', desc: '那一夜在青石鎮的街角，命簿上趙虎那一行，沒有照寫。', test: (s) => ['saved', 'buried'].includes(s.vars?.zhao_end) },
   { id: 'yz_held', name: '初一', desc: '玉指峰那一夜，天上伸下來一隻手的影子。你和葉孤寒守到了天亮。', test: (s) => s.vars?.finger?.held === 'together' },
