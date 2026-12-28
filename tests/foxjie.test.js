@@ -8,11 +8,9 @@ import { BOLTS, HU, HU_AT, HU_DAY, boltsOf, foxGoal, foxNight, foxShuns, foxWake
 import * as CB from '../src/world/combat.js';
 import * as E from '../src/world/explore.js';
 import { startSeclusion, tickSeclusion, visit } from '../src/core/actions.js';
-import { choose, continueEvent, pickEvent, startEvent } from '../src/core/events.js';
-import { advance, newReport } from '../src/core/time.js';
+import { choose, pickEvent, startEvent } from '../src/core/events.js';
 import { migrate, serialize } from '../src/core/save.js';
 import { dateOf, dayAt } from '../src/core/calendar.js';
-import { endPage } from '../src/world/page.js';
 import { nextGoal } from '../src/world/guide.js';
 import { weatherAt } from '../src/world/weather.js';
 import { fateLine } from '../src/world/ending.js';
@@ -21,55 +19,11 @@ import { pastOf } from '../src/world/npcs.js';
 import { storiesOf } from '../src/content/stories.js';
 import { POI_BY_ID } from '../src/world/places.js';
 import { speakerOf } from '../src/world/speakers.js';
-import { late, nightOver } from './heirkit.js';
+import { DT, WAYS, begin, days, eve, heard, her, hers, life, stand, to } from './foxkit.js';
 import { finish, pickText } from './helpers.js';
 
-const DT = 1 / 30;
 const X = 'fox_shrine';
 const BAD = /undefined|NaN|\[object|=>|\$\{|null/;
-/** The four ways a page can end, and the one where it has not. */
-const WAYS = ['wash', 'keep', 'none', 'self', 'su'];
-
-/** A life in that year, knowing her, its own page ended that way. */
-function life(day, { way = 'keep', favor = 30, met = true, realm = 4, seed = 31 } = {}) {
-  const s = nightOver(late(99, { known: [HU], realm, seed }));
-  s.day = day;
-  s.arcIdx = 99;
-  s.sys.lv = 8;
-  s.flags.page_first = true;
-  s.vars.page = { ink: 4, lines: [], wake: true, marks: [3] };
-  if (way !== 'none') endPage(s, way === 'self' || way === 'su' ? 'write' : way, { who: way });
-  Object.assign(s.npcs[HU], { met, favor });
-  s.vars.copy = { ring: 'passed', woke: true };
-  s.sched = [];
-  s.rumors = [];
-  s.log = [];
-  s.queue = [];
-  return s;
-}
-const hers = (s) => s.vars.hujie;
-const heard = (s) => s.rumors.map((r) => r.text).join('\n');
-/** Before the shrine, so far from where she sits. */
-function stand(s, dx = 0, dy = 60) {
-  E.ensureWorld(s);
-  E.placeAt(s, HU_AT[0] + dx, HU_AT[1] + dy);
-  return s;
-}
-/** That night, there, her thunder about to come; told of it in the spring. */
-function eve(opts = {}) {
-  const s = life(HU_DAY, opts);
-  s.vars.hujie = { day: HU_DAY, told: 'visit', ...opts.with };
-  s.tod = 19.2;
-  return stand(s, ...(opts.at || []));
-}
-/** Days going by one at a time, everything that comes up let go by. */
-function days(s, n, mode = 'travel') {
-  for (let i = 0; i < n && !s.dead; i++) {
-    advance(s, 1, mode, newReport());
-    s.pending = null;
-    s.queue = [];
-  }
-}
 const texts = (s) => [s.pending?.title, s.pending?.text, s.pending?.result?.text, ...(s.pending?.choices || []).map((c) => c.text)].filter(Boolean).join('\n');
 
 // ── the day ──
@@ -344,25 +298,6 @@ function run(s, brain = () => null, secs = 150) {
   }
   return k * DT;
 }
-/** Begin it: the card, 「我站在這裡」, and the first frames (at: where you have got to by then). */
-function begin({ at = [0, 60], ...opts } = {}) {
-  const s = eve(opts);
-  E.step(s, DT, null);
-  pickText(s, '站在這裡');
-  let guard = 0;
-  while (s.pending && guard++ < 6) continueEvent(s);
-  stand(s, ...at);
-  for (let k = 0; k < 10; k++) E.step(s, DT, null);
-  assert.ok(CB.combatOf(s).guard, 'under way');
-  return s;
-}
-const to = (s, x, y, near = 6) => {
-  const dx = x - s.world.x;
-  const dy = y - s.world.y;
-  const d = Math.hypot(dx, dy);
-  return d < near ? null : { x: dx / d, y: dy / d };
-};
-const her = (s) => CB.beastsInWorld(s).find((b) => b.npcId === HU);
 
 test('it begins: she sits in the middle with her blood shown, bolts to come across the top, and you can do as in a fight', () => {
   const s = begin();

@@ -39,6 +39,7 @@ const VENOM = [0.44, 0.7, 0.2];
 const ICE = [0.6, 0.86, 1];
 const WATER = [0.3, 0.6, 0.86];
 const STORM = [0.56, 0.7, 1];
+const THUNDER = [0.74, 0.66, 1];
 const SOUL = [0.62, 0.8, 1];
 const STAR = [0.76, 0.85, 1];
 const SAND = [0.96, 0.85, 0.62];
@@ -1571,6 +1572,27 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     }
   }
 
+  /** (3.1) A ring of the thunder that comes for 胡三娘 (world/foxfight.js): small lightning round its rim, sparks off it, a light on the ground; and before it comes down, a thread of it from the cloud. */
+  function thunderRing(b) {
+    const g = G(b.x, b.y);
+    const p = b.wind ? clamp(b.st / b.wind) : 0;
+    const on = b.state === 'read' ? 0.3 + 0.7 * Math.abs(Math.sin(b.st * 8)) : b.state === 'lost' ? 0.55 : 1;
+    const n = Math.floor(now * 13);
+    for (let i = 0; i < 4 + 3 * p; i++) {
+      const q = Math.abs(Math.sin((n + i * 3.7 + b.n * 11.3) * 12.9898) * 43758.5453) % 1;
+      const an = q * TAU;
+      const to = an + 0.5 + ((q * 7) % 1) * 0.5;
+      const [x0, y0, x1, y1] = [b.x + Math.cos(an) * b.r, b.y + Math.sin(an) * b.r, b.x + Math.cos(to) * b.r, b.y + Math.sin(to) * b.r];
+      along(S.BOLT, [x0, G(x0, y0) + 3, y0], [x1, G(x1, y1) + 4 + 12 * ((q * 3) % 1), y1], 7 + 5 * p, THUNDER, 0.85 * on, { add: 0.9, seed: q, m0: 0.9, near: 18 });
+    }
+    often(`ring${b.id}`, (8 + 26 * p) * on, () => {
+      const an = rnd() * TAU;
+      toss({ at: now, life: 0.45, x: b.x + Math.cos(an) * b.r, h: g + 3, y: b.y + Math.sin(an) * b.r, vh: 60 + rnd() * 80, r: 1.1, long: 7, shape: S.STREAK, c: THUNDER, add: 0.8, soft: 0.2 });
+    });
+    if (p > 0) along(S.STREAK, [b.x + 30, g + 470, b.y - 40], [b.x, g, b.y], 8 + 22 * p, THUNDER, 0.1 + 0.2 * p, { add: 0.9, m1: 2, near: 20 });
+    shed(b.x, b.y, b.r * 3.4, THUNDER, (0.34 + 0.6 * p) * on);
+  }
+
   function theirs(b) {
     if (b.state === 'gone' || b.state === 'vanished' || b.state === 'hide' || (b.fade || 0) > 0.6) return;
     const g = G(b.x, b.y);
@@ -1763,6 +1785,7 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
         else if (D === FX.hitfx) acts.pop();
       }
       for (const pl of C.pools || []) if (!far(pl.x, pl.y)) ground(pl);
+      for (const b of C.guard?.bolts || []) if (!b.done && !far(b.x, b.y)) thunderRing(b);
       if (!w.swim) yours(w, o.lift || 0);
       for (const b of C.beasts || []) if (!far(b.x, b.y)) theirs(b);
       for (const q of o.nature || []) nature(q, o.seat);

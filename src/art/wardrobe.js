@@ -142,10 +142,12 @@ export function strangerLook(npc) {
 // ── those of the story, and who comes after them ──
 
 const heirs = new Map();
+/** Changed for good by what became of them (their record's whole): 胡三娘, through her 雷劫, has neither tail nor mole. */
+const WHOLE = { hu_sanniang: { ...LOOKS.hu_sanniang, tail: undefined, mole: undefined } };
 /** How someone of the story is drawn (n: their record): their own look, or the next in line's; a stranger, as they are. */
 export function lookFor(n) {
   if (!n) return LOOKS.stranger;
-  if (!n.heir) return LOOKS[n.id] || strangerLook(n);
+  if (!n.heir) return (n.whole && WHOLE[n.id]) || LOOKS[n.id] || strangerLook(n);
   const kin = HEIR_LOOKS[n.id];
   const look = kin?.[kin.length === 1 ? 0 : (n.gen - 1) % 4] || LOOKS[n.of] || LOOKS.stranger;
   if (n.gender !== '女' || look.fem) return look;

@@ -107,6 +107,9 @@ const VERMILION = [196, 36, 30];
 const MO = [20, 16, 28];
 const SILVER = [200, 214, 238];
 const BOLT_DEEP = [86, 118, 210];
+/** (3.1) 雷紫白: the rings of thunder that come for 胡三娘. */
+const THUNDER = [176, 156, 255];
+const THUNDER_LIT = [238, 234, 255];
 /** The light a move gathers into as you cast it. */
 export const GLOW = { fire: FIRE, shield: [120, 170, 230], foeqi: FOE_QI, foxfire: FOX, mend: LEAF, iron: GOLD, sweep: GOLD, charge: GOLD, bloodqi: BLOOD, bloodring: BLOOD, blink: FOX, mirror: [246, 232, 170], bell: GOLD, feijian: QI, jianzhen: QI, vine: LEAF, frost: ICE, thunder: BOLT_DEEP, spikes: DUST, sandring: [196, 164, 110], sun: [250, 200, 90], icespike: ICE };
 /** 西漠's: sand flung and whirled; the gold of a dead abbot's palm and beads; starlight from a stone guard's eyes. */
@@ -182,7 +185,7 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
   let alpha = 1 - (b.fade || 0);
   // (a phantom is thin; what came up out of the ink is ink, all of it there)
   const ink = b.kind === 'zhumo_kui' || b.kind === 'zhumo_big';
-  if (b.phantom && !ink) alpha *= 0.8;
+  if (b.phantom && !ink && !b.def.guarded) alpha *= 0.8;
   ctx.globalAlpha *= alpha;
   const M = b.move ? BEAST_MOVES[b.move] : null;
   const p = st === 'windup' ? Math.min(1, b.st / (b.wind || 0.5)) : 0;
@@ -242,7 +245,7 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
     if (ink) {
       ctx.fillStyle = 'rgba(150,22,18,0.16)';
       ctx.fillRect(-70, -90, 140, 100);
-    } else if (b.phantom && !b.def.nightPack && !b.def.nightAlly) {
+    } else if (b.phantom && !b.def.nightPack && !b.def.nightAlly && !b.def.guarded) {
       ctx.fillStyle = mirrorOf(b) ? 'rgba(16,12,20,0.62)' : 'rgba(120,170,235,0.42)';
       ctx.fillRect(-70, -90, 140, 100);
     }
@@ -388,6 +391,8 @@ function personOf(ctx, b, t, now, p) {
   const P = personLook(b);
   const st = b.state;
   const face = b.face;
+  // (3.1) sitting under her thunder (world/foxfight.js)
+  if (st === 'sit') return drawPose(ctx, P.look, 'sit', { t, face });
   // knocked down (one at your side), or fallen
   if (st === 'down') return drawPose(ctx, P.look, 'lie', { t, face });
   // a spar ends with a bow, not on one's knees
@@ -592,6 +597,84 @@ function ring(g, x, y, r) {
 }
 
 /**
+ * (3.1) A ring of thunder on its way (world/foxfight.js): crackling along its rim, with a line to whom it goes for; dim and
+ * bright by turns while it reads, its rim broken while it cannot see; and once it is about to come down, a warning like any
+ * other blow's, red-rimmed and filling. (Whoever would take it for her steps in; whoever would not, out.)
+ */
+function thunderRing(g, b, to, now, lw) {
+  const TAU = Math.PI * 2;
+  const p = b.wind ? Math.min(1, b.st / b.wind) : 0;
+  const reads = b.state === 'read';
+  const blind = b.state === 'lost';
+  const on = reads ? 0.3 + 0.7 * Math.abs(Math.sin(b.st * 8)) : blind ? 0.6 : 1;
+  g.fillStyle = rgba(THUNDER, 0.12 * on + 0.1 * p);
+  ring(g, b.x, b.y, b.r);
+  g.fill();
+  if (p > 0) {
+    g.fillStyle = rgba(THUNDER_LIT, 0.26 + 0.34 * p);
+    ring(g, b.x, b.y, b.r * p);
+    g.fill();
+  } else if (!reads && !blind) {
+    // whom it goes for: from its rim, a little way, fading
+    const [dx, dy] = [to[0] - b.x, to[1] - b.y];
+    const d = Math.hypot(dx, dy) || 1;
+    const far = Math.min(d, b.r + 46);
+    if (far > b.r + 4) {
+      g.strokeStyle = rgba(THUNDER, 0.75);
+      g.lineWidth = lw(2);
+      g.beginPath();
+      g.moveTo(b.x + (dx / d) * b.r, b.y + (dy / d) * b.r);
+      g.lineTo(b.x + (dx / d) * far, b.y + (dy / d) * far);
+      g.stroke();
+    }
+  }
+  // the crackle: from the rim inward and along it, never twice in one place
+  const n = Math.floor(now * 13);
+  g.strokeStyle = rgba(THUNDER_LIT, 0.9 * on);
+  g.lineWidth = lw(1.3);
+  g.lineJoin = 'round';
+  for (let i = 0; i < 5; i++) {
+    const q = Math.abs(Math.sin((n + i * 3.7 + b.n * 11.3) * 12.9898) * 43758.5453) % 1;
+    const a = (i / 5) * TAU + q * 1.2;
+    g.beginPath();
+    for (let j = 0; j <= 3; j++) {
+      const jag = ((q * (7 + j * 5)) % 1) - 0.5;
+      const r = b.r * (1 - (j % 2) * 0.16 - 0.1 * Math.abs(jag));
+      const an = a + j * 0.16 + jag * 0.1;
+      if (j) g.lineTo(b.x + Math.cos(an) * r, b.y + Math.sin(an) * r);
+      else g.moveTo(b.x + Math.cos(an) * r, b.y + Math.sin(an) * r);
+    }
+    g.stroke();
+  }
+  if (reads) {
+    // what it makes of it: strokes of a character, one after another
+    g.strokeStyle = rgba(THUNDER_LIT, 0.95);
+    g.lineWidth = lw(2);
+    const m = 1 + (Math.floor(b.st * 7) % 4);
+    for (let i = 0; i < m; i++) {
+      const y = b.y - b.r * 0.3 + i * b.r * 0.2;
+      g.beginPath();
+      g.moveTo(b.x - b.r * (i % 2 ? 0.2 : 0.34), y);
+      g.lineTo(b.x + b.r * (i % 2 ? 0.24 : 0.34), y - b.r * 0.03);
+      g.stroke();
+    }
+  }
+  if (blind) g.setLineDash([lw(9), lw(8)]);
+  g.strokeStyle = p > 0 ? rgba(RED, 0.9) : rgba(THUNDER, 0.95 * on);
+  g.lineWidth = lw(p > 0 ? 2.4 : 2 + b.r / 60);
+  ring(g, b.x, b.y, b.r);
+  g.stroke();
+  // (a bright thread along it: in the flat view the night lies over the ground)
+  if (!p) {
+    g.strokeStyle = rgba(THUNDER_LIT, 0.8 * on);
+    g.lineWidth = lw(1);
+    ring(g, b.x, b.y, b.r - 2.4);
+    g.stroke();
+  }
+  g.setLineDash([]);
+}
+
+/**
  * The marks on the ground, in world units on g (its transform takes world
  * units to its pixels). u: one world unit's width in g's pixels — for strokes
  * that should look the same at any scale.
@@ -628,6 +711,8 @@ export function drawGroundMarks(g, s, C, kit, u = 1, { round = false } = {}) {
     ring(g, k.x, k.y, k.r);
     g.stroke();
   }
+  // (3.1) the thunder that comes for 胡三娘
+  if (C.guard) for (const b of C.guard.bolts) if (!b.done) thunderRing(g, b, b.who === 'you' ? [w.x, w.y] : [C.guard.she.x, C.guard.she.y], now, lw);
   // (2.3) 墟底's whirl (world/combat.js whirlOf): a ring gathering on the ground about the deepest place (inside it, you
   // will be dragged toward the middle), then, while it drags, arms of silver water turning in
   const W = C.whirl;
@@ -1656,8 +1741,8 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font, lit = null
   const tags = [];
   for (const b of C.beasts || []) {
     if (b.state === 'gone' || b.state === 'vanished' || b.state === 'dead' || (b.fade || 0) > 0.5) continue;
-    // (1.3) the book open across the sky: its bar is the one at the top of the screen, not a thing in the street
-    if (b.def.night) continue;
+    // (1.3) the book open across the sky ((3.1) and a cloud of thunder): its bar is the one at the top of the screen, not a thing in the street
+    if (b.def.night || b.def.cloud) continue;
     const near = Math.hypot(b.x - w.x, b.y - w.y);
     if (b.state === 'hide') {
       // something in the long grass: it stirs as you come near (your 神識 has found it: marked)

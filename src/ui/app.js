@@ -1805,8 +1805,9 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const w = s.world;
     // (1.3) with the system's 朱筆預警, the rings of the red brush show on the map, near or far
     const watch = CB.nightFight(s);
-    const rings = watch?.warn ? CB.strokesOf(s) : [];
-    const key = `${Math.round(w.x / 50)}|${Math.round(w.y / 50)}|${ui.thumbKey}|${rings.map((k) => k.id).join(',')}`;
+    // ((3.1) and those of the thunder that comes for 胡三娘)
+    const rings = [...(watch?.warn ? CB.strokesOf(s) : []), ...CB.boltsOut(s)];
+    const key = `${Math.round(w.x / 50)}|${Math.round(w.y / 50)}|${ui.thumbKey}|${rings.map((k) => `${k.id}@${Math.round(k.x / 40)},${Math.round(k.y / 40)}`).join('|')}`;
     if (!force && (ui.hudKeys.mini === key || performance.now() - (ui.miniAt || 0) < (rings.length ? 250 : 600))) return;
     ui.hudKeys.mini = key;
     ui.miniAt = performance.now();
@@ -1855,12 +1856,13 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     for (const r of rings) {
       const px = Math.max(5, Math.min(cv.width - 5, (r.x - x0) * k));
       const py = Math.max(5, Math.min(cv.height - 5, (r.y - y0) * k));
-      g.strokeStyle = 'rgba(196,36,30,0.95)';
+      const c = r.crawl ? '128,96,220' : '196,36,30';
+      g.strokeStyle = `rgba(${c},0.95)`;
       g.lineWidth = 2.5;
       g.beginPath();
       g.arc(px, py, 7, 0, Math.PI * 2);
       g.stroke();
-      g.fillStyle = 'rgba(196,36,30,0.35)';
+      g.fillStyle = `rgba(${c},0.35)`;
       g.fill();
     }
     // you
@@ -3125,7 +3127,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       // (2.2) letters from old friends (王二's, world/beats3.js) may wake you from seclusion, or not
       h('section.card',
         h('h3', '閉關叫醒'),
-        h('p.muted.small', '天象異常、大江水氣異常的前三天，系統一定會叫醒你。故人來信、青石鎮有事，也會叫醒你——這一項可以關。'),
+        h('p.muted.small', '天象異常、大江水氣異常的前三天，系統一定會叫醒你。故人來信、青石鎮和狐仙廟有事，也會叫醒你——這一項可以關。'),
         h('div.btn-row',
           h('button.btn.small' + (s.flags.wake_letters_off ? '' : '.on'), { type: 'button', onclick: () => { s.flags.wake_letters_off = !s.flags.wake_letters_off; persist(); renderLayer(); } }, s.flags.wake_letters_off ? '故人來信叫醒我：關' : '故人來信叫醒我：開'),
         ),

@@ -20,8 +20,8 @@ export const headAt = (key) => {
 /** A picture to be shown: which; how grey its hair has gone, 0 … 1; what its clothes are dyed with, if they are. */
 const pic = (key, more = {}) => (PAINTED[key] ? { key, ...PAINTED[key], file: `faces/${PAINTED[key].file}`, grey: 0, dye: null, ...more } : null);
 
-/** As they are only on one day: at their wedding, in their sickbed (sitters.js DRESSED). */
-const DRESSED = { groom: { wang_er: 'groom' }, abed: { wang_er: 'wang_er_bed', song_he: 'song_he_bed' } };
+/** As they are only on one day: at their wedding, in their sickbed; (3.1) or from one day on (sitters.js DRESSED). */
+const DRESSED = { groom: { wang_er: 'groom' }, abed: { wang_er: 'wang_er_bed', song_he: 'song_he_bed' }, whole: { hu_sanniang: 'hu_whole' } };
 
 /** Of the named, so old and so grey (wardrobe.js yearsOn); dressed: otherwise than every day. */
 export function pictureOf(id, age = 0, grey = 0, dressed = null) {

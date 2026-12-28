@@ -1669,7 +1669,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const C = CB.combatOf(s);
         ctx.save();
         ctx.translate(b.x, b.y);
-        if (b.phantom) {
+        if (b.phantom && !b.def.guarded) {
           // a phantom: a cold blue haze about it (the 心魔: a haze of ink)
           const ink = mirrorOf(b);
           ctx.fillStyle = ink ? `rgba(20,14,24,${0.3 * (1 - (b.fade || 0))})` : `rgba(120,170,235,${0.18 * (1 - (b.fade || 0))})`;

@@ -145,8 +145,9 @@ export const heroSitter = (s) => {
   return keep(`you|${L.fem ? 'f' : 'm'}|${s.player.realm}|${s.player.weapon || ''}`, () => painted(someone(L, L.fem ? FACES.heroine : FACES.player), pictureOfYou(s.player.realm, L.fem)));
 };
 
-/** Dressed otherwise than every day, where the story says so: { L over their look; … over their face }. */
+/** Dressed otherwise than every day, where the story says so ((3.1) or changed for good): { L over their look; F, … over their face }. */
 const DRESSED = {
+  whole: { L: { tail: undefined, mole: undefined }, F: { mole: undefined } },
   groom: { L: { robe: [184, 44, 38], trim: [226, 188, 104], hair: 'bun', ribbon: [204, 54, 46], legs: undefined, woven: 'round' }, mood: { smile: 1 } },
   abed: { L: { robe: [226, 220, 206], trim: [196, 188, 172], coat: undefined, hair: 'topknot', dark: true, whisk: undefined, strap: undefined }, mood: { open: 0.7, smile: 0.25 }, pose: { nod: 0.05, tilt: 0.07 }, loose: true },
 };
@@ -171,12 +172,13 @@ export function knownSitter(s, id, dressed = null) {
   const n = s.npcs?.[id];
   if (n?.heir) return heirSitter(n, s.day);
   const k = n ? yearsOn(n, s.day) : 0;
+  if (!dressed && n?.whole) dressed = 'whole';
   const D = DRESSED[dressed];
   if (FACES[id] && D) {
     return keep(`${id}|${k}|${dressed}`, () => {
       const own = FACES[id];
       const L = { ...LOOKS[id], ...D.L };
-      return painted({ ...withYears(someone(L, { ...own, hairCol: own.hairCol || LOOKS[id].hairCol || (LOOKS[id].hair === 'topknot' ? [228, 228, 226] : [46, 40, 48]), loose: D.loose ?? own.loose, mood: { ...own.mood, ...D.mood }, pose: { ...own.pose, ...D.pose }, L: { ...own.L, ...D.L } }), k) }, pictureOf(id, 0, 0, dressed));
+      return painted({ ...withYears(someone(L, { ...own, hairCol: own.hairCol || LOOKS[id].hairCol || (LOOKS[id].hair === 'topknot' ? [228, 228, 226] : [46, 40, 48]), loose: D.loose ?? own.loose, F: { ...own.F, ...D.F }, mood: { ...own.mood, ...D.mood }, pose: { ...own.pose, ...D.pose }, L: { ...own.L, ...D.L } }), k) }, pictureOf(id, 0, 0, dressed));
     });
   }
   if (FACES[id]) {

@@ -9,7 +9,7 @@ cd art-src/tools
 ./fetch.sh                      # 自己的 Python 環境與三個模型（約 260 MB，不進版本庫）
 ./env/bin/python prepare.py     # 母片放大（一張約一分鐘；可以只寫要用的那幾張）
 ./env/bin/python frame.py       # 每個人剪下來、擺正：fig/<名字>.npz（可以只寫名字或母片名）
-./env/bin/python boatman.py && ./env/bin/python beds.py    # 由別的畫改出來的：老船夫、喜袍、病榻
+./env/bin/python boatman.py && ./env/bin/python beds.py && ./env/bin/python whole.py    # 由別的畫改出來的：老船夫、喜袍、病榻、過了雷劫的胡三娘
 ```
 
 ## 加一批新的人

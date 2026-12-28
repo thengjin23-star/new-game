@@ -96,12 +96,14 @@ export function createPeople(fig) {
     const back = st === 'flinch' ? clamp(1 - b.st / 0.3) : 0;
     const flash = clamp(1 - (now - (b.flashT ?? -9)) / 0.2);
     let alpha = 1 - (b.fade || 0);
-    if (b.phantom) alpha *= 0.86;
+    // ((3.1) whoever you stand guard over is there, flesh and blood)
+    const phantom = b.phantom && !b.def.guarded;
+    if (phantom) alpha *= 0.86;
     const p = st === 'windup' ? Math.min(1, b.st / (b.wind || 0.5)) : 0;
     if (st === 'windup' && M?.shape === 'blink') alpha *= 1 - 0.75 * p;
     // what they are washed in: ink, for the likenesses of you; a cold light, for a phantom; red, enraged
     let tint = null;
-    if (b.phantom && !b.def.nightPack && !b.def.nightAlly) tint = mirrorOf(b) ? [22, 16, 28, 0.72] : [120, 170, 235, 0.42];
+    if (phantom && !b.def.nightPack && !b.def.nightAlly) tint = mirrorOf(b) ? [22, 16, 28, 0.72] : [120, 170, 235, 0.42];
     else if ((b.enraged || b.redEyes) && st !== 'dead') tint = [200, 40, 30, (b.redEyes && !b.enraged ? 0.1 : 0.16) + 0.06 * Math.sin(now * 9)];
     if (flash > 0.75) tint = [255, 250, 240, 0.85 * flash];
 
@@ -116,7 +118,8 @@ export function createPeople(fig) {
       heading,
       turn: 16,
       moving: b.moving || st === 'leap',
-      pose: st === 'yield' && !spar ? 'kneel' : 'stand',
+      sit: st === 'sit',
+      pose: st === 'sit' ? 'sit' : st === 'yield' && !spar ? 'kneel' : 'stand',
       alpha,
       wind,
       tint,
@@ -130,6 +133,7 @@ export function createPeople(fig) {
       drawn: true,
       over: st === 'windup' ? 0.1 : st === 'recover' ? 0.05 : 0.14,
       act: (q, F, _s, _t, go) => {
+        if (st === 'sit') return 'sit';
         if (down) {
           fallen(q, F, clamp(b.st / 0.42), t);
           return 'fallen';

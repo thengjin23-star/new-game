@@ -108,9 +108,11 @@ function starts(s, C, G, io) {
   once(G, io, 'first', 'sys', FIRST[G.way] || FIRST.keep);
 }
 
+/** (wind: how long until it is down, for whoever draws it) */
 function set(b, state) {
   b.state = state;
   b.st = 0;
+  b.wind = state === 'fall' ? FALL : state === 'hold' ? HOLD : 0;
 }
 
 /** Do you stand between it and her (a good way before her, and not in the middle of it)? */
@@ -294,7 +296,7 @@ export function guardFell(s, C) {
   told(s, fallRest(s, G.done, G.she.hp) > 0 ? 'won' : 'lost', 'fell');
 }
 
-/** The rings on the ground now (for the screen and the map). */
+/** The rings on the ground now (for the little map; art/combatfx.js draws them from C.guard). */
 export function boltsNow(C) {
   return C.guard ? C.guard.bolts.filter((b) => !b.done) : [];
 }

@@ -99,6 +99,8 @@ export function endFox(s, end, how) {
   if (end === 'won' && how !== 'enemy') {
     s.flags.hu_whole = true;
     // (化形圓滿: what the thunder leaves of a 妖 that gets through it)
+    // (whole: neither tail nor mole any more — art/wardrobe.js lookFor, art/portrait/sitters.js)
+    n.whole = true;
     if (n.realm < 3) Object.assign(n, { realm: 3, stage: 0 });
   }
   if (end === 'lost') s.flags.hu_fox = true;

@@ -10,7 +10,8 @@ from old import lines_of, box, strips
 ROOT=sys.argv[1]; OUT=f'{ROOT}/assets/faces'; Q=int(os.environ.get('Q','80'))
 NAME={'villager':'wang_er_man'}
 M=json.load(open('marks.json')); M['boatman']=M['watchman']      # (put together by boatman.py; the next three by beds.py)
-M['groom']=M['wang_er']; M['wang_er_bed']=M['man']; M['song_he_bed']=M['song_he']; MADE=('boatman','groom','wang_er_bed','song_he_bed')
+M['groom']=M['wang_er']; M['wang_er_bed']=M['man']; M['song_he_bed']=M['song_he']; M['hu_whole']=M['hu_sanniang']      # (the last by whole.py)
+HAND['hu_whole']=HAND['hu_sanniang']; MADE=('boatman','groom','wang_er_bed','song_he_bed','hu_whole')
 HEAD=144; COLS=11; R=(160,142,92)      # the round of faces.js, in units
 def file_of(stem,b):
     n=f'{stem}-{hashlib.sha256(b).hexdigest()[:4]}.webp'; open(f'{OUT}/{n}','wb').write(b); return n
