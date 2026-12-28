@@ -82,7 +82,8 @@ test('the tables hold together: who goes, who comes after, and what is said of e
     const again = kinOf(h, LINE);
     assert.equal(again.name, NAMED[H.of].name);
     assert.equal(again.title, NAMED[H.of].title);
-    assert.equal(bioOf({ id: h, gen: LINE, heir: true, of: H.of }), NAMED[H.of].bio);
+    const said = NAMED[H.of].bio;
+    assert.equal(bioOf({ id: h, gen: LINE, heir: true, of: H.of }, { day: 90000 }), typeof said === 'function' ? said({ day: 0 }) : said);
     assert.equal(kinOf(h, LINE + 1).name, names[0], 'and round again');
     assert.ok(sameAgain({ id: h, gen: LINE, heir: true }) && !sameAgain({ id: h, gen: 2, heir: true }));
   }

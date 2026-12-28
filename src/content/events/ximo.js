@@ -7,6 +7,8 @@
 // its tower, and what 玄微 left there when he was nineteen.
 import { has, flag, favor, variant, mpNow, night } from '../helpers.js';
 import { weatherNow, hoursToClear, moonTonight } from '../../world/weather.js';
+import { nameNow, stillThere, whoNow } from '../../world/heirs.js';
+import { ago } from '../../world/tianqing.js';
 import { FRAGMENTS } from '../fragments.js';
 
 /** Out on the sand, where the sky wears on you (world/explore.js exposure: not in the town, the fort or the canyon). */
@@ -267,7 +269,7 @@ export default [
         show: (s) => flag(s, 'kang_friend'),
         check: { kind: 'jiyuan', diff: 5 },
         ok: { text: '為首的愣了一下，啐了一口：「算你運氣好。」三個人退回了土台後面。', effects: [] },
-        fail: { text: '「康駝頭？」為首的大笑，「康駝頭的駝隊，也得給禿鷲爺爺交錢！」他們搜走了你身上一半的靈石。', effects: [['halfls']] },
+        fail: { text: (s) => `「${nameNow(s, 'kang_tuotou')}？」為首的大笑，「${nameNow(s, 'kang_tuotou')}的駝隊，也得給禿鷲爺爺交錢！」他們搜走了你身上一半的靈石。`, effects: [['halfls']] },
       },
       {
         text: '轉身就跑。',
@@ -415,14 +417,14 @@ export default [
       {
         text: '打聽古城。',
         out: {
-          text: '「沉沙古城？在西北邊，駝道往北岔出去。」一個駝夫說，「城裡有石頭人，會動的！我親眼看見的。」\n\n「那是你喝多了。」旁邊的人笑他。\n\n「宋夫子天天往那裡跑，怎麼沒被石頭人吃了？」',
+          text: (s) => `「沉沙古城？在西北邊，駝道往北岔出去。」一個駝夫說，「城裡有石頭人，會動的！我親眼看見的。」\n\n「那是你喝多了。」旁邊的人笑他。\n\n「${nameNow(s, 'song_fuzi')}天天往那裡跑，怎麼沒被石頭人吃了？」`,
           effects: [['discover', 'lost_city']],
         },
       },
       {
         text: '打聽沙陀寺。',
         out: {
-          text: '「沙陀寺？在西南的峽谷裡。」一個老行商壓低了聲音，「白天去，沒事。夜裡千萬別去——寺裡的和尚，夜裡會起來走路。」\n\n「都死了六十年了。」\n\n「所以才叫你別去。」',
+          text: (s) => `「沙陀寺？在西南的峽谷裡。」一個老行商壓低了聲音，「白天去，沒事。夜裡千萬別去——寺裡的和尚，夜裡會起來走路。」\n\n「都死了${ago(s, 60)}年了。」\n\n「所以才叫你別去。」`,
           effects: [['discover', 'shatuo_temple']],
         },
       },
@@ -444,7 +446,10 @@ export default [
         text: '打聽望河臺。',
         show: (s) => flag(s, 'steles_read') || flag(s, 'song_told'),
         out: {
-          text: '「黑戈壁東南邊那座最高的石台，頂上平得像桌子。」宋夫子正好也在，插嘴說，「台頂上好像刻著什麼。我爬了三回，三回都摔下來了。」\n\n他嘆了口氣：「只有會飛的，才上得去。」',
+          text: (s) =>
+            stillThere(s, 'song_fuzi')
+              ? '「黑戈壁東南邊那座最高的石台，頂上平得像桌子。」宋夫子正好也在，插嘴說，「台頂上好像刻著什麼。我爬了三回，三回都摔下來了。」\n\n他嘆了口氣：「只有會飛的，才上得去。」'
+              : '「黑戈壁東南邊那座最高的石台，頂上平得像桌子。」一個老行商說，「台頂上好像刻著什麼。從前驛站裡住過一個抄碑的，爬了三回，三回都摔下來了。」\n\n他喝了一口奶茶：「只有會飛的，才上得去。」',
           effects: [['discover', 'wanghe_terrace']],
         },
       },
@@ -864,7 +869,7 @@ export default [
     once: true,
     cond: (s) => flag(s, 'sarira_given'),
     title: '舍利塔',
-    text: '塔門上新按了一個手印，按在六十年前那個乾裂的手印旁邊。塔裡隱隱透出一點金光，暖暖的，像冬天的太陽。',
+    text: (s) => `塔門上新按了一個手印，按在${ago(s, 60)}年前那個乾裂的手印旁邊。塔裡隱隱透出一點金光，暖暖的，像冬天的太陽。`,
     choices: [{ text: '合掌。', out: { effects: [['mind', 3]] } }],
   },
 
@@ -996,7 +1001,7 @@ export default [
       },
       {
         text: '送他到月泉。',
-        out: { text: '你架著他，牽著駱駝，往月泉走。走了大半天，總算看見了泉邊的胡楊。\n\n月娘迎出來，把他扶進了驛站。第二天他醒過來，千恩萬謝，塞給你一包靈石。', effects: [['hours', 6], ['ls', [20, 40]], ['mind', 5], ['favor', 'yue_niang', 3]] },
+        out: { text: (s) => `你架著他，牽著駱駝，往月泉走。走了大半天，總算看見了泉邊的胡楊。\n\n${nameNow(s, 'yue_niang')}迎出來，把他扶進了驛站。第二天他醒過來，千恩萬謝，塞給你一包靈石。`, effects: (s) => [['hours', 6], ['ls', [20, 40]], ['mind', 5], ['favor', whoNow(s, 'yue_niang')?.id || 'yue_niang', 3]] },
       },
       { text: '走開。', out: { text: '你走過了那道沙丘。身後，很久都沒有聲音。', effects: [['mind', -4]] } },
     ],

@@ -190,7 +190,7 @@ export function kinOf(id, gen) {
   const k = (gen - 1) % LINE;
   if (!H.once && k === LINE - 1) {
     const d = NAMED[H.of];
-    return { name: d.name, gender: d.gender, title: d.title, bio: d.bio };
+    return { name: d.name, gender: d.gender, title: d.title, bio: typeof d.bio === 'function' ? d.bio({ day: 0 }) : d.bio };
   }
   const [name, gender, bio] = H.kin[H.once ? 0 : k];
   return { name, gender, title: H.title, bio };
@@ -211,7 +211,10 @@ export function starBack(id, gen) {
 }
 
 /** What the people page (and the first look at them) says of anyone of the story. */
-export const bioOf = (n) => (n.heir ? kinOf(n.id, n.gen).bio : NAMED[n.id]?.bio) || '';
+export const bioOf = (n, s) => {
+  const bio = n.heir ? kinOf(n.id, n.gen).bio : NAMED[n.id]?.bio;
+  return (typeof bio === 'function' ? bio(s) : bio) || '';
+};
 
 /** How old they grow, by realm (years): somewhere in here. */
 const SPAN = [[66, 82], [106, 119], [196, 218]];
@@ -226,6 +229,11 @@ export function whoNow(s, id) {
   return id === 'deng_sou' && lin?.alive && lin.of === id ? lin : null;
 }
 const heirsOf = (id) => Object.keys(HEIRS).filter((h) => HEIRS[h].of === id);
+/** What to call them: whoever keeps that place now (nobody: the one it was named for). */
+export const nameNow = (s, id) => (whoNow(s, id) || NAMED[id]).name;
+/** Is it still the one the place was named for? */
+export const stillThere = (s, id) => !!s.npcs[id]?.alive;
+export const ta = (n) => (n?.gender === '女' ? '她' : '他');
 
 /**
  * Somebody takes a place over: the first after the one it was named for, or the next of them. after: whose hands they have

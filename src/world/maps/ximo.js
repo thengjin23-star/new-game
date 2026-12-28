@@ -9,6 +9,7 @@
 // it kept (地宮). Everything here is this map's own (world/atlas.js puts it
 // in place when you cross over); the region ids are its own too.
 
+import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
@@ -231,7 +232,7 @@ export const XIMO_NODES = {
   },
   shatuo_temple: {
     name: '沙陀寺', kind: 'ruins', qi: 1.3, danger: 3, secludeRisk: 0.5, at: [2700, 3520], label: [2700, 3330],
-    desc: '峽谷裡的一座古寺。六十年前，寺裡的和尚一夜之間全死了，死的時候都坐著。從那以後，再也沒人敢進去。',
+    desc: (s) => `峽谷裡的一座古寺。${ago(s, 60)}年前，寺裡的和尚一夜之間全死了，死的時候都坐著。從那以後，再也沒人敢進去。`,
   },
   lost_city: {
     name: '沉沙古城', kind: 'ruins', qi: 1.4, danger: 4, secludeRisk: 0.4, at: [958, 1080], label: [950, 330],
@@ -419,7 +420,7 @@ export const XIMO_PLACES = { STRUCTURES, POIS, BEASTS };
 export const XIMO_PEOPLE = {
   lao_qin: {
     name: '老秦', title: '守燧人', gender: '男', age: 72, realm: 0, stage: 0, loc: 'luori_pass',
-    bio: '落日關的最後一個兵。四十年前朝廷撤了關，他沒走：烽燧總得有人點。每天傍晚，他都爬上烽燧，看一眼西邊，再看一眼東邊。',
+    bio: (s) => `落日關的最後一個兵。${ago(s, 40)}年前朝廷撤了關，他沒走：烽燧總得有人點。每天傍晚，他都爬上烽燧，看一眼西邊，再看一眼東邊。`,
   },
   kang_tuotou: {
     name: '康駝頭', title: '駝隊的頭', gender: '男', age: 52, realm: 1, stage: 5, loc: 'yuequan',
@@ -435,7 +436,7 @@ export const XIMO_PEOPLE = {
   },
   liao_kong: {
     name: '了空', title: '老和尚', gender: '男', age: 81, realm: 1, stage: 2, loc: 'yuequan',
-    bio: '月泉西頭那棵老胡楊底下坐著的老和尚，每天對著西南邊唸經。六十年前，他是沙陀寺的小沙彌。',
+    bio: (s) => `月泉西頭那棵老胡楊底下坐著的老和尚，每天對著西南邊唸經。${ago(s, 60)}年前，他是沙陀寺的小沙彌。`,
   },
 };
 

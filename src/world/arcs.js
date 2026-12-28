@@ -393,7 +393,7 @@ function zhongzhouYears(s) {
   }
   // (1.2) 蘇清瑤 has found it ("等我查到了，我來找你"): back to 欽天監 in the capital, and its token sent you with a line
   const su = s.npcs.su_qingyao;
-  if (s.day >= WINDOWS.suFound && !f.su_found && su?.alive && su.loc === 'linjiang' && (f.su_zz_ally || f.su_zz_beaten)) {
+  if (s.day >= WINDOWS.suFound && !f.su_found && !nightDone(s) && su?.alive && su.loc === 'linjiang' && (f.su_zz_ally || f.su_zz_beaten)) {
     f.su_found = true;
     su.loc = 'qintianjian';
     schedule(s, 'su_token', 0, 2);

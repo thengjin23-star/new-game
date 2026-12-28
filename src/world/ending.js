@@ -8,7 +8,7 @@
 import { FRAGMENT_TOTAL } from '../content/fragments.js';
 import { ORIGINS } from '../core/state.js';
 import { realmLabel, age } from '../core/cultivation.js';
-import { DAYS_PER_YEAR, dayAt } from '../core/calendar.js';
+import { ago, DAYS_PER_YEAR, dayAt } from '../core/calendar.js';
 import { FEATS } from './feats.js';
 import { pageEnd } from './page.js';
 import { yearWords, YAN_JIU_LEFT_3060 } from './tianqing.js';
@@ -86,7 +86,7 @@ export function chapterFates(s) {
     else if (f(s, 'fox_attacked')) line = '你們動過手。狐仙廟的燈，從此只在別人經過時亮。';
     else if (f(s, 'fox_fled')) line = '逃出了東荒。走之前，對你眨了一下眼睛。';
     else if (f(s, 'fox_protected')) line = '你在狐仙廟前替她擋下了青雲宗的弟子。月圓的晚上，廟裡的燈還亮著。';
-    else line = '狐仙廟裡修行三百年的狐妖。她的事，還沒有結果。';
+    else line = `狐仙廟裡修行${ago(s, 300)}年的狐妖。她的事，還沒有結果。`;
     out.push(['胡三娘', line]);
   }
   return out;
@@ -287,8 +287,8 @@ export function chapter3Fates(s) {
   }
   // 燈叟: the name he threw into the sea
   if (npc(s, 'deng_sou').met) {
-    out.push(['燈叟', f(s, 'dengsou_name_read') ? '三百年前，有人這麼叫過他。他把那枚貝殼，放進了燈座底下。'
-      : f(s, 'dengsou_name_done') ? (f(s, 'dengsou_name_sea') ? '他的名字，你替他扔回了海裡。他花了三百年，才把它忘掉。' : '他的名字，你替他收著。他說，不會有問你要的那一天。')
+    out.push(['燈叟', f(s, 'dengsou_name_read') ? `${ago(s, 300)}年前，有人這麼叫過他。他把那枚貝殼，放進了燈座底下。`
+      : f(s, 'dengsou_name_done') ? (f(s, 'dengsou_name_sea') ? `他的名字，你替他扔回了海裡。他花了${ago(s, 300)}年，才把它忘掉。` : '他的名字，你替他收著。他說，不會有問你要的那一天。')
         : f(s, 'dengsou_story') ? '還在燈塔底下。他也被寫過：他在秘境門口轉身走了，把戒指扔進了海裡。' : '還在燈塔底下。他忘了自己叫什麼。']);
   }
   // 潮娘, and her city's night of the red moon (world/night.js seaNight)

@@ -5,7 +5,7 @@
 
 import { flag, has, alive, night } from '../helpers.js';
 import { WINDOWS } from '../../world/arcs.js';
-import { dayAt } from '../../core/calendar.js';
+import { ago, dayAt } from '../../core/calendar.js';
 
 const awake = (s) => flag(s, 'sys_awakened');
 
@@ -59,7 +59,7 @@ export default [
           text: (s) =>
             flag(s, 'hu_story_founder')
               ? '你想起胡三娘說的話，忍不住笑出了聲。守山的弟子瞪了你一眼。\n\n原來是真的。'
-              : '二百五十年前的事了。天門緊閉——你想起了在別處聽過的，關於天門的話。',
+              : `${ago(s, 250)}年前的事了。天門緊閉——你想起了在別處聽過的，關於天門的話。`,
           effects: [['flag', 'sect_stele_read'], ['insight', 1], ['sysexp', 6]],
         },
       },

@@ -166,7 +166,8 @@ function owedChoices(id, who = id) {
         },
         effects: (s) => {
           const n = s.npcs[who];
-          const more = [];
+          // (settled with them, and not with the one it was about: content/stories.js)
+          const more = [(x) => { (livesOf(x).late ||= {})[o.key] = x.day; }];
           if (o.past && n.heir) more.push(remember(who, i));
           if (again(s)?.told) more.push((x) => tell(x, x.npcs[who]));
           return [...say(o.effects, s, n), ...more];

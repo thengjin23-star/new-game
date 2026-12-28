@@ -5,7 +5,7 @@
 // All of it is in s.vars.tq, made the first time it is needed and only ever added to; a save from before has none, and
 // nothing here gives it one by being asked.
 
-import { DAYS_PER_YEAR, dateOf } from '../core/calendar.js';
+import { DAYS_PER_YEAR, ago, cnCount, cnWhole, dateOf, yearNow, yearWords } from '../core/calendar.js';
 import { yearsLeft } from '../core/cultivation.js';
 import { NODES } from './map.js';
 import { pageEnd, pageOf } from './page.js';
@@ -25,35 +25,8 @@ export const tqDay = (s) => tqOf(s)?.day ?? null;
 /** Your hand on the sky, at 天腳 (null: not yet). */
 export const skyTouched = (s) => tqOf(s)?.sky ?? null;
 
-/** The year now, as people say it: 三千零六十二. */
-export const yearNow = (s) => dateOf(s.day).year;
-const DIGIT = '零一二三四五六七八九';
-/** A year in full: 天元三千零六十二年. */
-export const yearWords = (y) => `天元${cnWhole(y)}年`;
-/** Any whole number up to 9999, in words (三千零六十二). */
-export function cnWhole(n) {
-  n = Math.floor(n);
-  if (n === 0) return '零';
-  const units = [[1000, '千'], [100, '百'], [10, '十'], [1, '']];
-  let out = '';
-  let gap = false;
-  let begun = false;
-  for (const [u, name] of units) {
-    const d = Math.floor(n / u) % 10;
-    if (!d) {
-      if (begun) gap = true;
-      continue;
-    }
-    if (gap) out += '零';
-    gap = false;
-    out += u === 10 && d === 1 && !begun ? name : DIGIT[d] + name;
-    begun = true;
-  }
-  return out;
-}
-
-/** The same as a count of something, the way it is said aloud: 兩年, 兩百年, 兩千五百年 (never of a year's own name). */
-export const cnCount = (n) => (Math.floor(n) === 2 ? '兩' : cnWhole(n).replace(/^二(?=[百千])/, '兩'));
+/** The words for years and numbers (core/calendar.js): 天元三千零六十二年, 兩百年, 四十年前. */
+export { ago, cnCount, cnWhole, yearNow, yearWords };
 
 // ── 候門坡 ──
 

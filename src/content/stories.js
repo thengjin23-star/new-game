@@ -5,7 +5,7 @@
 // next(s) → what you might do now, or null }.
 
 import { WINDOWS } from '../world/arcs.js';
-import { fmtDate } from '../core/calendar.js';
+import { ago, fmtDate } from '../core/calendar.js';
 import { lineOf, openLine, pageEnd } from '../world/page.js';
 import { rivalOf, RIVAL_WINS } from '../world/rival.js';
 import { duel2Due, duel3Due } from '../world/duel.js';
@@ -13,6 +13,7 @@ import { seaNightDate } from '../world/night.js';
 import { CLUE_NAME, cluesOf, hasClue, sawSwallow, ferryTold } from '../world/ferryman.js';
 import { xuDown, xuKnows, climbedReef } from '../world/xu.js';
 import { tqOf, tqDay, skyTouched, knocks, gateListens, cnWhole } from '../world/tianqing.js';
+import { nameNow, stillThere, whoNow } from '../world/heirs.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -21,6 +22,8 @@ const dead = (s, id) => s.npcs[id] && !s.npcs[id].alive;
 const kills = (s, k) => (s.vars.kills?.[k] || 0) > 0;
 const frags = (s) => (s.sys?.frags || []).length;
 const visited = (s, id) => !!s.nodes[id]?.visited;
+/** (3.1) settled with whoever came after, and not with the one it was about (content/events/heirs.js) */
+const late = (s, key) => s.vars.lives?.late?.[key] != null;
 /** (3.0) this has happened to you (once at least: core/events.js) */
 const seen = (id) => (s) => !!s.seen?.[id];
 const STELES = ['stele_city', 'stele_ferry', 'stele_star', 'stele_break', 'stele_farewell'];
@@ -360,7 +363,7 @@ export const STORIES = [
       ['青雲宗的人來獵狐', (s) => !!(s.flags.fox_protected || s.flags.fox_betrayed || s.flags.fox_fled)],
     ],
     end: (s) => (s.flags.fox_protected ? '你護住了她。' : s.flags.fox_betrayed ? '你把她賣了。' : s.flags.fox_fled ? '她走了，狐仙廟空了。' : null),
-    next: (s) => (['hu_story_hunter', 'hu_story_crack', 'hu_story_founder'].some((k) => !s.flags[k]) ? '她講的三百年前的事，每回不一樣。' : null),
+    next: (s) => (['hu_story_hunter', 'hu_story_crack', 'hu_story_founder'].some((k) => !s.flags[k]) ? `她講的${ago(s, 300)}年前的事，每回不一樣。` : null),
   },
   {
     id: 'wanger', group: '人物', title: '王二',
@@ -399,13 +402,22 @@ export const STORIES = [
       // (1.1) his master's sister writes from 百草谷
       ['師門的信', f('sun_to_baicao')],
     ],
-    end: (s) => (s.flags.sun_to_baicao ? '三十年後，他又往前走了一步。再過幾年，他要自己關了回春堂，去中州的百草谷。' : null),
-    next: (s) =>
-      !s.flags.sun_past ? '他好像還有話沒說。（交情再深一點）'
+    end: (s) => {
+      const gone = dead(s, 'sun_zg');
+      if (s.flags.sun_to_baicao) return `三十年後，他又往前走了一步。${gone ? '他說再過幾年，要自己關了回春堂，去中州的百草谷。他沒有去成。鎮上年年都有人生病。' : '再過幾年，他要自己關了回春堂，去中州的百草谷。'}`;
+      if (s.flags.chun_invite) return '師門的信到的時候，他已經不在了。回信上寫著：回春堂不關門。';
+      return gone && s.flags.sun_master_done && !(s.player.items.ge_invite > 0) ? '「丹不成，非你之過。」他等這七個字，等了一輩子。' : null;
+    },
+    next: (s) => {
+      const gone = dead(s, 'sun_zg');
+      const now = nameNow(s, 'sun_zg');
+      if (gone && !whoNow(s, 'sun_zg')) return null;
+      return !s.flags.sun_past ? (gone ? `他還有一件事，沒有跟你說。問問回春堂的${now}。` : '他好像還有話沒說。（交情再深一點）')
         : !s.flags.ge_letter_found ? '到鏡湖邊的柳樹底下，替他給葛老上一炷香。'
-          : !s.flags.sun_master_done ? '把葛老的字條交給孫掌櫃。'
-            : !s.flags.sun_out ? '他在閉關。過幾個月再看。'
-            : s.player.items.ge_invite > 0 ? '把葛雲蘅的信交給他。' : '他的師父葛老，是從中州來的。《葛氏丹經》，也許有人認得。',
+          : !s.flags.sun_master_done ? (gone ? `葛老的字條，還在你身上。把它帶回回春堂，交給${now}。` : '把葛老的字條交給孫掌櫃。')
+            : !s.flags.sun_out && !gone ? '他在閉關。過幾個月再看。'
+              : s.player.items.ge_invite > 0 ? (gone ? `葛雲蘅的信，還在你身上。他不在了，把信交給${now}。` : '把葛雲蘅的信交給他。') : '他的師父葛老，是從中州來的。《葛氏丹經》，也許有人認得。';
+    },
   },
   {
     id: 'banxian', group: '人物', title: '錢半仙',
@@ -501,18 +513,23 @@ export const STORIES = [
       ['回寨子', f('gu_cleared')],
     ],
     end: (s) => (s.flags.gu_cleared ? '寨井的水，又甜了。' : null),
-    next: (s) => (!s.flags.luo_told ? '問百藥鋪的阿蘿，井裡的蟲是什麼。' : !kills(s, 'gu_mother') ? '萬蠱谷深處，除了蠱母。' : !s.flags.gu_nest_burned ? '到谷底的蠱巢前，一把火燒乾淨。' : !s.flags.gu_cleared ? '回青竹寨，告訴岩伯。' : null),
+    next: (s) => (!s.flags.luo_told ? `問百藥鋪的${nameNow(s, 'a_luo')}，井裡的蟲是什麼。` : !kills(s, 'gu_mother') ? '萬蠱谷深處，除了蠱母。' : !s.flags.gu_nest_burned ? '到谷底的蠱巢前，一把火燒乾淨。' : !s.flags.gu_cleared ? `回青竹寨，告訴${nameNow(s, 'yan_bo')}。` : null),
   },
   {
     id: 'nl_shui', group: '南嶺', title: '阿水',
     start: f('a_shui_lost'),
     steps: [
       ['困在瘴林的白絲洞', f('a_shui_lost')],
-      ['找到了', f('a_shui_found')],
-      ['帶回寨子', f('a_shui_saved')],
+      ['找到了', (s) => !!(s.flags.a_shui_found || s.flags.a_shui_bones)],
+      ['帶回寨子', (s) => !!(s.flags.a_shui_saved || s.flags.a_shui_home)],
     ],
-    end: (s) => (s.flags.a_shui_saved ? '阿水回家了。' : null),
-    next: (s) => (!s.flags.a_shui_found ? '瘴林南邊的白絲洞。記得帶避瘴丹。' : !s.flags.a_shui_saved ? '回寨子見阿山。' : null),
+    end: (s) => (s.flags.a_shui_saved ? '阿水回家了。' : s.flags.a_shui_home ? '阿水回家了。那座墳，不再是空的了。' : null),
+    next: (s) => {
+      const who = nameNow(s, 'a_shan');
+      if (s.flags.a_shui_found) return `回寨子見${who}。`;
+      if (s.flags.a_shui_bones) return `林子邊上有一座空了很多年的墳。把他交給青竹寨的${who}。`;
+      return stillThere(s, 'a_shan') ? '瘴林南邊的白絲洞。記得帶避瘴丹。' : '瘴林南邊的白絲洞。這麼多年，沒有人進去過。記得帶避瘴丹。';
+    },
   },
   {
     id: 'nl_falls', group: '南嶺', title: '瀑布後面',
@@ -530,7 +547,7 @@ export const STORIES = [
     start: (s) => !!(s.player.items.han_pack || s.flags.han_pack_returned),
     steps: [['把包袱還給韓三', f('han_pack_returned')]],
     end: (s) => (s.flags.han_pack_returned ? '包袱物歸原主。' : null),
-    next: (s) => (!s.flags.han_pack_returned ? '韓三在嶺口的草棚裡。' : null),
+    next: (s) => (s.flags.han_pack_returned ? null : stillThere(s, 'han_san') ? '韓三在嶺口的草棚裡。' : `他不在了。嶺口的草棚裡，現在是${nameNow(s, 'han_san')}。`),
   },
   // ── 西漠 ──
   {
@@ -542,7 +559,7 @@ export const STORIES = [
       ['回月泉', f('kang_paid')],
     ],
     end: (s) => (s.flags.kang_paid ? '駝隊又上路了。' : null),
-    next: (s) => (!s.flags.vulture_done ? '黑戈壁北邊的禿鷲寨。' : !s.flags.kang_paid ? '回月泉告訴康駝頭。' : null),
+    next: (s) => (!s.flags.vulture_done ? '黑戈壁北邊的禿鷲寨。' : !s.flags.kang_paid ? `回月泉告訴${nameNow(s, 'kang_tuotou')}。` : null),
   },
   {
     id: 'xm_temple', group: '西漠', title: '沙陀寺',
@@ -555,7 +572,7 @@ export const STORIES = [
       ['藏經窟', f('dari_read')],
     ],
     end: (s) => (s.flags.liaokong_told && s.flags.dari_read ? '沙陀寺安靜了。' : null),
-    next: (s) => (!kills(s, 'kuchan') ? '沙陀寺的大殿，夜裡去。陰屍怕火、怕符。' : !s.flags.shatuo_rest ? '回大殿再看一眼。' : !s.flags.liaokong_told ? '回月泉，老胡楊底下的了空。' : !s.flags.dari_read && s.flags.shatuo_key ? '千佛窟最裡頭的藏經窟。' : null),
+    next: (s) => (!kills(s, 'kuchan') ? '沙陀寺的大殿，夜裡去。陰屍怕火、怕符。' : !s.flags.shatuo_rest ? '回大殿再看一眼。' : !s.flags.liaokong_told ? stillThere(s, 'liao_kong') ? '回月泉，老胡楊底下的了空。' : `回月泉。他不在了，現在是${nameNow(s, 'liao_kong')}替他等著。` : !s.flags.dari_read && s.flags.shatuo_key ? '千佛窟最裡頭的藏經窟。' : null),
   },
   {
     id: 'xm_city', group: '西漠', title: '接天城',
@@ -572,8 +589,12 @@ export const STORIES = [
     id: 'xm_beacon', group: '西漠', title: '落日關的老秦',
     start: f('laoqin_promise'),
     steps: [['西風口的烽燧亮了', f('west_beacon_lit')]],
-    end: (s) => (s.flags.west_beacon_lit ? '四十年後，東邊的烽燧亮了。' : null),
-    next: (s) => (!s.flags.west_beacon_lit ? '到西風口的烽燧下，等天黑了，點一把火。' : null),
+    end: (s) => {
+      if (!s.flags.west_beacon_lit) return null;
+      if (!dead(s, 'lao_qin') || (s.flags.laoqin_beacon && !late(s, 'laoqin_beacon'))) return '四十年後，東邊的烽燧亮了。';
+      return s.flags.laoqin_beacon ? '他沒有看見。可是東邊的烽燧，亮了。' : null;
+    },
+    next: (s) => (s.flags.west_beacon_lit ? `東邊的烽燧亮了。他沒有看見。回落日關，告訴${nameNow(s, 'lao_qin')}。` : !s.flags.west_beacon_lit ? '到西風口的烽燧下，等天黑了，點一把火。' : null),
   },
   // ── 北原 ──
   {
@@ -586,7 +607,7 @@ export const STORIES = [
       ['礦開了', f('mine_cleared')],
     ],
     end: (s) => (s.flags.mine_cleared ? '寒鐵堡又響起了鎬聲。' : null),
-    next: (s) => (!s.flags.mine_deep_open ? '撬開深巷的木板。' : !kills(s, 'silk_queen') ? '深巷盡頭的冰蠶母。' : !s.flags.cocoons_cut ? '石頂上吊著的三個繭。' : !s.flags.mine_cleared ? '回堡主府見霍堡主。' : null),
+    next: (s) => (!s.flags.mine_deep_open ? '撬開深巷的木板。' : !kills(s, 'silk_queen') ? '深巷盡頭的冰蠶母。' : !s.flags.cocoons_cut ? '石頂上吊著的三個繭。' : !s.flags.mine_cleared ? `回堡主府見${nameNow(s, 'huo_bao')}。` : null),
   },
   {
     id: 'by_kun', group: '北原', title: '北冥有魚',
@@ -596,8 +617,8 @@ export const STORIES = [
       ['看見了冰底下的魚', f('kun_seen')],
       ['告訴冰叟', f('bingsou_told')],
     ],
-    end: (s) => (s.flags.bingsou_told ? '他等到了。' : null),
-    next: (s) => (!s.flags.kun_seen ? '北冥正中的冰心：夜裡去，或放出神識往下探。' : !s.flags.bingsou_told ? '回漁屋告訴冰叟。' : null),
+    end: (s) => (s.flags.bingsou_told ? (late(s, 'bingsou_told') ? '他沒有等到這句話。有人替他聽了。' : '他等到了。') : null),
+    next: (s) => (!s.flags.kun_seen ? '北冥正中的冰心：夜裡去，或放出神識往下探。' : !s.flags.bingsou_told ? `回漁屋告訴${nameNow(s, 'bing_sou')}。` : null),
   },
   {
     id: 'by_qilin', group: '北原', title: '靈脈裂谷的冰麟',
@@ -618,8 +639,8 @@ export const STORIES = [
       ['冰原東邊的雪丘', (s) => !!(s.player.items.alan_knife || s.flags.alan_closure)],
       ['把獵刀還給阿蘭', f('alan_closure')],
     ],
-    end: (s) => (s.flags.alan_closure ? '阿蘭把阿爹的狼皮裘給了你。' : null),
-    next: (s) => (!(s.player.items.alan_knife || s.flags.alan_closure) ? '冰原東邊，白狼王出沒的一帶。小心。' : !s.flags.alan_closure ? '回白狼部，把獵刀還給阿蘭。' : null),
+    end: (s) => (s.flags.alan_closure ? (late(s, 'alan_closure') ? '那把獵刀，回到了白狼部。她等了一輩子。' : '阿蘭把阿爹的狼皮裘給了你。') : null),
+    next: (s) => (!(s.player.items.alan_knife || s.flags.alan_closure) ? '冰原東邊，白狼王出沒的一帶。小心。' : !s.flags.alan_closure ? stillThere(s, 'a_lan') ? '回白狼部，把獵刀還給阿蘭。' : `回白狼部，把獵刀交給${nameNow(s, 'a_lan')}。` : null),
   },
   // ── 中州 (1.0) ──
   {
@@ -685,7 +706,7 @@ export const STORIES = [
         none: '兩邊都看穿了你。',
         xie_default: '沒有人插手，官司判給了謝家。',
       })[s.flags.lg_side] || null,
-    next: (s) => (s.flags.lg_clear_sg ? '回上官商棧，告訴上官瑾。' : s.flags.lg_clear_xie ? '去找謝玄朗領賞。' : '龍脊嶺的礦口，封條撕開過。'),
+    next: (s) => (s.flags.lg_clear_sg ? `回上官商棧，告訴${nameNow(s, 'shangguan_jin')}。` : s.flags.lg_clear_xie ? `去找${nameNow(s, 'xie_xuanlang')}領賞。` : '龍脊嶺的礦口，封條撕開過。'),
   },
   {
     id: 'zz_baicao', group: '中州', title: '百草谷',
@@ -696,10 +717,10 @@ export const STORIES = [
       ['《葛氏丹經》回到了百草谷', f('ge_book_known')],
       ['捎給孫長春的信', f('sun_to_baicao')],
     ],
-    end: (s) => (s.flags.sun_to_baicao ? '回春堂的門，他打算自己關。' : null),
+    end: (s) => (s.flags.sun_to_baicao ? '回春堂的門，他打算自己關。' : s.flags.chun_invite ? '回信上寫著：回春堂不關門。谷主若是有空，請來喝茶。' : null),
     next: (s) =>
-      !s.flags.ge_book_known ? (s.player.items.ge_danjing > 0 ? '把《葛氏丹經》給她看。' : '她哥哥的丹經，在東荒回春堂的孫掌櫃那裡。')
-        : s.player.items.ge_invite > 0 ? '把信交給東荒回春堂的孫掌櫃。' : null,
+      !s.flags.ge_book_known ? (s.player.items.ge_danjing > 0 ? '把《葛氏丹經》給她看。' : stillThere(s, 'sun_zg') ? '她哥哥的丹經，在東荒回春堂的孫掌櫃那裡。' : '她哥哥的丹經，還在東荒的回春堂。')
+        : s.player.items.ge_invite > 0 ? stillThere(s, 'sun_zg') ? '把信交給東荒回春堂的孫掌櫃。' : `孫掌櫃不在了。把信交給東荒回春堂的${nameNow(s, 'sun_zg')}。` : null,
   },
   // (1.2) 天衍城
   {
@@ -789,7 +810,7 @@ export const STORIES = [
   // ── (2.0) 無盡海 ──
   {
     id: 'wh_dengsou', group: '無盡海', title: '燈塔底下的老人',
-    start: met('deng_sou'),
+    start: (s) => met('deng_sou')(s) || !!s.flags.dengsou_story,
     steps: [
       ['他忘了自己叫什麼', f('dengsou_met')],
       ['三百年', f('dengsou_years')],
@@ -805,6 +826,10 @@ export const STORIES = [
       return s.flags.dengsou_story ? '他在秘境門口轉身走了，走到海邊，把戒指扔進了海裡。' : null;
     },
     next: (s) => {
+      if (dead(s, 'deng_sou')) {
+        if (!s.flags.dengsou_story) return '他不在了。燈塔裡，也許還留著什麼。';
+        return (s.player.items.dengsou_name || 0) > 0 && !s.flags.dengsou_name_done ? '他不在了。把那枚貝殼，帶回燈塔。' : null;
+      }
       if (s.flags.dengsou_ink && !s.flags.dengsou_story) return '交情再深一點，他也許會說他自己的事。';
       if ((s.player.items.dengsou_name || 0) > 0 && !s.flags.dengsou_name_done) return '把那枚貝殼拿給他。';
       return null;
@@ -906,7 +931,7 @@ export const STORIES = [
   // under the sea, the market on the night of the full moon
   {
     id: 'gx_shigu', group: '無盡海', title: '鯨落的拾骨人',
-    start: met('shigu'),
+    start: (s) => met('shigu')(s) || !!s.flags.shigu_met,
     steps: [
       ['這裡沒有名字，只有活', f('shigu_met')],
       ['骨頭說：海裡的東西，老了、死了，都往東走', f('shigu_whale')],
@@ -914,8 +939,10 @@ export const STORIES = [
       ['月圓的夜裡，西南邊的海上有一條街', f('shigu_haishi')],
       ['他下去過那座城一回', f('shigu_chen')],
     ],
-    end: (s) => (s.flags.shigu_chen ? '他在城裡待了一個時辰，上來的時候，頭髮白了一半。' : null),
-    next: (s) => (s.flags.shigu_met && !(s.flags.shigu_whale && s.flags.shigu_aobei && s.flags.shigu_haishi) ? '再去跟他說說話。' : null),
+    end: (s) =>
+      s.flags.shigu_chen ? '他在城裡待了一個時辰，上來的時候，頭髮白了一半。'
+        : dead(s, 'shigu') && ['shigu_whale', 'shigu_aobei', 'shigu_haishi'].every((k) => s.flags[k]) ? '老人走了。鯨落的骨頭，還有人在鋸。' : null,
+    next: (s) => (s.flags.shigu_met && !(s.flags.shigu_whale && s.flags.shigu_aobei && s.flags.shigu_haishi) ? `再去跟${stillThere(s, 'shigu') ? '他' : nameNow(s, 'shigu')}說說話。` : null),
   },
   {
     id: 'gx_fudao', group: '無盡海', title: '會走路的樹',
@@ -967,7 +994,7 @@ export const STORIES = [
     end: (s) => (s.flags.hs_lord_beaten ? '名字是貨。可它從來就不是他的。' : null),
     next: (s) =>
       s.flags.dengsou_met && !s.flags.dengsou_name_done && !s.flags.hs_name_bought && !s.flags.hs_lord_beaten
-        ? s.flags.hs_names_seen ? '問問名字攤的婆婆：燈塔底下那個老人的名字，在不在這裡。' : '月圓的夜裡，海市的街角有一個名字攤。'
+        ? s.flags.hs_names_seen ? `問問名字攤的婆婆：${stillThere(s, 'deng_sou') ? '燈塔底下那個老人' : '從前守燈的那個人'}的名字，在不在這裡。` : '月圓的夜裡，海市的街角有一個名字攤。'
         : null,
   },
   // ── (3.0) 天傾 (content/events/houmen.js, tianqing.js, luoxing.js) ──
@@ -1058,7 +1085,7 @@ export const STORIES = [
       ['帶回北原，放在寒衣的手裡', f('snow_star_given')],
     ],
     end: (s) => (!s.flags.snow_star_given ? null : (s.npcs.han_yi?.realm ?? 3) >= 4 ? '「原來帶著，也走得過去。」' : '「他比我先知道。」'),
-    next: (s) => (s.player.items.xing_xuelian > 0 ? '北原，靈脈裂谷的石洞。' : dead(s, 'han_yi') ? null : '北原的靈脈裂谷裡，有一個人等了四十年。'),
+    next: (s) => (s.player.items.xing_xuelian > 0 ? '北原，靈脈裂谷的石洞。' : dead(s, 'han_yi') ? null : `北原的靈脈裂谷裡，有一個人等了${ago(s, 40)}年。`),
   },
   {
     id: 'tq_yanjiu', group: '天傾', title: '第九個皇帝',

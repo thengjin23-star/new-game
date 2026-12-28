@@ -10,6 +10,7 @@
 // (靈脈裂谷). Everything here is this map's own (world/atlas.js puts it in
 // place when you cross over); the region ids are its own too.
 
+import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
@@ -421,7 +422,7 @@ export const BEIYUAN_PEOPLE = {
   },
   han_yi: {
     name: '寒衣', title: '裂谷裡的道姑', gender: '女', age: 160, realm: 3, stage: 1, loc: 'lingmai_rift',
-    bio: '住在靈脈裂谷石洞裡的道姑，頭髮全白了，臉卻像四十來歲。四十年前來這裡想借靈脈結嬰，沒能成；從那以後就守在這裡，不肯走。',
+    bio: (s) => `住在靈脈裂谷石洞裡的道姑，頭髮全白了，臉卻像四十來歲。${ago(s, 40)}年前來這裡想借靈脈結嬰，沒能成；從那以後就守在這裡，不肯走。`,
   },
   gu_yuan: {
     name: '顧遠', title: '青雲宗的外門弟子', gender: '男', age: 22, realm: 2, stage: 0, loc: 'hantie_fort',

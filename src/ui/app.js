@@ -2894,7 +2894,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           h('div.person-head', h('b', n.name), h('span', n.title),
             s.sys.lv >= 3 && n.luck ? h('span.tag.karma', '氣運之子') : null),
           h('p.muted.small', n.alive ? `${npcRealm(n)}・${npcAge(s, n)} 歲・${favorWord(n.favor)}${n.loc && NODES[n.loc] ? `・在${NODES[n.loc].name}` : ''}` : `已故・${favorWord(n.favor)}${L?.gone?.[n.id] ? `・${yearWords(dateOf(goneOn(n)).year)}` : ''}`),
-          h('p', n.named ? bioOf(n) : `性情${n.trait}。相識於${NODES[n.metAt]?.name || '路上'}。`),
+          h('p', n.named ? bioOf(n, s) : `性情${n.trait}。相識於${NODES[n.metAt]?.name || '路上'}。`),
           // (0.25) what you have come to know of them since
           known(n).length ? h('ul.past', known(n).map((line) => h('li', line))) : null,
           END.fateLine(s, n.id) ? h('p.fate', END.fateLine(s, n.id)) : null,
@@ -2910,7 +2910,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         h('div',
           h('div.person-head', h('b', x.name), h('span', x.title)),
           h('p.muted.small', `已故・${favorWord(x.favor)}・${yearWords(dateOf(x.day).year)}`),
-          h('p', bioOf({ id: x.id, gen: x.gen, heir: true })),
+          h('p', bioOf({ id: x.id, gen: x.gen, heir: true }, s)),
         ));
     const alive = list.filter((n) => n.alive).sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0) || b.favor - a.favor);
     const gone = [
@@ -2928,7 +2928,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const list = (of) => h('ul.places', of.map((id) =>
       h('li',
         h('div.row-between', h('b', NODES[id].name), h('span.muted.small', s.nodes[id].visited ? `探索 ${exploredPct(s, id)}%` : '未曾去過')),
-        h('p', NODES[id].desc),
+        h('p', typeof NODES[id].desc === 'function' ? NODES[id].desc(s) : NODES[id].desc),
       )));
     // (once you know places on more than one map: each map's under its name, the one you are on first)
     const maps = [...new Set([s.world.map, ...ids.map(mapOf)])].filter((m) => ids.some((id) => mapOf(id) === m));

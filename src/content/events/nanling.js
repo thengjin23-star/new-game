@@ -3,7 +3,9 @@
 // years); a hunter's brother lost in 瘴林; a 散修's pack left behind in it; what
 // is behind the falls of 碧潭; the miasma that lies over half the land; and the
 // small things that happen on its paths.
-import { has, flag, favor, variant, mpNow } from '../helpers.js';
+import { has, flag, favor, alive, variant, mpNow } from '../helpers.js';
+import { nameNow, ta, whoNow } from '../../world/heirs.js';
+import { ago } from '../../world/tianqing.js';
 
 const ZHAI = ['qingzhu_village'];
 const PASS = ['ling_pass'];
@@ -13,10 +15,14 @@ const VALLEY = ['wangu_valley'];
 const POOL = ['jade_pool'];
 const WILDS = ['nanling_wilds'];
 
+/** (3.1) 岩伯 himself — or one who is him over again (world/heirs.js). */
+const elder = (s) => nameNow(s, 'yan_bo') === '岩伯';
 /** The 蠱母 is dead (by your hand: it never comes back). */
 const motherDead = (s) => (s.vars.kills?.gu_mother || 0) > 0;
 /** The miasma cannot touch you: 阿蘿's 避瘴蠱 in your blood, or a 避瘴丹 still working. */
 const proof = (s) => flag(s, 'bizhang_gu') || (s.player.buffs?.bizhang || 0) > 0;
+/** (3.1) What is left in the oldest of the webs. */
+const BONES = '你割開最舊的那一團。絲脆得像紙，一碰就碎。裡頭是一副小小的骨頭，蜷著，兩隻手還湊在嘴邊。\n\n手裡是一支竹笛，裂了。\n\n你把骨頭一根一根撿起來，拿衣服包好。包袱很輕。';
 const MIASMA = ['zl_miasma_a', 'zl_miasma_b', 'zl_miasma_c', 'zl_miasma_d', 'zz_miasma_a', 'zz_miasma_b', 'gu_miasma_a', 'gu_miasma_b'];
 
 export default [
@@ -27,20 +33,29 @@ export default [
     nodes: ZHAI,
     once: true,
     title: '青竹寨',
-    text: '山路一轉，眼前忽然開闊起來。\n\n半山腰上，竹樓一層一層地疊上去，樓與樓之間拉著晾布的竹竿，藍的、黑的布在風裡飄。寨口的大樹下坐著幾個老人，看見你，都不說話了。\n\n一個白鬍子老人拄著竹杖站起來，用帶著口音的官話問：「東荒來的？」',
+    text: (s) =>
+      `山路一轉，眼前忽然開闊起來。\n\n半山腰上，竹樓一層一層地疊上去，樓與樓之間拉著晾布的竹竿，藍的、黑的布在風裡飄。寨口的大樹下坐著幾個老人，看見你，都不說話了。\n\n一個${
+        elder(s) ? '白鬍子老人拄著竹杖' : `${whoNow(s, 'yan_bo')?.gender === '女' ? '女' : '男'}人從他們中間`
+      }站起來，用帶著口音的官話問：「東荒來的？」`,
     choices: [
       {
         text: '「是。路過，想討口水喝。」',
         out: {
-          text: '老人看了你一會兒，點點頭：「我是這裡的寨老，叫我岩伯就行。」\n\n他讓人給你端來一碗水。水有點苦。\n\n「寨井的水，最近都這樣。」岩伯說，「你歇夠了，就早點走吧。寨子裡最近……不太平。」',
-          effects: [['meet', 'yan_bo'], ['flag', 'zhai_met'], ['sysexp', 5], ['log', '到了南嶺的青竹寨']],
+          text: (s) =>
+            elder(s)
+              ? '老人看了你一會兒，點點頭：「我是這裡的寨老，叫我岩伯就行。」\n\n他讓人給你端來一碗水。水有點苦。\n\n「寨井的水，最近都這樣。」岩伯說，「你歇夠了，就早點走吧。寨子裡最近……不太平。」'
+              : `${ta(whoNow(s, 'yan_bo'))}看了你一會兒，點點頭：「我是這裡的寨老，${nameNow(s, 'yan_bo')}。」\n\n${ta(whoNow(s, 'yan_bo'))}讓人給你端來一碗水。水有點苦。\n\n「寨井的水，隔幾年就這樣。」${nameNow(s, 'yan_bo')}說，「今年特別苦。你歇夠了，就早點走吧。寨子裡最近……不太平。」`,
+          effects: (s) => [['meet', whoNow(s, 'yan_bo')?.id || 'yan_bo'], ['flag', 'zhai_met'], ['sysexp', 5], ['log', '到了南嶺的青竹寨']],
         },
       },
       {
         text: '「是。我是修士，來南嶺找機緣。」',
         out: {
-          text: '老人的眼睛亮了一下，又暗了下去。\n\n「修士……」他喃喃地說，「這些年也來過幾個修士，進了萬蠱谷，就沒出來過。」\n\n他讓人給你端來一碗水。水有點苦。\n\n「我是寨老，岩伯。寨井的水，最近都這樣。」他頓了頓，「你要是真有本事，晚些來找我。」',
-          effects: [['meet', 'yan_bo'], ['flag', 'zhai_met'], ['flag', 'gu_heard'], ['sysexp', 5], ['log', '到了南嶺的青竹寨']],
+          text: (s) => {
+            const x = ta(whoNow(s, 'yan_bo'));
+            return `${elder(s) ? '老人' : x}的眼睛亮了一下，又暗了下去。\n\n「修士……」${x}喃喃地說，「這些年也來過幾個修士，進了萬蠱谷，就沒出來過。」\n\n${x}讓人給你端來一碗水。水有點苦。\n\n「我是寨老，${nameNow(s, 'yan_bo')}。寨井的水，${elder(s) ? '最近都這樣' : '隔幾年就這樣，今年特別苦'}。」${x}頓了頓，「你要是真有本事，晚些來找我。」`;
+          },
+          effects: (s) => [['meet', whoNow(s, 'yan_bo')?.id || 'yan_bo'], ['flag', 'zhai_met'], ['flag', 'gu_heard'], ['sysexp', 5], ['log', '到了南嶺的青竹寨']],
         },
       },
     ],
@@ -54,12 +69,15 @@ export default [
     once: true,
     cond: (s) => !flag(s, 'gu_cleared'),
     title: '寨井',
-    text: '井很深。你往下看，只看見一圈黑沉沉的水。\n\n一個挑水的婦人在井邊嘆氣：「苦了快一個月了。先是苦，後來寨子裡的娃娃喝了就肚子疼，老人喝了就發燒……」\n\n你打上來半桶。水面上浮著幾隻死蟲，指甲蓋大，背上一圈金紋。',
+    text: (s) =>
+      `井很深。你往下看，只看見一圈黑沉沉的水。\n\n一個挑水的婦人在井邊嘆氣：「${
+        elder(s) ? '苦了快一個月了。先是苦，後來寨子裡的娃娃' : '我奶奶說，這井從前是甜的。隔幾年就苦一回，一回比一回久。今年，娃娃'
+      }喝了就肚子疼，老人喝了就發燒……」\n\n你打上來半桶。水面上浮著幾隻死蟲，指甲蓋大，背上一圈金紋。`,
     choices: [
       {
         text: '撈一隻死蟲，拿去問人。',
         out: {
-          text: '你用葉子包起一隻死蟲。婦人看見了，臉一下子白了：「那是……蠱。你去問阿蘿吧，百藥鋪的阿蘿。」',
+          text: (s) => `你用葉子包起一隻死蟲。婦人看見了，臉一下子白了：「那是……蠱。你去問${nameNow(s, 'a_luo')}吧，百藥鋪的${nameNow(s, 'a_luo')}。」`,
           effects: [['flag', 'well_seen'], ['flag', 'gu_heard'], ['sysexp', 5]],
         },
       },
@@ -290,7 +308,7 @@ export default [
     choices: [
       {
         text: '打聽萬蠱谷。',
-        out: { text: '「萬蠱谷？」一個缺了牙的老人搖搖頭，「谷口一塊石碑，寫著生人勿入。三十年前進去十個，出來一個。那一個，就是岩伯。」', effects: [['discover', 'wangu_valley']] },
+        out: { text: (s) => `「萬蠱谷？」一個缺了牙的老人搖搖頭，「谷口一塊石碑，寫著生人勿入。${ago(s, 30)}年前進去十個，出來一個。那一個，就是${elder(s) ? '' : '從前的寨老'}岩伯。」`, effects: [['discover', 'wangu_valley']] },
       },
       {
         text: '打聽毒沼。',
@@ -385,7 +403,8 @@ export default [
     poi: 'web_hollow',
     auto: true,
     nodes: FOREST,
-    cond: (s) => flag(s, 'a_shui_lost') && !flag(s, 'a_shui_found'),
+    // ((3.1) he is alive in there for as long as his brother is alive to be told of it)
+    cond: (s) => flag(s, 'a_shui_lost') && !flag(s, 'a_shui_found') && !flag(s, 'a_shui_bones') && alive(s, 'a_shan'),
     title: '白絲洞',
     text: '兩棵老樹之間，白絲掛了一層又一層。絲裡裹著一團一團的東西——兔子、山雞、一隻小鹿。\n\n最大的一團，是個人。他還在動。\n\n樹上，有什麼東西慢慢地爬了下來。',
     choices: [
@@ -408,6 +427,35 @@ export default [
         out: {
           text: '火符一燒，一團火砸進白絲裡。白絲遇火就捲，樹上的毒蛛尖叫著往上逃。\n\n你趁著火勢割開最大的那一團。裡面是個十四五歲的少年，嘴唇發紫，還有氣。\n\n你把他背出了瘴林，一路背回青竹寨。',
           effects: [['item', 'fire_talisman', -1], ['flag', 'a_shui_found'], ['sysexp', 15], ['log', '在瘴林的白絲洞救下了阿水']],
+        },
+      },
+      { text: '先退出去。', out: { text: '你慢慢地退出了白絲洞。樹上的東西，沒有追出來。' } },
+    ],
+  },
+  // (3.1) …and nobody ever went in: the empty grave at the edge of the woods is his (content/heirs.js h_lie: a_shui_home)
+  {
+    id: 'zl_a_shui_late',
+    trigger: 'explore',
+    poi: 'web_hollow',
+    auto: true,
+    nodes: FOREST,
+    cond: (s) => flag(s, 'a_shui_lost') && !flag(s, 'a_shui_found') && !flag(s, 'a_shui_bones') && !alive(s, 'a_shan'),
+    title: '白絲洞',
+    text: '兩棵老樹之間，白絲一層一層，掛到了地上。有新的，也有黃的。絲裡裹著的東西，都只剩下了骨頭。\n\n最裡頭，最舊的那一團，是個人的樣子。不大。\n\n樹上，有什麼東西慢慢地爬了下來。',
+    choices: [
+      {
+        text: '動手。',
+        check: { kind: 'power', diff: 40 },
+        fight: { foes: [['spider', 3]] },
+        ok: { text: `最後一隻毒蛛摔在地上，八條腿抽了幾下，不動了。\n\n${BONES}`, effects: [['flag', 'a_shui_bones'], ['sysexp', 15], ['mind', 2], ['log', '在瘴林的白絲洞找到了阿水。他手裡還握著那支竹笛']] },
+        fail: { text: '你倒在白絲洞前。醒來的時候，你躺在林子邊上，渾身發麻。\n\n白絲洞還在那裡。', effects: [['hurt', 1]] },
+      },
+      {
+        text: '把火符貼在外頭的樹上，把牠們引出去。',
+        show: (s) => has(s, 'fire_talisman'),
+        out: {
+          text: `外頭那棵樹燒了起來。毒蛛一隻一隻從白絲裡爬出來，往火光那邊去了。\n\n你趁著這一會兒，走了進去。\n\n${BONES}`,
+          effects: [['item', 'fire_talisman', -1], ['flag', 'a_shui_bones'], ['sysexp', 15], ['mind', 2], ['log', '在瘴林的白絲洞找到了阿水。他手裡還握著那支竹笛']],
         },
       },
       { text: '先退出去。', out: { text: '你慢慢地退出了白絲洞。樹上的東西，沒有追出來。' } },
@@ -609,7 +657,7 @@ export default [
       {
         text: '「這是什麼？」',
         out: {
-          text: '「瘴靈芝。」她說，「長在瘴氣重的地方，越毒的地方長得越好。阿蘿姐拿它配避瘴丹。」\n\n她把最小的一朵塞給你：「送你。下回進瘴林，記得低頭看樹根。」',
+          text: (s) => `「瘴靈芝。」她說，「長在瘴氣重的地方，越毒的地方長得越好。${alive(s, 'a_luo') ? '阿蘿姐' : `百藥鋪的${nameNow(s, 'a_luo')}`}拿它配避瘴丹。」\n\n她把最小的一朵塞給你：「送你。下回進瘴林，記得低頭看樹根。」`,
           effects: [['item', 'zhangling_zhi', 1], ['mind', 1]],
         },
       },

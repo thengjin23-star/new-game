@@ -339,7 +339,7 @@ export const ITEMS = {
   // 海市: a name, bought or taken off the 海市之主 — 燈叟's, three hundred years on the sea
   dengsou_name: {
     name: '一個名字', kind: 'token', sell: 0, keep: true,
-    desc: '海市的名字攤上的一枚貝殼，殼裡用很小的字寫著一個名字。三百年前，它從燈塔那邊漂過去。你沒有打開看。',
+    desc: '海市的名字攤上的一枚貝殼，殼裡用很小的字寫著一個名字。很多年以前，它從燈塔那邊漂過去。你沒有打開看。',
   },
   kuishou_sword: {
     name: '魁首劍', kind: 'weapon', sell: 0, keep: true, power: 0.85, strike: 'qinggang_sword',
@@ -638,7 +638,7 @@ export const ITEMS = {
   },
   peng_feather: {
     name: '鵬羽', kind: 'gear', slot: 'charm', sell: 0, keep: true, stats: { speed: 0.06, sense: 0.2, mpRegen: 0.3 },
-    desc: '六十年前落在北冥冰上的一根羽毛，比人還長，白中帶青。冰叟說，那是鯤化成鵬飛走的時候落下的。握著它，身子輕了，心也遠了。',
+    desc: '天元二千九百五十二年落在北冥冰上的一根羽毛，比人還長，白中帶青。冰叟說，那是鯤化成鵬飛走的時候落下的。握著它，身子輕了，心也遠了。',
   },
   bingpo_pearl: {
     name: '冰魄珠', kind: 'gear', slot: 'relic', sell: 0, keep: true, stats: { warm: 1, cool: 1, mp: 30, mpRegen: 0.5 },

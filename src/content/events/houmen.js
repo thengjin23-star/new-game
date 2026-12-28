@@ -8,7 +8,7 @@
 // 「又來一個。」 Who it is that answers is not said here, nor who cut the river (docs/第四章規劃.md 二; 3.3) — only that he
 // is there, that he hears, and that he has not slept.
 import { has, flag, favor, met, alive, variant, night } from '../helpers.js';
-import { dateOf } from '../../core/calendar.js';
+import { ago, dateOf } from '../../core/calendar.js';
 import {
   tqOf, tqState, skyTouched, yanjiuLeft, yourYears, boardMoves, boardTurn, cnWhole, cnCount, yearNow, yearWords, knocks, gateListens, knocked, ownPit,
 } from '../../world/tianqing.js';
@@ -443,7 +443,7 @@ const yunniang = {
       text: '「你在等誰？」',
       show: (s) => !flag(s, 'yn_wait'),
       out: {
-        text: '「我的道侶。」她說。\n\n「三百多年前，他在東荒渡劫。最後一道雷劈下來，天上裂開了一道縫。他沒有躲，也沒有接。他看了我一眼，就從那道縫裡，走進去了。」\n\n「縫合上以後，天上乾乾淨淨的，連一片雲也沒有。」\n\n「那扇門的後面，不知道是什麼地方。」她把壺蓋蓋好，「進去的地方不一樣，出來的，說不定是同一個。」\n\n「所以我在這裡等。」',
+        text: (s) => `「我的道侶。」她說。\n\n「${ago(s, 300)}多年前，他在東荒渡劫。最後一道雷劈下來，天上裂開了一道縫。他沒有躲，也沒有接。他看了我一眼，就從那道縫裡，走進去了。」\n\n「縫合上以後，天上乾乾淨淨的，連一片雲也沒有。」\n\n「那扇門的後面，不知道是什麼地方。」她把壺蓋蓋好，「進去的地方不一樣，出來的，說不定是同一個。」\n\n「所以我在這裡等。」`,
         effects: [...told('yn_wait', 'yun_niang', 8), ['mind', 3], ['insight', 1], ['sysexp', 20], ['log', '雲娘在等她的道侶：三百多年前，他從天上的縫裡走了進去']],
       },
     },
@@ -565,7 +565,7 @@ const board = {
       text: '指一指右下角。',
       show: (s) => !flag(s, 'hm_kibitz'),
       out: {
-        text: '兩個人一起抬起頭，看著你。\n\n誰也沒有說話。\n\n「三百年前，」雲娘在爐子那邊說，「也有一個人指過。」\n\n「後來呢？」\n\n「就是你坐著的那塊石頭。」\n\n你站了起來。\n\n「她說笑的。」衍九說。過了一會兒，他又補了兩個字：「大概。」',
+        text: (s) => `兩個人一起抬起頭，看著你。\n\n誰也沒有說話。\n\n「${ago(s, 300)}年前，」雲娘在爐子那邊說，「也有一個人指過。」\n\n「後來呢？」\n\n「就是你坐著的那塊石頭。」\n\n你站了起來。\n\n「她說笑的。」衍九說。過了一會兒，他又補了兩個字：「大概。」`,
         effects: [['flag', 'hm_kibitz'], ['mind', 3], ['favor', 'yun_niang', 3], (x) => { tqState(x).board = boardMoves(x); }],
       },
     },

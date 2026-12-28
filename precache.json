@@ -179,6 +179,7 @@
  "./src/world/arts.js",
  "./src/world/atlas.js",
  "./src/world/beats3.js",
+ "./src/world/board.js",
  "./src/world/candle.js",
  "./src/world/caves.js",
  "./src/world/combat.js",

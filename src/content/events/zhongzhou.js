@@ -7,7 +7,7 @@
 // of 玄微's that was left there; a letter from 王二. (The night of 七月十五 of 3022
 // is content/events/bloodnight.js, 1.3.)
 import { flag, night, variant, alive, met, favor, has, needLs } from '../helpers.js';
-import { dayAt, cnNum } from '../../core/calendar.js';
+import { ago, dayAt, cnNum, yearNow } from '../../core/calendar.js';
 import { power } from '../../core/cultivation.js';
 import { FRAGMENTS } from '../fragments.js';
 import { RENT, TERMS, rentCost, extendRent, rentUntil } from '../../world/caves.js';
@@ -18,6 +18,9 @@ import { seaRoute } from '../../world/searoute.js';
 import { inkOf, contestOn, contestRound, CONTEST_WINNER, boardRank, pageEnd, pageClosed } from '../../world/page.js';
 import { rivalOf } from '../../world/rival.js';
 import { rideFx, rideText, ASK, DOWN, TILT } from './ferryman.js';
+import { nameNow, whoNow } from '../../world/heirs.js';
+import { nightDone } from '../../world/night.js';
+import { firstOnBoard, onBoard, sixtySeventh, uncopied } from '../../world/board.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -77,16 +80,18 @@ const ancestorsChoices = [
 export function boardText(s) {
   const lin = linRank(s);
   // ([rank, row], in the board's order once sorted: (2.3) your name may climb in among them)
-  const rows = [[1, '第一名：葉孤寒（天劍宗劍子）']];
+  const [first, of] = firstOnBoard(s);
+  const rows = [[1, `第一名：${first}（${of}）`]];
   if (lin === 3) rows.push([3, '第三名：林塵（上官家客卿）——名字後頭，有人用小字補了一句：東荒來的。']);
   if (lin === 37) rows.push([37, '第三十七名：林塵（上官家客卿）']);
-  rows.push([50, '第五十名：南宮燕（南宮家）']);
-  rows.push([67, '第六十七名：謝玄朗（天劍宗外門・謝家）']);
+  rows.push([50, `第五十名：${onBoard(s, 'bang_50')}（南宮家）`]);
+  const xie = sixtySeventh(s);
+  if (xie != null) rows.push([67, xie ? `第六十七名：${xie}` : '第六十七名：　　　　（劃掉了。謝家的當家自己來劃的。他說，他打不過第六十八。）']);
   // (2.1) the rival the 命簿 wrote for you, once he has come to you: on the board, the ink under his name still wet
   const R = rivalOf(s);
   if (R?.met && !R.washed) rows.push([90, `第九十名：${R.name}（不知師承）——名字底下的墨，還是濕的。`]);
   if (lin === 91) rows.push([91, '第九十一名：林塵（上官家客卿）']);
-  rows.push([100, '第一百名：石敢當（散修）']);
+  rows.push([100, `第一百名：${onBoard(s, 'bang_100')}（散修）`]);
   // (2.1) the ink on your page come to 3: the blank under the hundredth has a name in it now; (2.3) your page kept at
   // 歸墟's bottom, it climbs as the ink does, and the ink has dried; your own line on it, the blank says so
   let rank = boardRank(s);
@@ -95,12 +100,17 @@ export function boardText(s) {
     while (rows.some(([r]) => r === rank)) rank -= 1;
     rows.push([rank, `第${cnNum(rank)}名：${s.player.name}（散修）——墨跡乾了。名字是一格一格往上挪的，誰也沒看見它什麼時候動過。`]);
   } else if (pageEnd(s)?.how === 'write' && pageClosed(s)) rows.push([101, '第一百零一名：　　　　（空白。格子底下，有人用很小的字寫了四個字：一介散修。不是欽天監的筆跡）']);
-  else if (flag(s, 'bang_blank')) rows.push([101, '第一百零一名：　　　　（空白。旁邊蓋著欽天監的大印）']);
+  else if (flag(s, 'bang_blank')) rows.push([101, `第一百零一名：　　　　（空白。旁邊${uncopied(s) ? '那一方印，褪得快看不見了' : '蓋著欽天監的大印'}）`]);
   return rows.sort((a, b) => a[0] - b[0]).map(([, row]) => row).join('\n');
 }
 
 /** Beaten someone on the board: the 星官 looks you up in the book, and you are not in it — (2.1) till your page has ink enough. */
 export function notInBook(s) {
+  // (欽天監 gone: the book is still there under the board; the 執事 looks for himself)
+  if (uncopied(s))
+    return inkOf(s) >= 3
+      ? '榜下沒有星官了，冊子還在。執事自己拿起來，問了你的名字。他翻了一頁，又翻了一頁——手停住了。\n\n「……找到了。」他說，聲音很輕，像是怕吵醒了什麼，「墨，還是濕的。」'
+      : '榜下沒有星官了，冊子還在。執事自己拿起來，問了你的名字。他翻了一頁，又翻了一頁，又翻了一頁。\n\n「……查無此人。」\n\n他把冊子合上，看了你很久：「你上不了榜。」';
   if (inkOf(s) >= 3)
     return '榜下的星官拿起冊子，問了你的名字。他翻了一頁，又翻了一頁——手停住了。\n\n「……找到了。」他說，聲音很輕，像是怕吵醒了什麼，「墨，還是濕的。」';
   if (boardStar(s) === 'su')
@@ -121,11 +131,11 @@ const CONTEST_FOES = [
   [CONTEST_WINNER, '金丹後期', `${CONTEST_WINNER}看著你，笑了一下：「原來命簿上，這一場是你的。」他把劍放了下來。`],
 ];
 
-/** The board's challengers: [flag, place, name, what they are like, 戰力 to beat, stones, their realm (tier), as named]. */
+/** The board's challengers: [flag (whose name that is now: NAMES), place, what they are like, 戰力 to beat, stones, their realm (tier), as named]. */
 const CHALLENGERS = [
-  ['bang_100', '第一百名', '石敢當', '一個扛著鐵棍的大漢，築基中期，散修出身。他在第一百名上待了三年，誰來挑戰都接。', 150, 30, 2, '築基中期'],
-  ['bang_50', '第五十名', '南宮燕', '南宮家的小姐，築基圓滿，一手軟劍使得像水一樣。她上台之前，先把你從頭到腳看了一遍。', 280, 80, 2, '築基圓滿'],
-  ['bang_10', '第十名', '慕容長風', '慕容家的少主，金丹初期。他上台的時候，台下的人自己往後退了三步。', 560, 200, 3, '金丹初期'],
+  ['bang_100', '第一百名', '一個扛著鐵棍的大漢，築基中期，散修出身。他在第一百名上待了三年，誰來挑戰都接。', 150, 30, 2, '築基中期'],
+  ['bang_50', '第五十名', '南宮家的小姐，築基圓滿，一手軟劍使得像水一樣。她上台之前，先把你從頭到腳看了一遍。', 280, 80, 2, '築基圓滿'],
+  ['bang_10', '第十名', '慕容家的少主，金丹初期。他上台的時候，台下的人自己往後退了三步。', 560, 200, 3, '金丹初期'],
 ];
 
 export default [
@@ -285,11 +295,13 @@ export default [
     steps: {
       start: {
         text: (s) =>
-          `榜樓的牆上貼著一張大榜，從第一名一直排到第一百名。榜頭蓋著欽天監的大印。\n\n${boardText(s)}\n\n其餘的名字，你一個也不認得。\n\n${
-            boardStar(s) === 'su'
+          `榜樓的牆上貼著一張大榜，從第一名一直排到第一百名。${uncopied(s) ? '榜頭那一方欽天監的大印，褪成了一圈淡淡的紅。' : '榜頭蓋著欽天監的大印。'}\n\n${boardText(s)}\n\n其餘的名字，你一個也不認得。\n\n${
+            uncopied(s)
+              ? '榜下那張凳子空著。看榜的人說，欽天監散了以後，沒有人再抄這張榜了。可是每個月初一的早上，名字還是會換：夜裡沒有人的時候，它自己換的。'
+              : boardStar(s) === 'su'
               ? '榜下坐著一個穿星官衣服的女子，在冊子上寫著什麼。你看了一眼她的側臉——是蘇清瑤。'
               : '榜下坐著一個穿星官衣服的中年人，在冊子上寫著什麼。看榜的人說，欽天監每個月改一次榜，誰上誰下，星官說了算。'
-          }\n\n榜樓前搭著一座擂台。榜上的人，誰來挑戰都得接——這是欽天監定的規矩。`,
+          }\n\n榜樓前搭著一座擂台。榜上的人，誰來挑戰都得接——這是欽天監定的規矩。${uncopied(s) ? '欽天監沒有了，規矩還在。' : ''}`,
         choices: [
           { text: '上擂台，挑戰榜上的人。', out: { text: '你走上擂台。台下的人一下子圍了上來，有人吹了一聲口哨。', next: 'duel' } },
           { text: '看完了。', out: { effects: [['flag', 'lj_board_seen']] } },
@@ -298,17 +310,17 @@ export default [
       duel: {
         text: '擂台邊的執事問你：「挑哪一位？」\n\n台下的人圍了上來。有人認出了你的口音：「東荒來的？」',
         choices: [
-          ...CHALLENGERS.map(([key, rank, name, what, diff, ls, tier, realm], k) => ({
-            text: `${rank}：${name}。`,
+          ...CHALLENGERS.map(([key, rank, what, diff, ls, tier, realm], k) => ({
+            text: (s) => `${rank}：${onBoard(s, key)}。`,
             show: (s) => !flag(s, key) && (k === 0 || flag(s, CHALLENGERS[k - 1][0])),
             check: { kind: 'power', diff },
-            fight: { foes: [['swordsman', 1, { name, tier, rank: realm }]], spar: true },
+            fight: (ctx, s) => ({ foes: [['swordsman', 1, { name: onBoard(s, key), tier, rank: realm }]], spar: true }),
             ok: {
               text: (s) => `${what}\n\n一炷香以後，你收了劍。台下靜了一會兒，才有人叫好。\n\n${notInBook(s)}\n\n執事把彩頭塞給你，小聲說：「這些年，你是頭一個。」`,
-              effects: (s) => [['flag', key], ['flag', 'bang_beaten'], ['ls', ls], ['sysexp', 15], ['mind', 2], (x) => { x.vars.bang_day ??= x.day; }, ['log', `在臨江城的擂台上，打贏了天驕榜${rank}的${name}；星官查無此人`]],
+              effects: (s) => [['flag', key], ['flag', 'bang_beaten'], ['ls', ls], ['sysexp', 15], ['mind', 2], (x) => { x.vars.bang_day ??= x.day; }, ['log', `在臨江城的擂台上，打贏了天驕榜${rank}的${onBoard(s, key)}；${uncopied(s) ? '冊子上' : '星官'}查無此人`]],
             },
             fail: {
-              text: `${what}\n\n你輸了。${name}收了兵器，拱了拱手：「承讓。」\n\n台下有人笑，也有人說：「東荒來的，能撐這麼久，不容易。」`,
+              text: (s) => `${what}\n\n你輸了。${onBoard(s, key)}收了兵器，拱了拱手：「承讓。」\n\n台下有人笑，也有人說：「東荒來的，能撐這麼久，不容易。」`,
               effects: [['mind', -1]],
             },
           })),
@@ -338,9 +350,15 @@ export default [
             },
           },
           {
-            text: '第六十七名：謝玄朗。',
-            show: (s) => flag(s, 'bang_100'),
-            out: { text: '執事的臉色變了：「謝少主？」他壓低聲音，「謝少主……今天不在。明天也不在。你明白嗎？」' },
+            text: (s) => `第六十七名：${nameNow(s, 'xie_xuanlang')}。`,
+            show: (s) => flag(s, 'bang_100') && !!sixtySeventh(s),
+            out: {
+              text: (s) => {
+                const X = whoNow(s, 'xie_xuanlang');
+                const as = X?.name !== '謝玄朗' ? '謝當家' : X.heir || yearNow(s) < 3070 ? '謝少主' : '謝老太爺';
+                return `執事的臉色變了：「${as}？」他壓低聲音，「${as}……今天不在。明天也不在。你明白嗎？」`;
+              },
+            },
           },
           { text: '算了。', out: {} },
         ],
@@ -362,15 +380,19 @@ export default [
       [
         '天驕榜換了。',
         '新榜貼出來那天，榜樓下圍了一圈人，指指點點。你擠進去一看：榜從第一名排到第一百名，跟從前一樣——只是第一百名底下，多了一行。',
-        '那一行只有一個名次：第一百零一名。名次後頭是空的，一個字也沒寫。空白旁邊，蓋著欽天監的大印。',
+        `那一行只有一個名次：第一百零一名。名次後頭是空的，一個字也沒寫。${uncopied(s) ? '空白旁邊沒有印：蓋印的人，早就散了。' : '空白旁邊，蓋著欽天監的大印。'}`,
         '看榜的人都在猜，那是誰。',
-        boardStar(s) === 'su' && suFriend(s)
+        uncopied(s)
+          ? '榜下那張凳子空著。你覺得，有什麼東西正從那裡看著你。'
+          : boardStar(s) === 'su' && suFriend(s)
           ? '蘇清瑤從你身邊走過去，像是不認識你。走過去以後，她的聲音輕輕落在你耳邊：「他們在找你。」'
           : boardStar(s) === 'su'
             ? '蘇清瑤坐在榜下，抬頭看了你一眼，又低下頭，在冊子上寫了什麼。'
             : '榜下的星官抬起頭，往人群裡看了一眼。你覺得，他看的是你。',
         awake(s)
-          ? '「他們看見你了。」玄微說，「看不見你的名字——可他們知道，書裡少了一個字。」'
+          ? `「${uncopied(s) ? '它' : '他們'}看見你了。」玄微說，「看不見你的名字——可${uncopied(s) ? '它' : '他們'}知道，書裡少了一個字。」`
+          : uncopied(s)
+            ? '叮——偵測到窺探。來源：……不明。\n\n叮——本系統建議宿主：……本系統也不知道該建議什麼。'
           : '叮——偵測到窺探。來源：欽天監。\n\n叮——本系統建議宿主：……本系統也不知道該建議什麼。',
       ].join('\n\n'),
     choices: [
@@ -378,7 +400,11 @@ export default [
         text: '轉身走開。',
         out: {
           text: '你從人群裡擠出來，沒有回頭。\n\n身後，那一行空白在太陽底下，白得刺眼。',
-          effects: [['flag', 'bang_blank'], ['sysexp', 30], ['insight', 2], ['log', '天驕榜最下面，多了一個空白的位置：欽天監注意到你了'], ['rumor', '臨江城的天驕榜多了一行：第一百零一名，空白，蓋著欽天監的大印。']],
+          effects: (s) => [
+            ['flag', 'bang_blank'], ['sysexp', 30], ['insight', 2],
+            ['log', uncopied(s) ? '天驕榜最下面，多了一個空白的位置：沒有人抄的榜，也注意到你了' : '天驕榜最下面，多了一個空白的位置：欽天監注意到你了'],
+            ['rumor', `臨江城的天驕榜多了一行：第一百零一名，空白，${uncopied(s) ? '沒有印' : '蓋著欽天監的大印'}。`],
+          ],
         },
       },
     ],
@@ -394,7 +420,7 @@ export default [
     steps: {
       start: {
         text: (s) => {
-          const robe = suStar(s) ? '她穿著欽天監的星官服，深青色的，袖口繡著二十八宿。' : '她還是一身素白，每天都來榜樓下看榜，一看就是一整天。';
+          const robe = uncopied(s) ? '她換回了一身素白。袖口上，還看得見拆掉二十八宿以後的針眼。' : suStar(s) ? '她穿著欽天監的星官服，深青色的，袖口繡著二十八宿。' : '她還是一身素白，每天都來榜樓下看榜，一看就是一整天。';
           if (flag(s, 'su_zz_met')) {
             if (flag(s, 'su_zz_ally')) return `${robe}\n\n她看見你，沒有抬頭，只把冊子往旁邊挪了挪，讓出半張凳子。`;
             if (suRival(s) && !flag(s, 'su_zz_beaten')) return `${robe}\n\n她看見你，把筆擱下：「又來了？」`;
@@ -419,7 +445,7 @@ export default [
             check: { kind: 'power', diff: (s) => Math.max(140, Math.round(power(s) * 1.05)) },
             fight: { foes: [['swordsman', 1, 'su_qingyao']], spar: true },
             ok: {
-              text: '她退了三步，劍尖垂了下來。\n\n「好。」她收了劍，看了你很久，「這一世，你確實不一樣。」\n\n她坐回凳子上，把冊子翻開，又合上：「古戰場那一次，算我們兩清。」她頓了頓，「有一件事，我只說一次：天元三千零二十二年七月十五，別待在東荒。」',
+              text: (s) => `她退了三步，劍尖垂了下來。\n\n「好。」她收了劍，看了你很久，「這一世，你確實不一樣。」\n\n她坐回凳子上，把冊子翻開，又合上：「古戰場那一次，算我們兩清。」她頓了頓，${nightDone(s) ? '「那一夜，我什麼都算到了。」她說，「只有你，我沒有算到。」' : '「有一件事，我只說一次：天元三千零二十二年七月十五，別待在東荒。」'}`,
               effects: [['meet', 'su_qingyao'], ['flag', 'su_zz_met'], ['flag', 'su_zz_beaten'], ['flag', 'blood_moon_warned'], ['favor', 'su_qingyao', 15], ['sysexp', 15], ['log', '在臨江城的榜樓下，跟蘇清瑤算了古戰場那筆帳'], (x) => { const su = x.npcs.su_qingyao; if (su.realm < 2) Object.assign(su, { realm: 2, stage: 1 }); }],
             },
             fail: {
@@ -446,7 +472,7 @@ export default [
           // later
           {
             text: '「那一夜，到底會發生什麼？」',
-            show: (s) => flag(s, 'su_zz_ally') && !flag(s, 'su_told_night'),
+            show: (s) => flag(s, 'su_zz_ally') && !flag(s, 'su_told_night') && !nightDone(s),
             out: {
               text: '她沉默了很久。\n\n「月亮會變紅。」她說，「天上會攤開一本書，所有人都看得見。然後，有一支筆從天上落下來，落在東荒。」\n\n「然後呢？」\n\n「然後，東荒就沒有了。」她看著窗外，「上一世，我就看到這裡。」',
               effects: [['flag', 'su_told_night'], ['insight', 2], ['sysexp', 10]],
@@ -454,7 +480,7 @@ export default [
           },
           {
             text: '「你查到了什麼？」',
-            show: (s) => flag(s, 'su_zz_ally') && flag(s, 'su_told_night'),
+            show: (s) => flag(s, 'su_zz_ally') && flag(s, 'su_told_night') && !nightDone(s),
             out: {
               text: (s) =>
                 variant(s, [
@@ -465,13 +491,24 @@ export default [
               effects: [['favor', 'su_qingyao', 1]],
             },
           },
+          // (the night gone by: she has never been here before, and neither has anybody)
+          {
+            text: '「那一夜，過去了。」',
+            show: (s) => flag(s, 'su_zz_met') && nightDone(s) && !flag(s, 'su_day_after'),
+            out: {
+              text: '「過去了。」她說，「第二天早上，我醒過來，躺了很久，不知道該做什麼。」\n\n「我記得的事，到前一天就用完了。」\n\n「後來呢？」\n\n「後來，我下樓去買了一個包子。」她笑了一下，「肉的。上一世，我沒有吃過那一家。」',
+              effects: [['flag', 'su_day_after'], ['favor', 'su_qingyao', 3], ['mind', 2]],
+            },
+          },
           { text: '陪她看一會兒榜。', show: (s) => flag(s, 'su_zz_met'), out: { text: '你們看著榜上的名字，誰也沒有說話。看榜的人來了又走，太陽從榜樓的這一頭，移到了那一頭。', effects: [['favor', 'su_qingyao', 2], ['mind', 2]] } },
           { text: '走開。', out: {} },
         ],
       },
       tea: {
         text: (s) =>
-          `茶樓二樓靠窗的位子，她已經在了。桌上兩杯茶，跟那年在落霞坊市一樣。\n\n「${
+          nightDone(s)
+            ? '茶樓二樓靠窗的位子，她已經在了。桌上兩杯茶，跟那年在落霞坊市一樣。\n\n「上一世我記得的事，」她說，「到那一夜為止，一件一件，全都用完了。誰會突破，誰會死，哪一天下雨——往後的，我一件也不知道。」\n\n她看著你：「上一世，欽天監的冊子上沒有你。這一世，我翻遍了，也沒有你。」她笑了一下，「如今，我跟你一樣了。」'
+            : `茶樓二樓靠窗的位子，她已經在了。桌上兩杯茶，跟那年在落霞坊市一樣。\n\n「${
             suStar(s) ? '我進了欽天監。' : '欽天監在招星官，我想進去。'
           }」她說，「上一世我記得的事，一件一件地發生了：誰會突破，誰會死，哪一天下雨。${
             suStar(s) ? '我把它們寫下來交上去——欽天監說，我的推演和他們的命簿一字不差。他們當我是奇才。' : '我把它們寫下來，就是最好的投名狀。'
@@ -480,7 +517,16 @@ export default [
           }`,
         choices: [
           {
+            text: '「往後呢？」',
+            show: nightDone,
+            out: {
+              text: '「往後，」她想了一會兒，「先把這杯茶喝完。」\n\n她把一杯茶推到你面前。茶還是熱的。\n\n叮——檢測到命格交會：此人的兩段軌跡，偏向你的那一段，又深了一些。',
+              effects: [['flag', 'su_zz_met'], ['flag', 'su_zz_ally'], ['favor', 'su_qingyao', 10], ['sysexp', 15], ['log', '在臨江城的茶樓上，與蘇清瑤重逢：那一夜過去了，往後的事，她也不知道了']],
+            },
+          },
+          {
             text: '「我能幫你什麼？」',
+            show: (s) => !nightDone(s),
             out: {
               text: '「現在，什麼也別做。」她說，「活著，變強，別讓人看見你。」\n\n「等我查到了，我來找你。」\n\n她把一杯茶推到你面前。茶還是熱的。\n\n叮——檢測到命格交會：此人的兩段軌跡，偏向你的那一段，又深了一些。',
               effects: [['flag', 'su_zz_met'], ['flag', 'su_zz_ally'], ['favor', 'su_qingyao', 10], ['sysexp', 15], ['log', '在臨江城的茶樓上，與蘇清瑤重逢：她在欽天監裡，查那一夜是誰下的筆']],
@@ -678,7 +724,20 @@ export default [
     nodes: LJ,
     once: true,
     title: '謝家',
-    text: '「謝家？」茶客們互相看了一眼，聲音都低了下去。\n\n「臨江城一半的田、一半的鋪子，都是謝家的。城東官道北邊那座莊子，牆比城牆矮不了多少。」\n\n「謝家的少主謝玄朗，天劍宗的外門弟子，天驕榜上六十幾名。」有人嗤笑一聲，「六十幾名？他要是姓張，連一百名都排不上。」\n\n說話的人被旁邊的人踩了一腳，不吭聲了。',
+    text: (s) => {
+      const low = '「謝家？」茶客們互相看了一眼，聲音都低了下去。\n\n「臨江城一半的田、一半的鋪子，都是謝家的。城東官道北邊那座莊子，牆比城牆矮不了多少。」\n\n';
+      const hush = '\n\n說話的人被旁邊的人踩了一腳，不吭聲了。';
+      const X = whoNow(s, 'xie_xuanlang');
+      if (X && !X.heir && yearNow(s) >= 3070) return `${low}「謝家的老太爺謝玄朗，年輕的時候，是天驕榜上第六十七名。」有人嗤笑一聲，「現在也是。」${hush}`;
+      if (X && X.name !== '謝玄朗')
+        return `「謝家？」茶客們笑了。誰也沒有壓低聲音。\n\n「臨江城一半的田、一半的鋪子，從前都是謝家的。城東官道北邊那座莊子還在，牆比城牆矮不了多少。」\n\n${
+          {
+            謝無咎: '「如今當家的叫謝無咎。」有人朝東市努了努嘴，「剛才還在那家麵攤前頭排隊。前頭的人要讓他，他不肯。排了半個時辰。」',
+            謝無憂: '「如今當家的叫謝無憂。她把莊子的大門拆了一扇，說這樣進出方便。」有人說，「拆下來那一扇，她叫人鋸開，打了三張吃飯的桌子。」',
+          }[X.name] || `「如今當家的叫${X.name}，在還帳。」「還誰的？」「謝家從前欠的，欠了誰都還。」有人掰著指頭算了算，「我曾祖那兩畝水田，上個月送回來了。」`
+        }`;
+      return `${low}「謝家的少主謝玄朗，天劍宗的外門弟子，天驕榜上六十幾名。」有人嗤笑一聲，「六十幾名？他要是姓張，連一百名都排不上。」${hush}`;
+    },
     choices: [{ text: '記下了。', out: { effects: [['discover', 'xiejia']] } }],
   },
   {
@@ -709,7 +768,7 @@ export default [
     nodes: LD,
     once: true,
     title: '碼頭上的話',
-    text: '腳夫們歇晌的時候，你跟他們蹲在一起，分了一包花生。\n\n「江邊往北，是上官家的商棧，樓船三層高，江上就數它最氣派。」\n\n「再往北，就是江堤蘆蕩了。蕩子裡夜裡有東西走，割葦子的天不黑就收工。」\n\n「往東南走三天，是雲夢大澤。」一個老腳夫說，「大澤裡有一條蛟，三百年沒人見過牠的全身。見過的，都沒回來。」',
+    text: (s) => `腳夫們歇晌的時候，你跟他們蹲在一起，分了一包花生。\n\n「江邊往北，是上官家的商棧，樓船三層高，江上就數它最氣派。」\n\n「再往北，就是江堤蘆蕩了。蕩子裡夜裡有東西走，割葦子的天不黑就收工。」\n\n「往東南走三天，是雲夢大澤。」一個老腳夫說，「大澤裡有一條蛟，${ago(s, 300)}年沒人見過牠的全身。見過的，都沒回來。」`,
     choices: [{ text: '記下了。', out: { effects: [['discover', 'shangguan'], ['discover', 'jiangdi'], ['discover', 'yunmeng']] } }],
   },
 
@@ -770,7 +829,7 @@ export default [
         text: '「你的胳膊，是怎麼沒的？」',
         show: (s) => flag(s, 'xiaoqi_met') && favor(s, 'xiao_qi') >= 10 && !flag(s, 'xiaoqi_arm'),
         out: {
-          text: '他剝花生的手停了一下。\n\n「四十年前，雲夢大澤裡長了一株九葉蓮。我跟一個世家的公子同時看見。」他說，「我先摘到手的。」\n\n「後來呢？」\n\n「後來那株蓮，在他手裡。我的胳膊，在他家的狗肚子裡。」他又剝起了花生，「我換回一顆金丹，他換回一條狗。這筆帳，你說誰賺了？」\n\n你沒有說話。他也沒有再說。',
+          text: (s) => `他剝花生的手停了一下。\n\n「${ago(s, 40)}年前，雲夢大澤裡長了一株九葉蓮。我跟一個世家的公子同時看見。」他說，「我先摘到手的。」\n\n「後來呢？」\n\n「後來那株蓮，在他手裡。我的胳膊，在他家的狗肚子裡。」他又剝起了花生，「我換回一顆金丹，他換回一條狗。這筆帳，你說誰賺了？」\n\n你沒有說話。他也沒有再說。`,
           effects: [['flag', 'xiaoqi_arm'], ['favor', 'xiao_qi', 8], ['insight', 1]],
         },
       },
@@ -779,7 +838,7 @@ export default [
         text: '「散修在中州待不下去，都去哪裡？」',
         show: (s) => flag(s, 'xiaoqi_met') && flag(s, 'blood_night_done') && !flag(s, 'xiaoqi_sea'),
         out: {
-          text: '「海上。」他說得很快，像是早就想好了。\n\n「江口出去，海邊有一座城，叫望潮。城門上掛著一塊牌子：不問來歷。」他剝了一顆花生，沒有吃，「在那裡，你殺過誰、欠過誰、得罪過哪個世家，都不算數。」\n\n「那你怎麼沒去？」\n\n「年輕的時候，差一點就去了。」他把花生扔進嘴裡，「後來想，去了，我這條胳膊就白丟了。」\n\n他看了你一眼：「你要去，到白鶴渡或鶴歸渡找那個老船夫，讓他順江往下走。江上的戒嚴解了，上官家的樓船也去。」',
+          text: (s) => `「海上。」他說得很快，像是早就想好了。\n\n「江口出去，海邊有一座城，叫望潮。城門上掛著一塊牌子：不問來歷。」他剝了一顆花生，沒有吃，「在那裡，你殺過誰、欠過誰、得罪過哪個世家，都不算數。」\n\n「那你怎麼沒去？」\n\n「年輕的時候，差一點就去了。」他把花生扔進嘴裡，「後來想，去了，我這條胳膊就白丟了。」\n\n他看了你一眼：「你要去，到白鶴渡或鶴歸渡找那個老船夫，讓他順江往下走。${s.day < dayAt(14, 1) ? '江上的戒嚴解了，' : ''}上官家的樓船也去。」`,
           effects: [['flag', 'xiaoqi_sea'], ['favor', 'xiao_qi', 3], ['discover', 'jiangkou'], ['discover', 'wangchao'], ['sysexp', 8]],
         },
       },
@@ -879,7 +938,7 @@ export default [
         text: '「聽說你們的樓船改走海路了？」',
         show: (s) => flag(s, 'sg_met') && seaRoute(s) && !flag(s, 'sg_sea'),
         out: {
-          text: '「江上的戒嚴解了，天衍城的生意卻還沒起來。」她撥了一下算盤，「海上那座城，鹽、魚乾、鮫珠、鯨骨，中州都缺。順江出海一趟三天，比去天衍城還近。」\n\n「海上的人，」她笑了一下，「不問來歷，也不問帳。可是他們記得誰的船準時。」\n\n「坐我的船，船錢照付。」她把算盤一推，「上官家不白送人情——可是記得。」',
+          text: (s) => `「${s.day < dayAt(14, 1) ? '江上的戒嚴解了，天衍城的生意卻還沒起來。' : '天衍城的生意，一年不如一年。'}」她撥了一下算盤，「海上那座城，鹽、魚乾、鮫珠、鯨骨，中州都缺。順江出海一趟三天，比去天衍城還近。」\n\n「海上的人，」她笑了一下，「不問來歷，也不問帳。可是他們記得誰的船準時。」\n\n「坐我的船，船錢照付。」她把算盤一推，「上官家不白送人情——可是記得。」`,
           effects: [['flag', 'sg_sea'], ['favor', 'shangguan_jin', 6], ['discover', 'wangchao'], ['sysexp', 8]],
         },
       },
@@ -1661,14 +1720,14 @@ export default [
         ],
       },
       ancestor: {
-        text: '一個老人走進了石窟。白鬚，藍金的袍子，背著手，走得很慢。他走過的地方，靈眼的光都暗了一暗。\n\n石窟裡的人一個接一個跪了下去。\n\n「謝家老祖……」有人小聲說，「三百年沒出過關了……」\n\n老人看著你：「年輕人，這條脈，謝家要了三百年。」',
+        text: (s) => `一個老人走進了石窟。白鬚，藍金的袍子，背著手，走得很慢。他走過的地方，靈眼的光都暗了一暗。\n\n石窟裡的人一個接一個跪了下去。\n\n「謝家老祖……」有人小聲說，「${ago(s, 300)}年沒出過關了……」\n\n老人看著你：「年輕人，這條脈，謝家要了${ago(s, 300)}年。」`,
         choices: [
           {
             text: '拔劍。',
             check: { kind: 'power', diff: 480 },
             fight: { foes: [['xie_ancestor', 1, { name: '謝家老祖', tier: 3, rank: '金丹圓滿' }]], close: true },
             ok: {
-              text: '老人的劍停在半空，慢慢地垂了下來。\n\n「三百年……」他看著你，又看著那口靈眼，「謝家的東西，到底不是謝家的。」\n\n他轉身走了，背比來的時候駝了一些。',
+              text: (s) => `老人的劍停在半空，慢慢地垂了下來。\n\n「${ago(s, 300)}年……」他看著你，又看著那口靈眼，「謝家的東西，到底不是謝家的。」\n\n他轉身走了，背比來的時候駝了一些。`,
               effects: (s) => [['flag', 'xie_ancestor_beaten'], ['sysexp', 40], ['log', '在龍脊嶺的靈眼前，打退了出關的謝家老祖'], ['rumor', '謝家閉關三百年的老祖宗出了關，在龍脊嶺的礦底被一個東荒來的散修打回去了。'], ...(s.flags.lg_took_marrow ? [(x) => { x.flags.lg_side = 'self'; }] : [])],
             },
             fail: {
@@ -1744,15 +1803,19 @@ export default [
         text: '「這是《葛氏丹經》。」',
         show: (s) => has(s, 'ge_danjing') && !flag(s, 'ge_book_known'),
         out: {
-          text: '她看見封皮上那幾個字，手裡的草掉在了地上。\n\n她翻開丹經，一頁一頁地看，看得很慢。\n\n「是我哥哥的字。」她說，「葛雲山。五十年前，他說要去東荒，煉一種平常人也煉得起、吃了不會死的築基丹。他說，中州的築基丹，只有世家吃得起。」\n\n你把回春堂的事告訴了她：三十年前，葛老替徒弟煉築基丹，丹爐炸了，他死在爐前。那個徒弟叫孫長春，守著一間藥鋪，三十年沒動過修為。\n\n她聽完，很久沒有說話。\n\n「那孩子……還活著？」她終於問。\n\n她進了藥廬，出來的時候拿著一封信：「替我交給他。讓他來百草谷——葛雲山的徒弟，就是百草谷的人。」\n\n她又把一卷竹簡放在你手裡：「這是百草谷的心經。你把我哥哥的書帶回來了，這個給你。」',
-          effects: [['meet', 'ge_yunheng'], ['flag', 'ge_met'], ['flag', 'ge_book_known'], ['item', 'ge_invite', 1], (x) => { x.player.arts = [...new Set([...(x.player.arts || []), 'baicao_jing'])]; }, ['favor', 'ge_yunheng', 20], ['insight', 2], ['sysexp', 30], ['log', '把《葛氏丹經》帶到百草谷：葛雲蘅是葛老的妹妹。她傳你百草心經，託你捎信給孫掌櫃']],
+          text: (s) => `她看見封皮上那幾個字，手裡的草掉在了地上。\n\n她翻開丹經，一頁一頁地看，看得很慢。\n\n「是我哥哥的字。」她說，「葛雲山。${ago(s, 50)}年前，他說要去東荒，煉一種平常人也煉得起、吃了不會死的築基丹。他說，中州的築基丹，只有世家吃得起。」\n\n你把回春堂的事告訴了她：${ago(s, 30)}年前，葛老替徒弟煉築基丹，丹爐炸了，他死在爐前。${
+            alive(s, 'sun_zg') ? `那個徒弟叫孫長春，守著一間藥鋪，${ago(s, 30)}年沒動過修為。` : '那個徒弟守著一間藥鋪，守到頭髮全白，守到了走的那一天，再也沒有動過修為。'
+          }\n\n她聽完，很久沒有說話。\n\n${alive(s, 'sun_zg') ? '「那孩子……還活著？」她終於問。' : '「那孩子……還在嗎？」她終於問。\n\n你搖了搖頭。'}\n\n她進了藥廬，出來的時候拿著一封信：${
+            alive(s, 'sun_zg') ? '「替我交給他。讓他來百草谷——葛雲山的徒弟，就是百草谷的人。」' : '「那就替我交給現在開鋪子的人。」她說，「葛雲山的徒弟的徒弟，也是百草谷的人。」'
+          }\n\n她又把一卷竹簡放在你手裡：「這是百草谷的心經。你把我哥哥的書帶回來了，這個給你。」`,
+          effects: [['meet', 'ge_yunheng'], ['flag', 'ge_met'], ['flag', 'ge_book_known'], ['item', 'ge_invite', 1], (x) => { x.player.arts = [...new Set([...(x.player.arts || []), 'baicao_jing'])]; }, ['favor', 'ge_yunheng', 20], ['insight', 2], ['sysexp', 30], ['log', '把《葛氏丹經》帶到百草谷：葛雲蘅是葛老的妹妹。她傳你百草心經，託你捎信給回春堂']],
         },
       },
       {
         text: '「谷主的哥哥，是不是叫葛雲山？」',
         show: (s) => !has(s, 'ge_danjing') && flag(s, 'sun_past') && !flag(s, 'ge_book_known') && !flag(s, 'ge_asked'),
         out: {
-          text: '她拔草的手停住了。\n\n「你從哪裡聽來的這個名字？」\n\n你說了東荒回春堂的孫掌櫃，說了三十年前炸了的那一爐丹。\n\n她站起來，拍了拍手上的土：「他的丹經，要是還在，替我找回來。」\n\n她轉身進了藥廬，關上了門。',
+          text: (s) => `她拔草的手停住了。\n\n「你從哪裡聽來的這個名字？」\n\n你說了東荒回春堂${alive(s, 'sun_zg') ? '的孫掌櫃' : '從前的那位掌櫃'}，說了${ago(s, 30)}年前炸了的那一爐丹。\n\n她站起來，拍了拍手上的土：「他的丹經，要是還在，替我找回來。」\n\n她轉身進了藥廬，關上了門。`,
           effects: [['meet', 'ge_yunheng'], ['flag', 'ge_met'], ['flag', 'ge_asked'], ['sysexp', 10]],
         },
       },
@@ -1763,7 +1826,7 @@ export default [
             variant(s, [
               '「九葉玄蓮的苗。」她說，「雲夢大澤裡的野蓮，一百年開一回花。種在這裡的，三十年就開——可是藥性只有野的一半。」',
               '「紫芝。」她撥開草給你看，「蒼梧林的老樹根上長的，移到這裡就不肯長了。草也有脾氣。」',
-              '「凝氣草。」她說，「東荒的種子。我哥哥五十年前寄回來的，就這一包。」',
+              `「凝氣草。」她說，「東荒的種子。我哥哥${ago(s, 50)}年前寄回來的，就這一包。」`,
             ]),
           effects: [['meet', 'ge_yunheng'], ['flag', 'ge_met'], ['favor', 'ge_yunheng', 2]],
         },
@@ -1841,7 +1904,9 @@ export default [
     steps: {
       start: {
         text: (s) =>
-          (s.day >= dayAt(9, 1)
+          (nightDone(s)
+            ? '關樓上插著大衍皇朝的旗。關門開著，往東走的人一個挨著一個。\n\n「戒嚴？早就不戒了。」守關的校尉說，「可是過關，還是要驗令牌。老規矩了。」'
+            : s.day >= dayAt(9, 1)
             ? '關門緊閉，關樓上的兵丁比從前多了一倍。「天衍城戒嚴，」守關的校尉說，「欽天監的令：天象有變，往東去的，一律驗看令牌。」\n\n「什麼天象？」\n\n他看了你一眼：「我要是知道，就不在這裡守關了。」'
             : '關樓上插著大衍皇朝的旗。關門開著，往東走的人卻不多——過關要驗通行令牌。\n\n「令牌？」守關的校尉說，「城主府發的。這兩年發得少了。」他朝東邊努了努嘴，「天衍城那邊的意思。說是欽天監算出來，天象要變。」') +
           (papers(s) ? `\n\n你摸了摸懷裡——${paperName(s)}。` : night(s) ? '\n\n天黑了，關樓上換了一班崗。守夜的校尉靠在門洞裡，一下一下地掂著腰上的錢袋。' : ''),

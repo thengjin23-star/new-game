@@ -11,6 +11,7 @@ export default [
     nodes: T,
     once: true,
     priority: 5,
+    cond: (s) => alive(s, 'wang_er'),
     title: '回鎮',
     text: '青石鎮還是老樣子。石板路、老槐樹，街角賣糖人的老頭在打盹。\n\n「{name}！」王二從人群裡擠出來，一把抓住你的肩膀，「你跑哪去了？大家都說你掉下斷魂崖，屍骨無存了！」\n\n他上下打量你，忽然壓低了聲音：「你……是不是哪裡不一樣了？」',
     choices: [
@@ -218,7 +219,7 @@ export default [
     id: 'zhao_revenge',
     trigger: 'scheduled',
     nodes: T,
-    cond: (s) => !flag(s, 'zhao_done'),
+    cond: (s) => !flag(s, 'zhao_done') && alive(s, 'zhao_hu'),
     title: '巷口',
     text: '你剛走進巷子，前後兩頭就被人堵住了。\n\n趙虎站在前面，身邊多了一個面色陰沉的中年人，腰間掛著一柄短劍。\n\n「表舅，就是他。」趙虎指著你。\n\n中年人打量你一眼，冷笑：「煉氣期的小輩，也敢在凡人地界逞威風？」\n\n一股讓你心悸的靈壓，壓了過來。',
     choices: [

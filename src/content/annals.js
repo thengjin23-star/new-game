@@ -5,6 +5,7 @@
 // you), and whether you have it.
 
 import { ferryTold } from '../world/ferryman.js';
+import { ago } from '../core/calendar.js';
 import { tqOf, yearWords, skyTouched } from '../world/tianqing.js';
 
 const frag = (s, id) => !!s.sys?.frags?.includes(id);
@@ -130,7 +131,7 @@ export const ANNALS = [
   {
     id: 'hunter', era: '近世', title: '獵戶與白狐', where: '東荒・狐仙廟，胡三娘',
     got: (s) => !!s.flags.hu_story_hunter,
-    text: '三百年前，青石鎮還沒有鎮子，只有一個獵戶。他放了一隻白狐一條生路。後來他死了，他的兒子、孫子也死了，那隻白狐一直守著。',
+    text: (s) => `${ago(s, 300)}年前，青石鎮還沒有鎮子，只有一個獵戶。他放了一隻白狐一條生路。後來他死了，他的兒子、孫子也死了，那隻白狐一直守著。`,
   },
   {
     id: 'tianjian', era: '三千年來', title: '天劍宗的第一招', where: '東荒・斷劍峰，葉孤寒',
@@ -246,7 +247,7 @@ export const ANNALS = [
   {
     id: 'wh_lamp', era: '近世', title: '在秘境門口轉身的人', where: '無盡海・燈塔，燈叟',
     got: (s) => !!s.flags.dengsou_story,
-    text: '三百年前，一個氣運之子照著命簿走到「秘境奪寶」那一筆，在秘境門口轉身走了，走到海邊，把手上的戒指扔進了海裡。後來他在海邊點了一盞燈，一點就是三百年，連自己叫什麼都忘了。',
+    text: (s) => `${ago(s, 300)}年前，一個氣運之子照著命簿走到「秘境奪寶」那一筆，在秘境門口轉身走了，走到海邊，把手上的戒指扔進了海裡。後來他在海邊點了一盞燈，一點就是${ago(s, 300)}年，連自己叫什麼都忘了。`,
   },
   // (2.2) 甲子七夕 (content/events/ferryman.js jz_river; or the word of it after)
   {

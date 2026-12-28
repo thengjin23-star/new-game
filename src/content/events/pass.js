@@ -3,7 +3,8 @@
 // north under 斷劍峰 (北原). Each way takes most of a day or more; on the far
 // side the map is another (a 'cross' effect: world/atlas.js CROSSINGS,
 // world/explore.js crossTo).
-import { flag } from '../helpers.js';
+import { alive, flag } from '../helpers.js';
+import { ago } from '../../world/tianqing.js';
 
 export default [
   {
@@ -90,7 +91,9 @@ export default [
     title: '烽燧',
     text: (s) =>
       flag(s, 'laoqin_promise')
-        ? '烽燧塌了一角，頂上空空的。你想起落日關的老秦：四十年，他每天傍晚點燧，東邊一次也沒有回過。'
+        ? alive(s, 'lao_qin')
+          ? '烽燧塌了一角，頂上空空的。你想起落日關的老秦：四十年，他每天傍晚點燧，東邊一次也沒有回過。'
+          : `烽燧塌了一角，頂上空空的。你想起落日關：${ago(s, 40)}年，那邊每天傍晚都點燧，換了幾個人點，東邊一次也沒有回過。`
         : '烽燧塌了一角，頂上空空的，燧壁上燻黑的痕跡，是很多年以前的了。站在燧下往西看，只看得見山。',
     choices: [
       {
@@ -99,9 +102,9 @@ export default [
         out: {
           text: (s) =>
             `你撿了一捆枯枝，背上烽燧，架好，點著了。火苗一下子竄起來，照亮了半個山口。\n\n你望著西邊。西邊黑沉沉的，什麼也沒有。\n\n過了很久——久到你以為不會有了——西邊很遠很遠的地方，山口的那一頭，亮起了一點火光。小小的，一閃一閃，像一顆落在地上的星。${
-              flag(s, 'laoqin_promise') ? '\n\n是老秦的烽燧。他看見了。' : '\n\n那邊，有人。'
+              flag(s, 'laoqin_promise') ? (alive(s, 'lao_qin') ? '\n\n是老秦的烽燧。他看見了。' : '\n\n是落日關的烽燧。有人看見了。') : '\n\n那邊，有人。'
             }`,
-          effects: [['flag', 'west_beacon_lit'], ['mind', 3], ['sysexp', 8], ['log', '在西風口點亮了熄了四十年的烽燧']],
+          effects: (s) => [['flag', 'west_beacon_lit'], ['mind', 3], ['sysexp', 8], ['log', `在西風口點亮了熄了${ago(s, 40)}年的烽燧`]],
         },
       },
       { text: '走開。', out: {} },

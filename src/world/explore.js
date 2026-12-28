@@ -1998,7 +1998,7 @@ function meetNpc(s, L, id) {
   if (npc.named && !npc.met) {
     const report = newReport();
     applyEffects(s, [['meet', id]], {}, report);
-    notice(s, npc.name, `${npc.title}，${npc.name}。\n\n${bioOf(npc)}`, { chips: report.chips, toasts: report.toasts });
+    notice(s, npc.name, `${npc.title}，${npc.name}。\n\n${bioOf(npc, s)}`, { chips: report.chips, toasts: report.toasts });
     return;
   }
   visit(s, id, { near: true });

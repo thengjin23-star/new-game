@@ -10,6 +10,7 @@
 // with everything that will stand on it: what comes later (1.1, 1.2) adds what happens, not what is.
 // Region ids are this map's own.
 
+import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
@@ -302,7 +303,7 @@ export const ZHONGZHOU_NODES = {
   },
   yunmeng: {
     name: '雲夢大澤', kind: 'lake', qi: 1.2, danger: 4, secludeRisk: 0.4, at: [4100, 3500], label: [4300, 3420],
-    desc: '東南的一大片沼澤，水連著水，草連著草，霧一年到頭散不開。漁家說，大澤的深處住著一條蛟，三百年沒有人見過它的全身。',
+    desc: (s) => `東南的一大片沼澤，水連著水，草連著草，霧一年到頭散不開。漁家說，大澤的深處住著一條蛟，${ago(s, 300)}年沒有人見過它的全身。`,
   },
   lingtian: {
     name: '千畝靈田', kind: 'farm', qi: 1.1, danger: 1, at: [2200, 3560], label: [2300, 3460],

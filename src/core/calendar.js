@@ -73,3 +73,39 @@ export function fmtDuration(days) {
 export function dayAt(yearIndex, month = 1, d = 1) {
   return yearIndex * DAYS_PER_YEAR + (month - 1) * DAYS_PER_MONTH + (d - 1);
 }
+
+// ── years and numbers, as people say them ──
+
+/** The year now: 3062 (say it with cnWhole). */
+export const yearNow = (s) => dateOf(s.day).year;
+/** A year in full: 天元三千零六十二年. */
+export const yearWords = (y) => `天元${cnWhole(y)}年`;
+/** Any whole number up to 9999, in words (三千零六十二). */
+export function cnWhole(n) {
+  n = Math.floor(n);
+  if (n === 0) return '零';
+  const units = [[1000, '千'], [100, '百'], [10, '十'], [1, '']];
+  let out = '';
+  let gap = false;
+  let begun = false;
+  for (const [u, name] of units) {
+    const d = Math.floor(n / u) % 10;
+    if (!d) {
+      if (begun) gap = true;
+      continue;
+    }
+    if (gap) out += '零';
+    gap = false;
+    out += u === 10 && d === 1 && !begun ? name : DIGITS[d] + name;
+    begun = true;
+  }
+  return out;
+}
+
+/** The same as a count of something, the way it is said aloud: 兩年, 兩百年, 兩千五百年 (never of a year's own name). */
+export const cnCount = (n) => (Math.floor(n) === 2 ? '兩' : cnWhole(n).replace(/^二(?=[百千])/, '兩'));
+/** (3.1) A number of years as the stories tell it (in 三千零一十二), as one would say it now: 四十 then, 兩百四十 two hundred years on. */
+export const ago = (s, n) => {
+  const past = yearNow(s) - START_YEAR;
+  return cnCount(past < 15 ? n : Math.round((n + past) / 10) * 10);
+};

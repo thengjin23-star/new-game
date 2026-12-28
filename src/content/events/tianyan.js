@@ -4,12 +4,13 @@
 // white peak the city is built round; and the 禁軍, whose sky it is.
 import { flag, has, needLs, night, alive, variant, favor, met } from '../helpers.js';
 import { power } from '../../core/cultivation.js';
-import { dayAt, cnNum } from '../../core/calendar.js';
+import { ago, dayAt, cnNum } from '../../core/calendar.js';
 import { repOf } from '../../world/factions.js';
 import { moonTonight } from '../../world/weather.js';
 import { RENT, TERMS, rentCost, extendRent, rentUntil } from '../../world/caves.js';
 import { nightDone, nightDate } from '../../world/night.js';
 import { inkOf, boardRank, pageEnd, pageClosed } from '../../world/page.js';
+import { firstOnBoard } from '../../world/board.js';
 
 const TR = ['ty_road'];
 const WC = ['waicheng'];
@@ -26,7 +27,16 @@ const BLOOD = dayAt(10, 7, 15);
 const SEEPING = dayAt(5, 9);
 
 /** 蘇清瑤 means to take you in herself: a friend made in 臨江城, or a reckoning settled there, and alive. */
-const suComing = (s) => alive(s, 'su_qingyao') && (flag(s, 'su_zz_ally') || flag(s, 'su_zz_beaten')) && !flag(s, 'su_archive');
+const suComing = (s) => alive(s, 'su_qingyao') && (flag(s, 'su_zz_ally') || flag(s, 'su_zz_beaten')) && !flag(s, 'su_archive') && !nightDone(s);
+/** 欽天監 still sits under the peak, and 衛長庚 in it (the finger not seen to yet; or given to the court). */
+const inOffice = (s) => alive(s, 'wei_changgeng') && (!flag(s, 'finger_done') || flag(s, 'finger_court'));
+/**
+ * 衛長庚 sends for you, at the capital's 天驕榜: he has not met you, nobody else is to show you the book; and he is still
+ * there to (after the night: to show what he tore out of it).
+ */
+const summoned = (s) => !flag(s, 'ty_book_seen') && !suComing(s) && !flag(s, 'wei_met') && inOffice(s);
+/** The finger sealed back, and 欽天監 no more (content/events/finale.js). */
+const disbanded = (s) => flag(s, 'qintian_disbanded');
 
 /** Set you down somewhere else on the map (where you are is read again as you next move: world/explore.js afterMove). */
 const putAt = (x, X, Y) => {
@@ -49,7 +59,7 @@ const JAIL = {
 /** The note pinned to 東荒's page, in 衛長庚's red (and, the night gone by without the stroke, what was added under it). */
 const noteText = (s) =>
   `「東荒一頁，字跡錯亂，腐自此始。天元三千零二十二年七月十五，玉指峰朱墨足，當除此頁。——監正　衛長庚」${
-    s.day > BLOOD && !nightDone(s) ? `\n\n紙條底下，又添了一行新的朱字：「未竟。墨不足。改於${nightDate(s)}。」` : ''
+    nightDone(s) ? '\n\n紙條底下，又添了一行新的朱字：「已除。未盡。」' : s.day > BLOOD ? `\n\n紙條底下，又添了一行新的朱字：「未竟。墨不足。改於${nightDate(s)}。」` : ''
   }`;
 
 /** What the copy of three thousand years ago and this year's say, side by side; and what the system makes of it. */
@@ -59,6 +69,9 @@ const copyText = (s) =>
       ? '\n\n腦子裡，玄微的聲音很低：「斷了一根指頭的手，寫不出新的字了。」他說，「它只能照著舊的，一遍一遍地抄。」'
       : '\n\n叮——檢測到大量重複文本。相似度：百分之九十九點七。'
   }`;
+
+/** The 血月名冊 in your hands, and that night still to come: there is something to ask of those who can help. */
+const roster = (s) => flag(s, 'ty_roster') && !nightDone(s);
 
 /** What is known, once the 抄本 has been read (by whatever way): the date, the page, the ink. */
 const TRUTH = [['flag', 'ty_truth'], ['flag', 'ty_book_seen'], ['flag', 'yz_ink_known']];
@@ -74,7 +87,7 @@ export const paperName = (s) => (has(s, 'qintian_token') ? '欽天監的腰牌' 
 
 /** Where papers are to be had, as those who check them tell it. */
 export function passHint(s) {
-  const lines = ['「令牌？臨江城的城主府發。這兩年發得少了，得是城裡叫得出名號的人——懸賞堂裡揭過幾張榜的——還得花錢。」'];
+  const lines = [`「令牌？臨江城的城主府發。${nightDone(s) ? '' : '這兩年發得少了，'}得是城裡叫得出名號的人——懸賞堂裡揭過幾張榜的——還得花錢。」`];
   lines.push(flag(s, 'sg_boat_owed') ? '「上官家的船跑京城，他們家押貨的牌子也算數。聽說上官家還欠著你一回？」' : '「上官家的船跑京城，他們家押貨的牌子也算數。」');
   lines.push('「天劍宗的客卿？那不用牌子，報個名號就行。」');
   if (repOf(s, 'linjiang') >= 25) lines.push('「你在臨江城有些名號了，去城主府問問吧。」');
@@ -95,7 +108,11 @@ export function boardBottom(s) {
       ? `第一百名的下面那一格，自己浮出來一行字：${s.player.name}。欽天監散了，這張榜已經沒有人抄了。`
       : `第一百名的下面那一格，有字了：${s.player.name}。墨跡還是濕的，旁邊的大印，紅得像血。`;
   }
-  return flag(s, 'bang_blank') ? '第一百名的下面，多了一格，空的。格子旁邊蓋著欽天監的大印——比臨江城那一張上的，還要紅。' : '一百個名字，一個也不多，一個也不少。';
+  return flag(s, 'bang_blank')
+    ? disbanded(s)
+      ? '第一百名的下面，多了一格，空的。格子旁邊那一方大印，褪得快看不見了。'
+      : '第一百名的下面，多了一格，空的。格子旁邊蓋著欽天監的大印——比臨江城那一張上的，還要紅。'
+    : '一百個名字，一個也不多，一個也不少。';
 }
 
 export default [
@@ -108,7 +125,7 @@ export default [
     title: '傳送陣',
     text: (s) =>
       `陣師是個瘦老頭，坐在陣邊的小凳上打盹。聽見腳步聲，他睜開一隻眼睛：「往天衍城？一百五十塊靈石。」\n\n他又伸出一隻手：${
-        papers(s) ? '「令牌。」' : '「還有令牌。京師戒嚴，沒有令牌，陣不開——開了，那邊的禁軍也會把你原樣送回來。」'
+        papers(s) ? '「令牌。」' : `「還有令牌。京師${nightDone(s) ? '的老規矩' : '戒嚴'}，沒有令牌，陣不開——開了，那邊的禁軍也會把你原樣送回來。」`
       }`,
     choices: [
       {
@@ -232,10 +249,10 @@ export default [
     cond: (s) => ['zhongzhou', 'tianyan'].includes(s.world?.map) && alive(s, 'su_qingyao'),
     title: '一塊腰牌',
     text: (s) =>
-      `${night(s) ? '夜裡，' : ''}一個穿深青色袍子的年輕星官找到了你。他四下看了看，把一個布包塞進你手裡，一句話也沒說就走了。\n\n布包裡是一塊白玉腰牌，刻著北斗七星；還有一張字條，字很小，寫得很用力：\n\n「我查到了。\n天衍城，欽天監，星官署。\n腰牌上是我的名字——禁軍看見它，會讓你上御階。\n——清瑤」${
-        flag(s, 'su_zz_beaten') && !flag(s, 'su_zz_ally') ? '\n\n字條的背面還有一行：「古戰場那筆帳，兩清了。這一回，算我求你。」' : ''
+      `${night(s) ? '夜裡，' : ''}一個穿深青色袍子的年輕星官找到了你。他四下看了看，把一個布包塞進你手裡，一句話也沒說就走了。\n\n布包裡是一塊白玉腰牌，刻著北斗七星；還有一張字條，字很小，寫得很用力：\n\n「${nightDone(s) ? '那一夜過去了。' : '我查到了。'}\n天衍城，欽天監，星官署。\n腰牌上是我的名字——禁軍看見它，會讓你上御階。\n——清瑤」${
+        !nightDone(s) && flag(s, 'su_zz_beaten') && !flag(s, 'su_zz_ally') ? '\n\n字條的背面還有一行：「古戰場那筆帳，兩清了。這一回，算我求你。」' : ''
       }`,
-    choices: [{ text: '收好腰牌。', out: { effects: [['item', 'qintian_token', 1], ['flag', 'huangcheng_pass'], ['flag', 'su_token'], ['sysexp', 10], ['log', '蘇清瑤托人送來欽天監的腰牌：「我查到了。」']] } }],
+    choices: [{ text: '收好腰牌。', out: { effects: [['item', 'qintian_token', 1], ['flag', 'huangcheng_pass'], ['flag', 'su_token'], ['sysexp', 10], ['log', '蘇清瑤托人送來欽天監的腰牌']] } }],
   },
 
   // ── the 御階: the 禁軍 are its gate (no token: turned back — or, by night, past them in the dark; or through them) ──
@@ -300,7 +317,7 @@ export default [
     nodes: QT,
     once: true,
     priority: 10,
-    cond: (s) => flag(s, 'su_token'),
+    cond: (s) => flag(s, 'su_token') && !nightDone(s),
     title: '抄本閣',
     steps: {
       start: {
@@ -373,18 +390,32 @@ export default [
     trigger: 'visit',
     npc: 'su_qingyao',
     nodes: QT,
-    cond: (s) => flag(s, 'su_archive'),
+    cond: (s) => flag(s, 'su_archive') || nightDone(s),
     title: '蘇清瑤',
     text: (s) =>
-      variant(s, [
+      nightDone(s)
+        ? variant(s, [
+            '蘇清瑤在星官署的角落裡抄冊子。看見你，她把筆擱下，把那一冊轉過來給你看。\n\n「今天抄到明年了。」她說，「明年有什麼，我一個字也不認得。」',
+            '蘇清瑤趴在桌上睡著了，臉底下壓著半頁沒抄完的字。你站了一會兒，她自己醒了，揉了揉眼睛。\n\n「上一世加這一世，」她說，「我就欠這一覺。」',
+            '蘇清瑤把一箱舊冊子搬到院子裡曬。太陽很好，紙頁翻過來，又翻過去。\n\n「七月十六那天早上，也是這樣的太陽。」她說，「後來每一天，我都覺得是白撿的。」',
+          ])
+        : variant(s, [
         '蘇清瑤在星官署的角落裡抄冊子，抄得很慢。看見你，她把筆擱下：「名單上的人，你想好了嗎？」',
         '蘇清瑤站在星官署的屋簷下，看著峰頂。峰頂上的紅光一明一滅。\n\n「他讓我把東荒那一冊送上去，」她說，「我送了。抄了一本假的送的。」',
         '蘇清瑤在數日子。桌上的曆書翻到了七月，七月十五那一天，被她用指甲劃了一道痕。',
       ]),
     choices: [
-      { text: '「上一世的那一夜，你在哪裡？」', show: (s) => !flag(s, 'su_last_night'), out: { text: '「在青石鎮。」她說，「我回去找一個人。沒找到，月亮就紅了。」\n\n她低下頭，接著抄：「這一世，我在觀星台上。他們下筆的時候，總得有人在旁邊看著。」', effects: [['flag', 'su_last_night'], ['favor', 'su_qingyao', 2]] } },
-      { text: '「名單上的人……」', out: { text: '「名單在你那裡。」她說，「見聞裡的名冊。誰撤，誰躲，誰託給誰，你寫上去。」\n\n「樓船，問上官家；守青石鎮的人，問林塵；天劍宗的劍，問葉孤寒；散修，問蕭七；狐仙廟，問胡三娘。」她低下頭，「我能做的，是那一夜在觀星台上。」', effects: [['flag', 'roster_told']] } },
-      { text: '陪她站一會兒。', out: { text: '你們站在屋簷下，看著峰頂的紅光。誰也沒有說話。', effects: [['favor', 'su_qingyao', 1], ['mind', 1]] } },
+      { text: '「上一世的那一夜，你在哪裡？」', show: (s) => !flag(s, 'su_last_night'), out: { text: (s) => `「在青石鎮。」她說，「我回去找一個人。沒找到，月亮就紅了。」\n\n${nightDone(s) ? '「找到了嗎？這一世。」\n\n她看了你一眼，低下頭，接著抄。' : '她低下頭，接著抄：「這一世，我在觀星台上。他們下筆的時候，總得有人在旁邊看著。」'}`, effects: [['flag', 'su_last_night'], ['favor', 'su_qingyao', 2]] } },
+      {
+        text: '「你現在抄什麼？」',
+        show: nightDone,
+        out: {
+          text: '「抄我自己。」她把桌角一本小冊子推過來。\n\n封皮上沒有字。翻開來，一天一行：今天下雨。今天沒有下雨。今天的粥太稀。\n\n「欽天監的抄本，是先寫好了，再過。」她說，「這一本，是過完了，才寫。」',
+          effects: [['favor', 'su_qingyao', 1], ['mind', 1]],
+        },
+      },
+      { text: '「名單上的人……」', show: (s) => !nightDone(s), out: { text: '「名單在你那裡。」她說，「見聞裡的名冊。誰撤，誰躲，誰託給誰，你寫上去。」\n\n「樓船，問上官家；守青石鎮的人，問林塵；天劍宗的劍，問葉孤寒；散修，問蕭七；狐仙廟，問胡三娘。」她低下頭，「我能做的，是那一夜在觀星台上。」', effects: [['flag', 'roster_told']] } },
+      { text: '陪她站一會兒。', out: { text: (s) => (nightDone(s) ? '你們站在屋簷下。峰頂上什麼光也沒有。誰也沒有說話。' : '你們站在屋簷下，看著峰頂的紅光。誰也沒有說話。'), effects: [['favor', 'su_qingyao', 1], ['mind', 1]] } },
       { text: '走開。', out: {} },
     ],
   },
@@ -415,55 +446,65 @@ export default [
     steps: {
       start: {
         text: (s) =>
-          `天驕閣的牆上貼著天下的天驕榜，比臨江城的那一張大三倍。第一名，天劍宗，葉孤寒；第二名，大衍三皇子；第三名……\n\n${
+          `天驕閣的牆上貼著天下的天驕榜，比臨江城的那一張大三倍。${
+            alive(s, 'ye_guhan') ? `第一名，天劍宗，${firstOnBoard(s)[0]}；第二名，大衍三皇子；第三名……` : `第一名，${firstOnBoard(s)[0]}；第二名……`
+          }\n\n${
             boardBottom(s)
           }${
-            !flag(s, 'ty_book_seen') && !suComing(s) && !flag(s, 'wei_met')
+            summoned(s)
               ? '\n\n你看榜的時候，一個穿深青色袍子的年輕星官走到了你身邊，拱了拱手：「閣下，監正請你上山一趟。」\n\n他遞過來一塊竹符，上面烙著一個「衍」字：「持此符，禁軍不攔。只今夜。」'
               : ''
           }`,
         choices: [
           {
             text: '跟他上山。',
-            show: (s) => !flag(s, 'ty_book_seen') && !suComing(s) && !flag(s, 'wei_met'),
+            show: summoned,
             out: {
               text: '你跟著他出了外城的北門，上了御階。禁軍看了一眼竹符，讓開了。\n\n你們穿過皇城，到了玉指峰的山壁底下。',
               effects: [['flag', 'hc_in'], ['hours', 2], (x) => putAt(x, 2700, 1650)],
               next: 'wei',
             },
           },
-          { text: '「不去。」', show: (s) => !flag(s, 'ty_book_seen') && !suComing(s) && !flag(s, 'wei_met'), out: { text: '星官也不勉強，收回了竹符：「監正說，閣下不來，他就再等。」' } },
+          { text: '「不去。」', show: summoned, out: { text: '星官也不勉強，收回了竹符：「監正說，閣下不來，他就再等。」' } },
           { text: '看完了。', out: { effects: [['flag', 'wc_board_seen']] } },
         ],
       },
       wei: {
         text: (s) =>
-          `抄本閣裡只點了一盞燈。衛長庚坐在燈下，面前攤著一冊命簿的抄本，封皮上寫著：東荒。他看上去不過五十，鬢角白了一半。\n\n「坐。」他說。他把冊子轉過來，推到你面前，「找你自己。」\n\n你一行一行地看下去。青石鎮，落霞坊市，青雲宗，黑風寨……每一個你認得的人都在上面，生，老，病，死，連王二家的雞哪一年被黃鼠狼叼走，都寫著。\n\n沒有你。\n\n「我也找過。」衛長庚說，「三個月。」\n\n他把冊子翻回第一頁。第一頁上別著一張朱紅的紙條，是他的字：\n\n${noteText(s)}\n\n「除，就是撕。」他說得很平靜，像在說明天會下雨，「三千年來，欽天監撕過九頁。這是第十頁。」`,
+          `抄本閣裡只點了一盞燈。衛長庚坐在燈下，面前攤著一冊命簿的抄本，封皮上寫著：東荒。他看上去不過五十，鬢角白了一半。\n\n「坐。」他說。他把冊子轉過來，推到你面前，「找你自己。」\n\n你一行一行地看下去。青石鎮，落霞坊市，青雲宗，黑風寨……每一個你認得的人都在上面，生，老，病，死，連王二家的雞哪一年被黃鼠狼叼走，都寫著。\n\n沒有你。\n\n「我也找過。」衛長庚說，「三個月。」\n\n他把冊子翻回第一頁。第一頁上別著一張朱紅的紙條，是他的字：\n\n${noteText(s)}\n\n「除，就是撕。」他說得很平靜，像在說明天會下雨，「三千年來，欽天監撕過九頁。這是第十頁${nightDone(s) ? '——沒有撕乾淨' : ''}。」`,
         choices: [
           {
             text: '「為什麼？」',
             out: {
               text: (s) =>
-                `「因為它在爛。」他又抽出兩本冊子，一本三千年前的，一本今年的，並排攤開。\n\n${copyText(s)}\n\n「整本書都在重抄。」他說，「抄錯了，就爛了。東荒錯得最多：兩段字跡的人，劍仙的傳人……」他看著你，「還有你。」\n\n「峰頂這幾年開始滲墨。小血月，是我在試筆；墨存在觀星台的池子裡。等池子滿了，這一頁就撕下去。」`,
+                `「因為它在爛。」他又抽出兩本冊子，一本三千年前的，一本今年的，並排攤開。\n\n${copyText(s)}\n\n「整本書都在重抄。」他說，「抄錯了，就爛了。東荒錯得最多：兩段字跡的人，劍仙的傳人……」他看著你，「還有你。」\n\n${
+                  nightDone(s)
+                    ? '「我以為，撕掉一頁，就能救一本書。」他把三千年前的那一本合上，「那一夜，天上的東西，全天下都看見了。原來最怕看見的，是我們自己。」'
+                    : '「峰頂這幾年開始滲墨。小血月，是我在試筆；墨存在觀星台的池子裡。等池子滿了，這一頁就撕下去。」'
+                }`,
               next: 'end',
             },
           },
           {
-            text: '「你給我看這個，不怕我去擋？」',
+            text: (s) => (nightDone(s) ? '「你已經撕過了。還給我看這個？」' : '「你給我看這個，不怕我去擋？」'),
             out: {
-              text: '「怕。」他說，「所以給你看。」\n\n他把冊子合上：「你不在書裡。你做的事，書裡也不會寫——我想知道，一個書裡沒有的人，會做什麼。」\n\n「峰頂這幾年開始滲墨，小血月的夜裡滲得最多。我把墨存在觀星台的池子裡；等池子滿了，這一頁就撕下去。」',
+              text: (s) => nightDone(s) ? '「撕過了。」他說，「還怕什麼。」\n\n他把冊子合上：「你不在書裡。你做的事，書裡也不會寫。那一夜我坐在觀星台上，就想看一件事：一個書裡沒有的人，會做什麼。」\n\n「看見了嗎？」\n\n「看見了。」' : '「怕。」他說，「所以給你看。」\n\n他把冊子合上：「你不在書裡。你做的事，書裡也不會寫——我想知道，一個書裡沒有的人，會做什麼。」\n\n「峰頂這幾年開始滲墨，小血月的夜裡滲得最多。我把墨存在觀星台的池子裡；等池子滿了，這一頁就撕下去。」',
               next: 'end',
             },
           },
         ],
       },
       end: {
-        text: '他站起來，吹滅了燈。\n\n「竹符天亮就作廢了。」他說，「下山吧。那一夜，別站在東荒——朱筆劃不到你，也救不了誰。」',
+        text: (s) => `他站起來，吹滅了燈。\n\n「竹符天亮就作廢了。」他說，「下山吧。${nightDone(s) ? '下一頁輪到哪裡，我也不知道。」' : '那一夜，別站在東荒——朱筆劃不到你，也救不了誰。」'}`,
         choices: [
           {
             text: '下山。',
             out: {
-              effects: [...TRUTH, ['meet', 'wei_changgeng'], ['flag', 'wei_met'], ['flag', 'ty_roster'], ['insight', 4], ['sysexp', 80], ['log', '欽天監監正衛長庚親手給你看了命簿的抄本：天元三千零二十二年七月十五，東荒那一頁要被撕掉'], backDown, (x) => { delete x.flags.hc_in; }],
+              effects: (s) => [
+                ...TRUTH, ['meet', 'wei_changgeng'], ['flag', 'wei_met'], ...(nightDone(s) ? [] : [['flag', 'ty_roster']]), ['insight', 4], ['sysexp', 80],
+                ['log', `欽天監監正衛長庚親手給你看了命簿的抄本：天元三千零二十二年七月十五，東荒那一頁${nightDone(s) ? '，他撕過了' : '要被撕掉'}`],
+                backDown, (x) => { delete x.flags.hc_in; },
+              ],
             },
           },
         ],
@@ -482,34 +523,45 @@ export default [
     steps: {
       start: {
         text: (s) =>
-          night(s)
+          disbanded(s)
+            ? '抄本閣的門上還掛著三把鎖，鎖眼裡結了蛛網。門前沒有星衛了，只有兩塊被人站凹了的石板。門縫裡透出一股陳紙的味道。'
+            : night(s)
             ? '抄本閣的門上掛著三把鎖。換崗的星衛剛走，下一班還沒來。門縫裡透出一股陳紙的味道。'
             : `抄本閣的門上掛著三把鎖，門前的兩個星衛按著劍，看著你。${suComing(s) && has(s, 'qintian_token') ? '\n\n「蘇星官的人？」一個星衛說，「抄本閣，得她陪著才進得去。」' : ''}`,
         choices: [
           {
             text: '撬鎖。',
-            show: night,
+            show: (s) => night(s) || disbanded(s),
             check: { kind: 'wuxing', diff: 6 },
             ok: { text: '三把鎖上都有禁制。你一道一道地拆，拆到第三道，鎖「咔」地一聲開了。', next: 'read' },
-            fail: { text: '第二把鎖上的禁制咬了你一口，手指冒起一縷青煙。門外響起了腳步聲。', next: 'caught' },
+            fail: {
+              text: (s) => (disbanded(s) ? '第二把鎖上的禁制咬了你一口，手指冒起一縷青煙。你甩了甩手，坐下來等。沒有人來。過了一會兒，你又試了一次，鎖開了。' : '第二把鎖上的禁制咬了你一口，手指冒起一縷青煙。門外響起了腳步聲。'),
+              next: (s) => (disbanded(s) ? 'read' : 'caught'),
+            },
           },
           { text: '走開。', out: {} },
         ],
       },
       read: {
         text: (s) =>
-          `抄本閣裡沒有窗，四面都是架子，一摞一摞的冊子從地上堆到房梁。你摸到標著「東荒」的那一冊，就著窗縫裡的月光翻開。\n\n每一個你認得的人都在上面，一行一行。沒有你。\n\n第一頁上別著一張朱紅的紙條：\n\n${noteText(s)}\n\n你又翻了幾本別的。退婚，三年之約，宗門大比，秘境奪寶——每一冊都是這一套。\n\n門外有腳步聲，越來越近。`,
+          `抄本閣裡沒有窗，四面都是架子，一摞一摞的冊子從地上堆到房梁。你摸到標著「東荒」的那一冊，就著窗縫裡的月光翻開。\n\n每一個你認得的人都在上面，一行一行。沒有你。\n\n第一頁上別著一張朱紅的紙條：\n\n${noteText(s)}\n\n你又翻了幾本別的。退婚，三年之約，宗門大比，秘境奪寶——每一冊都是這一套。\n\n${disbanded(s) ? '門外很靜。沒有人會來了。' : '門外有腳步聲，越來越近。'}`,
         choices: [
           {
+            text: '把冊子放回去，把門帶上。',
+            show: disbanded,
+            out: { text: '你把冊子放回架子上原來的地方，把三把鎖一把一把地掛了回去。', effects: [...TRUTH, ['insight', 3], ['sysexp', 60], ['log', '打開了欽天監的抄本閣：天元三千零二十二年七月十五，東荒那一頁被撕掉過']] },
+          },
+          {
             text: '把冊子放回去，從後窗走。',
+            show: (s) => !disbanded(s),
             check: { kind: 'jiyuan', diff: 5 },
-            ok: { text: '你從後窗翻了出去，貼著山壁的陰影走了。身後，抄本閣的燈一盞一盞地亮了起來。', effects: [...TRUTH, ['flag', 'ty_roster'], ['insight', 3], ['sysexp', 60], ['log', '夜裡撬開了欽天監的抄本閣：天元三千零二十二年七月十五，東荒那一頁要被撕掉']] },
-            fail: { text: '後窗是封死的。門開了。', effects: [...TRUTH, ['flag', 'ty_roster'], ['sysexp', 40]], next: 'caught' },
+            ok: { text: '你從後窗翻了出去，貼著山壁的陰影走了。身後，抄本閣的燈一盞一盞地亮了起來。', effects: (s) => [...TRUTH, ...(nightDone(s) ? [] : [['flag', 'ty_roster']]), ['insight', 3], ['sysexp', 60], ['log', `夜裡撬開了欽天監的抄本閣：天元三千零二十二年七月十五，東荒那一頁${nightDone(s) ? '被撕掉過' : '要被撕掉'}`]] },
+            fail: { text: '後窗是封死的。門開了。', effects: (s) => [...TRUTH, ...(nightDone(s) ? [] : [['flag', 'ty_roster']]), ['sysexp', 40]], next: 'caught' },
           },
         ],
       },
       caught: {
-        text: '兩個星衛站在門口，劍上亮著星光。\n\n「封山令在此。」一個說，「擅入抄本閣者，死。」',
+        text: (s) => `兩個星衛站在門口，劍上亮著星光。\n\n「${nightDone(s) ? '監正有令。' : '封山令在此。'}」一個說，「擅入抄本閣者，死。」`,
         choices: [
           {
             text: '拔劍。',
@@ -727,8 +779,19 @@ export default [
     trigger: 'inquire',
     nodes: WC,
     once: true,
-    title: '封山',
-    text: '「玉指峰？封了。」醉仙樓的夥計給你倒上酒，壓低了聲音，「欽天監說是天象。可封山以後，峰頂夜裡老是亮紅光，一明一滅的，像在喘氣。」\n\n「峰背後那片柏樹林，夜裡別去。有人看見星衛提著罐子，從石縫裡接什麼東西。」',
+    title: (s) => (nightDone(s) ? '玉指峰' : '封山'),
+    text: (s) =>
+      nightDone(s)
+        ? `${
+            flag(s, 'finger_court')
+              ? '「玉指峰？又封了。」醉仙樓的夥計給你倒上酒，壓低了聲音，「峰頂夜裡又有光了，淡淡的。欽天監說是天象。上一回，他們也是這麼說的。」'
+              : flag(s, 'finger_sealed')
+                ? '「玉指峰？不封了。」醉仙樓的夥計給你倒上酒，「欽天監都散了，誰封？上頭有幾個天劍宗的人守著，也不趕人。聽說池子上結了一層黑的，跟冰一樣。」'
+                : flag(s, 'finger_done')
+                  ? '「玉指峰？不封了。」醉仙樓的夥計給你倒上酒，「也沒有人上去。上頭什麼也沒有，一個乾了的池子。」'
+                  : '「玉指峰？」醉仙樓的夥計給你倒上酒，壓低了聲音，「封山的牌子摘了，也沒有人敢上去。那一夜，天上的東西，全城都看見了。」'
+          }\n\n「峰背後那片柏樹林，夜裡還是別去。從前有人看見星衛提著罐子，從石縫裡接什麼東西。罐子還扔在那裡，沒有人敢撿。」`
+        : '「玉指峰？封了。」醉仙樓的夥計給你倒上酒，壓低了聲音，「欽天監說是天象。可封山以後，峰頂夜裡老是亮紅光，一明一滅的，像在喘氣。」\n\n「峰背後那片柏樹林，夜裡別去。有人看見星衛提著罐子，從石縫裡接什麼東西。」',
     choices: [{ text: '記下了。', out: { effects: [['discover', 'huangling'], ['flag', 'ty_heard_seal']] } }],
   },
   {
@@ -745,6 +808,7 @@ export default [
     trigger: 'inquire',
     nodes: WC,
     once: true,
+    cond: (s) => !nightDone(s),
     title: '囤靈石',
     text: '「世家這兩年都在囤靈石。」鄰桌一個商人說，「謝家、上官家、京城的幾家，有多少收多少，價錢翻了一倍也收。」\n\n「囤來做什麼？」\n\n他笑了一下：「欽天監的人說了，過兩年，天下的靈脈要變一變。」他舉起酒杯，「變到誰家，就是誰家的。」',
     choices: [{ text: '記下了。', out: { effects: [['flag', 'ty_heard_hoard']] } }],
@@ -791,7 +855,7 @@ export default [
     npc: 'shangguan_jin',
     priority: 8,
     cooldown: 2,
-    cond: (s) => flag(s, 'ty_roster') && flag(s, 'sg_met') && !flag(s, 'roster_boat'),
+    cond: (s) => roster(s) && flag(s, 'sg_met') && !flag(s, 'roster_boat'),
     title: '上官瑾',
     text: (s) =>
       `你把事情跟上官瑾說了：七月十五，血月，東荒那一頁。\n\n她的算盤停了。她看了你很久。\n\n「欽天監的事，」她說，「上官家從來不沾。」${
@@ -818,7 +882,7 @@ export default [
     npc: 'lin_chen',
     priority: 8,
     cooldown: 2,
-    cond: (s) => flag(s, 'ty_roster') && !flag(s, 'roster_lin') && flag(s, 'lin_zz') && alive(s, 'lin_chen'),
+    cond: (s) => roster(s) && !flag(s, 'roster_lin') && flag(s, 'lin_zz') && alive(s, 'lin_chen'),
     title: '林塵',
     text: '你把事情跟林塵說了：七月十五，血月，東荒那一頁，青石鎮。\n\n他聽完，很久沒有說話。他手上那枚黑戒指，一下一下地發著燙。\n\n「青石鎮。」他終於說，「我從那裡出來的時候，發過誓，再也不回去了。」',
     choices: [
@@ -844,7 +908,7 @@ export default [
     npc: 'ye_guhan',
     priority: 8,
     cooldown: 2,
-    cond: (s) => flag(s, 'ty_roster') && !flag(s, 'roster_tj') && flag(s, 'tianjian_guest') && alive(s, 'ye_guhan'),
+    cond: (s) => roster(s) && !flag(s, 'roster_tj') && flag(s, 'tianjian_guest') && alive(s, 'ye_guhan'),
     title: '葉孤寒',
     text: (s) =>
       `你把事情跟葉孤寒說了。他沒有說話，看著劍山的山頂。${
@@ -865,7 +929,7 @@ export default [
     npc: 'xiao_qi',
     priority: 8,
     cooldown: 2,
-    cond: (s) => flag(s, 'ty_roster') && !flag(s, 'roster_xiao') && met(s, 'xiao_qi') && alive(s, 'xiao_qi'),
+    cond: (s) => roster(s) && !flag(s, 'roster_xiao') && met(s, 'xiao_qi') && alive(s, 'xiao_qi'),
     title: '蕭七',
     text: '你把事情跟蕭七說了。他用剩下的那隻手摸了摸下巴上的鬍渣。\n\n「血月。」他說，「散修的命，從來沒人告訴我們。」',
     choices: [
@@ -880,9 +944,9 @@ export default [
     npc: 'hu_sanniang',
     priority: 8,
     cooldown: 2,
-    cond: (s) => flag(s, 'ty_roster') && !flag(s, 'roster_fox') && alive(s, 'hu_sanniang') && !flag(s, 'fox_betrayed'),
+    cond: (s) => roster(s) && !flag(s, 'roster_fox') && alive(s, 'hu_sanniang') && !flag(s, 'fox_betrayed'),
     title: '胡三娘',
-    text: '你把事情跟胡三娘說了。她聽完，眼角那顆紅痣跳了一下。\n\n「三百年了，」她說，「我這座山，還沒讓那支筆碰過。」',
+    text: (s) => `你把事情跟胡三娘說了。她聽完，眼角那顆紅痣跳了一下。\n\n「${ago(s, 300)}年了，」她說，「我這座山，還沒讓那支筆碰過。」`,
     choices: [
       { text: '「躲到你山上的人，你護著？」', out: { text: '「護著。」她說，「三個。多了，我的山也藏不住。」\n\n她看著你，笑了：「你呢？你那一夜，在哪裡？」', effects: [['flag', 'roster_fox'], ['favor', 'hu_sanniang', 3], ['log', '胡三娘答應了：血月那一夜，狐仙廟護著三個人']] } },
       { text: '「再說。」', out: {} },

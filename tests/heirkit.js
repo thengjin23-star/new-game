@@ -3,6 +3,7 @@ import { DAYS_PER_YEAR, dayAt } from '../src/core/calendar.js';
 import { advance, newReport } from '../src/core/time.js';
 import { HEIRS, heirComes } from '../src/world/heirs.js';
 import { LIVES } from '../src/world/lives.js';
+import { NAMED } from '../src/world/npcs.js';
 import { fresh } from './helpers.js';
 
 export const ALL = Object.keys(LIVES);
@@ -43,3 +44,25 @@ export function put(s, id, gen = 1, { favor = 0, met = false, empty = false } = 
   Object.assign(n, { favor, met });
   return n;
 }
+
+/**
+ * The world two hundred years on: everyone of 換代 gone (and those whose stories were over before that: 錢半仙, 王二, 趙虎),
+ * and the gen-th of those who came after in every place. (what the story has settled on its own by then, settled)
+ */
+export function world(year = 200, { gen = 2, known = ALL, met = false } = {}) {
+  const s = late(year, { known });
+  for (const id of ['qian_banxian', 'wang_er', 'zhao_hu', ...ALL]) if (s.npcs[id]) Object.assign(s.npcs[id], { alive: false, diedDay: s.day - 360 });
+  for (const id of Object.keys(HEIRS)) if (id !== 'a_tu') put(s, id, gen, { met });
+  Object.assign(s.flags, { lg_side: 'xie_default', opening_done: true, chapter1_done: true, zhongzhou_crossed: true, chapter2_done: true, finger_done: true, finger_taken: true });
+  return nightOver(s);
+}
+
+/** The night of the blood moon gone by (world/night.js), with nobody taken. */
+export function nightOver(s) {
+  s.flags.blood_night_done = true;
+  s.vars.night = { day: dayAt(10, 7, 15), phase: 9, done: true, place: 'qingshi', ink: 0, landed: {}, inked: {}, total: 4, blocked: 4, cut: 0, eaten: 0, stoppedAt: null, fled: false, fell: 0, held: {}, fates: {} };
+  return s;
+}
+
+/** The names of all of them who have gone. */
+export const GONE_NAMES = [...ALL.map((id) => NAMED[id]?.name || '阿土'), '王二', '趙虎', '錢半仙', '松鶴', '孫長春', '康老大'];

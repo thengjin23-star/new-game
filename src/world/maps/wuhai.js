@@ -9,6 +9,7 @@
 // of the 鮫人; and far out to the south-east, an island that is sometimes there (蜃樓島), reached only by air.
 // The land is laid down once, here (2.0), with everything that will stand on it. Region ids are this map's own.
 
+import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { liesHere } from '../stars.js';
@@ -470,7 +471,7 @@ export const WUHAI_PLACES = { STRUCTURES, POIS, BEASTS };
 export const WUHAI_PEOPLE = {
   deng_sou: {
     name: '燈叟', title: '燈塔的老人', gender: '男', age: 340, realm: 3, stage: 3, loc: 'dengta',
-    bio: '燈塔底下的老人。沒有人知道他叫什麼，他自己也不記得了。塔上的燈，他點了三百年。',
+    bio: (s) => `燈塔底下的老人。沒有人知道他叫什麼，他自己也不記得了。塔上的燈，他點了${ago(s, 300)}年。`,
   },
   chao_niang: {
     name: '潮娘', title: '望潮城的城主', gender: '女', age: 76, realm: 3, stage: 1, loc: 'wangchao',

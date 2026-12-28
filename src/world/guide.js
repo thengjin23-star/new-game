@@ -13,14 +13,14 @@ import * as SECT from './sect.js';
 import { WINDOWS } from './arcs.js';
 import { seaRoute } from './searoute.js';
 import { JIAZI_DAY, ferryTold, mayAsk, hasClue } from './ferryman.js';
-import { fmtDate } from '../core/calendar.js';
+import { ago, dateOf, fmtDate } from '../core/calendar.js';
 import { yzNightDay, yzNightDone } from './finger.js';
 import { pageEnd } from './page.js';
 import { inXudi, xuKnows, boatWaits, inkSelfDown, canWrite, canThrow } from './xu.js';
 import { cnCount, tqOf, tqDay, skyTouched, knocks, gateListens } from './tianqing.js';
 import { MAPS } from './atlas.js';
 import { WAIT_DAYS, byeDay, leftFor, openWith } from './lives.js';
-import { whoNow } from './heirs.js';
+import { nameNow, stillThere, ta, whoNow } from './heirs.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -88,16 +88,21 @@ function lifeGoal(s, when) {
   return null;
 }
 
+/** The year of 血月's night, as one would say it now. */
+const nightYear = (s) => ['今年', '去年', '前年'][dateOf(s.day).year - dateOf(nightDay(s)).year] || '那一年';
+
 /** (2.0) 無盡海・望潮一帶: the city and its master, the old man at the lighthouse, the paper at the river's mouth, a night on the sea. */
 function wuhaiGoal(s) {
   const f = s.flags;
   const n = s.nodes;
   if (!n.wangchao?.visited) return { key: 'wh:city', text: '去望潮城', why: '沿著海岸往東走：白沙村、鹽田，再過去就是望潮城。城門上掛著一塊牌子：不問來歷。' };
   if (!f.chaoniang_met) return { key: 'wh:chao', text: '望潮樓：城主', why: '望潮城的城主每天早上都在望潮樓下看潮。在這座城裡，先見見她。' };
-  if (!f.dengsou_met) return { key: 'wh:deng', text: '燈塔：燈叟', why: '潮娘說：海上的事，問燈塔底下那個老頭。燈塔在最東邊的岬角上。' };
-  if (f.blood_night_done && !f.jk_paper_seen) return { key: 'wh:paper', text: '江口：漁民撈起的紙', why: '江口的漁民說，前年七月以後，江上漂下來很多紙。' };
-  if ((f.page_first || f.night_ink_full || f.finger_taken) && !f.dengsou_ink) return { key: 'wh:ink', text: '燈塔：燈叟', why: '燈叟在海上待了三百年。你手上的墨，他也許認得。' };
-  if (f.page_first && !f.sea_sleep) return { key: 'wh:sleep', text: '在海上過一夜', why: '燈叟說過：在海上，墨寫不住。' };
+  const lamp = whoNow(s, 'deng_sou');
+  const old = stillThere(s, 'deng_sou');
+  if (!f.dengsou_met && lamp && (old || !lamp.met)) return { key: 'wh:deng', text: `燈塔：${lamp.name}`, why: `潮娘說：海上的事，問燈塔底下${old ? '那個老頭' : '守燈的人'}。燈塔在最東邊的岬角上。` };
+  if (f.blood_night_done && !f.jk_paper_seen) return { key: 'wh:paper', text: '江口：漁民撈起的紙', why: `江口的漁民說，${nightYear(s)}七月以後，江上漂下來很多紙。` };
+  if ((f.page_first || f.night_ink_full || f.finger_taken) && !f.dengsou_ink && old) return { key: 'wh:ink', text: '燈塔：燈叟', why: `燈叟在海上待了${ago(s, 300)}年。你手上的墨，他也許認得。` };
+  if (f.page_first && !f.sea_sleep) return { key: 'wh:sleep', text: '在海上過一夜', why: old ? '燈叟說過：在海上，墨寫不住。' : '守燈的人說，上一個守燈的在簿子上寫過：海上的墨，寫不住。' };
   if (f.alian_seen && !f.alian_met) return { key: 'wh:alian', text: '夜裡，鮫人礁', why: '礁石上唱歌的那個人，看見你就鑽進了海裡。夜裡再去，站遠一點，等她。' };
   return null;
 }
@@ -107,9 +112,12 @@ function guixuGoal(s) {
   const f = s.flags;
   const n = s.nodes;
   if (!n.jingluo?.visited) return { key: 'gx:jingluo', text: '去鯨落', why: '骨頭露出海面的那座島：底下搭著拾骨人的棚子，也有船回望潮城。在這片海上，先找個落腳的地方。' };
-  if (!f.shigu_met) return { key: 'gx:shigu', text: '鯨落：拾骨人', why: '在鯨落鋸骨頭的老人。這一帶的事，他都知道一點。' };
+  if (!f.shigu_met) {
+    const who = whoNow(s, 'shigu');
+    return { key: 'gx:shigu', text: `鯨落：${nameNow(s, 'shigu')}`, why: `在鯨落鋸骨頭的${stillThere(s, 'shigu') ? '老人' : '人'}。這一帶的事，${ta(who)}都知道一點。` };
+  }
   if (n.gx_shizhu?.visited && !f.cc_been) return { key: 'gx:chen', text: '石柱圈：等退潮', why: '柱子圈著的那一池水，退潮的時候會乾，底下有台階，一級一級往下走。清晨四點、下午四點前後，潮水退得最低。' };
-  if (f.shigu_haishi && !f.hs_seen) return { key: 'gx:haishi', text: '月圓的夜裡：海市', why: '拾骨人說，每月十五，天一黑，鰲背島西南邊的海上會浮起一條街。天亮以前一定要走。' };
+  if (f.shigu_haishi && !f.hs_seen) return { key: 'gx:haishi', text: '月圓的夜裡：海市', why: `${stillThere(s, 'shigu') ? '拾骨人' : '鯨落的人'}說，每月十五，天一黑，鰲背島西南邊的海上會浮起一條街。天亮以前一定要走。` };
   return null;
 }
 
@@ -143,19 +151,23 @@ function nanlingGoal(s) {
   const it = s.player.items;
   if ((s.vars.kills?.gu_mother || 0) > 0) {
     if (!f.gu_nest_burned) return { key: 'nl:nest', text: '萬蠱谷：燒了蠱巢', why: '蠱母死了，巢裡的卵還在。到谷底的蠱巢前，一把火燒乾淨。' };
-    if (!f.gu_cleared) return { key: 'nl:elder', text: '回青竹寨見岩伯', why: '蠱母死了，巢也燒了。回寨子告訴岩伯。' };
-    if (!f.bizhang_gu) return { key: 'nl:luo', text: '去找阿蘿', why: '岩伯說，阿蘿有東西要給你。' };
+    if (!f.gu_cleared) return { key: 'nl:elder', text: `回青竹寨見${nameNow(s, 'yan_bo')}`, why: `蠱母死了，巢也燒了。回寨子告訴${nameNow(s, 'yan_bo')}。` };
+    if (!f.bizhang_gu) return { key: 'nl:luo', text: `去找${nameNow(s, 'a_luo')}`, why: `${stillThere(s, 'yan_bo') ? '岩伯' : '寨老'}說，${nameNow(s, 'a_luo')}有東西要給你。` };
   } else if (f.luo_told) {
     return { key: 'nl:mother', text: '萬蠱谷：除蠱母', why: '蠱母在萬蠱谷深處。瘴氣用避瘴丹擋；蠱蟲和蠱母都屬金，怕火。牠很強——煉氣後期，帶足丹藥再去。' };
   } else if (f.gu_task || f.well_seen) {
-    return { key: 'nl:ask', text: '問阿蘿：井裡的蟲', why: '百藥鋪的阿蘿懂蠱。去問問她，寨井裡那些死蟲是什麼。' };
+    return { key: 'nl:ask', text: `問${nameNow(s, 'a_luo')}：井裡的蟲`, why: `百藥鋪的${nameNow(s, 'a_luo')}懂蠱。去問問${ta(whoNow(s, 'a_luo') || { gender: '女' })}，寨井裡那些死蟲是什麼。` };
   }
-  if (f.a_shui_lost && !f.a_shui_found) return { key: 'nl:shui', text: '瘴林：找阿水', why: '阿山的弟弟阿水，困在瘴林南邊的白絲洞。進瘴林前，記得帶避瘴丹。' };
-  if (f.a_shui_found && !f.a_shui_saved) return { key: 'nl:shan', text: '回寨子見阿山', why: '阿水救回來了。去阿山家看看。' };
+  if (f.a_shui_lost && !f.a_shui_found && !f.a_shui_bones)
+    return stillThere(s, 'a_shan')
+      ? { key: 'nl:shui', text: '瘴林：找阿水', why: '阿山的弟弟阿水，困在瘴林南邊的白絲洞。進瘴林前，記得帶避瘴丹。' }
+      : { key: 'nl:shui', text: '瘴林：白絲洞', why: '很多年前，青竹寨有個叫阿水的少年進了瘴林，沒有回來，寨子裡給他立了一座空墳。進瘴林前，記得帶避瘴丹。' };
+  if (f.a_shui_bones && !f.a_shui_home) return { key: 'nl:home', text: '青竹寨：帶阿水回家', why: `林子邊上有一座空了很多年的墳。把他交給${nameNow(s, 'a_shan')}。` };
+  if (f.a_shui_found && !f.a_shui_saved) return { key: 'nl:shan', text: `回寨子見${nameNow(s, 'a_shan')}`, why: `阿水救回來了。去${nameNow(s, 'a_shan')}家看看。` };
   if (f.falls_hint && !f.falls_cave_found) return { key: 'nl:falls', text: '碧潭：瀑布後面', why: '有人看見瀑布後面有光。到碧潭的瀑布前看看。' };
   if (f.falls_cave_found && !f.houtu_read) return { key: 'nl:cave', text: '水簾洞：讀石壁', why: '水簾洞的石壁上刻滿了字。' };
-  if (it.han_pack > 0) return { key: 'nl:pack', text: '嶺口：把包袱還給韓三', why: '韓三在嶺口的草棚裡。' };
-  if (f.zhai_met && !f.gu_task && !f.well_seen) return { key: 'nl:well', text: '青竹寨：寨井發苦', why: '寨子的井水苦了。到井邊看看，或找寨老岩伯問問。' };
+  if (it.han_pack > 0) return { key: 'nl:pack', text: '嶺口：把包袱還給韓三', why: stillThere(s, 'han_san') ? '韓三在嶺口的草棚裡。' : `韓三不在了。嶺口的草棚裡，現在是${nameNow(s, 'han_san')}。` };
+  if (f.zhai_met && !f.gu_task && !f.well_seen) return { key: 'nl:well', text: '青竹寨：寨井發苦', why: `寨子的井水苦了。到井邊看看，或找寨老${nameNow(s, 'yan_bo')}問問。` };
   return null;
 }
 
@@ -166,18 +178,18 @@ const STELES = ['stele_city', 'stele_ferry', 'stele_star', 'stele_break', 'stele
 function ximoGoal(s) {
   const f = s.flags;
   const kills = s.vars.kills || {};
-  if (f.kang_asked && !f.vulture_done) return { key: 'xm:vulture', text: '黑戈壁：禿鷲寨', why: '康駝頭請你去禿鷲寨，跟禿鷲討個說法。禿鷲是築基中期的刀客；寨子在黑戈壁北邊的土堡裡，路上的沙盜會先攔你。' };
-  if (f.vulture_done && f.kang_asked && !f.kang_paid) return { key: 'xm:kang', text: '回月泉見康駝頭', why: '禿鷲寨的事了了。回月泉告訴康駝頭。' };
+  if (f.kang_asked && !f.vulture_done) return { key: 'xm:vulture', text: '黑戈壁：禿鷲寨', why: `${stillThere(s, 'kang_tuotou') ? '康駝頭' : '康家駝隊'}請你去禿鷲寨，跟禿鷲討個說法。禿鷲是築基中期的刀客；寨子在黑戈壁北邊的土堡裡，路上的沙盜會先攔你。` };
+  if (f.vulture_done && f.kang_asked && !f.kang_paid) return { key: 'xm:kang', text: `回月泉見${nameNow(s, 'kang_tuotou')}`, why: `禿鷲寨的事了了。回月泉告訴${nameNow(s, 'kang_tuotou')}。` };
   if ((kills.kuchan || 0) > 0 && !f.shatuo_rest) return { key: 'xm:hall', text: '沙陀寺：再進一次大殿', why: '枯禪倒下了。回大殿看看。' };
-  if (f.shatuo_task && !(kills.kuchan > 0)) return { key: 'xm:kuchan', text: '沙陀寺：夜裡的大殿', why: '了空請你替他看一眼師父。沙陀寺的乾屍夜裡才走動，大殿前坐著的就是枯禪。陰屍怕火、怕符，刀劍傷它們不深。' };
-  if (f.shatuo_rest && !f.liaokong_told) return { key: 'xm:liao', text: '回月泉見了空', why: '沙陀寺的僧人都安息了。告訴老胡楊底下的了空。' };
+  if (f.shatuo_task && !(kills.kuchan > 0)) return { key: 'xm:kuchan', text: '沙陀寺：夜裡的大殿', why: `${stillThere(s, 'liao_kong') ? '了空請你替他看一眼師父' : '了空到走的那一天，都在等一個人，替他看一眼師父'}。沙陀寺的乾屍夜裡才走動，大殿前坐著的就是枯禪。陰屍怕火、怕符，刀劍傷它們不深。` };
+  if (f.shatuo_rest && !f.liaokong_told) return { key: 'xm:liao', text: `回月泉見${nameNow(s, 'liao_kong')}`, why: stillThere(s, 'liao_kong') ? '沙陀寺的僧人都安息了。告訴老胡楊底下的了空。' : `沙陀寺的僧人都安息了。了空等的就是這一句，現在是${nameNow(s, 'liao_kong')}替他等著。` };
   if (f.shatuo_key && !f.dari_read) return { key: 'xm:caves', text: '沙陀寺：藏經窟', why: '枯禪留下一把銅鑰匙，開的是千佛窟最裡頭的藏經窟。' };
   const read = STELES.filter((id) => f[`read_${id}`]).length;
   if (f.palace_open && !f.palace_seen) return { key: 'xm:palace', text: '沉沙古城：地宮', why: '星門開了。走下台階，去地宮裡看看。' };
   if (f.steles_read && !f.palace_open) return { key: 'xm:gate', text: '沉沙古城：星門', why: '五塊碑都讀完了。觀星台背後的星門，該開了——守門的石翁仲很強，準備好再去。' };
   if (read > 0) return { key: 'xm:steles', text: `沉沙古城：讀碑（${read}/5）`, why: '古城裡還有沒讀過的石碑：南門一塊，西邊的舊碼頭一塊，觀星台附近三塊。' };
   if (s.nodes.lost_city?.visited && !read) return { key: 'xm:read', text: '沉沙古城：讀碑', why: '古城裡立著幾塊石碑，刻滿了沒人認得的字。走近看看。' };
-  if (s.nodes.yuequan?.visited && !f.kang_asked && !f.vulture_done) return { key: 'xm:caravan', text: '月泉：康家駝隊', why: '月泉東邊紮著一支駝隊，駝隊的頭康駝頭好像有事發愁。' };
+  if (s.nodes.yuequan?.visited && !f.kang_asked && !f.vulture_done) return { key: 'xm:caravan', text: '月泉：康家駝隊', why: `月泉東邊紮著一支駝隊，駝隊的頭${nameNow(s, 'kang_tuotou')}好像有事發愁。` };
   return null;
 }
 
@@ -188,12 +200,12 @@ function beiyuanGoal(s) {
   const kills = s.vars.kills || {};
   const n = s.nodes;
   // ((3.0) from 落星原, for 寒衣)
-  if (it.xing_xuelian > 0 && s.npcs.han_yi?.alive) return { key: 'by:snowstar', text: '靈脈裂谷的石洞：寒衣', why: '你在落星原撿到的那顆結霜的星，是她等了四十年的那個人。' };
+  if (it.xing_xuelian > 0 && s.npcs.han_yi?.alive) return { key: 'by:snowstar', text: '靈脈裂谷的石洞：寒衣', why: `你在落星原撿到的那顆結霜的星，是她等了${ago(s, 40)}年的那個人。` };
   // the mine
   if (kills.silk_queen > 0 && !f.cocoons_cut) return { key: 'by:cocoons', text: '寒鐵礦：深巷盡頭', why: '冰蠶母死了。巷道盡頭的石頂上，還吊著三個白色的繭。' };
-  if (kills.silk_queen > 0 && !f.mine_cleared) return { key: 'by:huo', text: '回寒鐵堡見霍堡主', why: '深巷裡的東西死了。回堡主府告訴霍堡主。' };
+  if (kills.silk_queen > 0 && !f.mine_cleared) return { key: 'by:huo', text: `回寒鐵堡見${nameNow(s, 'huo_bao')}`, why: `深巷裡的東西死了。回堡主府告訴${nameNow(s, 'huo_bao')}。` };
   if (f.mine_deep_open && !(kills.silk_queen > 0)) return { key: 'by:queen', text: '寒鐵礦：深巷裡的冰蠶母', why: '冰蠶母在深巷盡頭：噴霜、在你腳下鋪冰、吐絲把你的腳凍在地上（凍住了就閃避掙脫），還會叫冰蠶出來。牠屬水，土的招式剋牠。' };
-  if (f.mine_asked && !f.mine_deep_open) return { key: 'by:deep', text: '寒鐵礦：深巷', why: '霍堡主請你下深巷看看。礦口在堡西門外；最深的那條巷道，口上釘著木板。夜裡去，聽得見歌聲。' };
+  if (f.mine_asked && !f.mine_deep_open) return { key: 'by:deep', text: '寒鐵礦：深巷', why: `${stillThere(s, 'huo_bao') ? '霍堡主' : '寒鐵堡的堡主'}請你下深巷看看。礦口在堡西門外；最深的那條巷道，口上釘著木板。夜裡去，聽得見歌聲。` };
   // the rift
   if (kills.ice_qilin > 0 && !f.node_open) return { key: 'by:node', text: '靈脈裂谷：靈脈結', why: '冰麟倒下了。到裂谷正中的靈脈結看看。' };
   if ((f.qilin_fed || f.qilin_slain || kills.ice_qilin > 0) && !f.hanyi_taught) return { key: 'by:hanyi', text: '回石洞見寒衣', why: '靈脈結露出來了。去崖腳下的石洞告訴寒衣。' };
@@ -203,23 +215,26 @@ function beiyuanGoal(s) {
     return { key: 'by:lotus', text: `採雪蓮（${lotus}/3）`, why: '寒衣說，冰麟喜歡雪蓮，三朵。天鏡峰頂的冰鏡縫裡最多（只有會飛的上得去）；雪山、斷雲崖上偶爾也採得到。或者，拔劍——牠是北原最強的妖獸。' };
   }
   // 北冥
-  if (f.kun_seen && !f.bingsou_told) return { key: 'by:bingsou', text: '北冥：回漁屋見冰叟', why: '你看見了冰底下的那條魚。告訴冰叟。' };
-  if (f.bingsou_met && !f.kun_seen) return { key: 'by:kun', text: '北冥：冰心', why: '冰叟說北冥底下睡著一條魚。到北冥正中的冰心看看——夜裡去，或者放出神識往下探（築基）。冰面上顏色發黑的地方是薄冰；夜裡，冰上有雪魄。' };
+  if (f.kun_seen && !f.bingsou_told) return { key: 'by:bingsou', text: `北冥：回漁屋見${nameNow(s, 'bing_sou')}`, why: `你看見了冰底下的那條魚。告訴${nameNow(s, 'bing_sou')}。` };
+  if (f.bingsou_met && !f.kun_seen) return { key: 'by:kun', text: '北冥：冰心', why: `${stillThere(s, 'bing_sou') ? '冰叟' : '守冰洞的人'}說，北冥底下睡著一條魚。到北冥正中的冰心看看——夜裡去，或者放出神識往下探（築基）。冰面上顏色發黑的地方是薄冰；夜裡，冰上有雪魄。` };
   // 阿蘭's father
-  if (it.alan_knife > 0 && !f.alan_closure) return { key: 'by:alan', text: '白狼部：把獵刀還給阿蘭', why: '那把纏紅繩的獵刀，是阿蘭阿爹的。' };
-  if (f.alan_asked && !f.alan_closure) return { key: 'by:remains', text: '冰原東邊：找阿蘭的阿爹', why: '阿蘭的阿爹三年前往冰原東邊追白狼王，再也沒回來。白狼王就在那一帶，小牛那麼大，會叫狼群——小心。' };
+  if (it.alan_knife > 0 && !f.alan_closure)
+    return stillThere(s, 'a_lan')
+      ? { key: 'by:alan', text: '白狼部：把獵刀還給阿蘭', why: '那把纏紅繩的獵刀，是阿蘭阿爹的。' }
+      : { key: 'by:alan', text: `白狼部：把獵刀交給${nameNow(s, 'a_lan')}`, why: '那把纏紅繩的獵刀，是從前部裡一個獵人的。他女兒等了一輩子，沒有等到。' };
+  if (f.alan_asked && !f.alan_closure) return { key: 'by:remains', text: '冰原東邊：找阿蘭的阿爹', why: `阿蘭的阿爹往冰原東邊追白狼王，再也沒回來。${stillThere(s, 'a_lan') ? '' : '阿蘭等了他一輩子。'}白狼王就在那一帶，小牛那麼大，會叫狼群——小心。` };
   // 顧遠's iron
-  if (f.mine_cleared && f.guyuan_met && !f.guyuan_done) return { key: 'by:guyuan', text: '寒鐵堡：顧遠', why: '礦開了。酒館裡的顧遠，可以買鐵回青雲宗了。' };
+  if (f.mine_cleared && f.guyuan_met && !f.guyuan_done && stillThere(s, 'gu_yuan')) return { key: 'by:guyuan', text: '寒鐵堡：顧遠', why: '礦開了。酒館裡的顧遠，可以買鐵回青雲宗了。' };
   // 小石's father (東荒's 陳家)
   if (f.chen_met && !f.frozen_found && !f.chen_letter)
     return f.huo_chen
-      ? { key: 'by:chen', text: '雪嶺口到寒鐵堡的路邊', why: '霍堡主說，老陳一個多月前冒著大雪翻嶺回家。下嶺那條路，留意路邊。' }
-      : { key: 'by:chen', text: '寒鐵堡：問問老陳', why: '鎮南陳家的男人三年前來寒鐵堡挖礦，好幾個月沒有信了。問問霍堡主。' };
+      ? { key: 'by:chen', text: '雪嶺口到寒鐵堡的路邊', why: `${stillThere(s, 'huo_bao') ? '霍堡主' : '寒鐵堡的堡主'}說，老陳冒著大雪翻嶺回家，就再也沒有消息了。下嶺那條路，留意路邊。` }
+      : { key: 'by:chen', text: '寒鐵堡：問問老陳', why: `鎮南陳家的男人到寒鐵堡挖礦，後來就沒有信了。問問堡主${nameNow(s, 'huo_bao')}。` };
   // where they start
-  if (n.hantie_fort?.visited && !f.mine_asked && !f.mine_cleared) return { key: 'by:fort', text: '寒鐵堡：堡主府', why: '寒鐵堡的礦停了一半，堡主霍堡主好像有事發愁。' };
+  if (n.hantie_fort?.visited && !f.mine_asked && !f.mine_cleared) return { key: 'by:fort', text: '寒鐵堡：堡主府', why: `寒鐵堡的礦停了一半，堡主${nameNow(s, 'huo_bao')}好像有事發愁。` };
   if (n.lingmai_rift?.visited && !f.hanyi_met) return { key: 'by:cave', text: '靈脈裂谷：石洞', why: '裂谷崖腳下有一個石洞，洞口掛著獸皮，透出火光。' };
-  if (n.bailang_camp?.visited && !f.alan_asked && !f.alan_closure) return { key: 'by:camp', text: '白狼部：阿蘭', why: '營火邊削箭桿的姑娘，身邊立著一張比她還高的弓。' };
-  if (n.beiming?.visited && !f.bingsou_met) return { key: 'by:hut', text: '北冥：冰叟', why: '北冥岸邊的冰洞旁，坐著一個釣魚的老人。' };
+  if (n.bailang_camp?.visited && !f.alan_asked && !f.alan_closure) return { key: 'by:camp', text: `白狼部：${nameNow(s, 'a_lan')}`, why: stillThere(s, 'a_lan') ? '營火邊削箭桿的姑娘，身邊立著一張比她還高的弓。' : '現在背著那張弓的人。弓很老了，比人還高。' };
+  if (n.beiming?.visited && !f.bingsou_met) return { key: 'by:hut', text: `北冥：${nameNow(s, 'bing_sou')}`, why: `北冥岸邊的冰洞旁，坐著一個釣魚的${stillThere(s, 'bing_sou') ? '老人' : '人'}。` };
   return null;
 }
 
@@ -250,7 +265,7 @@ function tianqingGoal(s) {
   const n = s.nodes;
   if (!f.hm_met) return { key: 'tq:houmen', text: '候門坡：坡上的火', why: `斷柱腳下有三間石屋，一堆火。有人住。在這一帶，先找個落腳的地方。${warnTq(s)}` };
   if (!f.yn_road) return { key: 'tq:road', text: '候門坡：問問雲娘', why: '倒在這一帶的人，都是她撿回來的。往外走要小心什麼，她最清楚。' };
-  if (s.player.items.xing_xuelian > 0) return { key: 'tq:snow', text: '回北原：靈脈裂谷的石洞', why: '那顆結霜的星，是寒衣等了四十年的那個人。候門坡往東，沿著山腳的路走，半天就到斷雲崖。' };
+  if (s.player.items.xing_xuelian > 0) return { key: 'tq:snow', text: '回北原：靈脈裂谷的石洞', why: `那顆結霜的星，是寒衣等了${ago(s, 40)}年的那個人。候門坡往東，沿著山腳的路走，半天就到斷雲崖。` };
   if (!s.seen?.ls_arrive) return { key: 'tq:stars', text: '落星原', why: '倒下的柱子南邊，有一大片平原。天上沒有星，因為星都在地上。夜裡看得最清楚；黑的時候，待在還亮著的星旁邊。' };
   if (!f.zy_eye_met) return { key: 'tq:eye', text: '燭陰谷：光從哪裡來', why: `這裡沒有太陽，光是從西邊的一道峽谷裡照過來的。${s.seen?.tq_blink ? '那是一隻眼睛。白天去，牠睜著眼。' : '白天，往光來的地方走。'}` };
   if (skyTouched(s) == null) return { key: 'tq:sky', text: '天腳：天碰到地的地方', why: '順著倒下的柱子往西北走，一直走到頭。最後那一段天太低，誰都飛不過去；也可以從柱子的斷口鑽進去，從裡面走。' };
@@ -272,8 +287,8 @@ function zhongzhouGoal(s) {
   if (s.player.items.shen_letter > 0 && !f.shen_letter_given && s.npcs.lin_chen?.alive) return { key: 'zz:letter2', text: '上官商棧：把信交給林塵', why: '沈清歌說：別讓他喝謝家的東西。' };
   if (s.player.items.ge_danjing > 0 && !f.ge_book_known && n.baicao?.known) return { key: 'zz:ge', text: '百草谷：葛雲蘅', why: '百草谷的谷主姓葛。孫掌櫃的師父葛老，是從中州來的。' };
   // (1.1) 龍脊嶺: done what was asked, go and say so; 天劍宗: up the steps with the shard, and to the pool
-  if (f.lg_clear_sg && !f.lg_side) return { key: 'zz:vein', text: '上官商棧：告訴上官瑾', why: '謝家的人從礦底出來了。到官府替上官家作個證。' };
-  if (f.lg_clear_xie && !f.lg_side) return { key: 'zz:vein', text: '臨江城：找謝玄朗領賞', why: '上官家的礦工下山了。' };
+  if (f.lg_clear_sg && !f.lg_side) return { key: 'zz:vein', text: `上官商棧：告訴${nameNow(s, 'shangguan_jin')}`, why: '謝家的人從礦底出來了。到官府替上官家作個證。' };
+  if (f.lg_clear_xie && !f.lg_side) return { key: 'zz:vein', text: `臨江城：找${nameNow(s, 'xie_xuanlang')}領賞`, why: '上官家的礦工下山了。' };
   if (f.ye_promise && f.sword_stele_read && s.player.items.broken_sword > 0 && !f.tj_ancestors_seen && s.npcs.ye_guhan?.alive) return { key: 'zz:ye2', text: '天劍宗山門：葉孤寒', why: '他說過，改天帶你上去看一樣東西。你讀過劍冢碑，懷裡有古劍殘片。' };
   if (f.tj_ancestors_seen && s.player.items.broken_sword > 0 && !f.duantian_forged) return { key: 'zz:pool', text: '天劍宗：劍池', why: '闕老說，劍池還認得那截殘片。池裡的劍靈認了你，劍就接得回來。' };
   if (f.duel_notice && !f.duel_done && s.day <= DUEL_DAY) return { key: 'zz:duel', text: '九月十五：天劍宗山門外', why: '葉孤寒和林塵要在天劍宗山門外立生死狀論劍。牽頭的是謝家。那一天在山門外，就看得到。' };
@@ -286,12 +301,12 @@ function zhongzhouGoal(s) {
       : { key: 'zz:star', text: '舊觀星台：夜裡上石台', why: '台邊的石獸夜裡才醒。打得過牠，才上得了台。' };
   if (n.tianjian?.known && !f.ye_zz_met && s.npcs.ye_guhan?.alive) return { key: 'zz:ye', text: '天劍宗山門', why: f.ye_lineage ? '葉孤寒說過：中州見。' : '城東北的劍山上，是天劍宗。' };
   // (1.2) 天衍城: 蘇清瑤's token says where; papers for the pass; the 血月名冊 waiting on those who can say yes
-  if (f.su_token && !f.su_archive && su?.alive) return { key: 'zz:capital', text: '去天衍城：欽天監', why: '蘇清瑤說：天衍城，欽天監，星官署。她的腰牌過得了官道關，也上得了臨江城的傳送陣。' };
+  if (f.su_token && !f.su_archive && !nightDone(s) && su?.alive) return { key: 'zz:capital', text: '去天衍城：欽天監', why: '蘇清瑤說：天衍城，欽天監，星官署。她的腰牌過得了官道關，也上得了臨江城的傳送陣。' };
   if (f.ty_pass_asked && !papersOf(s) && !f.ty_arrived)
     return (s.rep?.linjiang || 0) >= 25
       ? { key: 'zz:pass', text: '臨江城的城主府：通行令牌', why: '你在臨江城有些名號了。城主府的書吏辦令牌，兩百靈石。' }
       : { key: 'zz:pass', text: '通行令牌', why: '城主府只給有名號的人辦令牌（懸賞堂揭幾張榜）；上官家押貨的牌子也算數；天劍宗的客卿報名號就行。或者，夜裡去官道關。' };
-  if (f.ty_roster && !f.roster_boat && f.sg_met) return { key: 'zz:boat', text: '上官商棧：樓船', why: '要把東荒的人撤過江，得有樓船。' };
+  if (f.ty_roster && !f.roster_boat && !nightDone(s) && f.sg_met) return { key: 'zz:boat', text: '上官商棧：樓船', why: '要把東荒的人撤過江，得有樓船。' };
   return null;
 }
 
@@ -304,9 +319,10 @@ function tianyanGoal(s) {
   const n = s.nodes;
   const su = s.npcs.su_qingyao;
   if (!n.waicheng?.visited) return { key: 'ty:city', text: '進天衍城', why: '官道往東，過了十里亭就是西門。城裡禁空：別在城上飛。' };
-  if (f.su_token && !f.su_archive && su?.alive) return { key: 'ty:su', text: '欽天監：蘇清瑤', why: '她說：天衍城，欽天監，星官署。腰牌給禁軍看，御階在外城的北門外。' };
-  if (!f.ty_book_seen && !(su?.alive && (f.su_zz_ally || f.su_zz_beaten))) return { key: 'ty:board', text: '天衍城：天驕閣', why: '天驕榜是從哪裡抄出來的？去天驕閣看看天下的榜。' };
-  if (f.ty_roster && !Object.keys(s.vars.roster || {}).length) return { key: 'ty:roster', text: '見聞：血月名冊', why: '東荒的人，誰撤，誰躲，託給誰：一個一個寫上去。' };
+  if (f.su_token && !f.su_archive && !nightDone(s) && su?.alive) return { key: 'ty:su', text: '欽天監：蘇清瑤', why: '她說：天衍城，欽天監，星官署。腰牌給禁軍看，御階在外城的北門外。' };
+  // (after the night, only while 衛長庚 is there to send for you: content/events/tianyan.js summoned)
+  if (!f.ty_book_seen && (nightDone(s) ? !f.wei_met && s.npcs.wei_changgeng?.alive && (!f.finger_done || f.finger_court) : !(su?.alive && (f.su_zz_ally || f.su_zz_beaten)))) return { key: 'ty:board', text: '天衍城：天驕閣', why: '天驕榜是從哪裡抄出來的？去天驕閣看看天下的榜。' };
+  if (f.ty_roster && !nightDone(s) && !Object.keys(s.vars.roster || {}).length) return { key: 'ty:roster', text: '見聞：血月名冊', why: '東荒的人，誰撤，誰躲，託給誰：一個一個寫上去。' };
   if (n.huangling?.known && !n.huangling.visited) return { key: 'ty:tomb', text: '大衍皇陵', why: '城西北的山裡，開國皇帝的陵。神道從外城西門外往北。' };
   if (n.huangling?.visited && !f.hl_open) return { key: 'ty:gate', text: '皇陵：陵門前的石龜', why: '陵門口趴著一隻石龜，三千年沒讓人過去。牠很強——金丹以後再去。' };
   if (f.hl_open && !f.hl_seen) return { key: 'ty:coffin', text: '皇陵地宮：梓宮', why: '陵門後面，九十九級台階往下。' };
@@ -425,13 +441,16 @@ export function nextGoal(s) {
   // (1.0) a save that saw the ending before the far bank was open: it is open now
   if (p.realm >= 2 && s.flags.chapter1_done && !s.flags.zhongzhou_crossed && !away) return { key: 'ferry', text: '白鶴渡：過江去中州', why: '中州的路通了。白鶴渡的老船夫說過：「中州不急，它又不會跑。」' };
   // (1.1) 葛雲蘅's letter for 孫掌櫃
-  if (s.player.items.ge_invite > 0 && s.npcs.sun_zg?.alive && !away) return { key: 'sun_invite', text: '回春堂：孫掌櫃', why: '百草谷的葛雲蘅託你捎信給他：讓他來百草谷。' };
+  if (s.player.items.ge_invite > 0 && whoNow(s, 'sun_zg') && !away)
+    return stillThere(s, 'sun_zg')
+      ? { key: 'sun_invite', text: '回春堂：孫掌櫃', why: '百草谷的葛雲蘅託你捎信給他：讓他來百草谷。' }
+      : { key: 'sun_invite', text: `回春堂：${nameNow(s, 'sun_zg')}`, why: '百草谷的葛雲蘅託你捎給孫掌櫃的信，還在你身上。他不在了，信總得有人收。' };
   // (1.1) 沈家 is ruined; she has a letter for 林塵, and nobody to take it over the river
   const shen = s.npcs.shen_qingge;
   if (s.flags.shen_fall && !s.flags.shen_letter_offered && s.flags.lin_zz && s.npcs.lin_chen?.alive && !s.flags.duel_done && shen?.alive && shen.loc && (p.realm >= 2 || s.flags.zhongzhou_crossed) && !away)
     return { key: 'shen_letter', text: `${NODES[shen.loc]?.name || '青石鎮'}：沈清歌`, why: '沈家敗落了。她有話，要託人帶過江。' };
   // (0.22) 老秦 has waited forty years for the beacon at 西風口 to answer his
-  if (s.flags.laoqin_promise && !s.flags.west_beacon_lit && !away) return { key: 'xm:beacon', text: '西風口：點烽燧', why: '落日關的老秦，四十年沒等到東邊的烽燧亮。到西風口的烽燧下，等天黑了，點一把火。' };
+  if (s.flags.laoqin_promise && !s.flags.west_beacon_lit && !away) return { key: 'xm:beacon', text: '西風口：點烽燧', why: `${stillThere(s, 'lao_qin') ? `落日關的老秦，${ago(s, 40)}年沒等到東邊的烽燧亮` : '落日關的烽燧，每天黃昏都還點著，等東邊的那一座回它'}。到西風口的烽燧下，等天黑了，點一把火。` };
   // the cave you found, not yet made your own
   if (s.flags.cave_found && !s.flags.home_claimed && !away) return { key: 'home', text: '收拾山腹洞府', why: '青石山腹那處洞府，收拾一下就是你的了：能閉關、煉丹、畫符，還能布聚靈陣，讓靈氣更濃。走到石縫前查看。' };
   // somewhere you have heard of

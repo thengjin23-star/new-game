@@ -429,7 +429,7 @@ const POIS = [
   { id: 'han_pack', region: 'miasma_forest', x: 1290, y: 1380, name: '掛在樹上的包袱', verb: '查看', hidden: { r: 100 }, show: (s) => !s.flags.han_pack_found, text: '樹枝上空空的。' },
   {
     id: 'web_hollow', region: 'miasma_forest', x: 1620, y: 2480, name: '白絲洞', verb: '查看', auto: 150,
-    show: (s) => !!s.flags.a_shui_lost && !s.flags.a_shui_found,
+    show: (s) => !!s.flags.a_shui_lost && !s.flags.a_shui_found && !s.flags.a_shui_bones,
     text: '兩棵老樹之間，掛滿了白絲，絲裡裹著一團一團的東西。',
   },
   { id: 'zl_miasma_a', region: 'miasma_forest', x: 880, y: 1020, name: '瘴氣', zone: 160, auto: 160 },

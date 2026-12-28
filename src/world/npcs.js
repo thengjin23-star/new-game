@@ -1,4 +1,4 @@
-import { DAYS_PER_YEAR } from '../core/calendar.js';
+import { ago, DAYS_PER_YEAR } from '../core/calendar.js';
 import { rand, randInt, pick, chance } from '../core/rng.js';
 import { NODES, PEOPLE_PLACES, mapOf } from './map.js';
 import { LANDS } from './maps/index.js';
@@ -15,7 +15,7 @@ export const NAMED = {
   },
   song_he: {
     name: '松鶴道人', title: '清虛觀主', gender: '男', age: 116, realm: 1, stage: 8, loc: 'qingxu_temple',
-    bio: '清虛觀唯一的道士。年輕時也曾是一方人物，六十年前築基失敗，從此守著這座破觀。',
+    bio: (s) => `清虛觀唯一的道士。年輕時也曾是一方人物，${ago(s, 60)}年前築基失敗，從此守著這座破觀。`,
   },
   wang_er: {
     name: '王二', title: '兒時玩伴', gender: '男', age: 17, realm: 0, stage: 0, loc: 'qingshi_town',
@@ -31,7 +31,7 @@ export const NAMED = {
   },
   hu_sanniang: {
     name: '胡三娘', title: '狐仙', gender: '女', age: 300, realm: 1, stage: 8, loc: 'fox_shrine',
-    bio: '狐仙廟裡修行了三百年的白狐。化成人形時，眼角有一顆紅痣。',
+    bio: (s) => `狐仙廟裡修行了${ago(s, 300)}年的白狐。化成人形時，眼角有一顆紅痣。`,
   },
   ye_guhan: {
     name: '葉孤寒', title: '天劍宗劍子', gender: '男', age: 20, realm: 2, stage: 0, loc: 'tianjian', luck: true,
@@ -94,7 +94,7 @@ const PAST = {
     [f('shen_letter_late'), '那封信，遲了三年。'],
   ],
   song_he: [
-    [f('songhe_story'), '六十年前衝擊築基，最後一刻想起一個答應過要回去娶的人，分了心。後來回去，她已經嫁人了。'],
+    [f('songhe_story'), (s) => `${ago(s, 60)}年前衝擊築基，最後一刻想起一個答應過要回去娶的人，分了心。後來回去，她已經嫁人了。`],
     [f('songhe_saved'), '吃了你送的壽元果，那晚觀裡的老松樹抽出了一枝新芽。'],
     [f('songhe_zhuji'), '六十年後，又衝了一次築基——這一回，成了。'],
     [f('songhe_dead'), '坐化了。'],
@@ -146,7 +146,7 @@ const PAST = {
     [f('finger_thrown'), '那根手指沉進歸墟以後，聽說他常常一個人笑。'],
   ],
   hu_sanniang: [
-    [f('hu_story_hunter'), '三百年前，一個獵戶放了她一條生路。她守著獵戶的子孫，一直守到現在。'],
+    [f('hu_story_hunter'), (s) => `${ago(s, 300)}年前，一個獵戶放了她一條生路。她守著獵戶的子孫，一直守到現在。`],
     [f('hu_story_crack'), '她見過一個人飛升失敗：天上裂開一道縫，縫後面什麼都沒有。'],
     [f('hu_story_founder'), '青雲宗的開山祖師，年輕時偷過她的雞。'],
     [f('fox_protected'), '青雲宗的人來獵狐那一回，你護住了她。'],
@@ -188,7 +188,7 @@ const PAST = {
   // (1.0) 中州
   xiao_qi: [
     [f('xiaoqi_met'), '在中州當散修的三條規矩：洞府按月租，別欠；懸賞挑沒人接的接；別惹世家。'],
-    [f('xiaoqi_arm'), '四十年前，和一個世家公子爭一株九葉蓮。他換回一顆金丹，那條胳膊換給了那家的狗。'],
+    [f('xiaoqi_arm'), (s) => `${ago(s, 40)}年前，和一個世家公子爭一株九葉蓮。他換回一顆金丹，那條胳膊換給了那家的狗。`],
   ],
   shangguan_jin: [
     [f('sg_met'), '給了你一張上官家的名帖：在上官家的鋪子裡報這張帖子，價錢好說。'],
@@ -225,7 +225,7 @@ const PAST = {
     [f('han_waits'), '他守在嶺口，在等一個人從瘴林裡出來。'],
   ],
   lao_qin: [
-    [f('laoqin_story'), '朝廷四十年前就撤了關，他沒走。燧一滅，東邊的人就當西邊沒人了。'],
+    [f('laoqin_story'), (s) => `朝廷${ago(s, 40)}年前就撤了關，他沒走。燧一滅，東邊的人就當西邊沒人了。`],
     [f('laoqin_beacon'), '四十年後，西風口的烽燧亮了。他抓著你的手：「我就知道！」'],
   ],
   kang_tuotou: [
@@ -243,12 +243,12 @@ const PAST = {
     [f('song_last'), '他問你：那個十九歲的孩子，問到了沒有？'],
   ],
   liao_kong: [
-    [f('liaokong_story'), '他是沙陀寺的小沙彌。六十年前，師父和師兄們一個一個坐在蒲團上不動了，他跑了出來。'],
+    [f('liaokong_story'), (s) => `他是沙陀寺的小沙彌。${ago(s, 60)}年前，師父和師兄們一個一個坐在蒲團上不動了，他跑了出來。`],
     [f('liaokong_told'), '他回沙陀寺去了。寺裡的燈，總得有人點。'],
-    [f('sarira_given'), '他把師父的舍利供進了塔裡，在六十年前那個手印旁邊，按上了自己的。'],
+    [f('sarira_given'), (s) => `他把師父的舍利供進了塔裡，在${ago(s, 60)}年前那個手印旁邊，按上了自己的。`],
   ],
   huo_bao: [
-    [f('huo_story'), '寒鐵堡六十年前是邊軍的哨所。兵撤了，有幾個人沒走，他爹是其中一個。'],
+    [f('huo_story'), (s) => `寒鐵堡${ago(s, 60)}年前是邊軍的哨所。兵撤了，有幾個人沒走，他爹是其中一個。`],
     [f('mine_asked'), '深巷裡少了三個人。最小的那個叫石頭，十七歲。'],
     [f('mine_cleared'), '礦又開了。'],
     [(s) => !!(s.flags.mine_cleared && s.flags.miner_saved), '石頭還活著。說到這裡的時候，他的手抖了一下。'],
@@ -262,7 +262,7 @@ const PAST = {
     [f('bingsou_told'), '你告訴他，你看見了。「真的有。」他說。'],
   ],
   han_yi: [
-    [f('hanyi_met'), '四十年前，她到裂谷來結嬰，結上伏著一頭冰麟。打了三天三夜，沒打過；後來，她就不想打了。'],
+    [f('hanyi_met'), (s) => `${ago(s, 40)}年前，她到裂谷來結嬰，結上伏著一頭冰麟。打了三天三夜，沒打過；後來，她就不想打了。`],
     [f('hanyi_story'), '結嬰的時候，要把一輩子的念頭都放下。她放不下一個人：他死在北原的雪裡，她找他，找到了這裡。'],
     [f('hanyi_guard'), '冰麟吃了雪蓮，讓開了。她答應過，你結丹的時候，她替你護法。'],
     [f('snow_star_given'), '你把一顆結霜的星，放在了她的手裡。他當年進北原，是去採一朵雪蓮。'],
@@ -273,7 +273,7 @@ const PAST = {
     [f('guyuan_done'), '買足了鐵，回青雲宗去了。'],
   ],
   deng_sou: [
-    [f('dengsou_years'), '這座燈塔，是他三百年前來的那一年蓋的。燈也是那一年點的，沒有滅過。'],
+    [f('dengsou_years'), (s) => `這座燈塔，是他${ago(s, 300)}年前來的那一年蓋的。燈也是那一年點的，沒有滅過。`],
     [f('dengsou_ink'), '他看得出你身上的墨。在海上，墨寫不住。'],
     [f('dengsou_story'), '他也被寫過。寫到秘境奪寶那一筆，他在秘境門口轉身走了，走到海邊，把戒指扔進了海裡。'],
     [(s) => !!s.flags.dengsou_name_read, '你把他的名字，從海市帶回來給了他。他看了一眼：我記得了。'],
@@ -281,7 +281,7 @@ const PAST = {
   ],
   chao_niang: [
     [f('chaoniang_met'), '在她的城裡，不問名字，不問來歷。'],
-    [f('chaoniang_name'), '四十年前，命簿說她會嫁進一個世家，生三個兒子，活到八十。她不想，就上了一條船。'],
+    [f('chaoniang_name'), (s) => `${ago(s, 40)}年前，命簿說她會嫁進一個世家，生三個兒子，活到八十。她不想，就上了一條船。`],
     [f('sn_told'), '你告訴她欽天監要來。「三千年了，」她說，「總有人想把我們寫回去。」'],
   ],
   a_lian: [
@@ -322,7 +322,7 @@ const PAST = {
 
 /** The lines you know of one of them (none: an empty list). */
 export function pastOf(s, id) {
-  return (PAST[id] || []).filter(([known]) => known(s)).map(([, line]) => line);
+  return (PAST[id] || []).filter(([known]) => known(s)).map(([, line]) => (typeof line === 'function' ? line(s) : line));
 }
 
 /** How many there are to know of one of them (for the people page). */
