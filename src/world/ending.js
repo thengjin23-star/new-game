@@ -14,6 +14,7 @@ import { pageEnd } from './page.js';
 import { npcAge } from './npcs.js';
 import { yearWords, YAN_JIU_LEFT_3060 } from './tianqing.js';
 import { huFox, huWhole } from './foxnight.js';
+import { dayanOf, endWay } from './dayan.js';
 
 const f = (s, k) => !!s.flags[k];
 const npc = (s, id) => s.npcs[id] || {};
@@ -518,8 +519,13 @@ function weiLine(s) {
   if (s.flags.finger_destroyed) return went === 'jingluo' ? '命簿：玉指峰頂，看著風把那捧灰吹乾淨。——再往下，一個字也沒有：他在海上，墨寫不住。' : '命簿：玉指峰頂，看著風把那捧灰吹乾淨。——這一行，是他自己寫上去的。';
   if (s.flags.finger_sealed) return went === 'wangchao' ? '命簿：欽天監監正，致仕。——再往下，一個字也沒有：望潮城，墨寫不住。' : '命簿：欽天監監正，致仕。下一行，空著。';
   // (2.3) the finger thrown into 歸墟, as he asked: no one to look for
+  if (s.flags.finger_thrown && dayanOf(s)?.wei) return '命簿：辭官。准。';
   if (s.flags.finger_thrown) return s.flags.wei_taken_talk ? '命簿：欽天監監正，從此不再上峰。——底下那一行「尋人」，劃掉了。' : '命簿：欽天監監正，從此不再上峰。——底下多了一行：「笑」。';
+  // (3.1) and nobody looks for it any more
+  if (endWay(s) === 'lost') return '命簿：欽天監監正，從此不再上峰。——底下一行：「尋人。」再底下，字很小：「罷了。」';
   if (s.flags.finger_taken) return s.flags.wei_taken_talk ? '命簿：欽天監監正，從此不再上峰。——底下一行：「尋人。」墨已經乾了。' : '命簿：欽天監監正，從此不再上峰。';
+  if (endWay(s) === 'free') return '命簿：欽天監監正。——「來了。」';
+  if (endWay(s) === 'same') return '命簿：欽天監監正，告假。——底下還是「告假」。一天一行，一行也沒有少。';
   if (s.flags.finger_court) return '命簿：欽天監監正，官復原職。';
   // (1.3) the night come and gone: the stroke fell, or he put the brush down halfway
   if (s.flags.blood_night_done) return s.vars.night?.stoppedAt ? '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——「執筆」二字底下：「中途擱筆」。下一筆，還沒有寫。' : '命簿：天元三千零二十二年七月十五，於玉指峰頂執筆。——這一筆，落下去了。下一筆，還沒有寫。';

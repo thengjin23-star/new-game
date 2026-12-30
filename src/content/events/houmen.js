@@ -9,6 +9,7 @@
 // is there, that he hears, and that he has not slept.
 import { has, flag, met, alive, variant, night } from '../helpers.js';
 import { ago, dateOf } from '../../core/calendar.js';
+import { dayanOf, palaceEmpty, sameDay, soughtFor } from '../../world/dayan.js';
 import {
   tqOf, tqState, skyTouched, yanjiuLeft, yourYears, boardMoves, boardTurn, cnWhole, cnCount, yearNow, yearWords, knocks, gateListens, knocked, ownPit,
 } from '../../world/tianqing.js';
@@ -117,6 +118,8 @@ const YAN_FINGER = {
   sealed: '「封回去了，在玉指峰底下。」你說。\n\n「我在位的時候，也封過一次。」他說，「封得住一陣子。」',
   taken: '「在我這裡。」你說。\n\n他看了看你的手腕，把棋罐往自己那邊挪了一點。\n\n「晚上睡覺，」他說，「小心一點。」',
   thrown: '「我把它扔進歸墟了。」你說。\n\n「歸墟。」他把這兩個字念了一遍，「那麼遠。」\n\n「那就再也沒有人，寫得了自己那一行了。」他說。你聽不出來，他是高興，還是別的什麼。',
+  // (3.1) …once there is no hand there that would (world/dayan.js)
+  left: '「還懸在玉指峰上。」你說，「沒有人碰它。」\n\n「沒有人碰，」他說，「它才像一根手指。」',
   court: '「還在皇朝手裡。」你說。\n\n「現在坐在上面的，是第幾個？」他問。你說不上來。\n\n「他每天早上，也看抄本吧。」他說，「你要是見到他，告訴他：有一天，上面會寫『帝笑』。」\n\n「然後呢？」\n\n「然後他就知道了。」',
 };
 
@@ -185,7 +188,37 @@ const yanjiu = {
     {
       text: '說起玉指峰上的那根手指。',
       show: (s) => flag(s, 'yj_copy') && !!fingerIs(s) && !flag(s, 'yj_finger'),
-      out: { text: (s) => `「太祖蘸著寫字的那根手指，」他說，「現在怎麼樣了？」\n\n${YAN_FINGER[fingerIs(s)]}`, effects: [...told('yj_finger', 'yan_jiu', 5), ['mind', 2], ['sysexp', 12]] },
+      out: { text: (s) => `「太祖蘸著寫字的那根手指，」他說，「現在怎麼樣了？」\n\n${YAN_FINGER[fingerIs(s) === 'court' && dayanOf(s) ? 'left' : fingerIs(s)]}`, effects: [...told('yj_finger', 'yan_jiu', 5), ['mind', 2], ['sysexp', 12]] },
+    },
+    // (3.1) 大衍的下場 (world/dayan.js): he was the ninth of them, and had walked out of it himself
+    {
+      text: '「大衍沒有了。」',
+      show: (s) => flag(s, 'yj_copy') && palaceEmpty(s) && ['mute', 'lost'].includes(dayanOf(s).how) && !flag(s, 'yj_end'),
+      out: {
+        text: (s) => {
+          const n = cnCount(soughtFor(s));
+          return dayanOf(s).how === 'mute'
+            ? `他手裡的黑子，停在半空。\n\n「最後那一個，」你說，「有一天早上，自己站起來，走出去了。」\n\n「我走的那一天，抄本上寫了。」他說，「『帝棄其位，西行。』」\n\n「他走的那一天，上面什麼也沒有。」\n\n他把那枚黑子放回罐子裡。\n\n「他才是第一個。」他說。${flag(s, 'dy_met') ? '\n\n過了一會兒，他又問：「他說了什麼沒有？」\n\n「餓。」\n\n衍九笑了。你沒有見過他這樣笑：他沒有等一等，看是誰在笑。' : ''}`
+            : `「他們找一個人，找了${n}年。」你說，「找到後來，忘了在找誰，就散了。」\n\n「他們也尋過我。」衍九說，「貼了三年。」\n\n「三年？」\n\n「第四年，抄本上說不用尋了。」他看了看你，「${n}年。你比我值錢。」`;
+        },
+        effects: [...told('yj_end', 'yan_jiu', 6), ['mind', 3], ['sysexp', 25], ['log', '告訴衍九，大衍沒有了']],
+      },
+    },
+    {
+      text: '「皇城裡，每天過同一天。」',
+      show: (s) => flag(s, 'yj_copy') && sameDay(s) && !flag(s, 'yj_same'),
+      out: {
+        text: '「他給自己寫了一行？」衍九問。\n\n「兩個字。萬歲。」\n\n他想了想，很慢地笑了一下。\n\n「我每天早上起來，先數一數還剩多少年。」他說，「那他不用數了。」',
+        effects: [...told('yj_same', 'yan_jiu', 5), ['mind', 2], ['sysexp', 20]],
+      },
+    },
+    {
+      text: '「皇帝去看海了。」',
+      show: (s) => flag(s, 'yj_copy') && dayanOf(s)?.how === 'same' && palaceEmpty(s) && !flag(s, 'yj_sea'),
+      out: {
+        text: '「哪一個皇帝？」\n\n「最後一個。說了好久要去，後來去了。」\n\n「海上寫不住字。」衍九說，「他會喜歡的。」',
+        effects: [...told('yj_sea', 'yan_jiu', 6), ['mind', 3], ['sysexp', 25], ['log', '告訴衍九，大衍的最後一個皇帝去看海了']],
+      },
     },
     {
       text: '「我去摸了天。」',
@@ -264,7 +297,7 @@ const BU_FINGER = {
   sealed: () => '「封回玉指峰底下了。」你說。\n\n「那就還在。」他說。\n\n劍還是橫在他的膝上。',
   taken: () => '「在我身上。」你說。\n\n他的手，放到了劍柄上。\n\n火堆啪地響了一聲。雲娘和衍九都沒有動。\n\n「祖訓說，指在一日，劍不入鞘。」他慢慢地說，「沒有說，帶著它的人，要不要斬。」\n\n「那你斬不斬？」\n\n他想了很久。這一回，比一步棋還要久。\n\n「茶涼了。」他說。他把手從劍柄上拿開，端起了碗。',
   thrown: () => '「我把它扔進歸墟了。」你說。\n\n「歸墟，是什麼地方？」\n\n「水流到頭的地方。」\n\n他想了想：「那是還在，還是不在了？」\n\n「不知道。」\n\n「那我再等等。」他說。可是他把劍，往下放低了一點。',
-  court: () => '「還在皇朝手裡。」你說。\n\n不鞘看了一眼衍九。衍九看著棋盤，好像沒有聽見。\n\n「那就還在。」不鞘說。',
+  court: (s) => `${dayanOf(s) ? '「還在玉指峰上。」你說，「沒有人管它了。」' : '「還在皇朝手裡。」你說。'}\n\n不鞘看了一眼衍九。衍九看著棋盤，好像沒有聽見。\n\n「那就還在。」不鞘說。`,
 };
 
 const buqiao = {

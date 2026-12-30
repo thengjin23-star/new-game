@@ -15,6 +15,7 @@ import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { jiaziCrowd, jiaziList, jiaziMore, lookingWest } from '../ferryman.js';
 import { liesHere } from '../stars.js';
+import { byPalace, palaceEmpty } from '../dayan.js';
 import { afterNight, both, lives, mark, noOffice, not, since, until } from '../when.js';
 
 // ── the land ──
@@ -303,7 +304,10 @@ export const ZHONGZHOU_NODES = {
   },
   guandao_guan: {
     name: '官道關', kind: 'pass', qi: 0.9, danger: 1, at: [4720, 2700], label: [4800, 2520],
-    desc: '官道往東進山的關口，關樓上插著大衍皇朝的旗。過了關，就是往天衍城的路。',
+    desc: byPalace({
+      usual: '官道往東進山的關口，關樓上插著大衍皇朝的旗。過了關，就是往天衍城的路。',
+      empty: '官道往東進山的關口，關樓上的旗褪成了白的，沒有人換。過了關，就是往天衍城的路。',
+    }),
   },
   baicao: {
     name: '百草谷', kind: 'valley', qi: 1.4, danger: 2, secludeRisk: 0.2, at: [2700, 3980], label: [2700, 3690],
@@ -444,7 +448,7 @@ const POIS = [
   { id: 'lj_board', region: 'linjiang', x: 1790, y: 2850, name: '天驕榜', verb: '看榜', crowd: (s) => s.tod >= 8 && s.tod < 19, text: (s) => `榜樓的牆上貼著一張大榜，從第一名一直排到一百名。${noOffice(s) ? '榜頭蓋印的地方，空著。' : '榜頭蓋著欽天監的大印。'}` },
   { id: 'lj_lord', region: 'linjiang', x: 1550, y: 2600, name: '城主府', verb: '查看', text: '城主府門口站著兩排衛兵，門前的石階擦得發亮。門房說，城主不見閒人。' },
   // (1.2) to 天衍城 in a moment, for 靈石 and papers (content/events/tianyan.js lj_array; world/atlas.js CROSSINGS.linjiang)
-  { id: 'lj_array', region: 'linjiang', x: 1380, y: 2600, name: '傳送陣', verb: '坐陣', glow: () => true, text: '城主府旁邊的空地上立著兩根黑石柱子，柱子中間的地上刻著陣紋。陣師說：往天衍城，一百五十塊靈石，還要看令牌。' },
+  { id: 'lj_array', region: 'linjiang', x: 1380, y: 2600, name: '傳送陣', verb: '坐陣', glow: () => true, text: (s) => `城主府旁邊的空地上立著兩根黑石柱子，柱子中間的地上刻著陣紋。陣師說：往天衍城，一百五十塊靈石，${palaceEmpty(s) ? '令牌不看了。' : '還要看令牌。'}` },
   { id: 'lj_tea', region: 'linjiang', x: 1850, y: 3100, name: '茶樓', verb: '打聽', action: 'inquire', glow: (s) => s.tod >= 17 || s.tod < 2 },
   { id: 'lj_teller', region: 'linjiang', x: 1810, y: 3080, name: '說書人', verb: '聽書', text: '茶樓裡的說書人一拍醒木：「上回說到，劍仙一劍斷天河……」' },
   { id: 'lj_inn', region: 'linjiang', x: 1270, y: 3060, name: '客棧', verb: '歇腳', rest: true, text: '客棧的掌櫃看了你一眼：「住店？中州的店錢，可比東荒貴。」' },
@@ -476,7 +480,7 @@ const POIS = [
   // 龍脊嶺
   { id: 'lg_mine', region: 'longji', x: 3820, y: 2430, name: '靈石礦', verb: '查看', text: '礦口上架著木頭框，框上貼著兩張封條，一張蓋著謝家的印，一張蓋著上官家的印。' },
   // 官道關
-  { id: 'gd_gate', region: 'guandao_guan', x: 4780, y: 2700, name: '關門', verb: '查看', text: (s) => (afterNight(s) ? '關門開著，關樓上的兵丁居高臨下地看著你。門口的告示換過了：「過關驗牌。無牌者，回去。」' : '關門緊閉，關樓上的兵丁居高臨下地看著你。門口貼著一張告示：「天衍城戒嚴，閒人止步。」') },
+  { id: 'gd_gate', region: 'guandao_guan', x: 4780, y: 2700, name: '關門', verb: '查看', text: (s) => (palaceEmpty(s) ? '關門開著。門口的告示還貼著：「過關驗牌」。後頭那一句，讓雨洗掉了。' : afterNight(s) ? '關門開著，關樓上的兵丁居高臨下地看著你。門口的告示換過了：「過關驗牌。無牌者，回去。」' : '關門緊閉，關樓上的兵丁居高臨下地看著你。門口貼著一張告示：「天衍城戒嚴，閒人止步。」') },
   // 百草谷
   { id: 'bc_mouth', region: 'baicao', x: 2700, y: 3780, name: '谷口', verb: '查看', text: '谷口的石頭上刻著「百草谷」三個字。谷裡飄出來的風，帶著一股說不出的藥香。' },
   { id: 'bc_hall', region: 'baicao', x: 2620, y: 4120, name: '藥廬', verb: '看看', action: 'shop', shop: 'baicao', text: '谷裡的藥廬，門口晾著一排一排的藥草。一個背著藥簍的少年從裡頭跑出來，看了你一眼又跑了。' },
@@ -618,6 +622,8 @@ const extras = [
       ['看榜的人指著榜說：「你看，第一名，天劍宗葉孤寒。」他打了個呵欠，「我站在這裡喊了二十年，嗓子換過三副，這一句沒換過。」', both(lives('ye_guhan'), since(3030), until(3070))],
       ['看榜的人指著榜說：「你看，第一名，天劍宗葉孤寒。我爺爺看榜那會兒，第一名也是他。我爺爺的爺爺看榜那會兒……」他扳著指頭數了一會兒，不數了。', both(lives('ye_guhan'), since(3070))],
       ['看榜的人指著榜說：「第一名，大衍的三皇子。三皇子換過好幾個了，第一名一直是三皇子。」', not(lives('ye_guhan'))],
+      // (3.1) 大衍 comes to its end; its third prince does not
+      ['看榜的人指著榜說：「第一名，大衍的三皇子。」他撓了撓頭，「大衍都沒有了，三皇子還在。」', both(not(lives('ye_guhan')), palaceEmpty)],
     ],
   },
   {

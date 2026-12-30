@@ -812,6 +812,11 @@ export const ITEMS = {
     name: '蘇清瑤的玉簡', kind: 'token', sell: 0, keep: true,
     desc: '一枚溫潤的白玉簡，貼在額上，能看見她記下的事：中州幾個大宗門的山門與規矩，還有「天元三千零二十二年，血月」幾個字，刻得特別深。',
   },
+  // (3.1) 大衍的下場 (content/events/dayan.js): where the ink has never dried, there it can be washed off
+  wansui_page: {
+    name: '皇帝的那一頁', kind: 'token', sell: 0, keep: true,
+    desc: '從太極殿的案上揭下來的一頁。一行一行的小字都乾了；最底下兩個字是新的：「萬歲」。紅的，濕的，沾手。乾了的墨，只有歸墟洗得掉；沒有乾的，水就行，要夠大的水。',
+  },
   mystery: {
     name: '未知之物', kind: 'unknown', price: 12, sell: 2,
     desc: '一件說不出用途的舊物。鑑定之後才知道是什麼。',

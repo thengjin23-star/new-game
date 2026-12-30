@@ -6,6 +6,7 @@ import { NAMED } from './npcs.js';
 import { whoNow } from './heirs.js';
 import { castOf, copyOf, playSeen } from './copies.js';
 import { jiaziCrowd } from './ferryman.js';
+import { freed, gateSitter, lastLook, palaceEmpty } from './dayan.js';
 
 /** Those of no name: [what they are called, what they look like (art/portrait/sitters.js), 男 or 女 if it is said]. The first that fits counts. */
 export const CALLINGS = [
@@ -209,6 +210,9 @@ function breaking(s, text, said) {
 /** Three years after: him, whatever he brings; her, where he has not come, and where it is she who is looked at. */
 const settling = (s, text, said = '') => (play(s).pact === 'gone' || /的劍落在地上|坐在轎子裡|桌子有一點晃/.test(said) ? girl(s) : boy(s));
 
+/** (3.1) 大衍's last emperor (events/dayan.js), as he looks by then. */
+const last = (s) => ({ look: lastLook(s), sex: '男' });
+
 /**
  * Pages whose words alone would mislead, or where the story says who it is only later, or someone stands there and says
  * nothing: the event, or event/step → an id, { id, dressed }, { look }, a function of the save, the page and what came of it,
@@ -296,6 +300,19 @@ export const TOLD = {
   ty_check: as('guard'),
   wc_array: as('fat_man'),
   gd_gate: as('guard'),
+  // (3.1) 大衍的下場: an empty hall has nobody in it, and a full one nobody who sees you, till a hand is laid on the page
+  dy_walk: as('last_emperor'),
+  dy_leave: (s, text, said) => (/老太監/.test(said || '') ? null : as('courtier')),
+  dy_steps: as('imperial_guard'),
+  dy_hall: (s) => (freed(s) && !palaceEmpty(s) ? as('huangdi') : null),
+  'dy_hall/desk': nobody,
+  'dy_hall/wake': as('huangdi'),
+  dy_wash: nobody,
+  dy_sea: last,
+  dy_field: last,
+  dy_notice: as('clerk'),
+  dy_gate: (s) => ({ after: as('youth'), anybody: as('vendor') })[gateSitter(s)] || last(s),
+  wei_dayan: 'wei_changgeng',
   gx_platform: nobody,
   gx_stele: nobody,
   'lg_mine/ancestor': as('xie_ancestor'),

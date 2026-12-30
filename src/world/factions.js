@@ -4,6 +4,8 @@
 // off, a bandit cut down, a hand given to the sect) and does something: a
 // price, a greeting, a blade drawn or left in its sheath.
 
+import { byPalace } from './dayan.js';
+
 export const FACTIONS = {
   market: {
     name: '落霞坊市',
@@ -59,10 +61,11 @@ export const FACTIONS = {
   tianyan: {
     name: '天衍城',
     who: '京城的商家、懸賞堂與禁軍',
-    desc: '大衍皇朝的都城。京城的人只認令牌和名號；名號是一樁一樁事情做出來的。',
+    // (3.1) its people go on when the palace does not (dayan.js)
+    desc: byPalace({ usual: '大衍皇朝的都城。京城的人只認令牌和名號；名號是一樁一樁事情做出來的。', empty: '從前是大衍皇朝的都城。令牌不用了，名號還認；名號是一樁一樁事情做出來的。' }),
     show: (s) => !!s.flags.ty_arrived,
     tiers: [
-      [-999, '京城的通緝', '禁軍盯著你，掌櫃們的東西都貴一成。'],
+      [-999, '京城的通緝', byPalace({ usual: '禁軍盯著你，掌櫃們的東西都貴一成。', empty: '京兆府的牆上有你的畫像，掌櫃們的東西都貴一成。' })],
       [-20, '外地來的', ''],
       [25, '京城熟客', '天衍城的東西打九五折。'],
       [70, '京城名號', '打九折。'],
@@ -93,12 +96,16 @@ export function repOf(s, id) {
   return s.rep?.[id] || 0;
 }
 
+const now = (s, t) => (typeof t === 'function' ? t(s) : t);
+/** Who they are, in a line. */
+export const aboutOf = (s, id) => now(s, FACTIONS[id].desc);
+
 /** Where you stand with them: { name, note, at } (the tier you are in). */
 export function standing(s, id) {
   const v = repOf(s, id);
   let t = FACTIONS[id].tiers[0];
   for (const tier of FACTIONS[id].tiers) if (v >= tier[0]) t = tier;
-  return { name: t[1], note: t[2], at: v };
+  return { name: t[1], note: now(s, t[2]), at: v };
 }
 
 /** Change your standing (a chip in the report says so). */

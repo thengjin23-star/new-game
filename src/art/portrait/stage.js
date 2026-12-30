@@ -97,6 +97,7 @@ uniform vec3 uFit;       // how much of the file's height is the picture; where 
 uniform float uShade;    // the shadow behind
 uniform float uInk;      // made of ink, not of paint
 uniform vec4 uDye;       // what the clothes are dyed with; from how far down
+uniform vec4 uTan;       // what the sun has done to the skin; as far down as this
 
 vec2 uvOf(vec2 p) { return vec2(p.x / ${W}., p.y / ${H}. * uFit.x); }
 
@@ -238,6 +239,12 @@ void main() {
   }
   // (cloth, not skin: from the collar down, and hardly where it is the colour of skin)
   if (uDye.a > 0.) c.rgb *= mix(vec3(1.), uDye.rgb, smoothstep(uDye.a, uDye.a + 26., v.y) * (1. - .7 * smoothstep(.12, .3, (c.r - c.b) / max(c.a, .01)) * smoothstep(.5, .7, c.r / max(c.a, .01))));
+  // (a face that has been out in the sun: pale and warm, not the gold on the head, nor the white of an eye)
+  if (uTan.a > 0.) {
+    vec3 k = c.rgb / max(c.a, .01);
+    float warm = k.r - k.b;
+    c.rgb *= mix(vec3(1.), uTan.rgb, smoothstep(.4, .68, k.r) * smoothstep(.015, .06, warm) * (1. - smoothstep(.32, .44, warm)) * (1. - smoothstep(uTan.a, uTan.a + 26., v.y)));
+  }
   c.rgb *= uTone;
   if (uRim.a > 0.) {
     float open = 1. - textureLod(uPic, uvOf(p + uRimAt), 1.5).a;
@@ -351,7 +358,7 @@ export function createStage(canvas) {
     },
     /**
      * p: { t, breath, turn: { yaw, nod, tilt }, mood }, as from acting.js; how: { tone: [r, g, b], rim: [r, g, b, a], from: [x, y],
-     * grey: 0 … 1, shade, lag }.
+     * grey: 0 … 1, shade, lag, dye (the clothes) and tan (the skin): [r, g, b], low: how far under the chin the one ends and the other begins }.
      */
     draw(p, how = {}) {
       if (!P) return;
@@ -389,7 +396,9 @@ export function createStage(canvas) {
       gl.uniform2f(u('uGrey'), P.hair ? how.grey || 0 : 0, P.hair ? 1 : 0);
       gl.uniform1f(u('uShade'), how.shade ?? 0.26);
       gl.uniform1f(u('uInk'), how.ink || 0);
-      gl.uniform4f(u('uDye'), ...(how.dye || [1, 1, 1]), how.dye ? P.chin[1] + (how.low ?? 4) : 0);
+      const collar = P.chin[1] + (how.low ?? 4);
+      gl.uniform4f(u('uDye'), ...(how.dye || [1, 1, 1]), how.dye ? collar : 0);
+      gl.uniform4f(u('uTan'), ...(how.tan || [1, 1, 1]), how.tan ? collar : 0);
       gl.drawElements(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0);
     },
     /** What the last drawing went wrong with, if it did (asked in tests). */

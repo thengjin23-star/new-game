@@ -1,5 +1,6 @@
 import { NODES } from '../../world/map.js';
 import { landTable } from '../../world/maps/index.js';
+import { said } from '../../world/when.js';
 import { flag, variant } from '../helpers.js';
 
 const FLAVOR = {
@@ -52,11 +53,17 @@ const LOOT = {
   lake: [['mind', 2]],
 };
 
+/** What a look round a region finds now ((3.1) of its own lines those that hold still; else its kind of place's). */
+export function flavorLines(s, region) {
+  const own = said(s, REGION_FLAVOR[region]);
+  return own.length ? own : FLAVOR[NODES[region].kind] || FLAVOR.town;
+}
+
 export const GENERIC_EXPLORE = {
   id: 'generic_explore',
   trigger: 'fallback',
   title: (s) => NODES[s.player.loc].name,
-  text: (s) => variant(s, REGION_FLAVOR[s.player.loc] || FLAVOR[NODES[s.player.loc].kind] || FLAVOR.town, s.stats.explores),
+  text: (s) => variant(s, flavorLines(s, s.player.loc), s.stats.explores),
   choices: [{ text: '繼續', out: { effects: (s) => REGION_LOOT[s.player.loc] || LOOT[NODES[s.player.loc].kind] || [] } }],
 };
 

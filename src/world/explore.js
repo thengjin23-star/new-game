@@ -25,6 +25,8 @@ import { weatherNow, frigid } from './weather.js';
 import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
 import { jiaziWants } from './ferryman.js';
 import { HU, foxStep } from './foxjie.js';
+import { dayanWants } from './dayan.js';
+import { said } from './when.js';
 import { underEye, eyeDark, stepBlink, blinkOf, lidAt, isDark } from './candle.js';
 import { darkAt } from './dark.js';
 import { power } from '../core/cultivation.js';
@@ -411,6 +413,14 @@ export function step(s, dt, input) {
     stopWalking(L);
     L.moving = false;
     startEvent(s, fox, { npcId: HU });
+    return;
+  }
+  // (3.1) in the capital on 大衍's last morning (world/dayan.js): what comes down the stair
+  const last = inCombat(s) ? null : dayanWants(s);
+  if (last) {
+    stopWalking(L);
+    L.moving = false;
+    startEvent(s, last);
     return;
   }
   updatePeople(s, L, dt);
@@ -1043,12 +1053,12 @@ function riverWatch(s, L, dt) {
  * (1.0) The sky over a walled city (the map's NO_FLY: 中州's 臨江城) belongs to its watch. Not a wall
  * in the air — fly over if you like; but stay up there and the watch on the walls calls out, and then
  * comes up after you and brings you down (content/events/zhongzhou.js lj_nofly: pay, fight, or run;
- * (1.2) a city may have its own: 天衍城's 禁軍, content/events/tianyan.js ty_nofly).
+ * (1.2) a city may have its own: 天衍城's 禁軍, content/events/tianyan.js ty_nofly; (3.1) off: when there is nobody left to).
  */
 function cityWatch(s, L, dt) {
   const w = s.world;
   // ((2.1) 踏浪, down on the water by the harbour: nothing over the city's wall)
-  if (!NO_FLY || w.fly.state === 'down' || w.fly.forced || FLIGHT[w.fly.by]?.sea || regionAt(s, w.x, w.y) !== NO_FLY.region) {
+  if (!NO_FLY || NO_FLY.off?.(s) || w.fly.state === 'down' || w.fly.forced || FLIGHT[w.fly.by]?.sea || regionAt(s, w.x, w.y) !== NO_FLY.region) {
     L.cityT = Math.max(0, (L.cityT || 0) - dt * 2);
     if (!L.cityT) L.citySaid = false;
     return;
@@ -1667,12 +1677,16 @@ const REGION_AMBIENT = landTable('ambient');
 const REGION_NIGHT = landTable('nightAmbient');
 const NIGHT_AMBIENT = ['夜很靜。你聽得見自己的腳步聲。', '月亮被雲遮住了。', '遠處有一點燈火。', '貓頭鷹叫了兩聲。'];
 
+/** What there is to notice in a region now ((3.1) of its own lines those that hold still; else its kind of place's). night: of the dark. */
+export function ambientLines(s, region, night = false) {
+  const own = said(s, (night ? REGION_NIGHT : REGION_AMBIENT)[region]);
+  return own.length ? own : night ? NIGHT_AMBIENT : AMBIENT[NODES[region]?.kind] || [];
+}
+
 function ambient(s, L) {
   if (!chance(s, 0.5)) return;
-  const region = s.world.region;
-  const kind = NODES[region]?.kind;
-  const list = isNight(s) && chance(s, 0.5) ? REGION_NIGHT[region] || NIGHT_AMBIENT : REGION_AMBIENT[region] || AMBIENT[kind];
-  if (list) L.feed.push({ kind: 'ambient', text: list[Math.floor(rand(s) * list.length)] });
+  const list = ambientLines(s, s.world.region, isNight(s) && chance(s, 0.5));
+  if (list.length) L.feed.push({ kind: 'ambient', text: list[Math.floor(rand(s) * list.length)] });
 }
 
 // ── people ──

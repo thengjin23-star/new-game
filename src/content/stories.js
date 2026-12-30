@@ -15,6 +15,7 @@ import { xuDown, xuKnows, climbedReef } from '../world/xu.js';
 import { tqOf, tqDay, skyTouched, knocks, gateListens, cnWhole } from '../world/tianqing.js';
 import { nameNow, stillThere, whoNow } from '../world/heirs.js';
 import { foxShuns, huOver, huState } from '../world/foxnight.js';
+import { dayanOf, endWay } from '../world/dayan.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -39,6 +40,15 @@ const DUEL2_WORD = (s) =>
 const NIGHT_WHERE = {
   qingshi: '守在青石鎮', qingxu: '守在清虛觀', fox: '守在狐仙廟', luoxia: '守在落霞坊市', ferry: '守在白鶴渡',
   peak: '在天衍城，闖玉指峰', away: '在遠處，看著天', slept: '睡過去了', secl: '在閉關，坐過去了', east: '在東荒的野地裡',
+};
+/** (3.1) 衛長庚, once 大衍 is over: [the last step, how it stands with him], by the way it went (world/dayan.js endWay) */
+const WEI_LAST = {
+  ash: ['「那是他們頭一回，沒有照著念」', '他還在鯨落，看著海。漂過去的黑，一年比一年淡。'],
+  sealed: ['「我沒有算到。」', '他還在望潮城喝酒。明天會怎麼樣，他不算了。'],
+  thrown: ['一本辭官的摺子', '辭官。准。'],
+  lost: ['沒有一個人來問他', '他把官服換下來了。'],
+  same: ['「那天我告假。」', '每天早上，皇城裡都有人替他告一次假。'],
+  free: ['「我說：來了。」', '一屋子的人，一個一個地回過頭來看他。'],
 };
 /** (2.2) the side you took that night on the sea, as the story has it */
 const SEA_TOOK = { city: '站在望潮城那一邊', court: '接過筆，替欽天監畫圈' };
@@ -361,9 +371,11 @@ export const STORIES = [
       ['「把它扔下去。」', f('wei_taken_talk')],
       // (2.3) and it was (content/events/xu.js xd_end)
       ['那根手指，扔進了歸墟', f('finger_thrown')],
+      // (3.1) 大衍 came to its end (content/events/dayan.js)
+      [(s) => WEI_LAST[endWay(s)]?.[0], (s) => !!dayanOf(s)?.wei],
     ],
     end: (s) =>
-      s.flags.finger_thrown ? '那根手指，你扔進了歸墟。聽說他常常一個人笑。'
+      dayanOf(s)?.wei ? WEI_LAST[endWay(s)][1] : s.flags.finger_thrown ? '那根手指，你扔進了歸墟。聽說他常常一個人笑。'
         : s.flags.wei_jl_met ? '他在鯨落，看著墨往東漂。只有歸墟洗得掉。'
           : s.flags.wei_wc_met ? '兩百年來，他第一回不知道明天會怎麼樣。'
             : s.flags.wei_taken_talk ? '他說：別想太久。它在你身上，你那一頁就寫得快。'
@@ -374,6 +386,9 @@ export const STORIES = [
       const w = s.vars.finger?.wei;
       if (s.flags.finger_destroyed) return w === 'jingluo' ? '有人在東邊的海上見過他：站在一條鯨魚的骨頭上，看著海。' : '他留在玉指峰頂，看著風把那捧灰吹乾淨。';
       if (s.flags.finger_sealed) return w === 'wangchao' ? '聽說他去了海邊的望潮城，在酒肆裡喝酒。' : '他把監正的印放在池邊，一個人下了山。';
+      const E = dayanOf(s);
+      if (E && !E.wei) return '大衍的事，他應該聽說了。';
+      if (endWay(s) === 'same') return '太極殿案上那兩個字，一直沒有乾。沒有乾的墨，大江的水就洗得掉。';
       if (s.flags.finger_thrown) return null;
       if (s.flags.finger_taken) return s.flags.wei_taken_talk ? '無盡海往東，歸墟。把它扔下去。' : '他不再上峰了。聽說，他在找你。';
       return null;

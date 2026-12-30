@@ -9,6 +9,7 @@ import { FOES } from '../content/foes.js';
 import { addItem, applyEffects } from '../core/effects.js';
 import { newReport } from '../core/time.js';
 import { addRep } from './factions.js';
+import { byPalace, dayanOf, officeShut } from './dayan.js';
 
 /** The boards. every: days between postings; size: how many at a time; member: only for the sect's own. */
 export const BOARDS = {
@@ -23,7 +24,8 @@ export const BOARDS = {
 /**
  * Work that can be put up. bring: hand in n of an item; slay: beat n of
  * these kinds (from when you take it up). ls: 靈石; rep: standing with the
- * board's faction; gx: the sect's 貢獻. realm: the least realm it asks.
+ * board's faction; gx: the sect's 貢獻. realm: the least realm it asks. (3.1) text: words, or (s) => words; when: (s) => whether
+ * there is still anybody who would put it up.
  */
 export const WORK = {
   market: [
@@ -57,14 +59,14 @@ export const WORK = {
     { id: 'z_zizhi', title: '收紫芝', text: '城主府的老夫人要做壽，收三十年的紫芝。', kind: 'bring', item: 'zizhi', n: 1, ls: 110, rep: 8 },
   ],
   tianyan: [
-    { id: 't_statues', title: '皇陵石俑', text: '皇陵的石人夜裡又走下了神道，嚇壞了守陵的老兵。京兆府懸賞，打碎幾尊。', kind: 'slay', beasts: ['shiyong'], n: 3, ls: 180, rep: 10, realm: 2 },
-    { id: 't_leopards', title: '禁苑的豹子', text: '禁苑的金錢豹跑了出來，咬死了京郊皇莊的兩頭牛。行宮的老太監偷偷懸賞，別聲張。', kind: 'slay', beasts: ['jy_leopard'], n: 2, ls: 160, rep: 8 },
-    { id: 't_robbers', title: '京畿劫修', text: '進京的路上有劫修攔路，搶的都是沒有令牌、不敢報官的人。', kind: 'slay', beasts: ['jie_xiu'], whom: '劫修', n: 2, ls: 150, rep: 10 },
+    { id: 't_statues', title: '皇陵石俑', text: byPalace({ usual: '皇陵的石人夜裡又走下了神道，嚇壞了守陵的老兵。京兆府懸賞，打碎幾尊。', empty: '皇陵的石人夜裡又走下了神道，嚇壞了在那裡放羊的。京兆府懸賞，打碎幾尊。' }), kind: 'slay', beasts: ['shiyong'], n: 3, ls: 180, rep: 10, realm: 2 },
+    { id: 't_leopards', title: '禁苑的豹子', text: byPalace({ usual: '禁苑的金錢豹跑了出來，咬死了京郊皇莊的兩頭牛。行宮的老太監偷偷懸賞，別聲張。', empty: '從前禁苑裡養的金錢豹跑了出來，咬死了京郊的兩頭牛。種田的人湊了錢懸賞。' }), kind: 'slay', beasts: ['jy_leopard'], n: 2, ls: 160, rep: 8 },
+    { id: 't_robbers', title: '京畿劫修', text: byPalace({ usual: '進京的路上有劫修攔路，搶的都是沒有令牌、不敢報官的人。', empty: '進京的路上有劫修攔路。從前搶的是沒有令牌、不敢報官的人，現在誰都搶。' }), kind: 'slay', beasts: ['jie_xiu'], whom: '劫修', n: 2, ls: 150, rep: 10 },
     { id: 't_core', title: '收妖獸內丹', text: '拍賣行收妖獸內丹，成色好的另加錢。', kind: 'bring', item: 'beast_core', n: 2, ls: 130, rep: 6 },
-    { id: 't_star', title: '收星紋石', text: '欽天監收星紋石，有多少收多少，不問來路。', kind: 'bring', item: 'star_stone', n: 2, ls: 140, rep: 6 },
+    { id: 't_star', title: '收星紋石', text: '欽天監收星紋石，有多少收多少，不問來路。', kind: 'bring', item: 'star_stone', n: 2, ls: 140, rep: 6, when: (s) => !officeShut(s) },
     { id: 't_heart', title: '收石俑心', text: '京城兵器鋪的老師傅要石俑心鎮劍。', kind: 'bring', item: 'shiyong_core', n: 1, ls: 120, rep: 6 },
     { id: 't_horn', title: '收白澤角', text: '拍賣行的朝奉悄悄說：誰拿得到禁苑的白澤角，價錢隨你開。', kind: 'bring', item: 'baize_horn', n: 1, ls: 700, rep: 12, realm: 3 },
-    { id: 't_zizhi', title: '收紫芝', text: '宮裡的太醫院收紫芝，給老太后配藥。', kind: 'bring', item: 'zizhi', n: 1, ls: 130, rep: 8 },
+    { id: 't_zizhi', title: '收紫芝', text: (s) => (dayanOf(s) ? '城裡的藥鋪收紫芝。從前這味藥，有錢也買不到：都進了宮。' : '宮裡的太醫院收紫芝，給老太后配藥。'), kind: 'bring', item: 'zizhi', n: 1, ls: 130, rep: 8 },
   ],
 };
 
@@ -78,17 +80,20 @@ function h1(seed, n) {
   return (h >>> 0) / 4294967296;
 }
 
+/** A piece of work as it is written there now. */
+const written = (s, w) => (typeof w.text === 'function' ? { ...w, text: w.text(s) } : w);
+
 /** What is up on a board now (the same all through a posting; different for each life). Each: a WORK entry with a key. */
 export function postings(s, boardId) {
   const B = BOARDS[boardId];
   const period = Math.floor(s.day / B.every);
-  const pool = WORK[boardId].filter((w) => (w.realm ?? 0) <= s.player.realm);
+  const pool = WORK[boardId].filter((w) => (w.realm ?? 0) <= s.player.realm && (!w.when || w.when(s)));
   const picked = [];
   for (let k = 0; picked.length < Math.min(B.size, pool.length) && k < 40; k++) {
     const w = pool[Math.floor(h1((s.seed | 0) + boardId.length * 977, period * 41 + k) * pool.length)];
     if (!picked.includes(w)) picked.push(w);
   }
-  return picked.map((w) => ({ ...w, key: `${boardId}:${period}:${w.id}`, board: boardId }));
+  return picked.map((w) => ({ ...written(s, w), key: `${boardId}:${period}:${w.id}`, board: boardId }));
 }
 
 /** Can you take work from this board? (Why not, if not.) */
@@ -133,7 +138,7 @@ export function progress(s, q) {
   const w = WORK[q.board].find((x) => x.id === q.id);
   if (!w) return null;
   const have = w.kind === 'bring' ? s.player.items[w.item] || 0 : killsOf(s, w.beasts) - q.from;
-  return { ...w, ...q, have: Math.min(have, w.n), need: w.n, done: have >= w.n };
+  return { ...written(s, w), ...q, have: Math.min(have, w.n), need: w.n, done: have >= w.n };
 }
 
 /** What it asks, in a few words. */

@@ -9,6 +9,7 @@ import { NODES, mapOf } from './map.js';
 import { foxStorm } from './foxnight.js';
 import { landTable } from './maps/index.js';
 import { nightDay } from './night.js';
+import { dayanOf } from './dayan.js';
 
 /**
  * Kinds of weather. walk: how fast you go on foot in it; see: how far you
@@ -191,11 +192,12 @@ export function inTide(day) {
 
 /**
  * (1.3) After the night of the blood moon: the small ones go on — until the finger on 玉指峰 is seen to. Destroyed,
- * sealed back, or taken (the ink on you): no more. Given to the court: rarer, but they come.
+ * sealed back, or taken (the ink on you): no more. Given to the court: rarer, but they come — (3.1) as long as there is anybody
+ * in 欽天監 to dip the brush.
  */
 function afterTheNight(s) {
   if (!s.flags?.finger_done) return 0.3;
-  return s.flags.finger_court ? 0.12 : 0;
+  return s.flags.finger_court && !dayanOf(s) ? 0.12 : 0;
 }
 
 /** Is the full moon tonight a blood moon? (Only now and then, and only from the sixth year: a sign of what is to come.) */

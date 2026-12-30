@@ -9,10 +9,17 @@
 // and behind the peak the long slope under its north face; east, the 禁苑, the hunting park of the
 // emperors, round its lake; south, the capital's fields. Region ids are this map's own.
 
-import { ago } from '../../core/calendar.js';
+import { START_YEAR, ago, cnCount, dateOf, seasonOf, yearWords } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
+import { byPalace, dayanOf, emperorGone, emptyYears, everyOther, freed, gateSitter, guardsStand, lastEmperor, lastLook, lastNotice, leftDay, palaceEmpty, sameDay, sought } from '../dayan.js';
 import { afterNight, both, either, lives, mark, noOffice, not, since } from '../when.js';
+
+// (3.1) How 大衍 stands (../dayan.js): over (once its day has come, one way or another); where the finger still drips.
+const ended = (s) => !!dayanOf(s);
+const inked = (s) => !s.flags?.finger_done || !!s.flags.finger_court;
+/** It is still in the peak: not seen to yet, sealed back, or the court's. */
+const fingerIn = (s) => inked(s) || !!s.flags.finger_sealed;
 
 // ── the land ──
 
@@ -141,8 +148,8 @@ export const TIANYAN_GEO = {
   MARKET_WALL: CITY, WALL_LOOK: { mud: false, name: '天衍' }, BORDER,
   EDGE_RIVER: null, RIVER_REGION: null,
   MIST_SAY: '雲霧太濃，辨不清方向。',
-  // the sky over the 外城 is the 禁軍's (world/explore.js cityWatch; content/events/tianyan.js ty_nofly)
-  NO_FLY: { region: 'waicheng', name: '天衍城', event: 'ty_nofly' },
+  // the sky over the 外城 is the 禁軍's (world/explore.js cityWatch; content/events/tianyan.js ty_nofly) — (3.1) as long as there are any
+  NO_FLY: { region: 'waicheng', name: '天衍城', event: 'ty_nofly', off: palaceEmpty },
   // the capital builds as 中州 does: white stone and lime plaster under deep slate tile
   BUILD_PALETTE: { plaster: [240, 238, 232], wallCream: [234, 230, 220], tile: [50, 56, 68], tile2: [62, 64, 72], stone: [208, 206, 198], stoneDark: [160, 158, 150] },
   HOME_REGION: 'ty_wilds', REACH_FROM: [400, 2930], UPLAND,
@@ -234,19 +241,30 @@ export const TIANYAN_NODES = {
   },
   waicheng: {
     name: '天衍城', kind: 'town', qi: 1.2, danger: 0, at: [2700, 3240], label: [2700, 2700],
-    desc: '大衍皇朝的都城，天下第一大城。城牆一眼望不到頭，街比臨江城的寬一倍。往北看，城的盡頭立著一座孤峰，白得像玉——玉指峰；峰腰的高台上，是皇城。',
+    desc: byPalace({
+      usual: '大衍皇朝的都城，天下第一大城。城牆一眼望不到頭，街比臨江城的寬一倍。往北看，城的盡頭立著一座孤峰，白得像玉——玉指峰；峰腰的高台上，是皇城。',
+      same: '大衍皇朝的都城，天下第一大城。城牆一眼望不到頭，街比臨江城的寬一倍。往北看，城的盡頭立著一座孤峰，白得像玉——玉指峰；峰腰的高台上，是皇城。皇城的鐘每天響十三下，沒有人從裡頭出來。',
+      empty: '從前是大衍皇朝的都城，如今還是天下第一大城。城牆一眼望不到頭，街比臨江城的寬一倍。往北看，城的盡頭立著一座孤峰，白得像玉——玉指峰；峰腰的高台上，是空了的皇城。',
+    }),
   },
   huangcheng: {
     name: '皇城', kind: 'palace', qi: 1.5, danger: 2, at: [2700, 1960], label: [2700, 2160],
-    desc: '玉指峰南面山腰上的一座高台，台上是大衍的宮城。御階從外城的北門一直通到午門，三百級，每一級都站著禁軍。',
+    desc: byPalace({
+      usual: '玉指峰南面山腰上的一座高台，台上是大衍的宮城。御階從外城的北門一直通到午門，三百級，每一級都站著禁軍。',
+      same: (s) => `玉指峰南面山腰上的一座高台，台上是大衍的宮城。御階從外城的北門一直通到午門，三百級，每一級都站著禁軍。裡頭的人每天過同一天：${yearWords(dateOf(dayanOf(s).day).year)}三月初一。`,
+      empty: '玉指峰南面山腰上的一座高台，台上從前是大衍的宮城。御階從外城的北門一直通到午門，三百級，空的。午門開著，誰都可以進去看看。',
+    }),
   },
   qintianjian: {
     name: '欽天監', kind: 'temple', qi: 1.8, danger: 2, at: [2700, 1640], label: [2700, 1470],
-    desc: '皇城高台的最裡頭，貼著玉指峰的山壁，是欽天監的星官署。天下的天驕榜，都是從這裡發出去的。',
+    desc: (s) =>
+      `皇城高台的最裡頭，貼著玉指峰的山壁，${
+        sameDay(s) ? '是欽天監的星官署。裡頭的人每天抄同一頁。' : noOffice(s) ? '從前是欽天監的星官署。天下的天驕榜，都是從這裡發出去的。現在門開著，桌子都空了。' : '是欽天監的星官署。天下的天驕榜，都是從這裡發出去的。'
+      }`,
   },
   yuzhi: {
     name: '玉指峰', kind: 'summit', air: true, qi: 2.4, danger: 4, secludeRisk: 0.5, at: [2640, 1230], label: [2700, 1050],
-    desc: '玉指峰的峰頂。白色的石頭溫潤得像玉，摸上去卻是涼的。峰頂上是欽天監的觀星台；三千年來，大衍的星官在這裡看天。',
+    desc: (s) => `玉指峰的峰頂。白色的石頭溫潤得像玉，摸上去卻是涼的。峰頂上是${noOffice(s) ? '從前' : ''}欽天監的觀星台；三千年來，大衍的星官在這裡看天。`,
   },
   huangling: {
     name: '大衍皇陵', kind: 'tomb', qi: 1.6, danger: 3, secludeRisk: 0.35, at: [1240, 1480], label: [1200, 1880],
@@ -258,15 +276,24 @@ export const TIANYAN_NODES = {
   },
   jinyuan: {
     name: '禁苑', kind: 'forest', qi: 1.5, danger: 3, secludeRisk: 0.35, at: [4400, 2500], label: [4500, 2300],
-    desc: '城東的皇家獵場，圍著一片大湖（太液池）。林子裡養著天下各地進貢來的珍禽異獸，有的養了幾百年，比禁軍還老。閒人止步。',
+    desc: byPalace({
+      usual: '城東的皇家獵場，圍著一片大湖（太液池）。林子裡養著天下各地進貢來的珍禽異獸，有的養了幾百年，比禁軍還老。閒人止步。',
+      empty: '城東的林子，圍著一片大湖（太液池），從前是皇家的獵場。林子裡養著天下各地進貢來的珍禽異獸，有的養了幾百年。現在沒有人養了，牠們自己過。',
+    }),
   },
   jingjiao: {
     name: '京郊', kind: 'farm', qi: 1.0, danger: 1, at: [2620, 4150], label: [2700, 4000],
-    desc: '城南的田，是皇莊。田埂筆直，水渠筆直，連田裡的佃戶走路都是直的。',
+    desc: byPalace({
+      usual: '城南的田，是皇莊。田埂筆直，水渠筆直，連田裡的佃戶走路都是直的。',
+      empty: '城南的田，從前是皇莊。田埂還是筆直的，水渠還是筆直的。人走到一半，會拐個彎。',
+    }),
   },
   ty_wilds: {
     name: '京畿', kind: 'wilds', qi: 1.0, danger: 2, secludeRisk: 0.25, at: [4500, 3700], label: [4500, 3550],
-    desc: '都城四周的野地。路上的人比別處多：進京的、出京的、趕考的、告狀的。頭頂上的劍光，到了城牆邊就都落了下來。',
+    desc: byPalace({
+      usual: '都城四周的野地。路上的人比別處多：進京的、出京的、趕考的、告狀的。頭頂上的劍光，到了城牆邊就都落了下來。',
+      empty: '天衍城四周的野地。路上的人比別處多：進城的、出城的、做買賣的、走親戚的。頭頂上的劍光，一道一道，從城牆上飛了過去。',
+    }),
   },
 };
 
@@ -383,6 +410,17 @@ const STRUCTURES = [
   { x: 3850, y: 4000, w: 70, h: 44, sprite: 'farmhouse' },
 ];
 
+/** The 京兆府's wall, whatever is pasted on it: (3.1) whom they are looking for; and what is left once nobody looks any more. */
+function yamenWall(s) {
+  if (sought(s)) return `京兆府的門口站著兩排衙役。照壁上的告示一張蓋著一張，最上頭那一張是新的：「尋：${yearWords(dateOf(s.vars.finger_day).year)}，上過玉指峰頂的人。知情來報者，賞。」`;
+  if (palaceEmpty(s)) {
+    return dayanOf(s).how === 'lost' && !lastNotice(s)
+      ? '京兆府照壁上的告示都揭了，剩下一塊一塊的漿糊印子，一層疊一層，比牆還厚。門口兩個衙役蹲在牆根底下，在曬太陽。'
+      : '京兆府的門口有兩個衙役，蹲在牆根底下曬太陽。沒有人發餉了，他們照樣來上工。\n\n「不上工，在家也是坐著。」一個說。';
+  }
+  return afterNight(s) ? '京兆府的門口站著兩排衙役。照壁上的告示一張蓋著一張，最底下那張，還露著「戒嚴」兩個字。' : '京兆府的門口站著兩排衙役。照壁上貼著告示：「京師戒嚴，凡入城者，驗看令牌。」';
+}
+
 /** Places you can walk up to (places.js POIS, for this map). */
 const POIS = [
   // 天衍官道
@@ -392,9 +430,9 @@ const POIS = [
   { id: 'ty_pavilion', region: 'ty_road', x: 1170, y: 3070, name: '十里亭', verb: '歇腳', rest: true, text: '十里亭裡，送行的人在這裡分手，接人的人在這裡等。亭柱上寫滿了字，有的是詩，有的是名字。' },
   // 天衍城
   { id: 'wc_array', region: 'waicheng', x: 2430, y: 3110, name: '傳送陣', verb: '坐陣', glow: () => true, text: '兩根黑石柱子立在廣場正中，柱子中間的地面上刻著一圈一圈的陣紋，陣紋裡的光像水一樣流。陣師說：往臨江城，一百塊靈石。' },
-  { id: 'wc_post', region: 'waicheng', x: 1800, y: 3130, name: '驛館', verb: '歇腳', rest: true, text: '驛館的院子裡拴著十幾匹馬，驛丞坐在門口翻冊子。住一晚，要看令牌；沒有令牌的，加錢。' },
+  { id: 'wc_post', region: 'waicheng', x: 1800, y: 3130, name: '驛館', verb: '歇腳', rest: true, text: byPalace({ usual: '驛館的院子裡拴著十幾匹馬，驛丞坐在門口翻冊子。住一晚，要看令牌；沒有令牌的，加錢。', empty: '驛館的院子裡拴著十幾匹馬，驛丞坐在門口翻冊子。\n\n「令牌？不用了。」他說，「錢還是要的。」' }) },
   { id: 'wc_board', region: 'waicheng', x: 2980, y: 2840, name: '天驕榜', verb: '看榜', crowd: (s) => s.tod >= 8 && s.tod < 19, text: (s) => (noOffice(s) ? '天驕閣的牆上貼著天下的天驕榜，比臨江城的那一張大三倍。榜頭蓋印的地方，只剩一塊洗不掉的紅。' : '天驕閣的牆上貼著天下的天驕榜，比臨江城的那一張大三倍，榜頭的欽天監大印紅得發亮。') },
-  { id: 'wc_yamen', region: 'waicheng', x: 2420, y: 2850, name: '京兆府', verb: '查看', text: (s) => (afterNight(s) ? '京兆府的門口站著兩排衙役。照壁上的告示一張蓋著一張，最底下那張，還露著「戒嚴」兩個字。' : '京兆府的門口站著兩排衙役。照壁上貼著告示：「京師戒嚴，凡入城者，驗看令牌。」') },
+  { id: 'wc_yamen', region: 'waicheng', x: 2420, y: 2850, name: '京兆府', verb: '查看', text: yamenWall },
   { id: 'wc_auction', region: 'waicheng', x: 2960, y: 3135, name: '拍賣行', verb: '看看', action: 'shop', shop: 'ty_auction', text: '拍賣行的門口掛著一塊牌子：「本月十五，拍凝金丹一枚。」門口排隊的人，從台階一直排到了街上。' },
   { id: 'wc_market', region: 'waicheng', x: 2400, y: 3380, name: '坊市', verb: '逛逛', action: 'shop', shop: 'ty_market', crowd: (s) => s.tod >= 7 && s.tod < 20, text: '坊市裡人擠著人，賣什麼的都有：符、丹、法器、妖獸的皮、不知道哪一朝的古錢。叫賣的口音天南地北。' },
   { id: 'wc_tavern', region: 'waicheng', x: 2900, y: 3455, name: '醉仙樓', verb: '打聽', action: 'inquire', glow: (s) => s.tod >= 17 || s.tod < 2 },
@@ -404,19 +442,47 @@ const POIS = [
   { id: 'wc_bounty', region: 'waicheng', x: 2350, y: 3740, name: '懸賞堂', verb: '看榜', action: 'board', board: 'tianyan', text: '京城的懸賞堂歸京兆府管，牆上的告示蓋著官印：某處出了妖獸，某人欠了債，皇陵的石人夜裡又走了出來。' },
   { id: 'wc_smith', region: 'waicheng', x: 2880, y: 3708, name: '兵器鋪', verb: '購物', action: 'shop', shop: 'ty_smith' },
   { id: 'wc_cave', region: 'waicheng', x: 1990, y: 3790, name: '洞府行', verb: '租洞府', text: '洞府行的牆上掛著一張京城的圖，城北靠山的地方，圈著一排小小的紅圈。' },
-  { id: 'wc_lane', region: 'waicheng', x: 1780, y: 3690, name: '散修巷', verb: '查看', text: '京城也有散修巷，比臨江城的更窄、更擠。巷口的牆上寫著一行字，被人刷了三遍白灰，還是看得出來：「命不由天」。' },
-  { id: 'wc_plaza', region: 'waicheng', x: 2700, y: 2560, name: '午門外', verb: '查看', text: '外城北門外是一片石板廣場，廣場盡頭，御階順著山壁一直往上，通到雲裡的午門。下馬碑上刻著：「文武官員至此下馬」。' },
+  { id: 'wc_lane', region: 'waicheng', x: 1780, y: 3690, name: '散修巷', verb: '查看', text: (s) => `京城也有散修巷，比臨江城的更窄、更擠。巷口的牆上寫著一行字，被人刷了三遍白灰，還是看得出來：「命不由天」。${palaceEmpty(s) ? '現在沒有人刷了。' : ''}` },
+  { id: 'wc_plaza', region: 'waicheng', x: 2700, y: 2560, name: '午門外', verb: '查看', text: byPalace({
+    usual: '外城北門外是一片石板廣場，廣場盡頭，御階順著山壁一直往上，通到雲裡的午門。下馬碑上刻著：「文武官員至此下馬」。',
+    same: '外城北門外是一片石板廣場，廣場盡頭，御階順著山壁一直往上，通到雲裡的午門。每天一早，都有人來這裡聽皇城的鐘，對一對時辰。聽完了，就走。',
+    empty: '外城北門外是一片石板廣場。下馬碑上刻著：「文武官員至此下馬」，碑上拴著一頭驢。廣場盡頭，御階順著山壁一直往上，通到開著的午門。',
+  }) },
   // 皇城
-  { id: 'hc_steps', region: 'huangcheng', x: 2700, y: 2380, name: '御階', verb: '查看', text: '御階一級一級往上，兩邊站著披甲的禁軍，一動不動，像兩排石像。' },
-  { id: 'hc_gate', region: 'huangcheng', x: 2700, y: 2075, name: '午門', verb: '查看', text: '午門的城樓壓在御階的盡頭，門洞深得看不見另一頭。門上的匾，是開國皇帝的御筆：「天衍」。' },
+  { id: 'hc_steps', region: 'huangcheng', x: 2700, y: 2380, name: '御階', verb: '查看', text: byPalace({
+    usual: (s) => (everyOther(s) ? '御階一級一級往上，兩邊站著披甲的禁軍，一動不動，像兩排石像。隔一個人，空一個位子；空著的地方，沒有人往上補。' : '御階一級一級往上，兩邊站著披甲的禁軍，一動不動，像兩排石像。'),
+    same: '御階一級一級往上，兩邊站著披甲的禁軍，一動不動，像兩排石像。有一個人的眼珠在動：他在看一隻貓，從這一級走到那一級。那裡沒有貓。',
+    freed: '御階一級一級往上。禁軍坐在台階上，頭盔放在一旁，揉著膝蓋。沒有人攔你。',
+    empty: '御階一級一級往上，三百級，空的。兩邊的石頭上，隔幾級就有一對淺淺的坑，是從前站人的地方。下過雨，坑裡有水。',
+  }) },
+  { id: 'hc_gate', region: 'huangcheng', x: 2700, y: 2075, name: '午門', verb: '查看', text: byPalace({
+    usual: '午門的城樓壓在御階的盡頭，門洞深得看不見另一頭。門上的匾，是開國皇帝的御筆：「天衍」。',
+    same: '午門的城樓壓在御階的盡頭，門洞深得看不見另一頭。城樓上的鐘，每天響十三下，第七下有點啞。',
+    empty: (s) => (emptyYears(s) < 3 ? '午門開著。從那天起，就沒有人關過它。門洞很深，看得見另一頭。' : '午門開著。門軸鏽住了，就算有人想關，也關不上了。門洞很深，看得見另一頭。'),
+  }) },
   { id: 'hc_hall', region: 'huangcheng', x: 2700, y: 1895, name: '太極殿', verb: '查看', text: '太極殿前的廣場鋪著白玉，跟玉指峰是一樣的白。殿門緊閉，門前的銅鶴伸著脖子，望著北邊的山頂。' },
-  { id: 'hc_barracks', region: 'huangcheng', x: 2460, y: 1976, name: '禁軍營', verb: '查看', text: '禁軍營的門口插著一排長槍，槍纓是紅的。操練的禁軍喊著號子，一刀一刀劈下去，整齊得像一個人。' },
-  { id: 'hc_garden', region: 'huangcheng', x: 3070, y: 1840, name: '御花園', verb: '查看', text: '御花園裡種的花，你一種也叫不出名字。亭子底下有一口井，井口蓋著鐵蓋，蓋上貼著欽天監的封條。' },
+  { id: 'hc_barracks', region: 'huangcheng', x: 2460, y: 1976, name: '禁軍營', verb: '查看', text: byPalace({
+    usual: '禁軍營的門口插著一排長槍，槍纓是紅的。操練的禁軍喊著號子，一刀一刀劈下去，整齊得像一個人。',
+    same: '禁軍營裡在操練，一刀一刀劈下去，一百零八刀。第七十三刀，左邊第二個人慢了半拍。昨天也是。',
+    empty: '禁軍營的門口插著一排長槍，沒有人拿。兩桿槍中間拉了一根繩子，晾著不知道誰家的被單。',
+  }) },
+  { id: 'hc_garden', region: 'huangcheng', x: 3070, y: 1840, name: '御花園', verb: '查看', text: byPalace({
+    usual: '御花園裡種的花，你一種也叫不出名字。亭子底下有一口井，井口蓋著鐵蓋，蓋上貼著欽天監的封條。',
+    same: '御花園裡的花開得很好，每天都一樣好。一片花瓣落下來，落在井口的鐵蓋上。明天它還在枝頭，還會落在同一個地方。',
+    empty: '御花園裡的花沒有人剪了，一直長到路上來。亭子底下那口井，鐵蓋掀在一旁，封條早就爛了。井水很清，喝一口，是甜的。',
+  }) },
   // 欽天監
-  { id: 'qt_hall', region: 'qintianjian', x: 2560, y: 1670, name: '星官署', verb: '拜訪', text: '星官署的門開著，裡頭的星官們低著頭抄寫，一屋子都是翻紙的聲音。沒有人抬頭看你。' },
-  { id: 'qt_archive', region: 'qintianjian', x: 2850, y: 1645, name: '抄本閣', verb: '查看', text: (s) => (noOffice(s) ? '抄本閣的門上掛著三把鎖，鎖都鏽了。門前沒有人。閣頂上的窗開著，風大的時候，聽得見裡頭翻紙的聲音。' : '抄本閣的門上掛著三把鎖，門前的星衛按著劍。閣頂上的窗開著，夜裡會亮燈。') },
-  { id: 'qt_stele', region: 'qintianjian', x: 2700, y: 1700, name: '監規碑', verb: '查看', text: '碑上只刻了四個字：「照簿行事」。' },
-  { id: 'qt_stair', region: 'qintianjian', x: 2700, y: 1560, name: '天梯', verb: '查看', text: (s) => (afterNight(s) && !s.flags.finger_court ? '星官署後面，一道石階貼著山壁往上爬，爬進了雲裡。石階口的鐵柵開著，木牌翻了過去，背面什麼也沒寫。' : '星官署後面，一道石階貼著山壁往上爬，爬進了雲裡。石階口橫著一道鐵柵，柵上掛著一塊木牌：「奉監正令，封山。」') },
+  { id: 'qt_hall', region: 'qintianjian', x: 2560, y: 1670, name: '星官署', verb: '拜訪', text: (s) =>
+    sameDay(s)
+      ? '星官署的門開著，裡頭的星官們低著頭抄寫，一屋子都是翻紙的聲音。你走到一個人背後看：他抄的，是昨天抄過的那一頁。昨天抄好的那一張，又是白的了。'
+      : freed(s)
+        ? '星官署的門開著。星官們坐在一堆抄好的冊子中間，沒有人動筆。\n\n「抄到哪一年了？」一個問。\n\n沒有人知道。'
+        : noOffice(s)
+          ? `${s.flags.finger_sealed ? '星官署的門上貼著封條，斷成了兩截。' : '星官署的門開著。'}裡頭一個人也沒有。硯台裡的墨乾成了一塊，筆一枝一枝擱在原處，像是去吃飯了。`
+          : '星官署的門開著，裡頭的星官們低著頭抄寫，一屋子都是翻紙的聲音。沒有人抬頭看你。' },
+  { id: 'qt_archive', region: 'qintianjian', x: 2850, y: 1645, name: '抄本閣', verb: '查看', text: (s) => (sameDay(s) ? '抄本閣的門上掛著三把鎖。門前的星衛按著劍，看著你身後。閣頂上的窗開著，夜裡亮的，是同一盞燈。' : noOffice(s) ? '抄本閣的門上掛著三把鎖，鎖都鏽了。門前沒有人。閣頂上的窗開著，風大的時候，聽得見裡頭翻紙的聲音。' : '抄本閣的門上掛著三把鎖，門前的星衛按著劍。閣頂上的窗開著，夜裡會亮燈。') },
+  { id: 'qt_stele', region: 'qintianjian', x: 2700, y: 1700, name: '監規碑', verb: '查看', text: (s) => `碑上只刻了四個字：「照簿行事」。${emptyYears(s) >= 3 ? '底下有人拿木炭添了兩個字：「不必」。' : ''}` },
+  { id: 'qt_stair', region: 'qintianjian', x: 2700, y: 1560, name: '天梯', verb: '查看', text: (s) => (afterNight(s) && (!s.flags.finger_court || palaceEmpty(s)) ? '星官署後面，一道石階貼著山壁往上爬，爬進了雲裡。石階口的鐵柵開著，木牌翻了過去，背面什麼也沒寫。' : '星官署後面，一道石階貼著山壁往上爬，爬進了雲裡。石階口橫著一道鐵柵，柵上掛著一塊木牌：「奉監正令，封山。」') },
   // 玉指峰
   { id: 'yz_platform', region: 'yuzhi', x: 2700, y: 1250, name: '觀星台', verb: '登台', text: '觀星台的台面上刻著星圖，比舊觀星台的那一張大，也新。台心有一口圓池，池子是乾的，池底一層紅色的垢，刮不下來。' },
   // 大衍皇陵
@@ -429,19 +495,35 @@ const POIS = [
   { id: 'hlg_coffin', region: 'hl_gong', x: 1180, y: 610, name: '梓宮', verb: '查看', show: (s) => !!s.flags.hl_open, text: '地宮正中停著一口石棺，棺蓋上刻著一個人，閉著眼睛，手裡握著一支筆。' },
   { id: 'hlg_mural', region: 'hl_gong', x: 1110, y: 670, name: '壁畫', verb: '查看', show: (s) => !!s.flags.hl_open, text: '地宮的牆上畫著一幅一幅的壁畫，從門口一直畫到梓宮後面。' },
   // 禁苑
-  { id: 'jy_gate', region: 'jinyuan', x: 4220, y: 3050, name: '禁苑', verb: '查看', text: '牌坊上兩個字：禁苑。牌坊底下立著一塊鐵牌：「擅入者，以盜論。」鐵牌上有幾道爪痕，很深。' },
-  { id: 'jy_lodge', region: 'jinyuan', x: 4520, y: 2410, name: '行宮', verb: '查看', text: '皇帝打獵時住的行宮，一年住不了一回。看守的老太監坐在台階上打瞌睡，腳邊趴著一隻比狗還大的白貓。' },
+  { id: 'jy_gate', region: 'jinyuan', x: 4220, y: 3050, name: '禁苑', verb: '查看', text: byPalace({
+    usual: '牌坊上兩個字：禁苑。牌坊底下立著一塊鐵牌：「擅入者，以盜論。」鐵牌上有幾道爪痕，很深。',
+    empty: '牌坊上兩個字：禁苑。牌坊底下那塊鐵牌倒了，「擅入者，以盜論」幾個字朝著天，上頭印著一個很大的腳印，是豹子的。',
+  }) },
+  { id: 'jy_lodge', region: 'jinyuan', x: 4520, y: 2410, name: '行宮', verb: '查看', text: byPalace({
+    usual: '皇帝打獵時住的行宮，一年住不了一回。看守的老太監坐在台階上打瞌睡，腳邊趴著一隻比狗還大的白貓。',
+    empty: (s) => (emptyYears(s) < 12
+      ? '從前皇帝打獵時住的行宮，門開著。看守的老太監沒有走，坐在台階上，腳邊趴著一隻比狗還大的白貓。\n\n「貓還沒吃飯。」他說。'
+      : '從前皇帝打獵時住的行宮，門開著。那隻比狗還大的白貓早就不在了，牠的孫子一共十一隻，睡在皇帝的床上。'),
+  }) },
   { id: 'jy_lake', region: 'jinyuan', x: 4180, y: 1940, name: '太液池', verb: '查看', text: '太液池的水是綠的，綠得發亮。湖心有一座小島，島上的樹開著白花，花瓣落進水裡，就沉了下去。' },
   // 京郊
-  { id: 'jj_field', region: 'jingjiao', x: 2400, y: 4150, name: '皇莊', verb: '查看', text: '皇莊的田埂上立著一塊石牌：「御田」。田裡的佃戶彎著腰插秧，一行一行，像用尺量過。' },
+  { id: 'jj_field', region: 'jingjiao', x: 2400, y: 4150, name: '皇莊', verb: '查看', text: byPalace({
+    usual: '皇莊的田埂上立著一塊石牌：「御田」。田裡的佃戶彎著腰插秧，一行一行，像用尺量過。',
+    empty: (s) => (emperorGone(s) && dayanOf(s).how === 'mute'
+      ? '田埂上那塊石牌，「御」字讓人鑿掉了，剩下一個「田」。田裡一行一行，像用尺量過。中間有一塊，是歪的。\n\n「一直是歪的。」種田的人說，「我爺爺說，歪著長得好。」\n\n「真的？」\n\n「不知道。」'
+      : '田埂上那塊石牌，「御」字讓人鑿掉了，剩下一個「田」。田裡的人幹到一半，有人直起腰來，說了一句笑話。整塊田的人都笑了。'),
+  }) },
 ];
 
 const dark = (s) => s.tod >= 19.5 || s.tod < 5;
 const killed = (s, kind) => (s.vars.kills?.[kind] || 0) > 0;
 /** One who is in the 皇城 without its token (got up the 御階 in the dark, or through the 禁軍). */
 const intruder = (s) => !s.flags.huangcheng_pass;
-/** The small blood moons began in the autumn of 3017: since then the peak has seeped, and 欽天監 has gathered what it seeps. */
-const seeping = (s) => s.day >= 5 * 360 + 8 * 30;
+/**
+ * The small blood moons began in the autumn of 3017: since then the peak has seeped, and 欽天監 has gathered what it seeps —
+ * (3.1) as long as there is a finger there to drip, and anyone to come out for it.
+ */
+const seeping = (s) => s.day >= 5 * 360 + 8 * 30 && inked(s) && !ended(s);
 
 /**
  * What roams (places.js BEASTS, for this map): the stone men of the 神道 after dark; 禁苑's leopards, and its
@@ -456,7 +538,7 @@ const BEASTS = [
   { id: 'baize_a', kind: 'baize', title: '白澤', x: 4560, y: 1250, r: 140, respawn: 999, power: 480, cond: (s) => !killed(s, 'baize') },
   { id: 'ty_robbers_a', kind: 'jie_xiu', n: 2, title: '劫修', x: 4500, y: 3800, r: 150, respawn: 40, power: 260 },
   { id: 'hc_patrol_a', kind: 'jinjun', n: 2, title: '巡夜的禁軍', x: 2700, y: 1960, r: 160, respawn: 20, power: 300, cond: intruder },
-  { id: 'qt_patrol_a', kind: 'xingwei', n: 1, title: '欽天監星衛', x: 2780, y: 1640, r: 110, respawn: 20, power: 300, cond: intruder },
+  { id: 'qt_patrol_a', kind: 'xingwei', n: 1, title: '欽天監星衛', x: 2780, y: 1640, r: 110, respawn: 20, power: 300, cond: (s) => intruder(s) && !noOffice(s) },
   { id: 'yz_jars_a', kind: 'xingwei', n: 2, title: '提罐的星衛', x: 2600, y: 810, r: 140, respawn: 15, power: 320, cond: (s) => dark(s) && seeping(s) },
 ];
 
@@ -481,8 +563,10 @@ export const TIANYAN_PEOPLE = {
     name: '衛長庚', title: '欽天監監正', gender: '男', age: 412, realm: 4, stage: 1, loc: 'qintianjian',
     // ((3.1) and after he has laid it down: 從前)
     bio: (s) => {
-      const out = !!(s.flags?.finger_destroyed || s.flags?.finger_sealed);
-      return `${out ? '從前是欽天監的監正' : '欽天監的監正'}，看上去不過五十，鬢角白了一半。管了天下的星象${out ? '兩百' : ago(s, 200)}年，天驕榜上的每一個名字，都是他點過頭的。說話很慢，像是每一個字都先在命簿上查過。`;
+      const early = !!(s.flags?.finger_destroyed || s.flags?.finger_sealed);
+      const out = early || palaceEmpty(s);
+      const kept = early ? '兩百' : out ? cnCount(Math.round((200 + dateOf(leftDay(s)).year - START_YEAR) / 10) * 10) : ago(s, 200);
+      return `${out ? '從前是欽天監的監正' : '欽天監的監正'}，看上去不過五十，鬢角白了一半。管了天下的星象${kept}年，天驕榜上的每一個名字，都是他點過頭的。說話很慢，像是每一個字都先在命簿上查過。`;
     },
   },
 };
@@ -500,27 +584,64 @@ const gather = {
 
 /** How many people walk about (places.js WANDERERS), what they say, and what they call out (world/people.js). */
 const wanderers = { waicheng: 12, jingjiao: 3, ty_road: 2 };
+/** (3.1) For how many years the palace has been empty (from, to). */
+const empty = (from = 0, to = Infinity) => (s) => emptyYears(s) >= from && emptyYears(s) < to;
+/** …or has lived its one day over (from so many years on). */
+const over = (from = 0) => (s) => sameDay(s) && s.day - dayanOf(s).day >= from * 360;
 const folk = {
   waicheng: [
-    ['玉指峰又封山了，欽天監說是天象。', either(not(afterNight), mark('finger_court'))], ['今年的血月，聽說又多了兩回。', not(afterNight)], '拍賣行這個月拍凝金丹，起價三千。',
-    '別在城上飛，禁軍的箭可不長眼。', ['天驕榜換了，第一名還是葉孤寒。', lives('ye_guhan')], '京兆府又在查令牌了，沒令牌的都被趕出城了。',
+    ['玉指峰又封山了，欽天監說是天象。', both(either(not(afterNight), mark('finger_court')), not(ended))], ['今年的血月，聽說又多了兩回。', not(afterNight)], '拍賣行這個月拍凝金丹，起價三千。',
+    ['別在城上飛，禁軍的箭可不長眼。', not(palaceEmpty)], ['天驕榜換了，第一名還是葉孤寒。', lives('ye_guhan')], ['京兆府又在查令牌了，沒令牌的都被趕出城了。', not(palaceEmpty)],
     ['世家這兩年都在囤靈石，囤來做什麼？', not(afterNight)], '東荒？東荒在哪兒？', ['欽天監的星官，走路都是看天的。', not(noOffice)],
-    ['欽天監關了以後，雨說來就來，也沒有人先說一聲。', noOffice],
-    ['觀星台上長了草。小孩子爬上去，看的是城裡。', both(noOffice, since(3060))],
-    ['欽天監又換監正了。新來的也看天，脖子比舊的還酸。', both(not(noOffice), afterNight, since(3060))],
+    [(s) => `欽天監${sameDay(s) ? '的人不出來了' : '關了'}以後，雨說來就來，也沒有人先說一聲。`, noOffice],
+    ['觀星台上長了草。小孩子爬上去，看的是城裡。', both(empty(10), not(mark('finger_court')))],
+    ['欽天監又換監正了。新來的也看天，脖子比舊的還酸。', both(mark('finger_destroyed'), not(noOffice), since(3060))],
     ['玉指峰少了一截？沒有吧。我生下來，它就是這個樣子。', both(afterNight, since(3060), either(mark('finger_taken'), mark('finger_destroyed'), mark('finger_thrown')))],
+    // (3.1) nobody in the palace
+    ['城牆上從前站人，現在曬被子。', empty()],
+    ['我姪子從前當禁軍，現在當轎夫。他說，都是走路。', empty(0, 30)],
+    ['我爺爺當過禁軍。他說，站了一輩子，最後那一天才知道，可以坐。', empty(30, 90)],
+    ['有人從頭頂上飛過去了。我娘說，從前這是要挨箭的。', empty(1, 60)],
+    ['午門裡頭可以進去看。那張椅子還在，坐一下不要錢。', empty(1)],
+    [(s) => lastEmperor(s)?.at === 'sea' && '皇上？皇上在望潮城看海呢。我表哥見過，說他一坐坐一天，什麼也不說，光笑。', empty()],
+    // …everyone in it, and the same day every day
+    ['聽見了嗎？皇城的鐘。跟昨天一樣，第七下是啞的。', over()],
+    ['皇上的旨意？好幾年沒有新的了。舊的也還管用。', over(2)],
+    ['我堂哥在宮裡當差。我每年去御階底下看他一眼。他一年也沒有老。', over(5)],
+    // …and awake again
+    ['宮裡的人醒了，滿街在找鞋鋪。', freed],
+    ['昨天有個人來敲門，說這是他家。我爺爺看了他半天，管他叫叔叔。', (s) => freed(s) && dayanOf(s).free - dayanOf(s).day >= 40 * 360],
   ],
   jingjiao: [
-    '御田的米，進宮的。', ['欽天監說今年有大雨，叫我們早點收。', not(noOffice)], '收工嘍，天黑了別往皇陵那邊走。',
+    ['御田的米，進宮的。', not(ended)], ['欽天監說今年有大雨，叫我們早點收。', not(noOffice)], '收工嘍，天黑了別往皇陵那邊走。',
     ['今年什麼時候收？看膽子。沒有人算給你聽了。', noOffice],
-    ['宮裡換了皇上，米還是要白的。', since(3060)],
+    ['宮裡換了皇上，米還是要白的。', both(since(3060), not(ended))],
+    ['御田的米，從前進宮。現在進鍋。', empty()],
+    ['從前插秧有人拿尺量。現在？現在拿眼睛量。', empty()],
+    ['御田的米，今年又沒有送進宮。守門的說，今天的，已經送來了。', over(1)],
   ],
-  ty_road: ['往京城去的？令牌帶好。', '過了十里亭，就看得見玉指峰了。', ['這條路上的茶棚，換過三塊招牌，沒換過茶葉。', since(3060)]],
+  ty_road: [['往京城去的？令牌帶好。', not(palaceEmpty)], ['往京城去的？去看那張椅子？', empty()], '過了十里亭，就看得見玉指峰了。', ['這條路上的茶棚，換過三塊招牌，沒換過茶葉。', since(3060)]],
 };
 const calls = {
   waicheng: ['糖人兒——', '看榜嘍——天下的天驕榜！', '讓道！讓道！', '上好的符紙，京城的貨！', '算命——算不準不要錢——'],
   jingjiao: ['（水車吱呀）'],
 };
+
+/**
+ * (3.1) The 禁軍 of the palace: at the foot of the 御階, and in two rows before the hall. They say nothing. Every other one of
+ * them was gone the morning after the finger was destroyed; they are all out after somebody who fought their way in; and
+ * nobody stands over an empty palace. (Not on the stair itself: it is one lane wide.)
+ */
+const GUARDS = [[2632, 2484, 1], [2800, 2484, -1], ...[1910, 1935, 1960, 1985].flatMap((y) => [[2640, y, 1], [2760, y, -1]])].map(([x, y, face], k) => ({
+  id: `hc_guard_${k}`, region: y > 2440 ? 'waicheng' : 'huangcheng', name: '禁軍', look: 'imperial_guard', at: [x, y], face, hours: [0, 24], act: 'stand', calls: ['（看著正前方）'],
+  chat: ['禁軍一動不動。你從他眼前走過去，他的眼珠子都沒有轉。'],
+  who: (s) =>
+    sameDay(s)
+      ? { chat: ['你在他耳邊喊了一聲。他打了個噴嚏，揉揉鼻子，又站直了。\n\n昨天這個時候，他也打了一個。'] }
+      : freed(s) ? { act: 'sit', chat: ['「我站了多久？」他問你。\n\n你說了。\n\n他低下頭，看了看自己的鞋。'] } : {},
+  // (0 and 1 at the foot, then row by row: the second of every pair)
+  when: (s) => guardsStand(s) && (!everyOther(s) || k % 2 === (k >> 1) % 2),
+}));
 
 /** People with a place and an hour of their own (world/people.js EXTRAS). */
 const extras = [
@@ -533,13 +654,47 @@ const extras = [
     id: 'hc_captain', region: 'waicheng', name: '禁軍校尉', look: 'guard', at: [2770, 2480], face: -1, hours: [0, 24], act: 'stand',
     calls: ['（按著刀，一動不動）'],
     chat: ['禁軍校尉看都不看你：「腰牌。」'],
+    // (3.1) he goes on asking: nobody in particular; and then nobody at all, for as long as his legs will stand it
+    who: (s) =>
+      palaceEmpty(s)
+        ? { name: '從前的校尉', look: emptyYears(s) < 12 ? 'villager' : 'elder', act: 'sit', calls: ['（站了一會兒，又坐了下來）'], chat: ['「腰牌。」他說。\n\n說完，他自己愣了一下。\n\n「沒事。」他擺擺手，「說慣了。」', '「從前站在這裡，一天看三百個人的腰牌。」他說，「沒有看過一個人的臉。」他看了看你的臉，「你長這個樣子啊。」'] }
+        : sameDay(s)
+          ? { chat: ['禁軍校尉對著你旁邊的空地說：「腰牌。」\n\n過了一會兒，他點點頭：「過去吧。」\n\n那裡沒有人。'] }
+          : freed(s)
+            ? { act: 'sit', calls: ['（揉著膝蓋）'], chat: ['「你站在這裡多久了？」你問。\n\n「今天早上來的。」校尉說。他看了看廣場，看了看街上那些他一個也不認得的房子，把頭盔摘了下來。'] }
+            : {},
+    when: (s) => !palaceEmpty(s) || (emptyYears(s) < 31 && s.tod >= 7 && s.tod < 19),
+  },
+  ...GUARDS,
+  // (3.1) …in the gateway of an empty palace: the one who had no home to go to; later, a mender of umbrellas
+  {
+    id: 'hc_gateman', region: 'huangcheng', name: '坐在門洞裡的人', look: 'last_emperor', at: [2692, 2058], face: 1, hours: [6, 19], act: 'sit',
+    calls: ['（把手攏在袖子裡）'], chat: ['「都走了。」他說，「他們都有家。」'],
+    who: (s) =>
+      ({
+        mends: { name: '修傘的', look: lastLook(s), calls: ['修傘——'], chat: ['他低著頭穿線，沒有看見你。'] },
+        after: { name: '修傘的', look: 'villager', calls: ['修傘——補傘——'], chat: ['「我師父傳給我的攤子。」他說，「一共一個匣子，三根針。」'] },
+        anybody: { name: '修傘的', look: 'vendor', calls: ['修傘——補傘——'], chat: ['「下雨天生意好。」他說。'] },
+      })[gateSitter(s)] || {},
+    when: (s) => !!gateSitter(s),
+  },
+  // …up and down its stair, two who count
+  ...[['a', [[2692, 2420], [2692, 2020]], '一百二十一，一百二十二……', '「三百級。」他說，「另一個數的是兩百九十九。我們要再數一次。」'], ['b', [[2708, 2020], [2708, 2420]], '三百，兩百九十九……', '「兩百九十九級。」這一個說，「那一個把第一級數了兩次。」']].map(([k, patrol, calls, chat]) => ({
+    id: `hc_counter_${k}`, region: 'huangcheng', name: '數台階的小孩', look: 'child', patrol, face: 1, hours: [8, 18], act: 'stand', calls: [calls], chat: [chat], when: empty(1),
+  })),
+  // …and in the one crooked patch of the capital's fields, who used to read out what was written for him
+  {
+    id: 'jj_reader', region: 'jingjiao', name: '種田的人', look: 'last_farmer', at: [2440, 4190], face: -1, hours: [6, 19], act: 'stand', wander: 24,
+    calls: ['（直起腰來，看了看天）'], chat: ['「歪是歪了一點。」他說，「都是我插的。」'],
+    who: (s) => ({ look: lastLook(s), name: ['spring', 'summer'].includes(seasonOf(s.day)) ? '插秧的人' : '種田的人' }),
+    when: (s) => lastEmperor(s)?.at === 'field',
   },
   {
     id: 'wc_crier', region: 'waicheng', name: '看榜的', look: 'villager', at: [2940, 2870], face: 1, hours: [7, 21], act: 'stand',
     calls: ['新榜！天下的新榜！'],
     chat: [
       ['看榜的人說：「臨江城的榜？那是抄本的抄本。這裡的，才是欽天監親筆的。」他指著榜上的一個空位，「你看，第一百名後面多了一格，空的。欽天監從來不留空格。」', not(noOffice)],
-      ['看榜的人說：「欽天監關了以後，這榜還在換。早上一來，字就不一樣了。」他壓低了聲音，「我在這裡守過一夜。沒有人來。」', noOffice],
+      [(s) => `看榜的人說：「欽天監${sameDay(s) ? '的人不來了' : '關了'}以後，這榜還在換。早上一來，字就不一樣了。」他壓低了聲音，「我在這裡守過一夜。沒有人來。」`, noOffice],
     ],
   },
   {
@@ -548,7 +703,9 @@ const extras = [
     chat: [
       ['茶棚老闆給你倒了一碗茶：「進京的？早些年還好，這幾年，令牌查得嚴。」他朝東努了努嘴，「玉指峰封了山，欽天監的人說，是要下大雨。下什麼雨，要封山？」', not(afterNight)],
       ['茶棚老闆給你倒了一碗茶：「進京的？」他朝東努了努嘴，「上玉指峰的？山上的路開了。什麼也沒有，就是高。」他想了想，「看完了回來，記得再喝一碗。上去的人，回來都渴。」', both(afterNight, not(mark('finger_court')))],
-      ['茶棚老闆給你倒了一碗茶：「進京的？」他朝東努了努嘴，「玉指峰還封著。封久了，都忘了是為什麼封的。」', both(afterNight, mark('finger_court'))],
+      ['茶棚老闆給你倒了一碗茶：「進京的？」他朝東努了努嘴，「玉指峰還封著。封久了，都忘了是為什麼封的。」', both(afterNight, mark('finger_court'), not(ended))],
+      ['茶棚老闆給你倒了一碗茶：「進京的？去看皇城？」他說，「看過的人回來都說，椅子很硬。」', empty(1)],
+      ['茶棚老闆給你倒了一碗茶：「進京的？皇城的鐘，聽聽就好。」他說，「它報的是同一天的時辰。天黑了沒有，還是要看天。」', over()],
     ],
   },
 ];
@@ -570,33 +727,65 @@ const encounter = {
 
 /** What you notice as you walk (world/explore.js; by region, before the lines kept by kind of place). */
 const ambient = {
-  ty_road: ['東邊的天底下，立著一座白色的山，像一根指頭。', '一隊車馬從身邊過去，車上插著小旗，旗上一個「衍」字。', '十里亭裡，有人在哭著送行。'],
-  waicheng: ['頭頂上沒有劍光——京城上空，誰也不敢飛。', '一隊禁軍走過去，甲片嘩啦嘩啦響，街上的人都往兩邊讓。', '往北看，玉指峰白得發亮，峰頂上罩著一層雲。', '茶樓裡有人在說血月，說到一半被人拉住了袖子。'],
-  huangcheng: ['御階兩邊的禁軍一動不動，連眼珠子都不轉。', '風從玉指峰上刮下來，帶著一股說不出的味道，像墨。', '午門上的鐘響了一聲。'],
-  qintianjian: ['星官署裡翻紙的聲音，一刻也不停。', '山壁就在頭頂上，白得刺眼。', '一個年輕的星官捧著一摞冊子跑過去，頭也不抬。'],
-  yuzhi: ['峰頂的風很大，吹得人站不穩。', '往下看，天衍城小得像一張棋盤。', '腳下的白石頭裡，好像有什麼東西在慢慢地跳。'],
+  ty_road: ['東邊的天底下，立著一座白色的山，像一根指頭。', ['一隊車馬從身邊過去，車上插著小旗，旗上一個「衍」字。', not(palaceEmpty)], '十里亭裡，有人在哭著送行。'],
+  waicheng: [
+    ['頭頂上沒有劍光——京城上空，誰也不敢飛。', not(palaceEmpty)], ['一隊禁軍走過去，甲片嘩啦嘩啦響，街上的人都往兩邊讓。', not(palaceEmpty)], '往北看，玉指峰白得發亮，峰頂上罩著一層雲。', ['茶樓裡有人在說血月，說到一半被人拉住了袖子。', not(afterNight)],
+    ['頭頂上有人在飛。小孩子指著看，數：一個，兩個。', empty()], ['城牆上晾著一排被單，風一吹，鼓得像帆。', empty()],
+    ['皇城的鐘響了。街上的人停下來聽，數到第七下，才接著走。', over()],
+  ],
+  huangcheng: [
+    ['御階兩邊的禁軍一動不動，連眼珠子都不轉。', not(either(palaceEmpty, freed))], ['風從玉指峰上刮下來，帶著一股說不出的味道，像墨。', inked], ['午門上的鐘響了一聲。', not(palaceEmpty)],
+    ['午門開著。風穿過門洞，嗚的一聲。', empty()], ['台階縫裡開著一朵小小的黃花。', empty()], ['廣場上落了一地的鳥，你走過去，牠們才慢慢地讓開。', empty()],
+    ['沒有風。禁軍的槍纓卻往西邊飄。', sameDay], ['殿裡傳來一聲「萬歲」，很整齊。', sameDay],
+    ['有人在喊：誰看見我的鞋了？', freed],
+  ],
+  qintianjian: [
+    ['星官署裡翻紙的聲音，一刻也不停。', either(not(noOffice), sameDay)], '山壁就在頭頂上，白得刺眼。', ['一個年輕的星官捧著一摞冊子跑過去，頭也不抬。', either(not(noOffice), sameDay)],
+    ['星官署裡有翻紙的聲音。走進去看，沒有人，是風。', both(noOffice, not(sameDay))],
+  ],
+  yuzhi: ['峰頂的風很大，吹得人站不穩。', '往下看，天衍城小得像一張棋盤。', ['腳下的白石頭裡，好像有什麼東西在慢慢地跳。', fingerIn]],
   huangling: ['柏樹林裡一點風也沒有，連鳥都不叫。', '神道兩邊的石人，一尊一尊地看著你走過去。', '山上的烏鴉，比別處的大。'],
   hl_gong: ['地宮裡很冷，你呼出的氣都是白的。', '穹頂上的星圖，在黑暗裡發著淡淡的光。'],
   jinyuan: ['林子裡有什麼東西跑過去，快得看不清。', '太液池上的霧，一直不散。', '樹上掛著一塊鐵牌：「擅入者，以盜論。」'],
-  jingjiao: ['田埂筆直，筆直得讓人不舒服。', '佃戶們抬頭看了你一眼，又低下頭去。'],
-  ty_wilds: ['往京城去的人，一個接一個。', '路邊的告示上寫著：「京師戒嚴」。'],
+  jingjiao: [
+    ['田埂筆直，筆直得讓人不舒服。', not(palaceEmpty)], ['佃戶們抬頭看了你一眼，又低下頭去。', not(palaceEmpty)],
+    ['田埂有一段塌了，沒有人去扶直。繞過去的人，走出了一條彎的。', empty()], ['種田的人抬頭看了你一眼，朝你揮了揮手。', empty()],
+  ],
+  ty_wilds: ['往京城去的人，一個接一個。', ['路邊的告示上寫著：「京師戒嚴」。', not(afterNight)], ['路邊貼著一張舊告示，字都讓雨洗掉了。', afterNight], ['有人御劍從頭頂上過去，一路往城裡飛。', empty()]],
 };
 
 /** Looking around properly (content/events/generic.js): what you find, by region. */
 const flavor = {
   ty_road: ['你在界碑前站了一會兒。碑背面被刮掉的那一行字，最後兩個是「四九」。大道五十，天衍四九——你想起了這句話的後半句：人遁其一。'],
   waicheng: [
-    '你在天衍城的街上走了半天。這裡的人走路都很快，像是每個人都知道自己要去哪裡、這輩子要做什麼。',
-    '你在醉仙樓坐了一會兒。鄰桌在說天驕榜，說誰的命好；再鄰桌在說玉指峰，說封山。兩桌人誰也沒聽見誰。',
+    ['你在天衍城的街上走了半天。這裡的人走路都很快，像是每個人都知道自己要去哪裡、這輩子要做什麼。', not(palaceEmpty)],
+    ['你在醉仙樓坐了一會兒。鄰桌在說天驕榜，說誰的命好；再鄰桌在說玉指峰，說封山。兩桌人誰也沒聽見誰。', not(afterNight)],
+    ['你在天衍城的街上走了半天。有一個人走到街口，站住了，想了想，又往回走。你在這座城裡，頭一回看見人走錯路。', empty()],
+    ['你在醉仙樓坐了一會兒。皇城的鐘響了，滿屋子的人都放下筷子，在心裡數。數到第七下，有人替它咳了一聲。', over()],
   ],
-  huangcheng: ['你在御階上回頭看。天衍城一格一格的，街是直的，牆是直的，連人都是一行一行的。'],
-  qintianjian: ['你在星官署的門外站了一會兒。裡頭的星官在念：「某年某月，某人，退婚；某年某月，某人，三年之約……」念得像在念經。'],
-  yuzhi: ['你在峰頂上蹲下來，摸了摸腳下的石頭。石頭是溫的，像一隻手。'],
+  huangcheng: [
+    ['你在御階上回頭看。天衍城一格一格的，街是直的，牆是直的，連人都是一行一行的。', not(palaceEmpty)],
+    ['你在御階上回頭看。天衍城一格一格的，街是直的，牆是直的；人走得歪歪扭扭的，像從格子裡灑了出來。', empty()],
+  ],
+  qintianjian: [
+    ['你在星官署的門外站了一會兒。裡頭的星官在念：「某年某月，某人，退婚；某年某月，某人，三年之約……」念得像在念經。', either(not(noOffice), sameDay)],
+    ['你在星官署的門檻上看見一冊抄本。風把它翻過來一頁，又翻回去。你撿起來看了看，字都還在。你把它放回門檻上，讓風接著翻。', both(noOffice, not(sameDay))],
+  ],
+  yuzhi: [
+    ['你在峰頂上蹲下來，摸了摸腳下的石頭。石頭是溫的，像一隻手。', fingerIn],
+    ['你在峰頂上蹲下來，摸了摸腳下的石頭。石頭是涼的。現在它就是石頭了。', not(fingerIn)],
+  ],
   huangling: ['你在神道上走了一段。石人石馬的影子很長，長得不像是這個時辰的太陽照出來的。'],
   hl_gong: ['你在地宮裡轉了一圈。牆角堆著幾百支禿了的筆，筆桿上都刻著同一個字：衍。'],
   jinyuan: ['你在林子裡看見一頭鹿，白色的，頭上的角是透明的。牠看了你一眼，沒有跑。'],
-  jingjiao: ['你在田埂上走了一段。御田的稻子長得一樣高，一根也不多，一根也不少。'],
-  ty_wilds: ['你在路邊歇了一會兒。一個趕考的書生問你，京城還有多遠。你指了指那座白山。'],
+  jingjiao: [
+    ['你在田埂上走了一段。御田的稻子長得一樣高，一根也不多，一根也不少。', not(palaceEmpty)],
+    ['你在田埂上走了一段。稻子有高的，有矮的。田裡的人說，今年自己留的種。', empty()],
+  ],
+  ty_wilds: [
+    ['你在路邊歇了一會兒。一個趕考的書生問你，京城還有多遠。你指了指那座白山。', not(ended)],
+    ['你在路邊歇了一會兒。一個書生問你，京城還有多遠。你問他是不是去趕考。「不考了。」他說，「去看看。」', ended],
+  ],
 };
 const loot = {
   ty_road: [['mind', 1]],

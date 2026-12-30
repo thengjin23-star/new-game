@@ -19,6 +19,8 @@ import { onwardDay } from './onward.js';
 import { runBeats4 } from './beats4.js';
 import { runFox } from './foxjie.js';
 import { runJiazi } from './jiazi.js';
+import { runDayan } from './palace.js';
+import { dayanOf } from './dayan.js';
 import { FIRST } from '../content/copied.js';
 
 // The world's own timeline. These beats happen whether or not the player is
@@ -296,7 +298,8 @@ function seaYears(s) {
   callDays(s);
   // (2.2) 海上的血月 (world/night.js SEA; content/events/seanight.js): to 欽天監's 客卿, 欽天監's letter; three days
   // before the night, the warning; and a year after the ring was drawn, the sea has washed it off
-  if (f.finger_court && !f.sn_letter && s.vars.seaNightDay == null && !isScheduled(s, 'sn_letter') && s.pending?.id !== 'sn_letter') schedule(s, 'sn_letter', SEA_LETTER_AFTER);
+  // ((3.1) and none out of a palace that lives its one day over: dayan.js)
+  if (f.finger_court && !f.sn_letter && !dayanOf(s) && s.vars.seaNightDay == null && !isScheduled(s, 'sn_letter') && s.pending?.id !== 'sn_letter') schedule(s, 'sn_letter', SEA_LETTER_AFTER);
   const sd = s.vars.seaNightDay;
   if (sd != null && !seaNightDone(s) && s.day === sd - 3 && !f.sn_warned) schedule(s, 'sn_warn', 0, 0, { expire: 3 });
   if (s.vars.wangchao_ink_until != null && s.day >= s.vars.wangchao_ink_until && !f.sn_ring_gone) {
@@ -451,6 +454,8 @@ export function recurring(s) {
   runFox(s);
   // (3.1) 甲子七夕, every sixty years after the first
   runJiazi(s);
+  // (3.1) 大衍's end, by where the finger is
+  runDayan(s);
   // (0.25) 孫掌櫃, three months after his master's letter came back to him: out of seclusion, a layer up
   if (s.flags.sun_master_done && !s.flags.sun_out && s.day >= (s.vars.sun_secl_day ?? Infinity) + 90) {
     s.flags.sun_out = true;

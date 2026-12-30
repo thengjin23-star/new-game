@@ -22,6 +22,9 @@ export const SITTERS = {
   foe: scenic('foe'),
   tianjiao: scenic('tianjiao'),
   haishi: scenic('haishi'),
+  // (3.1) 大衍's last emperor (world/dayan.js lastLook), and one of his court
+  ...Object.fromEntries(['huangdi', 'last_emperor', ...['crowned', 'seer', 'farmer', 'mender'].flatMap((k) => [`last_${k}`, `last_${k}_old`])].map((k) => [k, { ...SCENE_FACES.tianjiao, L: { ...SCENE_LOOKS[k], hair: 'long', knot: true }, ...(k.endsWith('_old') ? { F: { ...SCENE_FACES.tianjiao.F, age: 0.8 }, hairCol: SCENE_LOOKS[k].hairCol } : {}) }])),
+  courtier: { L: SCENE_LOOKS.courtier, F: { cheek: 44, jaw: 36, age: 0.3 }, mood: { smile: 0.2 } },
   masked: scenic('foe', { mask: [44, 42, 46] }),
   performer: { L: SCENE_LOOKS.performer, F: { cheek: 44, jaw: 36, brow: [5, 12, 2, 2.4] }, skin: TAN, beardKind: 'stubble', mood: { smile: 0.4 } },
   watchman: { L: SCENE_LOOKS.watchman, kind: 'oldMan', beardKind: 'thin', mood: { smile: 0.2, open: 0.8 } },

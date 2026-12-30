@@ -11,6 +11,14 @@ import { skyMoth, mothMother, starHusk, stoneMan, stoneHeap, thunderBeast, spark
 const SKIN = [230, 210, 182];
 const WOOD = [96, 64, 42];
 
+/** (3.1) 大衍's last emperor, the morning he came down the stair. */
+const EMPEROR = { robe: [228, 184, 74], trim: [150, 92, 36], coat: [210, 162, 56], hair: 'bun', jade: true, sleeve: 'wide', stance: 'behind' };
+const CROWN = [226, 188, 98];
+const FADED = { robe: [232, 210, 146], trim: [160, 122, 74], coat: [220, 196, 132] };
+const PLAINLY = { coat: undefined, jade: false, sleeve: undefined };
+/** (a look, and the same with white hair) */
+const aged = (key, L) => ({ [key]: L, [`${key}_old`]: { ...L, hairCol: [214, 214, 210] } });
+
 /** How the people of the scenes look. */
 export const SCENE_LOOKS = {
   // (2.3) the other you, at night at 墨 9: you, as you are drawn, in ink
@@ -36,6 +44,16 @@ export const SCENE_LOOKS = {
   wounded: { robe: [100, 118, 110], trim: [150, 42, 36], hair: 'bun', sword: true, hem: false },
   // (2.1) a 天驕 the 命簿 wrote: white, gold at the hem, a sword on the back
   tianjiao: { robe: [240, 236, 226], trim: [204, 168, 84], coat: [222, 216, 202], hair: 'long', crown: [226, 188, 98], sword: true, scabbard: [206, 170, 92], jade: true, stance: 'behind' },
+  // (3.1) the 禁軍 who stand along the 御階; one of the court, his hat under his arm
+  imperial_guard: { robe: [58, 54, 58], trim: [176, 48, 42], hair: 'cap', capCol: [44, 42, 48], armor: [74, 72, 82], sash: [168, 46, 40], sword: true },
+  courtier: { robe: [142, 52, 50], trim: [70, 34, 40], hair: 'topknot', jade: true, sleeve: 'wide', stance: 'front' },
+  // the last emperor of 大衍 (world/dayan.js lastLook): in his hall; coming down the stair; and wherever he got to
+  huangdi: { ...EMPEROR, crown: CROWN },
+  last_emperor: EMPEROR,
+  ...aged('last_crowned', { ...EMPEROR, ...FADED, crown: CROWN }),
+  ...aged('last_seer', { ...EMPEROR, ...FADED }),
+  ...aged('last_farmer', { ...EMPEROR, ...PLAINLY, robe: [146, 126, 92], trim: [90, 74, 52], short: true, sandals: true, stance: 'side' }),
+  ...aged('last_mender', { ...EMPEROR, ...PLAINLY, robe: [200, 176, 116], trim: [126, 102, 64] }),
   // (2.2) 海市之主: deep blue, a square cap, the trim of old gold (and the ones like him under every lantern)
   haishi: { robe: [36, 56, 90], trim: [216, 182, 100], coat: [26, 38, 66], hair: 'cap', capCol: [24, 32, 54], jadeCap: true, beard: true, stance: 'front', sleeve: 'wide', abacus: true },
 };

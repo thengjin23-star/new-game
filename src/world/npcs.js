@@ -1,8 +1,9 @@
-import { ago, DAYS_PER_YEAR } from '../core/calendar.js';
+import { ago, cnCount, DAYS_PER_YEAR } from '../core/calendar.js';
 import { rand, randInt, pick, chance } from '../core/rng.js';
 import { NODES, PEOPLE_PLACES, mapOf } from './map.js';
 import { LANDS } from './maps/index.js';
 import { huFox, huOver, huWhole } from './foxnight.js';
+import { dayanOf, endWay, soughtFor } from './dayan.js';
 
 // 命名人物. `luck` marks 氣運之子.
 export const NAMED = {
@@ -57,6 +58,15 @@ export const NAMED = {
 
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
 const f = (k) => (s) => !!s.flags[k];
+/** (3.1) 衛長庚, after the last day of 大衍: by what became of the finger, and of the court (world/dayan.js). */
+const WEI_END = {
+  ash: () => '大衍最後一個皇帝，是自己走出去的。他聽說以後，把一壺酒倒進了江裡。',
+  sealed: () => '大衍沒有了，他沒有算到。他說，這是他這一輩子，算得最好的一次。',
+  thrown: () => '他有一本辭官的摺子，寫好了很多年，一直沒有遞。等到沒有人收了，才准：是他自己准的。',
+  lost: (s) => `他在欽天監裡等了${cnCount(soughtFor(s))}年，沒有一個人來問他，那根手指在誰身上。`,
+  same: () => '「萬歲」那一天，他告了假。往後每一天早上，都有人替他告一次假。',
+  free: () => '皇城醒過來的那個早上，他去上了朝。一屋子的人，一個一個地回過頭來看他。',
+};
 
 /** (3.1) How 胡三娘's 雷劫 went, by where you were and how it ended (world/foxjie.js). */
 const HU_PAST = {
@@ -168,6 +178,8 @@ export const PAST = {
     [f('wei_wc_met'), '他到了望潮城，在酒肆裡喝酒。他頭一回不知道明天會怎麼樣。'],
     [f('wei_taken_talk'), '為了那根手指，他來找過你一趟。'],
     [f('finger_thrown'), '那根手指沉進歸墟以後，聽說他常常一個人笑。'],
+    // (3.1) what 大衍's end was to him (content/events/dayan.js wei_dayan)
+    [(s) => !!dayanOf(s)?.wei, (s) => WEI_END[endWay(s) === 'free' && dayanOf(s).wei < 2 ? 'same' : endWay(s)]?.(s) || ''],
   ],
   hu_sanniang: [
     [f('hu_story_hunter'), (s) => `${ago(s, 300)}年前，一個獵戶放了她一條生路。她守著獵戶的子孫，一直守到現在。`],

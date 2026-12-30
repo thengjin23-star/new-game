@@ -5,6 +5,7 @@ import { rand, pickWeighted } from './rng.js';
 import { newReport } from './time.js';
 import { NODES } from '../world/map.js';
 import { oddsOf } from '../world/odds.js';
+import { POI_BY_ID } from '../world/places.js';
 
 /** Resolve a text field: a string with {name}/{npc}/{loc} tokens, or a function. */
 export function resolve(x, s, ctx = {}) {
@@ -82,8 +83,16 @@ export function takeDue(s, node) {
   return null;
 }
 
-/** (3.1) A choice marked `other`: what they would have talked of on any other day (the visit card there would be, but for this one). */
-const otherTalk = (s, pend) => ['visit', s.npcs[pend.ctx.npcId]?.loc || s.player.loc, { npc: pend.ctx.npcId, not: pend.id }];
+/**
+ * (3.1) A choice marked `other`: what they would have talked of on any other day (the visit card there would be, but for this
+ * one); at a place with nobody's name to it, what there would have been to see to there.
+ */
+function otherTalk(s, pend) {
+  const { npcId, data } = pend.ctx;
+  return npcId || !data?.poi
+    ? ['visit', s.npcs[npcId]?.loc || s.player.loc, { npc: npcId, not: pend.id }]
+    : ['explore', POI_BY_ID[data.poi]?.region || s.player.loc, { poi: data.poi, not: pend.id }];
+}
 
 function hintFor(s, c, ctx) {
   if (!s.sys.bound) return null;

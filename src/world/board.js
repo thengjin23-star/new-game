@@ -3,6 +3,7 @@
 // again. (Its rows: content/events/zhongzhou.js boardText; the capital's: tianyan.js wc_board.)
 import { START_YEAR, ago, yearNow } from '../core/calendar.js';
 import { whoNow } from './heirs.js';
+import { officeShut, sameDay } from './dayan.js';
 
 const NAMES = {
   bang_100: ['石敢當', '石不讓', '石肯接', '石還在'],
@@ -14,8 +15,10 @@ const UNTIL = [53, 100, 150, 200];
 /** Who has that place now (key: the flag of having beaten them, zhongzhou.js CHALLENGERS). */
 export const onBoard = (s, key) => NAMES[key][UNTIL.findIndex((y) => (yearNow(s) - START_YEAR) % 200 < y)];
 
-/** 欽天監 gone (the finger sealed back: content/events/finale.js): nobody copies the board any more. It goes on changing. */
-export const uncopied = (s) => !!s.flags.qintian_disbanded;
+/** 欽天監 gone (the finger sealed back: content/events/finale.js), or shut up in its one day (dayan.js): nobody copies the board any more. It goes on changing. */
+export const uncopied = officeShut;
+/** …and as one says it there: 欽天監 is no more, or it is only that nobody comes out of it. */
+export const officeGone = (s) => (sameDay(s) ? '欽天監的人不出來了' : '欽天監散了');
 
 /** Who is first, and of what house: 葉孤寒 (in his time the one who holds 天劍宗's sword); without him, a third prince of 大衍 — there always is one. */
 export const firstOnBoard = (s) => (s.npcs.ye_guhan?.alive ? ['葉孤寒', `天劍宗${yearNow(s) >= 3060 ? '掌劍人' : '劍子'}`] : ['大衍三皇子', '大衍皇朝']);

@@ -19,6 +19,7 @@ import {
 import { HATE, answerHim, hateOf, pastHate, sysSay } from '../../world/system.js';
 import { FRAGMENTS, FRAGMENT_TOTAL, NINTH } from '../fragments.js';
 import { cnNum } from '../../core/calendar.js';
+import { palaceEmpty } from '../../world/dayan.js';
 
 const XD = ['gx_xudi'];
 const RIM = ['gx_rim'];
@@ -469,7 +470,7 @@ const BOTTOM = [
                 ['insight', 3],
                 ['sysexp', 40],
                 ['chip', '手腕上那一點紅，洗掉了', 'good'],
-                ...(s.npcs.wei_changgeng?.alive ? [['rumor', '欽天監的監正，聽說最近常常一個人笑。問他笑什麼，他說：「有人替我把一件事做完了。」', 'arc']] : []),
+                ...(s.npcs.wei_changgeng?.alive ? [['rumor', `欽天監${palaceEmpty(s) ? '從前的那個監正' : '的監正'}，聽說最近常常一個人笑。問他笑什麼，他說：「有人替我把一件事做完了。」`, 'arc']] : []),
                 ['log', '在歸墟的底，把那根手指扔進了水流盡的地方'],
               ],
             },

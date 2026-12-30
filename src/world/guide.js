@@ -24,6 +24,8 @@ import { WAIT_DAYS, byeDay, leftFor, openWith } from './lives.js';
 import { nameNow, stillThere, ta, whoNow } from './heirs.js';
 import { copyGoal } from './beats4.js';
 import { foxGoal } from './foxjie.js';
+import { dayanGoal } from './palace.js';
+import { dayanOf, palaceEmpty } from './dayan.js';
 
 /** (1.1) The day of the 生死約戰. */
 const DUEL_DAY = WINDOWS.duel;
@@ -302,7 +304,7 @@ function zhongzhouGoal(s) {
   if (n.tianjian?.known && !f.ye_zz_met && s.npcs.ye_guhan?.alive) return { key: 'zz:ye', text: '天劍宗山門', why: f.ye_lineage ? '葉孤寒說過：中州見。' : '城東北的劍山上，是天劍宗。' };
   // (1.2) 天衍城: 蘇清瑤's token says where; papers for the pass; the 血月名冊 waiting on those who can say yes
   if (f.su_token && !f.su_archive && !nightDone(s) && su?.alive) return { key: 'zz:capital', text: '去天衍城：欽天監', why: '蘇清瑤說：天衍城，欽天監，星官署。她的腰牌過得了官道關，也上得了臨江城的傳送陣。' };
-  if (f.ty_pass_asked && !papersOf(s) && !f.ty_arrived)
+  if (f.ty_pass_asked && !papersOf(s) && !f.ty_arrived && !palaceEmpty(s))
     return (s.rep?.linjiang || 0) >= 25
       ? { key: 'zz:pass', text: '臨江城的城主府：通行令牌', why: '你在臨江城有些名號了。城主府的書吏辦令牌，兩百靈石。' }
       : { key: 'zz:pass', text: '通行令牌', why: '城主府只給有名號的人辦令牌（懸賞堂揭幾張榜）；上官家押貨的牌子也算數；天劍宗的客卿報名號就行。或者，夜裡去官道關。' };
@@ -318,10 +320,10 @@ function tianyanGoal(s) {
   const f = s.flags;
   const n = s.nodes;
   const su = s.npcs.su_qingyao;
-  if (!n.waicheng?.visited) return { key: 'ty:city', text: '進天衍城', why: '官道往東，過了十里亭就是西門。城裡禁空：別在城上飛。' };
+  if (!n.waicheng?.visited) return { key: 'ty:city', text: '進天衍城', why: `官道往東，過了十里亭就是西門。${palaceEmpty(s) ? '' : '城裡禁空：別在城上飛。'}` };
   if (f.su_token && !f.su_archive && !nightDone(s) && su?.alive) return { key: 'ty:su', text: '欽天監：蘇清瑤', why: '她說：天衍城，欽天監，星官署。腰牌給禁軍看，御階在外城的北門外。' };
   // (after the night, only while 衛長庚 is there to send for you: content/events/tianyan.js summoned)
-  if (!f.ty_book_seen && (nightDone(s) ? !f.wei_met && s.npcs.wei_changgeng?.alive && (!f.finger_done || f.finger_court) : !(su?.alive && (f.su_zz_ally || f.su_zz_beaten)))) return { key: 'ty:board', text: '天衍城：天驕閣', why: '天驕榜是從哪裡抄出來的？去天驕閣看看天下的榜。' };
+  if (!f.ty_book_seen && !dayanOf(s) && (nightDone(s) ? !f.wei_met && s.npcs.wei_changgeng?.alive && (!f.finger_done || f.finger_court) : !(su?.alive && (f.su_zz_ally || f.su_zz_beaten)))) return { key: 'ty:board', text: '天衍城：天驕閣', why: '天驕榜是從哪裡抄出來的？去天驕閣看看天下的榜。' };
   if (f.ty_roster && !nightDone(s) && !Object.keys(s.vars.roster || {}).length) return { key: 'ty:roster', text: '見聞：血月名冊', why: '東荒的人，誰撤，誰躲，託給誰：一個一個寫上去。' };
   if (n.huangling?.known && !n.huangling.visited) return { key: 'ty:tomb', text: '大衍皇陵', why: '城西北的山裡，開國皇帝的陵。神道從外城西門外往北。' };
   if (n.huangling?.visited && !f.hl_open) return { key: 'ty:gate', text: '皇陵：陵門前的石龜', why: '陵門口趴著一隻石龜，三千年沒讓人過去。牠很強——金丹以後再去。' };
@@ -400,6 +402,9 @@ export function nextGoal(s) {
   // (3.1) 胡三娘's 雷劫: the last month of it
   const fox = foxGoal(s);
   if (fox) return fox;
+  // (3.1) 大衍's last day of court, in a few days; or a page in your bag that wants washing
+  const court = dayanGoal(s, 'now');
+  if (court) return court;
   // (2.0) 第三章: with the second done (or the book begun on you), the sea, down the river
   if (nightDone(s) && (s.flags.finger_done || s.flags.page_first) && !s.flags.wuhai_crossed && p.realm >= 2) {
     return { key: 'sea', text: '出海：順江而下', why: `大江往下游走，就是海。白鶴渡、鶴歸渡的老船夫都能載你順江而下${seaRoute(s) ? '；臨江碼頭也有上官家的樓船，三天到海邊的望潮城' : ''}。` };
@@ -439,6 +444,9 @@ export function nextGoal(s) {
   // (3.1) …or a long way off
   const far = lifeGoal(s, 'far');
   if (far) return far;
+  // (3.1) …or an empty palace, that you have not been to see
+  const hall = dayanGoal(s, 'far');
+  if (hall) return hall;
   // (0.23) a dead man's letter, carried home from the north
   if (s.player.items.frozen_letter > 0 && !away) return { key: 'chen', text: '鎮南田野：陳家', why: '那封凍住的信，寫著「青石鎮南，陳家小石收」。' };
   // 築基: the chapter's end is across the river

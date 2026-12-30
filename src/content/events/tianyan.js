@@ -11,6 +11,7 @@ import { RENT, TERMS, rentCost, extendRent, rentUntil } from '../../world/caves.
 import { nightDone, nightDate } from '../../world/night.js';
 import { inkOf, boardRank, pageEnd, pageClosed } from '../../world/page.js';
 import { firstOnBoard } from '../../world/board.js';
+import { dayanOf, palaceEmpty, sameDay } from '../../world/dayan.js';
 
 const TR = ['ty_road'];
 const WC = ['waicheng'];
@@ -28,15 +29,21 @@ const SEEPING = dayAt(5, 9);
 
 /** 蘇清瑤 means to take you in herself: a friend made in 臨江城, or a reckoning settled there, and alive. */
 const suComing = (s) => alive(s, 'su_qingyao') && (flag(s, 'su_zz_ally') || flag(s, 'su_zz_beaten')) && !flag(s, 'su_archive') && !nightDone(s);
-/** 欽天監 still sits under the peak, and 衛長庚 in it (the finger not seen to yet; or given to the court). */
-const inOffice = (s) => alive(s, 'wei_changgeng') && (!flag(s, 'finger_done') || flag(s, 'finger_court'));
+/** 欽天監 still sits under the peak, and 衛長庚 in it (the finger not seen to yet; or given to the court — (3.1) till 大衍 comes to its end). */
+const inOffice = (s) => alive(s, 'wei_changgeng') && (!flag(s, 'finger_done') || flag(s, 'finger_court')) && !dayanOf(s);
 /**
  * 衛長庚 sends for you, at the capital's 天驕榜: he has not met you, nobody else is to show you the book; and he is still
  * there to (after the night: to show what he tore out of it).
  */
 const summoned = (s) => !flag(s, 'ty_book_seen') && !suComing(s) && !flag(s, 'wei_met') && inOffice(s);
-/** The finger sealed back, and 欽天監 no more (content/events/finale.js). */
-const disbanded = (s) => flag(s, 'qintian_disbanded');
+/** The finger sealed back, and 欽天監 no more (content/events/finale.js); (3.1) or everyone in the palace gone home. */
+const disbanded = (s) => flag(s, 'qintian_disbanded') || palaceEmpty(s);
+/** (3.1) Nobody who would stop you at the 抄本閣's door: gone, or on the day they are on you are not there. */
+const unwatched = (s) => disbanded(s) || sameDay(s);
+/** The peak seeps: from the autumn of 3017 till the finger is seen to — or on, if the court has it. */
+const seeps = (s) => s.day >= SEEPING && (!flag(s, 'finger_done') || flag(s, 'finger_court'));
+/** …and by night the 星衛 come with their jars for what it seeps (till the day none of them comes out any more). */
+const gathered = (s) => seeps(s) && !dayanOf(s);
 
 /** Set you down somewhere else on the map (where you are is read again as you next move: world/explore.js afterMove). */
 const putAt = (x, X, Y) => {
@@ -124,20 +131,22 @@ export default [
     nodes: LJ,
     title: '傳送陣',
     text: (s) =>
-      `陣師是個瘦老頭，坐在陣邊的小凳上打盹。聽見腳步聲，他睜開一隻眼睛：「往天衍城？一百五十塊靈石。」\n\n他又伸出一隻手：${
-        papers(s) ? '「令牌。」' : `「還有令牌。京師${nightDone(s) ? '的老規矩' : '戒嚴'}，沒有令牌，陣不開——開了，那邊的禁軍也會把你原樣送回來。」`
+      `陣師是個瘦老頭，坐在陣邊的小凳上打盹。聽見腳步聲，他睜開一隻眼睛：「往天衍城？一百五十塊靈石。」\n\n${
+        palaceEmpty(s)
+          ? '你去摸令牌。\n\n「不要令牌了。」他說，「那邊沒有人看。」'
+          : `他又伸出一隻手：${papers(s) ? '「令牌。」' : `「還有令牌。京師${nightDone(s) ? '的老規矩' : '戒嚴'}，沒有令牌，陣不開——開了，那邊的禁軍也會把你原樣送回來。」`}`
       }`,
     choices: [
       {
-        text: (s) => `付靈石，報上${paperName(s)}。`,
-        show: papers,
+        text: (s) => (palaceEmpty(s) ? '付靈石，上陣。' : `付靈石，報上${paperName(s)}。`),
+        show: (s) => palaceEmpty(s) || papers(s),
         need: needLs(150),
         out: {
-          text: '陣師收了靈石，看了一眼你的令牌，往陣紋裡撒了一把碎靈石。\n\n陣紋亮了起來，光從腳底下往上漫，漫過膝蓋、腰、頭頂——你眼前一白。',
+          text: (s) => `陣師收了靈石，${palaceEmpty(s) ? '' : '看了一眼你的令牌，'}往陣紋裡撒了一把碎靈石。\n\n陣紋亮了起來，光從腳底下往上漫，漫過膝蓋、腰、頭頂——你眼前一白。`,
           effects: [['ls', -150], ['cross', 'linjiang'], ['sysexp', 3]],
         },
       },
-      { text: '「令牌哪裡辦？」', show: (s) => !papers(s), out: { text: (s) => `陣師打了個哈欠。\n\n${passHint(s)}`, effects: [['flag', 'ty_pass_asked']] } },
+      { text: '「令牌哪裡辦？」', show: (s) => !palaceEmpty(s) && !papers(s), out: { text: (s) => `陣師打了個哈欠。\n\n${passHint(s)}`, effects: [['flag', 'ty_pass_asked']] } },
       { text: '不坐了。', out: {} },
     ],
   },
@@ -149,7 +158,7 @@ export default [
     poi: 'wc_array',
     nodes: WC,
     title: '傳送陣',
-    text: '陣師是個胖子，坐在陣邊數靈石。「往臨江城？一百塊。」他頭也不抬，「出京不驗牌——只出不進嘛。」',
+    text: (s) => `陣師是個胖子，坐在陣邊數靈石。「往臨江城？一百塊。」他頭也不抬，${palaceEmpty(s) ? '「不驗牌。從前出京不驗，現在進京也不驗了。」' : '「出京不驗牌——只出不進嘛。」'}`,
     choices: [
       {
         text: '付一百塊靈石，上陣。',
@@ -171,7 +180,10 @@ export default [
     choices: [
       {
         text: '往西走，回臨江一帶。',
-        out: { text: '你沿著官道往西走。玉指峰在身後一點一點矮下去，第三天的傍晚，官道關的關樓從山口後面露了出來。\n\n出關不驗牌。守關的校尉看了你一眼，揮了揮手。', effects: [['cross', 'ty_road']] },
+        out: {
+          text: (s) => `你沿著官道往西走。玉指峰在身後一點一點矮下去，第三天的傍晚，官道關的關樓從山口後面露了出來。\n\n${palaceEmpty(s) ? '守關的校尉坐在門洞裡剝豆子，朝你點了點頭。' : '出關不驗牌。守關的校尉看了你一眼，揮了揮手。'}`,
+          effects: [['cross', 'ty_road']],
+        },
       },
       { text: '再待一陣。', out: {} },
     ],
@@ -210,7 +222,7 @@ export default [
     id: 'ty_nofly',
     trigger: 'scheduled',
     title: '京師禁空',
-    text: '你剛落地，一隊禁軍就圍了上來。黑甲，紅纓，十二桿槍，一桿也沒有抖。\n\n「京師禁空，」領頭的校尉說，「天衍城的天，是皇上的天。你飛得上去，倒是好本事。」',
+    text: (s) => `你剛落地，一隊禁軍就圍了上來。黑甲，紅纓，十二桿槍，一桿也沒有抖。\n\n「京師禁空，」領頭的校尉說，「天衍城的天，是皇上的天。${sameDay(s) ? '」\n\n他往北邊的山腰上看了一眼，又加了一句：「皇上還在裡頭呢。' : '你飛得上去，倒是好本事。'}」`,
     choices: [
       {
         text: '認罰。',
@@ -431,8 +443,22 @@ export default [
             '衛長庚站在山壁底下，仰頭看著峰頂，看了很久。\n\n「你又來了。」他沒有回頭，「找到那隻手了嗎？」',
             '衛長庚坐在星官署的台階上，膝上攤著一冊抄本，翻得很慢。\n\n「三千年前的人，也退婚。」他說，「也有三年之約。」他合上冊子，「你說，這是天意，還是抄錯了？」',
             '衛長庚在看星。他指著天上的一顆：「那是你們東荒的天樞星。」又指著它旁邊，「這裡，從前沒有星。」那裡什麼也沒有。',
+            // (3.1) with nobody left there but him; or with everybody there, and nobody who sees him
+            ...(palaceEmpty(s)
+              ? [
+                  '衛長庚在掃星官署的院子，掃得很慢。\n\n「從前有四十個人掃。」他說，「掃得沒有現在乾淨。」',
+                  '星官署的桌子搬了一張到院子裡，上面放著一壺茶，兩個杯子。\n\n衛長庚給你倒了一杯。\n\n「多出來的那一個杯子，」他說，「是給來問路的。來過三個。」',
+                ]
+              : []),
+            ...(sameDay(s)
+              ? ['衛長庚站在山壁底下，看著一隊星官捧著冊子走過去。他伸手，從最後一個人的懷裡抽出一本，又放了回去。\n\n那個人沒有回頭。\n\n「我試過很多回。」他說。']
+              : []),
           ])
-        : '一個鬢角斑白的人站在山壁底下，背著手。他身邊的星官說：「監正不見閒人。」',
+        : palaceEmpty(s)
+          ? '一個鬢角斑白的人在掃星官署的院子。看見你，他停了一停，又接著掃。'
+          : sameDay(s)
+            ? '一個鬢角斑白的人站在山壁底下，背著手。一隊星官從他身邊走過去，沒有一個人看他一眼。'
+            : '一個鬢角斑白的人站在山壁底下，背著手。他身邊的星官說：「監正不見閒人。」',
     choices: [{ text: '走開。', out: {} }],
   },
 
@@ -525,18 +551,20 @@ export default [
         text: (s) =>
           disbanded(s)
             ? '抄本閣的門上還掛著三把鎖，鎖眼裡結了蛛網。門前沒有星衛了，只有兩塊被人站凹了的石板。門縫裡透出一股陳紙的味道。'
+            : sameDay(s)
+            ? '抄本閣的門上掛著三把鎖。兩個星衛按著劍，看著你身後。你把手放在鎖上，他們也沒有動。'
             : night(s)
             ? '抄本閣的門上掛著三把鎖。換崗的星衛剛走，下一班還沒來。門縫裡透出一股陳紙的味道。'
             : `抄本閣的門上掛著三把鎖，門前的兩個星衛按著劍，看著你。${suComing(s) && has(s, 'qintian_token') ? '\n\n「蘇星官的人？」一個星衛說，「抄本閣，得她陪著才進得去。」' : ''}`,
         choices: [
           {
             text: '撬鎖。',
-            show: (s) => night(s) || disbanded(s),
+            show: (s) => night(s) || unwatched(s),
             check: { kind: 'wuxing', diff: 6 },
             ok: { text: '三把鎖上都有禁制。你一道一道地拆，拆到第三道，鎖「咔」地一聲開了。', next: 'read' },
             fail: {
-              text: (s) => (disbanded(s) ? '第二把鎖上的禁制咬了你一口，手指冒起一縷青煙。你甩了甩手，坐下來等。沒有人來。過了一會兒，你又試了一次，鎖開了。' : '第二把鎖上的禁制咬了你一口，手指冒起一縷青煙。門外響起了腳步聲。'),
-              next: (s) => (disbanded(s) ? 'read' : 'caught'),
+              text: (s) => (unwatched(s) ? `第二把鎖上的禁制咬了你一口，手指冒起一縷青煙。你甩了甩手，坐下來等。${disbanded(s) ? '沒有人來。' : '兩個星衛還在看著你身後。'}過了一會兒，你又試了一次，鎖開了。` : '第二把鎖上的禁制咬了你一口，手指冒起一縷青煙。門外響起了腳步聲。'),
+              next: (s) => (unwatched(s) ? 'read' : 'caught'),
             },
           },
           { text: '走開。', out: {} },
@@ -544,16 +572,16 @@ export default [
       },
       read: {
         text: (s) =>
-          `抄本閣裡沒有窗，四面都是架子，一摞一摞的冊子從地上堆到房梁。你摸到標著「東荒」的那一冊，就著窗縫裡的月光翻開。\n\n每一個你認得的人都在上面，一行一行。沒有你。\n\n第一頁上別著一張朱紅的紙條：\n\n${noteText(s)}\n\n你又翻了幾本別的。退婚，三年之約，宗門大比，秘境奪寶——每一冊都是這一套。\n\n${disbanded(s) ? '門外很靜。沒有人會來了。' : '門外有腳步聲，越來越近。'}`,
+          `抄本閣裡沒有窗，四面都是架子，一摞一摞的冊子從地上堆到房梁。你摸到標著「東荒」的那一冊，就著窗縫裡的月光翻開。\n\n每一個你認得的人都在上面，一行一行。沒有你。\n\n第一頁上別著一張朱紅的紙條：\n\n${noteText(s)}\n\n你又翻了幾本別的。退婚，三年之約，宗門大比，秘境奪寶——每一冊都是這一套。\n\n${disbanded(s) ? '門外很靜。沒有人會來了。' : sameDay(s) ? '門外的星衛換了一班崗。他們說的話，跟上一回換崗的時候一樣。' : '門外有腳步聲，越來越近。'}`,
         choices: [
           {
             text: '把冊子放回去，把門帶上。',
-            show: disbanded,
+            show: unwatched,
             out: { text: '你把冊子放回架子上原來的地方，把三把鎖一把一把地掛了回去。', effects: [...TRUTH, ['insight', 3], ['sysexp', 60], ['log', '打開了欽天監的抄本閣：天元三千零二十二年七月十五，東荒那一頁被撕掉過']] },
           },
           {
             text: '把冊子放回去，從後窗走。',
-            show: (s) => !disbanded(s),
+            show: (s) => !unwatched(s),
             check: { kind: 'jiyuan', diff: 5 },
             ok: { text: '你從後窗翻了出去，貼著山壁的陰影走了。身後，抄本閣的燈一盞一盞地亮了起來。', effects: (s) => [...TRUTH, ...(nightDone(s) ? [] : [['flag', 'ty_roster']]), ['insight', 3], ['sysexp', 60], ['log', `夜裡撬開了欽天監的抄本閣：天元三千零二十二年七月十五，東荒那一頁${nightDone(s) ? '被撕掉過' : '要被撕掉'}`]] },
             fail: { text: '後窗是封死的。門開了。', effects: (s) => [...TRUTH, ...(nightDone(s) ? [] : [['flag', 'ty_roster']]), ['sysexp', 40]], next: 'caught' },
@@ -618,22 +646,25 @@ export default [
     nodes: HL,
     title: '峰背',
     text: (s) =>
-      night(s) && s.day >= SEEPING
+      night(s) && seeps(s)
         ? `從北面看，玉指峰更像一根指頭了：白，直，指節的地方有一道一道的橫紋。\n\n山腳的石縫裡有東西在往外滲。紅的，稠的，一滴一滴，順著白石頭往下流，流到紅草的根上。${
             moonTonight(s, 'bloodmoon') ? '今夜的月亮是紅的，石縫裡的紅流得像一條小溪。' : ''
-          }\n\n是墨。\n\n山腰上有燈。一隊星衛提著瓦罐，沿著石縫一個一個地接。`
-        : '從北面看，玉指峰更像一根指頭了：白，直，指節的地方有一道一道的橫紋。山腳的石縫裡長著一叢紅草，別處都沒有。',
+          }\n\n是墨。\n\n${gathered(s) ? '山腰上有燈。一隊星衛提著瓦罐，沿著石縫一個一個地接。' : '山腰上沒有燈。石縫底下排著一溜瓦罐，都滿了，漫出來，流進草裡。沒有人來收。'}`
+        : // (3.1) what fed it is gone: destroyed, sealed back, or taken away
+          flag(s, 'finger_done') && !flag(s, 'finger_court')
+          ? '從北面看，玉指峰還是像一根指頭：白，直，指節的地方有一道一道的橫紋。山腳的石縫裡長著一叢草，葉子是綠的，只有根還是紅的。'
+          : '從北面看，玉指峰更像一根指頭了：白，直，指節的地方有一道一道的橫紋。山腳的石縫裡長著一叢紅草，別處都沒有。',
     choices: [
       {
         text: '躲在柏樹後面看。',
-        show: (s) => night(s) && s.day >= SEEPING,
+        show: (s) => night(s) && gathered(s),
         check: { kind: 'jiyuan', diff: 5 },
         ok: { text: '星衛接滿了一罐，封上口，又接下一罐。接滿的罐子一個一個背上山去。\n\n天快亮的時候，他們走了。石縫裡的墨，還在一滴一滴地滲。', effects: [['flag', 'yz_ink_seen'], ['flag', 'yz_ink_known'], ['insight', 3], ['sysexp', 30], ['log', '夜裡在玉指峰背後，看見星衛一罐一罐地接峰裡滲出來的墨']] },
         fail: { text: '你踩斷了一根枯枝。山腰上的燈一齊轉了過來。', effects: [['flag', 'yz_ink_seen'], ['flag', 'yz_ink_known']] },
       },
       {
-        text: '拔一根紅草。',
-        show: (s) => !night(s) || s.day < SEEPING,
+        text: (s) => (flag(s, 'finger_done') && !flag(s, 'finger_court') ? '拔一根草。' : '拔一根紅草。'),
+        show: (s) => !night(s) || !seeps(s),
         out: { text: '草根是紅的，紅得發黑。捏在手裡，指尖上留下一點紅——你一擦，就掉了，一點痕跡也不留。', effects: [['flag', 'yz_redgrass'], ['mind', 1]] },
       },
       { text: '走開。', out: {} },
@@ -730,7 +761,7 @@ export default [
     nodes: WC,
     cooldown: 6,
     priority: 5,
-    cond: (s) => flag(s, 'ty_nopass') && !papers(s) && flag(s, 'ty_arrived'),
+    cond: (s) => flag(s, 'ty_nopass') && !papers(s) && flag(s, 'ty_arrived') && !palaceEmpty(s),
     title: '盤查',
     text: '兩個京兆府的衙役攔住了你：「外地來的？令牌。」',
     choices: [
@@ -756,7 +787,7 @@ export default [
     trigger: 'explore',
     poi: 'wc_yamen',
     nodes: WC,
-    cond: (s) => flag(s, 'ty_nopass') && !papers(s),
+    cond: (s) => flag(s, 'ty_nopass') && !papers(s) && !palaceEmpty(s),
     title: '京兆府',
     text: (s) =>
       `京兆府的書吏從冊子上抬起頭：${
@@ -784,13 +815,19 @@ export default [
       nightDone(s)
         ? `${
             flag(s, 'finger_court')
-              ? '「玉指峰？又封了。」醉仙樓的夥計給你倒上酒，壓低了聲音，「峰頂夜裡又有光了，淡淡的。欽天監說是天象。上一回，他們也是這麼說的。」'
+              ? sameDay(s)
+                ? '「玉指峰？還封著吧。」醉仙樓的夥計給你倒上酒，「沒有人上得去。要上去，得先過皇城；皇城裡頭，每天過同一天。」'
+                : palaceEmpty(s)
+                  ? '「玉指峰？路是開著的。」醉仙樓的夥計給你倒上酒，「從午門進去，一直走到底，有一道石階。上去的人說，上頭懸著一根手指頭，誰也沒敢碰。」'
+                  : '「玉指峰？又封了。」醉仙樓的夥計給你倒上酒，壓低了聲音，「峰頂夜裡又有光了，淡淡的。欽天監說是天象。上一回，他們也是這麼說的。」'
               : flag(s, 'finger_sealed')
                 ? '「玉指峰？不封了。」醉仙樓的夥計給你倒上酒，「欽天監都散了，誰封？上頭有幾個天劍宗的人守著，也不趕人。聽說池子上結了一層黑的，跟冰一樣。」'
                 : flag(s, 'finger_done')
                   ? '「玉指峰？不封了。」醉仙樓的夥計給你倒上酒，「也沒有人上去。上頭什麼也沒有，一個乾了的池子。」'
                   : '「玉指峰？」醉仙樓的夥計給你倒上酒，壓低了聲音，「封山的牌子摘了，也沒有人敢上去。那一夜，天上的東西，全城都看見了。」'
-          }\n\n「峰背後那片柏樹林，夜裡還是別去。從前有人看見星衛提著罐子，從石縫裡接什麼東西。罐子還扔在那裡，沒有人敢撿。」`
+          }\n\n「峰背後那片柏樹林，夜裡還是別去。${
+            flag(s, 'finger_court') && !dayanOf(s) ? '有人看見星衛又提著罐子，從石縫裡接什麼東西。' : '從前有人看見星衛提著罐子，從石縫裡接什麼東西。罐子還扔在那裡，沒有人敢撿。'
+          }」`
         : '「玉指峰？封了。」醉仙樓的夥計給你倒上酒，壓低了聲音，「欽天監說是天象。可封山以後，峰頂夜裡老是亮紅光，一明一滅的，像在喘氣。」\n\n「峰背後那片柏樹林，夜裡別去。有人看見星衛提著罐子，從石縫裡接什麼東西。」',
     choices: [{ text: '記下了。', out: { effects: [['discover', 'huangling'], ['flag', 'ty_heard_seal']] } }],
   },
@@ -819,7 +856,7 @@ export default [
     nodes: WC,
     once: true,
     title: '禁苑',
-    text: '「東門外是禁苑，皇家的獵場。」夥計說，「裡頭養的東西，天下各地進貢來的，有的養了幾百年。」\n\n「白澤，你聽說過嗎？什麼妖怪的名字都叫得出來的那個。聽說禁苑裡就有一頭。」',
+    text: (s) => `「東門外是禁苑，${palaceEmpty(s) ? '從前是' : ''}皇家的獵場。」夥計說，「裡頭養的東西，天下各地進貢來的，有的養了幾百年。」\n\n「白澤，你聽說過嗎？什麼妖怪的名字都叫得出來的那個。聽說禁苑裡就有一頭。」`,
     choices: [{ text: '記下了。', out: { effects: [['discover', 'jinyuan']] } }],
   },
   {
@@ -828,7 +865,11 @@ export default [
     nodes: TR,
     once: true,
     title: '進京',
-    text: '「進京的？」茶棚老闆給你倒了一碗茶，「過了十里亭就是西門。城裡禁空——別在城上飛，禁軍的箭可不長眼。」\n\n「北邊那座白山，是玉指峰。皇城就在峰腰上。峰頂，」他往上指了指，「封了。」',
+    text: (s) => {
+      const empty = palaceEmpty(s);
+      const shut = !nightDone(s) || (flag(s, 'finger_court') && !empty);
+      return `「進京的？」茶棚老闆給你倒了一碗茶，「過了十里亭就是西門。${empty ? '愛飛就飛，沒有人管了。' : '城裡禁空——別在城上飛，禁軍的箭可不長眼。'}」\n\n「北邊那座白山，是玉指峰。皇城就在峰腰上${empty ? '，空的，進去看看不要錢' : ''}。峰頂，」他往上指了指，「${shut ? '封了' : '從前封著，現在開了'}。」`;
+    },
     choices: [{ text: '記下了。', out: { effects: [['discover', 'waicheng'], ['discover', 'huangcheng']] } }],
   },
 

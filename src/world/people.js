@@ -19,6 +19,7 @@ import { huFox, huOver, huState, huWhole } from './foxnight.js';
 import { pitied, stallKeeper } from './houses.js';
 import { setFree } from './copies.js';
 import { riverBackwards } from './ferryman.js';
+import { palaceNow } from './dayan.js';
 import { cnCount, yearNow } from '../core/calendar.js';
 
 /** Beyond this distance from you, nobody walks: they are already there. */
@@ -388,7 +389,7 @@ export const callLines = (s, region) => said(s, CALLS[region]);
 
 /**
  * Townsfolk with a place and an hour of their own. (3.1) who: (s) => who has it now and what they are at, { name, look, act,
- * face, calls, chat }; their lines come and go as the street's do.
+ * face, calls, chat }; their lines come and go as the street's do. when: (s) => whether they are there at all (these days).
  */
 export const EXTRAS = [
   {
@@ -441,9 +442,9 @@ const ROAM = [
   '「我有一個師父，三個仇人，一門娃娃親。上個月，都跟他們說清楚了。」',
 ];
 
-/** Whoever stands there now stands there (once a day, and when the great river turns; the street is built only once). */
+/** Whoever stands there now stands there (once a day, and when the great river turns, or the palace empties; the street is built only once). */
 function keepUp(s, L) {
-  const now = riverBackwards(s) ? -s.day : s.day;
+  const now = `${s.day}${riverBackwards(s) ? ' back' : ''} ${palaceNow(s)}`;
   if (L.folkDay === now) return;
   L.folkDay = now;
   if (setFree(s) && !L.roam) {
@@ -544,8 +545,9 @@ function folkOf(L) {
   return L.folk;
 }
 
+const extraOut = (s, f) => inHours(f.hours, s.tod) && (!f.when || f.when(s));
 function folkOut(s, f) {
-  if (f.extra) return inHours(f.hours, s.tod);
+  if (f.extra) return extraOut(s, f);
   return !f.inside;
 }
 
@@ -632,7 +634,7 @@ function updateFolk(s, L, dt, jumped) {
 }
 
 function updateExtra(s, L, f, dt, far) {
-  if (!inHours(f.hours, s.tod) || far) {
+  if (!extraOut(s, f) || far) {
     f.moving = false;
     return;
   }
@@ -710,7 +712,7 @@ function updateChatter(s, L, dt) {
   keepUp(s, L);
   // the watchman calls the hours whether anyone listens or not
   for (const f of folkOf(L)) {
-    if (f.calls !== 'watch' || !inHours(f.hours, s.tod)) continue;
+    if (f.calls !== 'watch' || !extraOut(s, f)) continue;
     f.callT = (f.callT ?? 2) - dt;
     if (f.callT > 0) continue;
     f.callT = 9 + Math.random() * 5;

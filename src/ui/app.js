@@ -19,7 +19,7 @@ import * as E from '../world/explore.js';
 import { flyMeans } from '../world/air.js';
 import { weatherNow, skySigns, hoursToClear, still, SIGNS } from '../world/weather.js';
 import { BLINK_MODES, blinkMode, setBlinkMode } from '../world/candle.js';
-import { FACTIONS, standing } from '../world/factions.js';
+import { FACTIONS, aboutOf, standing } from '../world/factions.js';
 import * as Q from '../world/quests.js';
 import * as SECT from '../world/sect.js';
 import { happenings, whenWord } from '../world/happenings.js';
@@ -2856,7 +2856,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         const st = standing(s, id);
         return h('li',
           h('div.person-head', h('b', f.name), h('span.tier', st.name), h('span.muted.small', `聲望 ${st.at}`)),
-          h('p.muted.small', f.desc),
+          h('p.muted.small', aboutOf(s, id)),
           st.note ? h('p.small', st.note) : null,
         );
       })),

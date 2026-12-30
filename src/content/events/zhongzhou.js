@@ -20,10 +20,11 @@ import { rivalOf } from '../../world/rival.js';
 import { rideFx, rideText, ASK, DOWN, TILT } from './ferryman.js';
 import { nameNow, whoNow } from '../../world/heirs.js';
 import { nightDone } from '../../world/night.js';
-import { firstOnBoard, onBoard, sixtySeventh, uncopied } from '../../world/board.js';
+import { firstOnBoard, officeGone, onBoard, sixtySeventh, uncopied } from '../../world/board.js';
 import { SWORD_DAY } from '../../world/onward.js';
 import { climbers } from '../../world/beats4.js';
 import { setFree } from '../../world/copies.js';
+import { palaceEmpty } from '../../world/dayan.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -305,11 +306,11 @@ export default [
         text: (s) =>
           `榜樓的牆上貼著一張大榜，從第一名一直排到第一百名。${uncopied(s) ? '榜頭那一方欽天監的大印，褪成了一圈淡淡的紅。' : '榜頭蓋著欽天監的大印。'}\n\n${boardText(s)}\n\n其餘的名字，你一個也不認得。\n\n${
             uncopied(s)
-              ? '榜下那張凳子空著。看榜的人說，欽天監散了以後，沒有人再抄這張榜了。可是每個月初一的早上，名字還是會換：夜裡沒有人的時候，它自己換的。'
+              ? `榜下那張凳子空著。看榜的人說，${officeGone(s)}以後，沒有人再抄這張榜了。可是每個月初一的早上，名字還是會換：夜裡沒有人的時候，它自己換的。`
               : boardStar(s) === 'su'
               ? '榜下坐著一個穿星官衣服的女子，在冊子上寫著什麼。你看了一眼她的側臉——是蘇清瑤。'
               : '榜下坐著一個穿星官衣服的中年人，在冊子上寫著什麼。看榜的人說，欽天監每個月改一次榜，誰上誰下，星官說了算。'
-          }\n\n榜樓前搭著一座擂台。榜上的人，誰來挑戰都得接——這是欽天監定的規矩。${uncopied(s) ? '欽天監沒有了，規矩還在。' : ''}`,
+          }\n\n榜樓前搭著一座擂台。榜上的人，誰來挑戰都得接——這是欽天監定的規矩。${uncopied(s) ? `${officeGone(s)}，規矩還在。` : ''}`,
         choices: [
           { text: '上擂台，挑戰榜上的人。', out: { text: '你走上擂台。台下的人一下子圍了上來，有人吹了一聲口哨。', next: 'duel' } },
           { text: '看完了。', out: { effects: [['flag', 'lj_board_seen']] } },
@@ -388,7 +389,7 @@ export default [
       [
         '天驕榜換了。',
         '新榜貼出來那天，榜樓下圍了一圈人，指指點點。你擠進去一看：榜從第一名排到第一百名，跟從前一樣——只是第一百名底下，多了一行。',
-        `那一行只有一個名次：第一百零一名。名次後頭是空的，一個字也沒寫。${uncopied(s) ? '空白旁邊沒有印：蓋印的人，早就散了。' : '空白旁邊，蓋著欽天監的大印。'}`,
+        `那一行只有一個名次：第一百零一名。名次後頭是空的，一個字也沒寫。${uncopied(s) ? `空白旁邊沒有印：${officeGone(s)}。` : '空白旁邊，蓋著欽天監的大印。'}`,
         '看榜的人都在猜，那是誰。',
         uncopied(s)
           ? '榜下那張凳子空著。你覺得，有什麼東西正從那裡看著你。'
@@ -608,10 +609,11 @@ export default [
     poi: 'lj_lord',
     nodes: LJ,
     // (once the 城主府 has been seen to — registered or not: papers are a matter of a name, not of the book)
-    cond: (s) => !!s.seen.lj_lord && !has(s, 'tongxing_ling'),
+    // ((3.1) with nobody in the capital to look at them, nobody makes them)
+    cond: (s) => !!s.seen.lj_lord && !has(s, 'tongxing_ling') && !palaceEmpty(s),
     title: '城主府',
     text: (s) =>
-      `照壁上新貼了一張告示：「京師戒嚴。凡往天衍城者，須持通行令牌。令牌由本府核發，名額有限。」\n\n書吏抬起頭：${
+      `照壁上${nightDone(s) ? '貼著一張告示：「' : '新貼了一張告示：「京師戒嚴。'}凡往天衍城者，須持通行令牌。令牌由本府核發，名額有限。」\n\n書吏抬起頭：${
         repOf(s, 'linjiang') >= 25 ? '「你啊——懸賞堂的管事說起過你。辦令牌？兩百塊靈石，工本費。」' : '「辦令牌？你在臨江城是什麼人？懸賞堂裡有你的名號嗎？沒有？那就等有了再來。」'
       }`,
     choices: [
@@ -1912,17 +1914,21 @@ export default [
     title: '官道關',
     steps: {
       start: {
-        text: (s) =>
-          (nightDone(s)
+        text: (s) => {
+          if (palaceEmpty(s)) return '關樓上的旗還在，褪成了白的。守關的校尉坐在門洞裡剝豆子。\n\n「過。」他說。\n\n「不驗令牌？」\n\n「給誰驗？」';
+          return (nightDone(s)
             ? '關樓上插著大衍皇朝的旗。關門開著，往東走的人一個挨著一個。\n\n「戒嚴？早就不戒了。」守關的校尉說，「可是過關，還是要驗令牌。老規矩了。」'
             : s.day >= dayAt(9, 1)
             ? '關門緊閉，關樓上的兵丁比從前多了一倍。「天衍城戒嚴，」守關的校尉說，「欽天監的令：天象有變，往東去的，一律驗看令牌。」\n\n「什麼天象？」\n\n他看了你一眼：「我要是知道，就不在這裡守關了。」'
             : '關樓上插著大衍皇朝的旗。關門開著，往東走的人卻不多——過關要驗通行令牌。\n\n「令牌？」守關的校尉說，「城主府發的。這兩年發得少了。」他朝東邊努了努嘴，「天衍城那邊的意思。說是欽天監算出來，天象要變。」') +
-          (papers(s) ? `\n\n你摸了摸懷裡——${paperName(s)}。` : night(s) ? '\n\n天黑了，關樓上換了一班崗。守夜的校尉靠在門洞裡，一下一下地掂著腰上的錢袋。' : ''),
+          (papers(s) ? `\n\n你摸了摸懷裡——${paperName(s)}。` : night(s) ? '\n\n天黑了，關樓上換了一班崗。守夜的校尉靠在門洞裡，一下一下地掂著腰上的錢袋。' : '');
+        },
         choices: [
+          // (3.1) nobody left to show them to
+          { text: '過關。', show: palaceEmpty, out: { text: '你從門洞裡走了過去。校尉往旁邊挪了挪腳，接著剝豆子。\n\n官道往東，三天的路。', effects: [['flag', 'gg_seen'], ['cross', 'guandao_guan']] } },
           {
             text: (s) => `報上${paperName(s)}，過關。`,
-            show: papers,
+            show: (s) => papers(s) && !palaceEmpty(s),
             out: {
               text: (s) =>
                 has(s, 'qintian_token')
@@ -1933,10 +1939,10 @@ export default [
               effects: [['flag', 'gg_seen'], ['cross', 'guandao_guan']],
             },
           },
-          { text: '「令牌怎麼辦？」', show: (s) => !papers(s), out: { text: (s) => `${passHint(s)}${night(s) ? '' : '\n\n他壓低了聲音：「再不然……夜裡來。夜裡守關的，不是我。」'}`, effects: [['flag', 'gg_seen'], ['flag', 'ty_pass_asked']] } },
+          { text: '「令牌怎麼辦？」', show: (s) => !papers(s) && !palaceEmpty(s), out: { text: (s) => `${passHint(s)}${night(s) ? '' : '\n\n他壓低了聲音：「再不然……夜裡來。夜裡守關的，不是我。」'}`, effects: [['flag', 'gg_seen'], ['flag', 'ty_pass_asked']] } },
           {
             text: '塞給守夜的校尉三百塊靈石。',
-            show: (s) => !papers(s) && night(s),
+            show: (s) => !papers(s) && night(s) && !palaceEmpty(s),
             need: needLs(300),
             out: {
               text: '守夜的校尉掂了掂錢袋，往門洞裡一努嘴：「我什麼也沒看見。」\n\n他沒有在冊子上記你的名字。往後在京城，要是有人問起你的令牌，你可拿不出來。\n\n官道往東，三天的路。',
@@ -1945,7 +1951,7 @@ export default [
           },
           {
             text: '夜裡從關旁的山上繞過去。',
-            show: (s) => !papers(s) && night(s),
+            show: (s) => !papers(s) && night(s) && !palaceEmpty(s),
             check: { kind: 'jiyuan', diff: 6 },
             ok: {
               text: '你貼著山壁往上爬，在亂石裡摸黑走了半夜。天快亮的時候，你翻過了山脊——腳底下，官道又從兩座山之間鑽了出來，關樓在你身後。\n\n多走了一天的山路。往後在京城，你可拿不出令牌。',

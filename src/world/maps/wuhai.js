@@ -13,6 +13,7 @@ import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { jiaziCrowd, lookingWest } from '../ferryman.js';
+import { dayanOf, emperorGone, lastEmperor, lastLook } from '../dayan.js';
 import { liesHere } from '../stars.js';
 import { since, until } from '../when.js';
 
@@ -407,7 +408,11 @@ const POIS = [
   { id: 'wp_fish', region: 'wangchao_port', x: 2690, y: 2190, name: '魚市', verb: '逛逛', crowd: (s) => s.tod >= 5 && s.tod < 11, text: '碼頭上的魚市，天不亮就開，太陽一高就散。賣魚的扯著嗓子喊，每一條魚都說是今早才撈上來的。' },
   { id: 'wp_charter', region: 'wangchao_port', x: 2600, y: 2300, name: '船家', verb: '打聽', action: 'inquire' },
   // 外海
-  { id: 'ws_pier', region: 'wh_sea', x: 3080, y: 2420, name: '棧橋盡頭', verb: '查看', text: '棧橋的盡頭。再往外，就只有海了。海風很大，吹得人站不穩。' },
+  { id: 'ws_pier', region: 'wh_sea', x: 3080, y: 2420, name: '棧橋盡頭', verb: '查看', text: (s) =>
+    // (3.1) after the last emperor of 大衍, who had wanted to see it (content/events/dayan.js)
+    emperorGone(s) && dayanOf(s).how === 'same'
+      ? '棧橋的盡頭放著一把椅子，面朝著海，木頭的，很舊。\n\n「有個老人天天坐在那裡。」補網的人說，「來的時候戴著一頂金的冠，拿它跟我爺爺換了這把椅子。」\n\n「換虧了。」\n\n「他說不虧。」'
+      : '棧橋的盡頭。再往外，就只有海了。海風很大，吹得人站不穩。' },
   // 龍王廟
   { id: 'lw_shrine', region: 'longwang', x: 3440, y: 2446, name: '龍王廟', verb: '上香', text: '廟很小，香火卻很旺。神像擺在正中，身上披著紅布，看不清是什麼。供桌上擺著魚，還有一碗酒。' },
   { id: 'lw_cliff', region: 'longwang', x: 3500, y: 2520, name: '岬頭', verb: '查看', auto: 90, text: '岬頭的石頭被浪打得千瘡百孔。往下看，海水一下一下地撞上來，碎成白沫。' },
@@ -537,6 +542,13 @@ const extras = [
     id: 'wp_boatman', region: 'wangchao_port', name: '船家', look: 'porter', at: [2640, 2290], face: 1, hours: [5, 20], act: 'stand',
     calls: ['去哪裡？', '等退潮——'],
     chat: ['船家說：「去孤嶼？退潮了走過去就行，省一塊靈石。」他指了指東南邊，「去更遠的？那得看天。」'],
+  },
+  // (3.1) he had said for so long that he would go and see it tomorrow
+  {
+    id: 'ws_seer', region: 'wh_sea', name: '看海的人', look: 'last_emperor', at: [3080, 2445], face: 1, hours: [6, 19], act: 'sit',
+    calls: ['（看著海）'], chat: ['他看著海，沒有聽見你。'],
+    who: (s) => ({ look: lastLook(s) }),
+    when: (s) => lastEmperor(s)?.at === 'sea',
   },
 ];
 

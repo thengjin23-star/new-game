@@ -9,6 +9,7 @@ import { LANDS } from './maps/index.js';
 import { RENT, rented } from './caves.js';
 import { AOBEI_SPRING } from './maps/guixu.js';
 import { DAYS_PER_YEAR } from '../core/calendar.js';
+import { palaceEmpty, sameDay } from './dayan.js';
 
 /** (1.2) The ways out of 東荒, known to everyone from the start: across the river, and the passes south, west and north. */
 export const EXITS = ['crane_ferry', 'south_pass', 'west_pass', 'yanhui_pass'];
@@ -157,8 +158,12 @@ export function canSecludeAt(s, id) {
   if (id === 'zz_river') return '這裡是江面。';
   // (1.2) 天衍城: a cave in the capital is rented or there is none; the palace and 欽天監 are not places to sit
   if (id === 'waicheng' && !rented(s, id)) return '京城寸土寸金，街上找不到能閉關的地方。要閉關，先到洞府行租一間洞府。';
-  if (id === 'huangcheng') return '皇城裡到處是禁軍，不是閉關的地方。';
-  if (id === 'qintianjian') return '欽天監的星官署不留外人過夜。';
+  // (3.1) …until there is nobody in them; and where it is always the same day, there is no sitting a day out
+  if (id === 'huangcheng' || id === 'qintianjian') {
+    if (palaceEmpty(s)) return null;
+    if (sameDay(s)) return '這裡每天過同一天。坐在這裡，坐多久，都是一天。';
+    return id === 'huangcheng' ? '皇城裡到處是禁軍，不是閉關的地方。' : '欽天監的星官署不留外人過夜。';
+  }
   if (id === 'ty_road') return '官道上車來人往，不宜閉關。';
   if (id === 'luoxia_market') return '坊市人來人往，找不到能閉關的清淨地方。';
   if (id === 'qingyun_sect' && !s.flags.sect_member) return '你不是青雲宗弟子，不能在山門內閉關。';

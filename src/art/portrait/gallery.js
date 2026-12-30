@@ -64,6 +64,11 @@ const KINDS = {
  * Who shares another's painting: the angler on the isle in the clouds is the boatman; and, until they have been painted themselves,
  * all these, in cloth of another colour and some of them with forty years more on their face: [whose, what is otherwise].
  */
+const YELLOW = { dye: [1, 0.83, 0.44], low: 40 };
+/** …and the same yellow after some years by the sea; in the field; in the gateway. */
+const SEASIDE = { dye: [1, 0.92, 0.68], tan: [0.95, 0.84, 0.72], low: 40 };
+const FIELD = { dye: [0.64, 0.55, 0.42], tan: [0.87, 0.73, 0.6], low: 40 };
+const GATEWAY = { dye: [0.9, 0.8, 0.56], low: 40 };
 const AS = {
   isle_fisher: ['boatman'],
   fisher: ['boatman'],
@@ -88,6 +93,18 @@ const AS = {
   lu_ran: ['lin_chen', { dye: [1, 0.86, 0.62] }],
   // (low: her skin is as pale as her clothes: the dye begins below the throat)
   gu_wan: ['shen_qingge', { dye: [0.79, 0.95, 1], low: 46 }],
+  // the last emperor of 大衍 (world/dayan.js lastLook): the crowned one's painting in yellow; the same without the crown (barehead.py)
+  huangdi: ['tianjiao', YELLOW],
+  last_emperor: ['last_emperor', YELLOW],
+  last_crowned: ['tianjiao', SEASIDE],
+  last_crowned_old: ['tianjiao', { ...SEASIDE, grey: 0.9 }],
+  last_seer: ['last_emperor', SEASIDE],
+  last_seer_old: ['last_emperor', { ...SEASIDE, grey: 0.9 }],
+  last_farmer: ['last_emperor', FIELD],
+  last_farmer_old: ['last_emperor', { ...FIELD, grey: 0.9 }],
+  last_mender: ['last_emperor', GATEWAY],
+  last_mender_old: ['last_emperor', { ...GATEWAY, grey: 0.9 }],
+  courtier: ['retainer', { dye: [1, 0.72, 0.68] }],
   lin_again: ['lin_chen'],
   shen_again: ['shen_qingge'],
 };

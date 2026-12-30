@@ -6,6 +6,7 @@
 import { flag, alive } from '../helpers.js';
 import { power } from '../../core/cultivation.js';
 import { nightDone } from '../../world/night.js';
+import { dayanOf, palaceEmpty, sameDay } from '../../world/dayan.js';
 
 const QT = ['qintianjian'];
 const YZ = ['yuzhi'];
@@ -47,7 +48,12 @@ export default [
     text: (s) =>
       open(s)
         ? '天梯口的鐵柵開著，鎖掉在地上。柵上的木牌不見了。\n\n兩個星衛還站在柵前，看見你，往兩邊讓開了一步。\n\n「監正在上面等你。」一個說。'
-        : '天梯口的鐵柵開著，柵前沒有人了。石階貼著山壁往上爬，爬進雲裡。',
+        : // (3.1) theirs: they shut it again — a 客卿 they let by; and, the one day they are on, they do not see you
+          flag(s, 'finger_court') && !palaceEmpty(s)
+          ? sameDay(s)
+            ? '天梯口的鐵柵關著，柵上掛著一塊木牌：「奉監正令，封山。」兩個星衛站在柵前，看著你身後。\n\n你把柵門推開，他們沒有動。'
+            : '天梯口的鐵柵又關上了，柵上掛著一塊木牌：「奉監正令，封山。」\n\n兩個星衛站在柵前，看見你，低下頭：「客卿。」他們往兩邊讓開了一步。'
+          : '天梯口的鐵柵開著，柵前沒有人了。石階貼著山壁往上爬，爬進雲裡。',
     choices: [
       { text: '爬上去。', out: { text: '石階貼著山壁往上爬，爬進了雲裡。你爬了很久。', effects: (x) => [['hours', 1], onTop, ...(open(x) ? [(y) => { y.queue.push('fz_top'); }] : [])] } },
       { text: '還不是時候。', out: {} },
@@ -70,8 +76,13 @@ export default [
         : flag(s, 'finger_sealed')
           ? '池子合上了，池面上一層薄薄的墨，像結了冰。兩個天劍宗的弟子守在池邊，向你行了一禮。'
           : flag(s, 'finger_taken')
-            ? '池子乾了。池底那一層紅色的垢還在，刮不下來。手指不在這裡了——在你身上。'
-            : '池子裡又有墨了，很淺。星官們在池邊點燈，看見你，一個一個低下頭：「客卿。」',
+            ? `池子乾了。池底那一層紅色的垢還在，刮不下來。手指不在這裡了${flag(s, 'finger_thrown') ? '，也不在你身上。' : '——在你身上。'}`
+            : // (3.1) nobody comes with a ladle any more, or nobody comes
+              sameDay(s)
+              ? '池子裡的墨滿到了邊上，沒有人來舀。星官們在池邊點燈，點著一盞，走開，再回來點同一盞。沒有人看見你。\n\n那根手指懸在池子上空，白得發亮。'
+              : dayanOf(s)
+                ? '池子裡的墨滿到了邊上，漫過石欄，順著山壁往下流。沒有人來舀了。池邊的燈都滅了。\n\n那根手指懸在池子上空，白得發亮。'
+                : '池子裡又有墨了，很淺。星官們在池邊點燈，看見你，一個一個低下頭：「客卿。」',
     choices: [
       { text: '順著天梯爬下去。', out: { text: '你一級一級往下爬，爬到欽天監的屋頂上。', effects: [['hours', 1], thrownDown] } },
       { text: '在這裡站一會兒。', out: { text: '峰頂的風很大。往東看，大江那頭，是東荒。', effects: [['mind', 1]] } },

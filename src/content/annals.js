@@ -5,13 +5,25 @@
 // you), and whether you have it.
 
 import { ferryTold, jiaziList, jiaziMore } from '../world/ferryman.js';
-import { ago } from '../core/calendar.js';
+import { ago, cnCount, DAYS_PER_YEAR, fmtDate } from '../core/calendar.js';
 import { tqOf, yearWords, skyTouched } from '../world/tianqing.js';
+import { dayLasted, dayanOf, endWay, soughtFor } from '../world/dayan.js';
 
 const frag = (s, id) => !!s.sys?.frags?.includes(id);
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
 
 export const ERAS = ['上古', '天河斷絕', '三千年來', '近世', '不知年代'];
+
+/** (3.1) 大衍's end, by how it went (world/dayan.js); told so far as it has got. */
+const DAYAN = {
+  mute: (s) => `大衍的皇帝，每天早上照著命簿的抄本說話，照了三千年。${fmtDate(dayanOf(s).day)}，抄本翻到最後一頁，底下沒有了。最後一個皇帝在太極殿上坐了兩炷香，一句話也沒有說，把冠冕放在椅子上，自己走了出去。午門從那天起，沒有關過。`,
+  lost: (s) => `大衍丟了一根手指，貼了${cnCount(soughtFor(s))}年的告示，尋那個拿走它的人。貼到後來，沒有人記得在尋誰。${fmtDate(dayanOf(s).day)}，朝上有人問起，滿朝文武沒有一個答得上來。皇帝說：散了吧。大家就散了。三千年的大衍，是這樣沒有的。`,
+  same: (s) => `${fmtDate(dayanOf(s).day)}，大衍的皇帝在命簿上，給自己那一行添了兩個字：萬歲。從第二天起，皇城裡的人每天過同一天，說同樣的話。城裡的人聽得見他們上朝：鐘聲，腳步聲，一聲「皇上駕到」，一天也不差。`,
+  free: (s) => {
+    const n = Math.floor(dayLasted(s) / DAYS_PER_YEAR);
+    return `${fmtDate(dayanOf(s).day)}，大衍的皇帝在命簿上，給自己那一行添了兩個字：萬歲。皇城裡的人，把那一天過了${n >= 1 ? `${cnCount(n)}年` : '好幾百遍'}。後來，有人把那一頁放進大江裡洗了。${fmtDate(dayanOf(s).free + 1)}，皇城裡的人醒過來，是他們的三月初二。過了一個月，他們各自回家；最後那一個皇帝，看海去了。`;
+  },
+};
 
 export const ANNALS = [
   // ── 上古 ──
@@ -263,6 +275,12 @@ export const ANNALS = [
     id: 'wh_paper', era: '近世', title: '江上的紙', where: '無盡海・江口',
     got: (s) => !!s.flags.jk_paper_seen,
     text: '天元三千零二十二年七月十五以後，大江上漂下來很多紙，紙上的字大半被江水洇開了。江口的漁民說：紙上的字是給天上看的，撈到了就曬乾，曬乾了就燒。',
+  },
+  // (3.1) how 大衍 came to its end (world/dayan.js)
+  {
+    id: 'dayan_end', era: '近世', title: '大衍的下場', where: '中州・天衍城',
+    got: (s) => !!dayanOf(s),
+    text: (s) => (!dayanOf(s) ? '' : (DAYAN[endWay(s)] || DAYAN.mute)(s)),
   },
   // (2.3) 歸墟 (content/events/xu.js): where the 天河 runs out, where the ink goes, and the ninth page
   {
