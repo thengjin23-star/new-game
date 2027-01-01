@@ -379,7 +379,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           ),
           ui.panel === 'import-title' ? importBox(() => { ui.panel = null; }) : null,
           meta?.past?.length ? h('p.past-lives', `前世 ${meta.past.length} 次。系統記得你。`) : null,
-          h('p.version', `試玩版 ${VERSION} ・ 第一章至第三章、第四章開頭`),
+          h('p.version', `試玩版 ${VERSION} ・ 第一章至第三章、第四章前半`),
         ),
       ),
     );
