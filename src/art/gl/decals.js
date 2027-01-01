@@ -21,9 +21,9 @@ export function createDecals() {
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 4;
   const regions = new Map();
-  let cx = 0;
-  let cy = 0;
-  let row = 0;
+  // the sheet is filled shelf by shelf: { y, h, x } — each thing on the first shelf about as high as it is, with room left
+  const shelves = [];
+  let next = 0;
 
   function paint(r) {
     ctx.save();
@@ -49,15 +49,15 @@ export function createDecals() {
     if (r) return r.rect;
     const pw = Math.ceil(w * RES);
     const ph = Math.ceil(h * RES);
-    if (cx + pw > SIZE) {
-      cx = 0;
-      cy += row + 2;
-      row = 0;
+    let on = shelves.find((f) => f.h >= ph && f.h <= ph * 1.35 && f.x + pw <= SIZE);
+    if (!on) {
+      on = { y: next, h: ph, x: 0 };
+      shelves.push(on);
+      next += ph + 2;
     }
-    r = { px: cx, py: cy, pw, ph, w, h, draw, live };
-    r.rect = [cx / SIZE, 1 - (cy + ph) / SIZE, (cx + pw) / SIZE, 1 - cy / SIZE];
-    cx += pw + 2;
-    row = Math.max(row, ph);
+    r = { px: on.x, py: on.y, pw, ph, w, h, draw, live };
+    r.rect = [on.x / SIZE, 1 - (on.y + ph) / SIZE, (on.x + pw) / SIZE, 1 - on.y / SIZE];
+    on.x += pw + 2;
     regions.set(key, r);
     paint(r);
     tex.needsUpdate = true;

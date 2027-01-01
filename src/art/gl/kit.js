@@ -227,18 +227,43 @@ export class Kit {
   }
 
   /**
+   * A slab leaning back (radians from upright): w × h × t, the middle of its lower front edge at (x, y, z). Returns the four
+   * corners of its face, a hair in front of it, for what is painted there (card).
+   */
+  slab(x, y, z, w, h, t, lean, col, kind = K.WOOD) {
+    const [s, c] = [Math.sin(lean), Math.cos(lean)];
+    // along its face, up it, out of it
+    const at = (u, v, o) => [x + u, y + v * c + o * s, z - v * s + o * c];
+    const shell = (e, put) => {
+      const [l, r, b, a, f, k] = [-w / 2 - e, w / 2 + e, -e, h + e, e, -t - e];
+      put(at(l, b, f), at(r, b, f), at(r, a, f), at(l, a, f));
+      put(at(r, b, k), at(l, b, k), at(l, a, k), at(r, a, k));
+      put(at(r, b, f), at(r, b, k), at(r, a, k), at(r, a, f));
+      put(at(l, b, k), at(l, b, f), at(l, a, f), at(l, a, k));
+      put(at(l, a, f), at(r, a, f), at(r, a, k), at(l, a, k));
+      put(at(l, b, k), at(r, b, k), at(r, b, f), at(l, b, f));
+    };
+    shell(0, (...q) => this.quad(...q, col, kind));
+    shell(OUTLINE * 0.7, (...q) => this.hullQuad(...q));
+    const o = 0.2;
+    return [at(-w / 2, 0, o), at(w / 2, 0, o), at(w / 2, h, o), at(-w / 2, h, o)];
+  }
+
+  /**
    * A painted card flat against a wall facing +z (local): door, window,
    * plaque. rect: [u0, v0, u1, v1] in the decal atlas. glow: lit at night.
    */
   decal(rect, x, y, z, w, h, glow = 0, back = false) {
-    const [u0, v0, u1, v1] = rect;
     // back: facing -z, so it reads the right way round from behind
-    const s = back ? -1 : 1;
-    const a = this.tp([x - (s * w) / 2, y, z]);
-    const b = this.tp([x + (s * w) / 2, y, z]);
-    const c = this.tp([x + (s * w) / 2, y + h, z]);
-    const d = this.tp([x - (s * w) / 2, y + h, z]);
-    this.DP.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const s = ((back ? -1 : 1) * w) / 2;
+    this.card(rect, [x - s, y, z], [x + s, y, z], [x + s, y + h, z], [x - s, y + h, z], glow);
+  }
+
+  /** The same between any four corners: lower left, lower right, upper right, upper left. */
+  card(rect, a, b, c, d, glow = 0) {
+    const [u0, v0, u1, v1] = rect;
+    const [A, B, C, D] = [a, b, c, d].map((p) => this.tp(p));
+    this.DP.push(...A, ...B, ...C, ...A, ...C, ...D);
     this.DU.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
     this.DG.push(glow, glow, glow, glow, glow, glow);
   }

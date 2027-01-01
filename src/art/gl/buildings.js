@@ -12,7 +12,7 @@ import { heights, heightAt, waterAt } from '../../world/height.js';
 import { stream } from '../../core/rng.js';
 import { Kit, K, roof, pieces } from './kit.js';
 import { createDecals } from './decals.js';
-import { overGate } from '../plaques.js';
+import { boardOf, clothOf } from '../plaques.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
 import { IN_WATER } from './mirror.js';
 
@@ -219,6 +219,33 @@ function steps(kit, w, h, depth, z) {
   for (let k = 0; k < n; k++) kit.box(0, 0, z + depth / 2 - ((k + 0.5) * depth) / n, w, ((k + 1) * h) / n, depth / n, COL.stone, K.STONE, { hull: k === 0 });
 }
 
+// the lacquer of a name board: black for most, red, a temple's, a great hall's
+const LACQUER = { black: [40, 36, 34], red: [120, 30, 24], brown: [90, 40, 30], blue: [40, 50, 70] };
+
+/**
+ * (3.1) The board with the house's name (plaques.js; none: nothing). A real one hangs up under the eaves, where the roof
+ * would hide it from above: here it is hung out at their very edge, leaning back a little, to be read from where the camera
+ * stands. eave: how high they are, as drawn (o.up: the board's foot so much above them); z: how far out; h: how tall it is;
+ * max: as wide as it may be.
+ */
+function board(kit, dc, st, { eave, z, h = 9, up = -2.6, lean = 0.34, lacquer = 'black', max = Infinity, back = false }) {
+  const words = boardOf(st);
+  if (!words) return;
+  const n = [...words].length;
+  const tall = Math.min(h, max / (n * 0.86 + 0.5));
+  const wide = tall * (n * 0.86 + 0.5);
+  const bg = LACQUER[lacquer];
+  // (its own measures: what makes walls and doors taller is not for the letters)
+  const keep = [kit.oy, kit.low, kit.tall];
+  [kit.oy, kit.low, kit.tall] = [kit.up(eave) + up, 0, 1];
+  const face = kit.slab(0, 0, z, wide, tall, 1.3, lean, bg.map((v) => v / 255), K.WOOD);
+  const rect = dc.plaque(st.gate ? () => boardOf(st) : words, wide, tall, bg);
+  kit.card(rect, ...face);
+  // (and on its other side, for whoever comes from there)
+  if (back) kit.card(rect, ...face.map(([x, y, zz]) => [-x, y, zz - 1.8]));
+  [kit.oy, kit.low, kit.tall] = keep;
+}
+
 export const BUILD = {
   house(kit, dc, st, rnd) {
     const w = st.w - 4;
@@ -233,11 +260,10 @@ export const BUILD = {
     BUILD.house(kit, dc, st, rnd);
     const w = st.w - 4;
     const d = st.h - 4;
-    const name = st.name || (st.x > 3000 ? (st.y > 2600 ? '丹坊' : '百草堂') : '回春堂');
-    kit.decal(dc.plaque(name, Math.min(30, w * 0.42), 7), 0, 19.5, d / 2 + 0.35, Math.min(30, w * 0.42), 7);
+    board(kit, dc, st, { eave: 26, z: d / 2 + 6.6, h: 8.5 });
     kit.beam([w / 2 + 6, 0, d / 2 + 2], [w / 2 + 6, 44, d / 2 + 2], 1.6, COL.wood);
     kit.beam([w / 2 + 6, 42, d / 2 + 2], [w / 2 - 2, 42, d / 2 + 2], 1.2, COL.wood);
-    kit.decal(dc.banner(st.y > 2600 && st.x > 3000 ? '丹' : '藥', 7, 18), w / 2 + 2, 23, d / 2 + 2.4, 7, 18);
+    kit.decal(dc.banner(clothOf(st), 7, 18), w / 2 + 2, 23, d / 2 + 2.4, 7, 18);
   },
   mansion(kit, dc, st) {
     const W = st.w;
@@ -273,7 +299,7 @@ export const BUILD = {
     walls(kit, 4, gw, gd, 24, COL.plaster, 12, gz);
     posts(kit, [-gw / 2 + 2, -9, 9, gw / 2 - 2], gz + gd / 2 + 1.5, 4, 24);
     kit.decal(dc.door(20, 19, [150, 48, 36]), 0, 4, gz + gd / 2 + 0.3, 20, 19);
-    kit.decal(dc.plaque(st.gate ? () => overGate(st) : st.name, 16, 6), 0, 23.6, gz + gd / 2 + 0.4, 16, 6);
+    board(kit, dc, st, { eave: 28, z: gz + gd / 2 + 6.6, h: 9.5 });
     for (const s of [-1, 1]) kit.decal(dc.lantern(), s * 12, 16, gz + gd / 2 + 2.2, 4, 6, 1);
     roofAt(kit, 0, gz, { w: gw, d: gd, y: 28, rise: 13, over: 6, col: COL.tile, lift: 5, ornament: COL.gold });
   },
@@ -290,8 +316,7 @@ export const BUILD = {
     const ud = d * 0.7;
     walls(kit, 29, uw, ud, 18, COL.plaster, 12);
     for (const x of spread(3, uw * 0.3)) kit.decal(dc.window(9, 8), x, 34, ud / 2 + 0.25, 9, 8, 1);
-    const name = st.name || (st.x > 3000 ? (st.x < 3800 ? '酒肆' : '茶樓') : '茶館');
-    kit.decal(dc.plaque(name, 18, 6), 0, 26, d / 2 + 4.5, 18, 6);
+    board(kit, dc, st, { eave: 24, z: d / 2 + 8.6, h: 9 });
     for (const s of [-1, 1]) kit.decal(dc.lantern(), s * (w / 2 - 3), 15, d / 2 + 6, 4, 6, 1);
     roofAt(kit, 0, 0, { w: uw, d: ud, y: 47, rise: ud * 0.5 + 6, over: 7, col: COL.tile, lift: 6, ornament: COL.gold });
   },
@@ -306,7 +331,7 @@ export const BUILD = {
       posts(kit, spread(6, w / 2 - 1), d / 2 + 1.4, y, h);
       if (!k) {
         kit.decal(dc.door(21, 20, [150, 46, 36]), 0, y, d / 2 + 0.25, 21, 20);
-        kit.decal(dc.plaque('聚寶閣', 26, 7), 0, y + h - 3, d / 2 + 2, 26, 7);
+        board(kit, dc, st, { eave: y + h, z: d / 2 + 6.6, h: 10, lacquer: 'red' });
         for (const s of [-1, 1]) kit.decal(dc.lantern(), s * (w / 2 - 4), y + 12, d / 2 + 3, 4, 6, 1);
       } else for (const x of spread(4, w * 0.36)) kit.decal(dc.window(8, 8), x, y + 5, d / 2 + 0.25, 8, 8, 1);
       const last = k === 2;
@@ -344,7 +369,7 @@ export const BUILD = {
     walls(kit, 4, w, d, 20, C(206, 192, 168), 0);
     posts(kit, spread(3, w / 2 - 1), d / 2 + 1.4, 4, 20, C(150, 72, 58));
     kit.decal(dc.door(16, 15, [70, 46, 34]), 0, 4, d / 2 + 0.25, 16, 15);
-    kit.decal(dc.plaque('狐仙廟', 18, 6), 0, 19, d / 2 + 2, 18, 6);
+    board(kit, dc, st, { eave: 24, z: d / 2 + 7.6, h: 8.5, lacquer: 'brown' });
     roofAt(kit, 0, 0, { w: w + 4, d: d + 2, y: 24, rise: d * 0.5 + 6, over: 6, col: COL.tileRed, lift: 7 });
   },
   hall(kit, dc, st) {
@@ -356,7 +381,7 @@ export const BUILD = {
     posts(kit, spread(6, w / 2 - 1), d / 2 + 4, 6, 30);
     kit.decal(dc.door(21, 22, [140, 46, 34]), 0, 6, d / 2 + 0.25, 21, 22);
     for (const s of [-1, 1]) kit.decal(dc.window(11, 11), s * w * 0.3, 15, d / 2 + 0.25, 11, 11, 1);
-    kit.decal(dc.plaque(st.name || '清虛觀', 22, 7), 0, 29, d / 2 + 4.5, 22, 7);
+    board(kit, dc, st, { eave: 36, z: d / 2 + 12.6, h: 10 });
     roofAt(kit, 0, 0, { w: w + 2, d: d + 8, y: 36, rise: d * 0.55 + 12, over: 8, col: COL.tile, lift: 8, ornament: COL.gold });
   },
   bighall(kit, dc, st) {
@@ -373,7 +398,8 @@ export const BUILD = {
     const ud = d * 0.66;
     walls(kit, 47, uw, ud, 18, C(224, 198, 152), 14);
     posts(kit, spread(6, uw / 2 - 1), ud / 2 + 1.4, 47, 18);
-    kit.decal(dc.plaque('青雲殿', 26, 8), 0, 53, ud / 2 + 2, 26, 8);
+    // (between its two roofs, standing on the lower one)
+    board(kit, dc, st, { eave: 47, up: -1, z: ud / 2 + 5.5, h: 12, lean: 0.26, lacquer: 'blue' });
     roofAt(kit, 0, 0, { w: uw, d: ud, y: 65, rise: ud * 0.6 + 12, over: 9, col: COL.tile, lift: 10, ornament: COL.gold });
   },
   pagoda(kit, dc, st) {
@@ -396,6 +422,38 @@ export const BUILD = {
     walls(kit, 26, st.w - 4, st.h - 4, 14, COL.plaster, 0);
     kit.decal(dc.window(8, 7), 0, 30, (st.h - 4) / 2 + 0.25, 8, 7, 1);
     roofAt(kit, 0, 0, { w: st.w - 4, d: st.h - 4, y: 40, rise: 12, over: 6, col: COL.tile, lift: 5 });
+  },
+  /** (3.1) A palace's own (天衍城's 午門): a red terrace across the way, a deep gateway through it, a hall on top of it. */
+  palace_tower(kit, dc, st) {
+    const OPEN = 21; // half of what one walks through
+    const PIER = 30;
+    const D = 30;
+    const [LOW, TOP] = [46, 57];
+    const wall = C(156, 62, 48);
+    const W = (OPEN + PIER) * 2;
+    for (const s of [-1, 1]) {
+      const x = s * (OPEN + PIER / 2);
+      // (its foot far down: it stands where the stair comes up out of the rock)
+      kit.box(x, -24, 0, PIER, 31, D + 4, COL.stone, K.STONE);
+      kit.box(x, 7, 0, PIER, TOP - 7, D, wall, K.CLOTH, { top: false });
+      // the door's two leaves, folded back against the walls of the gateway
+      kit.box(s * (OPEN - 1), 0, -4, 1.6, LOW - 2, 17, C(124, 38, 30), K.WOOD);
+      kit.decal(dc.lantern(5, 8), s * (OPEN + 7), 30, D / 2 + 2.4, 5, 8, 1);
+    }
+    kit.box(0, LOW, 0, OPEN * 2, TOP - LOW, D, wall, K.CLOTH, { top: false, bottom: true });
+    // white stone round the gateway, and along the terrace's edge
+    for (const s of [-1, 1]) kit.box(s * (OPEN + 1.2), 7, D / 2 + 0.5, 2.4, LOW - 5, 1, COL.stone, K.PLAIN, { hull: false });
+    kit.box(0, LOW - 0.6, D / 2 + 0.5, OPEN * 2 + 4.8, 2.6, 1, COL.stone, K.PLAIN, { hull: false });
+    kit.box(0, TOP, 0, W + 3, 2.4, D + 5, COL.stone, K.STONE);
+    for (const x of spread(9, W / 2)) kit.box(x, TOP + 2.4, D / 2 + 1.4, 2, 4.4, 2, COL.stone, K.STONE, { hull: false });
+    kit.box(0, TOP + 5, D / 2 + 1.4, W, 1.3, 1.3, COL.stone, K.STONE, { hull: false });
+    // the hall
+    const [w, d, y] = [W - 24, 17, TOP + 2.4];
+    walls(kit, y, w, d, 13, COL.plaster, 11);
+    posts(kit, spread(6, w / 2 - 1), d / 2 + 1.4, y, 13);
+    for (const x of spread(4, w * 0.3)) kit.decal(dc.window(8, 8), x, y + 3, d / 2 + 0.25, 8, 8, 1);
+    roofAt(kit, 0, 0, { w, d: d + 2, y: y + 13, rise: 12, over: 7, col: COL.tile, lift: 7, ornament: COL.gold });
+    board(kit, dc, st, { eave: y + 13, z: d / 2 + 8.6, h: 10.5, lacquer: 'blue' });
   },
   well(kit) {
     kit.cylinder(0, 0, 0, 11, 6, COL.stone, K.STONE, 12);
@@ -454,18 +512,21 @@ export const BUILD = {
   },
   paifang(kit, dc, st) {
     const span = Math.max(st.w, st.h);
-    const xs = [-span / 2, -span * 0.18, span * 0.18, span / 2];
-    for (const x of xs) {
+    // (the middle way wide enough for two, however small the gate)
+    const mid = Math.max(span * 0.18, 17);
+    const xs = [-span / 2, -mid, mid, span / 2];
+    // ((3.1) its middle a good deal higher than its sides: the board between its two beams is read over the side roofs, and
+    // under its own)
+    xs.forEach((x, k) => {
       kit.box(x, 0, 0, 7, 5, 7, COL.stone, K.STONE);
-      kit.cylinder(x, 0, 0, 2.2, 46, COL.red, K.WOOD, 8);
-    }
-    kit.box(0, 34, 0, span + 8, 3.2, 3.4, COL.red, K.WOOD);
-    kit.box(0, 44, 0, span * 0.42, 3.2, 3.4, COL.red, K.WOOD);
-    const name = st.name || '青雲';
-    kit.decal(dc.plaque(name, 20, 7), 0, 36.5, 2, 20, 7);
-    kit.decal(dc.plaque(name, 20, 7), 0, 36.5, -2, 20, 7, 0, true);
-    for (const s of [-1, 1]) roofAt(kit, s * span * 0.34, 0, { w: span * 0.3, d: 6, y: 38, rise: 6, over: 4, col: COL.tile, lift: 3 });
-    roofAt(kit, 0, 0, { w: span * 0.44, d: 8, y: 48, rise: 9, over: 5, col: COL.tile, lift: 4, ornament: COL.gold });
+      kit.cylinder(x, 0, 0, 2.2, k % 3 ? 54 : 36, COL.red, K.WOOD, 8);
+    });
+    const wing = span / 2 - mid;
+    for (const s of [-1, 1]) kit.box(s * (mid + wing / 2), 32, 0, wing + 4, 3, 3.2, COL.red, K.WOOD);
+    for (const y of [37, 51]) kit.box(0, y, 0, mid * 2 + 7, 3.2, 3.4, COL.red, K.WOOD);
+    board(kit, dc, st, { eave: 40.6, up: 0, z: 3, h: 9.6, lean: 0, lacquer: 'blue', max: mid * 2 + 7, back: true });
+    for (const s of [-1, 1]) roofAt(kit, s * (mid + wing / 2), 0, { w: wing * 0.94, d: 6, y: 35.5, rise: 6, over: 4, col: COL.tile, lift: 3 });
+    roofAt(kit, 0, 0, { w: mid * 2 + 9, d: 7, y: 56, rise: 9, over: 4, col: COL.tile, lift: 4, ornament: COL.gold });
   },
   stonegate(kit, dc, st, rnd) {
     for (const s of [-1, 1]) {
@@ -619,10 +680,9 @@ export const BUILD = {
   },
   stilt_shop(kit, dc, st, rnd) {
     const { FH, WH, w, d, zb } = BUILD.stilt_house(kit, dc, st, rnd, { wh: 15 });
-    const front = zb + d / 2 + 0.35;
-    kit.decal(dc.plaque(st.name || '藥鋪', Math.min(30, w * 0.42), 7), 0, FH + WH - 3.5, front, Math.min(30, w * 0.42), 7);
+    board(kit, dc, st, { eave: FH + 2 + WH, z: zb + d / 2 + 4.6, h: 8.5 });
     kit.beam([w / 2 + 6, -1, zb + d / 2 + 8], [w / 2 + 6, FH + WH + 14, zb + d / 2 + 8], 1.4, COL.timber);
-    kit.decal(dc.banner('藥', 7, 18), w / 2 + 2, FH + WH - 4, zb + d / 2 + 8.4, 7, 18);
+    kit.decal(dc.banner(clothOf(st), 7, 18), w / 2 + 2, FH + WH - 4, zb + d / 2 + 8.4, 7, 18);
   },
   /** The headman's: a bigger 吊腳樓 with a second roof over the middle, inside a bamboo fence. */
   stilt_mansion(kit, dc, st, rnd) {
@@ -630,7 +690,7 @@ export const BUILD = {
     const top = FH + 2 + WH;
     kit.box(0, top + d * 0.3, zb, w * 0.42, 9, d * 0.42, COL.bamboo, K.WOOD, { top: false });
     roofAt(kit, 0, zb, { w: w * 0.42 + 4, d: d * 0.42 + 2, y: top + d * 0.3 + 9, rise: d * 0.32 + 3, over: 7, col: COL.thatch, kind: K.STRAW, gable: true, lift: 3 });
-    kit.decal(dc.plaque(st.name || '寨老', 16, 7), 0, FH + WH - 4, zb + d / 2 + 0.35, 16, 7);
+    board(kit, dc, st, { eave: FH + 2 + WH, z: zb + d / 2 + 4.6, h: 9 });
     // the fence round its yard, open in front
     const W = st.w / 2 - 2;
     const D = st.h / 2 - 2;
@@ -710,7 +770,7 @@ export const BUILD = {
     const tw = w * 0.46;
     walls(kit, H, tw, d * 0.5, 16, C(214, 196, 160), 12);
     posts(kit, spread(4, tw / 2 - 1), d * 0.25 + 1.2, H, 16);
-    kit.decal(dc.plaque(st.name || '落日關', 20, 7), 0, H - 10, d / 2 + 0.4, 20, 7);
+    board(kit, dc, st, { eave: H - 12, up: 0, z: d / 2 + 1.4, h: 9.5, lean: 0 });
     roofAt(kit, 0, 0, { w: tw + 2, d: d * 0.5 + 2, y: H + 16, rise: 12, over: 7, col: COL.tile, lift: 6, ornament: COL.gold });
   },
   /** A stretch of buried city wall: rammed earth, its top broken unevenly. */
@@ -795,7 +855,7 @@ function roofAt(kit, x, z, o) {
 
 // ── the market's walls and gates ──
 
-function marketWalls(kit, dc) {
+export function marketWalls(kit, dc) {
   // (a map with no walled market)
   if (!MARKET_WALL) return;
   const g = world();
@@ -809,6 +869,8 @@ function marketWalls(kit, dc) {
   ];
   const H = 32;
   const TH = 20;
+  // (3.1) how much higher a gate stands than its wall: one walks through it with one's head up
+  const G = 16;
   for (const sd of sides) {
     const isWall = (n) => {
       const k = sd.along === 'x' ? idxOf(n, sd.fixed) : idxOf(sd.fixed, n);
@@ -849,19 +911,19 @@ function marketWalls(kit, dc) {
       const p = place(a, b);
       const ground = heightAt(p.x, p.z);
       kit.at(p.x, ground - 2, p.z, p.rot);
-      for (const s of [-1, 1]) kit.box(s * (p.len / 2 + 8), 0, 0, 18, H + 8, TH + 8, mud ? COL.earth : COL.stoneDark, mud ? K.EARTH : K.STONE);
-      kit.box(0, H - 4, 0, p.len + 34, 12, TH + 8, mud ? COL.earth : COL.stoneDark, mud ? K.EARTH : K.STONE);
+      for (const s of [-1, 1]) kit.box(s * (p.len / 2 + 8), 0, 0, 18, H + G, TH + 8, mud ? COL.earth : COL.stoneDark, mud ? K.EARTH : K.STONE);
+      kit.box(0, H + G - 1, 0, p.len + 34, 9, TH + 8, mud ? COL.earth : COL.stoneDark, mud ? K.EARTH : K.STONE, { bottom: true });
       // (a bandits' fort has a plank lookout over its gate, not a hall)
       if (mud) {
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.beam([sx * (p.len / 2 + 2), H + 8, sz * (TH / 2 - 2)], [sx * (p.len / 2 + 2), H + 22, sz * (TH / 2 - 2)], 1.2, COL.wood);
-        kit.box(0, H + 21, 0, p.len + 8, 1.6, TH, COL.wood, K.WOOD);
-        if (!p.rot && WALL_LOOK.name) kit.decal(dc.plaque(WALL_LOOK.name, 22, 7), 0, H - 2, TH / 2 + 4.2, 22, 7);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.beam([sx * (p.len / 2 + 2), H + G + 8, sz * (TH / 2 - 2)], [sx * (p.len / 2 + 2), H + G + 22, sz * (TH / 2 - 2)], 1.2, COL.wood);
+        kit.box(0, H + G + 21, 0, p.len + 8, 1.6, TH, COL.wood, K.WOOD);
+        if (!p.rot) board(kit, dc, WALL_LOOK, { eave: H + G - 1.5, up: 0, z: TH / 2 + 5.4, h: 9.5, lean: 0 });
         continue;
       }
-      walls(kit, H + 8, p.len + 20, TH, 16, COL.plaster, 12);
-      posts(kit, spread(4, (p.len + 20) / 2 - 1), TH / 2 + 1.2, H + 8, 16);
-      if (!p.rot) kit.decal(dc.plaque(WALL_LOOK.name || '落霞坊', 22, 7), 0, H + 12, TH / 2 + 2.2, 22, 7);
-      roofAt(kit, 0, 0, { w: p.len + 22, d: TH + 2, y: H + 24, rise: 14, over: 7, col: COL.tile, lift: 7, ornament: COL.gold });
+      walls(kit, H + G + 8, p.len + 20, TH, 13, COL.plaster, 12);
+      posts(kit, spread(4, (p.len + 20) / 2 - 1), TH / 2 + 1.2, H + G + 8, 13);
+      if (!p.rot) board(kit, dc, WALL_LOOK, { eave: H + G + 21, z: TH / 2 + 8.6, h: 11 });
+      roofAt(kit, 0, 0, { w: p.len + 22, d: TH + 2, y: H + G + 21, rise: 13, over: 7, col: COL.tile, lift: 7, ornament: COL.gold });
     }
   }
 }
@@ -1012,6 +1074,19 @@ function withPalette(pal, build) {
   }
 }
 
+/** One house (places.js STRUCTURES), where the kit's frame stands, as tall as it is in the world. False: nothing to build. */
+export function putUp(kit, dc, st, rnd) {
+  // (the towers over the gates of a walled city: here the wall itself has one over each, marketWalls)
+  if (st.sprite === 'tower' && st.block === false && !st.look) return false;
+  // (0.24) a place's own way of building (南嶺's 吊腳樓): the same kind of house, built otherwise
+  const kind = st.look && BUILD[`${st.look}_${st.sprite}`] ? `${st.look}_${st.sprite}` : st.sprite;
+  if (!BUILD[kind]) return false;
+  [kit.low, kit.tall] = TALL[kind] || [0, 1];
+  BUILD[kind](kit, dc, st, rnd);
+  [kit.low, kit.tall] = [0, 1];
+  return true;
+}
+
 export function createBuildings(env) {
   return withPalette(BUILD_PALETTE, () => buildAll(env));
 }
@@ -1037,16 +1112,10 @@ function buildAll(env) {
         }
       }
     }
-    // (0.24) a place's own way of building (南嶺's 吊腳樓): the same kind of house, built otherwise
-    const make = (st.look && BUILD[`${st.look}_${st.sprite}`]) || BUILD[st.sprite];
-    if (!make) return;
     kit.at(st.x, ground, st.y, st.rot || 0);
-    [kit.low, kit.tall] = (make === BUILD[st.sprite] ? TALL[st.sprite] : TALL[`${st.look}_${st.sprite}`]) || [0, 1];
     const from = kit.P.n;
-    make(kit, dc, st, stream(Math.floor(hash2(i, 7, 911) * 1e9)));
-    boxes.push(kit.boxFrom(from));
+    if (putUp(kit, dc, st, stream(Math.floor(hash2(i, 7, 911) * 1e9)))) boxes.push(kit.boxFrom(from));
   });
-  [kit.low, kit.tall] = [0, 1];
   marketWalls(kit, dc);
   bridges(kit);
   stair(kit);

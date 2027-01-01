@@ -9,7 +9,7 @@ import { mapId } from '../world/atlas.js';
 import { skyProps } from './skyprops.js';
 import { graveProps } from './graveprops.js';
 import { TREES } from './trees.js';
-import { overGate } from './plaques.js';
+import { boardOf, clothOf } from './plaques.js';
 
 const RES = 2; // canvas pixels per world unit
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
@@ -820,14 +820,18 @@ function lantern(ctx, x, y, r = 2.6) {
   line(ctx, [[x - r * 0.6, y + r * 1.1], [x + r * 0.6, y + r * 1.1]], 0.8, rgba(GOLD, 0.9));
 }
 
-function plaque(ctx, x, y, text, w, color = INK, ink = GOLD) {
+/** The board with a house's name (plaques.js), at least so wide; a house without one has none. */
+function plaque(ctx, x, y, st, least, color = INK, ink = GOLD) {
+  const text = boardOf(st);
+  if (!text) return;
   const h = 8;
+  const w = Math.max(least, [...text].length * 6.4 + 4);
   ctx.fillStyle = rgba(color, 0.95);
   ctx.fillRect(x - w / 2, y - h / 2, w, h);
   ctx.strokeStyle = rgba(GOLD, 0.8);
   ctx.lineWidth = 0.6;
   ctx.strokeRect(x - w / 2, y - h / 2, w, h);
-  if (text && fontsReady) {
+  if (fontsReady) {
     ctx.fillStyle = rgba(ink, 0.98);
     ctx.font = `700 6.2px ${FONT}`;
     ctx.textAlign = 'center';
@@ -875,13 +879,15 @@ function stoneBase(ctx, x0, x1, base, h) {
  * of the footprint's front edge.
  */
 function buildingSprite(key, st, season) {
-  const { w, h: d, sprite } = st;
+  const { h: d, sprite } = st;
   const snow = season === 'winter';
   const tall = { teahouse: 2, auction: 3, tower: 2, bighall: 2, pagoda: 1, beacon: 3, fort: 3, observatory: 2, cairn: 2, minegate: 2, skygate: 3 }[sprite] || 1;
   const wallH = { mansion: 24, house: 17, shop: 20, teahouse: 18, auction: 18, hall: 26, bighall: 28, farmhouse: 15, shrine_small: 11, shrine: 18, hut: 14, tower: 18, teashed: 16, adobe: 18, beacon: 22, fort: 26, ruinwall: 24, observatory: 22, cabin: 15, smithy: 15, yurt: 14, cairn: 18, minegate: 22, skygate: 24, stonehut: 16 }[sprite] || 16;
   const great = sprite === 'bigtree' || sprite === 'bigpoplar';
   // (0.24) a place's own way of building (南嶺's 吊腳樓, up on stilts: taller by its stilts and its second roof)
   const look = st.look && BUILD[`${st.look}_${sprite}`] ? `${st.look}_${sprite}` : null;
+  // ((3.1) a gate built across the way is as wide as it is, however small the piece of ground it keeps level)
+  const w = look === 'palace_tower' ? 102 : st.w;
   const extraTop = (sprite === 'pagoda' ? 150 : great ? 130 : 0) + (look ? 26 : 0);
   const W = great ? 150 : w * 1.4 + 24;
   const H = wallH * tall + d * 0.95 + 26 + extraTop;
@@ -932,15 +938,14 @@ const BUILD = {
     door(ctx, b.fx, b.base - 4, 16, b.wallH * 0.78, [140, 48, 36]);
     for (const s of [-1, 1]) dab(ctx, b.fx + s * 4, b.base - 4 - b.wallH * 0.4, 0.9, GOLD, 1, 1);
     roofShape(ctx, gx0, gx1, b.base - 4 - b.wallH, 22, TILE, { snow: b.snow, ornament: GOLD });
-    plaque(ctx, b.fx, b.base - 4 - b.wallH + 6, overGate(b.st), 16);
+    plaque(ctx, b.fx, b.base - 4 - b.wallH + 6, b.st, 16);
     lantern(ctx, gx0 + 4, b.base - 4 - b.wallH + 10);
     lantern(ctx, gx1 - 4, b.base - 4 - b.wallH + 10);
   },
   shop(ctx, rnd, b) {
     BUILD.house(ctx, rnd, b);
-    const name = b.st.name || (b.st.x > 3000 ? (b.st.y > 2600 ? '丹坊' : '百草堂') : '回春堂');
-    plaque(ctx, b.fx, b.base - b.wallH + 4, name, Math.min(28, b.w * 0.42));
-    flag(ctx, b.x1 + 3, b.base, 40, b.st.y > 2600 && b.st.x > 3000 ? '丹' : '藥');
+    plaque(ctx, b.fx, b.base - b.wallH + 4, b.st, Math.min(28, b.w * 0.42));
+    flag(ctx, b.x1 + 3, b.base, 40, clothOf(b.st));
   },
   teahouse(ctx, rnd, b) {
     shadow(ctx, b.fx, b.base + 1, b.w * 0.62, 8, 0.22);
@@ -957,7 +962,7 @@ const BUILD = {
     wall(ctx, ux0, ux1, up - 8 - b.wallH * 0.8, up - 8);
     for (let x = ux0 + 5; x < ux1 - 8; x += 12) lattice(ctx, x, up - 8 - b.wallH * 0.65, 8, 7);
     roofShape(ctx, ux0, ux1, up - 8 - b.wallH * 0.8, b.d * 0.6, TILE, { snow: b.snow, ornament: GOLD });
-    plaque(ctx, b.fx, up - 4, b.st.name || (b.st.x > 3000 ? (b.st.x < 3800 ? '酒肆' : '茶樓') : '茶館'), 18);
+    plaque(ctx, b.fx, up - 4, b.st, 18);
     lantern(ctx, b.x0 + 2, up + 6);
     lantern(ctx, b.x1 - 2, up + 6);
   },
@@ -978,7 +983,7 @@ const BUILD = {
       x0 += b.w * 0.09;
       x1 -= b.w * 0.09;
     }
-    plaque(ctx, b.fx, b.base - 5 - b.wallH + 4, '聚寶閣', 26, [120, 30, 24]);
+    plaque(ctx, b.fx, b.base - 5 - b.wallH + 4, b.st, 26, [120, 30, 24]);
     lantern(ctx, b.x0 + 4, b.base - 5 - b.wallH + 10);
     lantern(ctx, b.x1 - 4, b.base - 5 - b.wallH + 10);
   },
@@ -1074,8 +1079,8 @@ const BUILD = {
   },
   stilt_shop(ctx, rnd, b) {
     const { top, x1 } = BUILD.stilt_house(ctx, rnd, b);
-    plaque(ctx, b.fx, top + 4, b.st.name || '藥鋪', Math.min(28, b.w * 0.42));
-    flag(ctx, x1 + 5, b.base, 46, '藥');
+    plaque(ctx, b.fx, top + 4, b.st, Math.min(28, b.w * 0.42));
+    flag(ctx, x1 + 5, b.base, 46, clothOf(b.st));
   },
   stilt_mansion(ctx, rnd, b) {
     // the bamboo fence round the yard behind
@@ -1099,7 +1104,7 @@ const BUILD = {
     const uTop = top - b.d * 0.42 - 8;
     wall(ctx, ux0, ux1, uTop, uTop + 9, [170, 140, 98]);
     roofShape(ctx, ux0 - 4, ux1 + 4, uTop, b.d * 0.3, [140, 120, 82], { straw: true, lift: 3, snow: b.snow });
-    plaque(ctx, b.fx, top + 4, b.st.name || '寨老', 16);
+    plaque(ctx, b.fx, top + 4, b.st, 16);
   },
   shrine_small(ctx, rnd, b) {
     shadow(ctx, b.fx, b.base + 1, b.w * 0.6, 5, 0.2);
@@ -1129,7 +1134,7 @@ const BUILD = {
     roofShape(ctx, b.x0, b.x1, b.base - 4 - b.wallH, b.d * 0.7, TILE_RED, { snow: b.snow, lift: 5 });
     // missing tiles
     for (let i = 0; i < 3; i++) dab(ctx, b.x0 + b.w * (0.3 + rnd() * 0.4), b.base - 4 - b.wallH - b.d * (0.2 + rnd() * 0.3), 3, INK, 0.7, 0.5);
-    plaque(ctx, b.fx, b.base - 4 - b.wallH + 4, '狐仙廟', 18, [90, 40, 30]);
+    plaque(ctx, b.fx, b.base - 4 - b.wallH + 4, b.st, 18, [90, 40, 30]);
   },
   hall(ctx, rnd, b) {
     shadow(ctx, b.fx, b.base + 1, b.w * 0.64, 9, 0.26);
@@ -1143,7 +1148,7 @@ const BUILD = {
     lattice(ctx, b.x0 + 14, b.base - 6 - b.wallH * 0.72, 10, 10);
     lattice(ctx, b.x1 - 24, b.base - 6 - b.wallH * 0.72, 10, 10);
     roofShape(ctx, b.x0 - 4, b.x1 + 4, b.base - 6 - b.wallH, b.d * 0.85, TILE, { snow: b.snow, lift: 7, ornament: GOLD });
-    plaque(ctx, b.fx, b.base - 6 - b.wallH + 5, b.st.name || '清虛觀', 22);
+    plaque(ctx, b.fx, b.base - 6 - b.wallH + 5, b.st, 22);
   },
   bighall(ctx, rnd, b) {
     shadow(ctx, b.fx, b.base + 1, b.w * 0.66, 10, 0.28);
@@ -1168,7 +1173,7 @@ const BUILD = {
     wall(ctx, ux0, ux1, top - 12 - 14, top - 12, [222, 196, 150]);
     pillars(ctx, ux0, ux1, top - 26, top - 12, 6, [160, 46, 36]);
     roofShape(ctx, ux0 - 6, ux1 + 6, top - 26, b.d * 0.7, TILE, { snow: b.snow, lift: 9, ornament: GOLD });
-    plaque(ctx, b.fx, top - 19, '青雲殿', 24, [40, 50, 70]);
+    plaque(ctx, b.fx, top - 19, b.st, 24, [40, 50, 70]);
   },
   pagoda(ctx, rnd, b) {
     shadow(ctx, b.fx, b.base + 1, b.w * 0.8, 7, 0.24);
@@ -1267,6 +1272,36 @@ const BUILD = {
     lattice(ctx, b.fx - 4, b.base - 33, 8, 7);
     roofShape(ctx, b.x0 - 3, b.x1 + 3, b.base - 36, 18, TILE, { snow: b.snow, lift: 4 });
   },
+  /** (3.1) A palace's own gate (天衍城's 午門): a red terrace with a hall on it, the gateway through it left open — whoever walks there is seen. */
+  palace_tower(ctx, rnd, b) {
+    const OPEN = 21;
+    const red = [158, 62, 48];
+    const white = [226, 222, 212];
+    const top = b.base - 57;
+    for (const s of [-1, 1]) {
+      const [x0, x1] = s < 0 ? [b.x0, b.fx - OPEN] : [b.fx + OPEN, b.x1];
+      shadow(ctx, (x0 + x1) / 2, b.base + 1, (x1 - x0) * 0.62, 6, 0.24);
+      wall(ctx, x0, x1, top, b.base, red);
+      stoneBase(ctx, x0 - 1, x1 + 1, b.base, 7);
+      // (a leaf of the door, folded back)
+      ctx.fillStyle = rgba([112, 34, 26], 1);
+      ctx.fillRect(s < 0 ? x1 : x0 - 3, b.base - 44, 3, 44);
+      lantern(ctx, b.fx + s * (OPEN + 7), b.base - 32, 3);
+    }
+    wall(ctx, b.fx - OPEN, b.fx + OPEN, top, b.base - 45, red);
+    line(ctx, [[b.fx - OPEN, b.base - 7], [b.fx - OPEN, b.base - 45], [b.fx + OPEN, b.base - 45], [b.fx + OPEN, b.base - 7]], 1.8, rgba(white, 1));
+    // the terrace's edge, and its rail
+    ctx.fillStyle = rgba(white, 1);
+    ctx.fillRect(b.x0 - 2, top - 2.5, b.w + 4, 3);
+    for (let x = b.x0; x <= b.x1 + 0.1; x += b.w / 12) ctx.fillRect(x - 0.9, top - 7, 1.8, 5);
+    ctx.fillRect(b.x0, top - 6.6, b.w, 1.2);
+    // the hall
+    const [hx0, hx1, foot] = [b.x0 + 12, b.x1 - 12, top - 2.5];
+    wall(ctx, hx0, hx1, foot - 13, foot - 4);
+    pillars(ctx, hx0, hx1, foot - 13, foot - 4, 6, [156, 50, 38]);
+    roofShape(ctx, hx0 - 2, hx1 + 2, foot - 13, 19, TILE, { snow: b.snow, lift: 6, ornament: GOLD });
+    plaque(ctx, b.fx, foot - 11, b.st, 18, [40, 50, 70]);
+  },
   paifang(ctx, rnd, b) {
     const posts = [b.x0, b.fx - b.w * 0.18, b.fx + b.w * 0.18, b.x1];
     for (const x of posts) {
@@ -1280,7 +1315,7 @@ const BUILD = {
     roofShape(ctx, b.x0 - 6, b.fx - b.w * 0.2, b.base - 38, 6, TILE, { snow: b.snow, lift: 3, inset: 3 });
     roofShape(ctx, b.fx + b.w * 0.2, b.x1 + 6, b.base - 38, 6, TILE, { snow: b.snow, lift: 3, inset: 3 });
     roofShape(ctx, b.fx - b.w * 0.26, b.fx + b.w * 0.26, b.base - 48, 9, TILE, { snow: b.snow, lift: 4, ornament: GOLD });
-    plaque(ctx, b.fx, b.base - 41, b.st.name || '青雲', 18, [40, 50, 70]);
+    plaque(ctx, b.fx, b.base - 41, b.st, 18, [40, 50, 70]);
   },
   stonegate(ctx, rnd, b) {
     shadow(ctx, b.fx, b.base, b.w * 0.62, 8, 0.28);
@@ -1767,7 +1802,7 @@ const BUILD = {
     wall(ctx, tx0, tx1, top - 5 - 18, top - 5, [214, 196, 160]);
     pillars(ctx, tx0, tx1, top - 5 - 18, top - 5, 4, [140, 48, 36]);
     roofShape(ctx, tx0 - 4, tx1 + 4, top - 5 - 18, b.d * 0.5, TILE, { snow: b.snow, lift: 5, ornament: GOLD });
-    plaque(ctx, b.fx, top + 6, b.st.name || '落日關', 20);
+    plaque(ctx, b.fx, top + 6, b.st, 20);
   },
   /** A stretch of a city wall the sand has half buried: rammed earth, its top broken and uneven. */
   ruinwall(ctx, rnd, b) {
@@ -1918,7 +1953,7 @@ function mudWallSprite(dir, season) {
 
 /** A building or painted object from places.js STRUCTURES (by its index, on the map you are on). */
 export function structureSprite(st, index, season) {
-  return buildingSprite(`st:${mapId()}:${index}:${season}${st.gate ? `:${overGate(st)}` : ''}`, st, season);
+  return buildingSprite(`st:${mapId()}:${index}:${season}${st.gate ? `:${boardOf(st)}` : ''}`, st, season);
 }
 
 /** A stretch of the market's wall (a fort's of mud, if mud), one cell long: 'h' runs across, 'v' runs away from you. */

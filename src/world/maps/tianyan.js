@@ -315,7 +315,7 @@ const STRUCTURES = [
   // by the north gate: the 京兆府 (its courtyard, its gate), and the 天驕閣
   { x: 2420, y: 2810, w: 300, h: 200, paint: T.PAVED },
   { x: 2420, y: 2780, w: 180, h: 90, sprite: 'bighall', name: '京兆府', landmark: true },
-  { x: 2420, y: 2890, w: 90, h: 10, sprite: 'paifang', block: false },
+  { x: 2420, y: 2890, w: 90, h: 10, sprite: 'paifang', name: '京兆', block: false },
   { x: 2980, y: 2790, w: 56, h: 56, sprite: 'pagoda', name: '天驕閣', landmark: true },
   { x: 3120, y: 2810, w: 80, h: 50, sprite: 'hall' },
   // north-east block: the town houses of the 世家
@@ -331,7 +331,7 @@ const STRUCTURES = [
   { x: 2540, y: 3140, w: 18, h: 8, sprite: 'stele', block: false },
   // the 拍賣行
   { x: 2960, y: 3080, w: 160, h: 80, sprite: 'auction', name: '天衍拍賣行', landmark: true },
-  { x: 3150, y: 3020, w: 70, h: 44, sprite: 'shop' },
+  { x: 3150, y: 3020, w: 70, h: 44, sprite: 'shop', name: '當鋪' },
   // east of the 長街's crossing: a mansion, houses
   { x: 3480, y: 3080, w: 170, h: 90, sprite: 'mansion', name: '裴府' },
   { x: 3680, y: 3060, w: 70, h: 44, sprite: 'house' },
@@ -345,12 +345,12 @@ const STRUCTURES = [
   { x: 2480, y: 3320, w: 40, h: 20, sprite: 'stall', block: false },
   { x: 2300, y: 3440, w: 40, h: 20, sprite: 'stall', block: false },
   { x: 2420, y: 3450, w: 40, h: 20, sprite: 'stall', block: false },
-  { x: 2590, y: 3330, w: 60, h: 40, sprite: 'shop' },
-  { x: 2590, y: 3450, w: 60, h: 40, sprite: 'shop' },
+  { x: 2590, y: 3330, w: 60, h: 40, sprite: 'shop', name: '符鋪' },
+  { x: 2590, y: 3450, w: 60, h: 40, sprite: 'shop', name: '藥鋪' },
   // the 醉仙樓, and the shops beside it
   { x: 2900, y: 3380, w: 120, h: 64, sprite: 'teahouse', name: '醉仙樓', landmark: true },
-  { x: 3120, y: 3330, w: 80, h: 46, sprite: 'shop' },
-  { x: 3120, y: 3450, w: 80, h: 46, sprite: 'shop' },
+  { x: 3120, y: 3330, w: 80, h: 46, sprite: 'shop', name: '布莊' },
+  { x: 3120, y: 3450, w: 80, h: 46, sprite: 'shop', name: '書肆' },
   // the 天衍觀 in its court
   { x: 3500, y: 3390, w: 260, h: 200, paint: T.PAVED },
   { x: 3500, y: 3370, w: 140, h: 80, sprite: 'shrine', name: '天衍觀', landmark: true },
@@ -373,9 +373,9 @@ const STRUCTURES = [
   { x: 2700, y: 2470, w: 120, h: 10, sprite: 'paifang', block: false, name: '皇城', landmark: true },
   { x: 2590, y: 2560, w: 18, h: 8, sprite: 'stele', block: false, name: '下馬' },
   // the 皇城: the 午門 at the top of the stair, the great hall, its side halls, the 禁軍's barracks, the garden
-  { x: 2700, y: 2040, w: 30, h: 30, sprite: 'tower', block: false, name: '午門', landmark: true },
+  { x: 2700, y: 2040, w: 30, h: 30, sprite: 'tower', look: 'palace', name: '天衍', block: false, landmark: true },
   { x: 2700, y: 1830, w: 200, h: 100, sprite: 'bighall', name: '太極殿', landmark: true },
-  { x: 2950, y: 1910, w: 110, h: 56, sprite: 'hall' },
+  { x: 2950, y: 1910, w: 110, h: 56, sprite: 'hall', name: '文華殿' },
   { x: 2450, y: 1910, w: 110, h: 56, sprite: 'hall', name: '禁軍營' },
   { x: 3070, y: 1790, w: 44, h: 44, sprite: 'pavilion' },
   { x: 2330, y: 1790, w: 44, h: 44, sprite: 'pavilion' },

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { breakupDays, castOf, onStage, pactDays, playOf, copyBook } from '../src/world/copies.js';
 import { EXTRAS, extraNow } from '../src/world/people.js';
 import { POI_BY_ID, STRUCTURES } from '../src/world/places.js';
-import { overGate, readGates } from '../src/art/plaques.js';
+import { boardOf, readGates } from '../src/art/plaques.js';
 import { collides, isReachable } from '../src/world/terrain.js';
 import { MAPS, useMap } from '../src/world/atlas.js';
 import { SCENE_LOOKS, lookOf } from '../src/art/scenery.js';
@@ -183,7 +183,7 @@ test('each of them can be drawn, and has something to say at any time', () => {
 });
 
 test('the boards over the two big gates say whose they are by now; every other big house has a name of its own', () => {
-  const two = () => ['lin', 'shen'].map((gate) => overGate(STRUCTURES.find((st) => st.gate === gate)));
+  const two = () => ['lin', 'shen'].map((gate) => boardOf(STRUCTURES.find((st) => st.gate === gate)));
   useMap('donghuang');
   const s = late(0);
   readGates(s);
@@ -197,8 +197,8 @@ test('the boards over the two big gates say whose they are by now; every other b
   assert.deepEqual(two(), ['林府', '沈府']);
   for (const map of Object.keys(MAPS)) {
     useMap(map);
-    for (const st of STRUCTURES) if (st.sprite === 'mansion') assert.ok(overGate(st), `${map} ${st.x},${st.y}: nobody's`);
-    if (map !== 'donghuang') assert.ok(!STRUCTURES.some((st) => /^[林沈陸顧]府$/.test(overGate(st))), `${map}: 青石鎮's names`);
+    for (const st of STRUCTURES) if (st.sprite === 'mansion') assert.ok(boardOf(st), `${map} ${st.x},${st.y}: nobody's`);
+    if (map !== 'donghuang') assert.ok(!STRUCTURES.some((st) => /^[林沈陸顧]府$/.test(boardOf(st))), `${map}: 青石鎮's names`);
   }
   useMap('donghuang');
 });

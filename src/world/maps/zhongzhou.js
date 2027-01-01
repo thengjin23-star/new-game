@@ -347,7 +347,7 @@ const STRUCTURES = [
   // 臨江碼頭: river-boats at the piers, a warehouse, the dockhands' shed
   { x: 660, y: 2720, w: 110, h: 30, sprite: 'boat', block: false },
   { x: 660, y: 3100, w: 90, h: 26, sprite: 'boat', block: false },
-  { x: 900, y: 2660, w: 120, h: 60, sprite: 'hall' },
+  { x: 900, y: 2660, w: 120, h: 60, sprite: 'hall', name: '貨棧' },
   { x: 920, y: 3150, w: 70, h: 44, sprite: 'house' },
   // 臨江城 — the gate towers over the four gates
   { x: 1100, y: 2900, w: 26, h: 26, sprite: 'tower', block: false, landmark: true },
@@ -357,7 +357,7 @@ const STRUCTURES = [
   // the north-west block: the city lord's yamen, its courtyard, its gate
   { x: 1550, y: 2550, w: 240, h: 150, paint: T.PAVED },
   { x: 1550, y: 2540, w: 170, h: 90, sprite: 'bighall', name: '城主府', landmark: true },
-  { x: 1550, y: 2620, w: 80, h: 10, sprite: 'paifang', block: false },
+  { x: 1550, y: 2620, w: 80, h: 10, sprite: 'paifang', name: '臨江', block: false },
   // (1.2) beside it, the 傳送陣 the 皇朝 keeps to the capital (two black stone pillars, the ring of the array between)
   { x: 1380, y: 2560, w: 50, h: 12, sprite: 'skygate', block: false, name: '傳送陣' },
   { x: 1260, y: 2530, w: 70, h: 44, sprite: 'house' },
@@ -373,7 +373,7 @@ const STRUCTURES = [
   { x: 1850, y: 2700, w: 70, h: 44, sprite: 'house' },
   // the south-east block: the east market — the tea house, shops, the smith, the hall of bounties
   { x: 1850, y: 3030, w: 100, h: 56, sprite: 'teahouse', name: '茶樓', landmark: true },
-  { x: 2130, y: 3020, w: 90, h: 50, sprite: 'shop' },
+  { x: 2130, y: 3020, w: 90, h: 50, sprite: 'shop', name: '百貨' },
   { x: 2200, y: 3090, w: 40, h: 20, sprite: 'stall', block: false },
   { x: 2060, y: 3100, w: 40, h: 20, sprite: 'stall', block: false },
   { x: 1840, y: 3270, w: 110, h: 60, sprite: 'hall', name: '懸賞堂' },
@@ -388,7 +388,7 @@ const STRUCTURES = [
   { x: 1620, y: 3260, w: 50, h: 36, sprite: 'hut' },
   // 上官商棧: the warehouses, the hall, the great river-boat at its pier
   { x: 1000, y: 2090, w: 140, h: 70, sprite: 'auction', name: '上官商棧', landmark: true },
-  { x: 1010, y: 2330, w: 120, h: 60, sprite: 'hall' },
+  { x: 1010, y: 2330, w: 120, h: 60, sprite: 'hall', name: '甲字倉' },
   { x: 625, y: 2150, w: 130, h: 36, sprite: 'boat', block: false, landmark: true },
   // 江堤蘆蕩: a reed-cutter's hut on the embankment
   { x: 1000, y: 1250, w: 52, h: 36, sprite: 'hut' },
@@ -402,14 +402,14 @@ const STRUCTURES = [
   { x: 2900, y: 2150, w: 180, h: 100, sprite: 'mansion', name: '謝家莊', landmark: true },
   { x: 2760, y: 2240, w: 70, h: 44, sprite: 'house' },
   { x: 3040, y: 2240, w: 70, h: 44, sprite: 'house' },
-  { x: 2980, y: 2300, w: 60, h: 10, sprite: 'paifang', block: false },
+  { x: 2980, y: 2300, w: 60, h: 10, sprite: 'paifang', name: '謝家莊', block: false },
   // 天劍宗: the gate at the foot of the steps; on the plateau the great hall, the pagoda, the sword pool's pavilion, the ancestors' hall
   { x: 4450, y: 1578, w: 120, h: 10, sprite: 'paifang', block: false, name: '天劍', landmark: true },
   { x: 4530, y: 1770, w: 18, h: 8, sprite: 'stele', block: false },
-  { x: 4450, y: 960, w: 170, h: 90, sprite: 'bighall', landmark: true },
+  { x: 4450, y: 960, w: 170, h: 90, sprite: 'bighall', name: '天劍殿', landmark: true },
   { x: 4250, y: 1050, w: 44, h: 44, sprite: 'pagoda', landmark: true },
   { x: 4650, y: 1100, w: 44, h: 44, sprite: 'pavilion' },
-  { x: 4600, y: 880, w: 110, h: 60, sprite: 'hall' },
+  { x: 4600, y: 880, w: 110, h: 60, sprite: 'hall', name: '祖師堂' },
   // 龍脊嶺: the frame over the mine's mouth, the diggers' shed
   { x: 3820, y: 2400, w: 46, h: 24, sprite: 'minegate', block: false, landmark: true },
   { x: 3700, y: 2520, w: 60, h: 40, sprite: 'cabin' },

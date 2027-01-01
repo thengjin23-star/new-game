@@ -33,9 +33,9 @@ export let STRUCTURES = [
   { x: 2660, y: 3040, w: 70, h: 44, sprite: 'house' },
   { x: 1930, y: 3260, w: 70, h: 44, sprite: 'house' },
   { x: 2060, y: 3255, w: 70, h: 44, sprite: 'house' },
-  { x: 2190, y: 3262, w: 90, h: 50, sprite: 'shop' },
+  { x: 2190, y: 3262, w: 90, h: 50, sprite: 'shop', name: '回春堂' },
   { x: 2290, y: 3255, w: 60, h: 40, sprite: 'house' },
-  { x: 2400, y: 3265, w: 100, h: 56, sprite: 'teahouse' },
+  { x: 2400, y: 3265, w: 100, h: 56, sprite: 'teahouse', name: '茶館' },
   { x: 2520, y: 3255, w: 70, h: 44, sprite: 'house' },
   { x: 2650, y: 3250, w: 70, h: 44, sprite: 'house' },
   { x: 2200, y: 2930, w: 60, h: 40, sprite: 'house' },
@@ -54,7 +54,7 @@ export let STRUCTURES = [
   { x: 2250, y: 3432, w: 74, h: 10, sprite: 'paifang', block: false, name: '青石鎮' },
   // 清虛觀
   { x: 1060, y: 3190, w: 230, h: 130, paint: T.PAVED },
-  { x: 1060, y: 3120, w: 120, h: 64, sprite: 'hall', landmark: true },
+  { x: 1060, y: 3120, w: 120, h: 64, sprite: 'hall', name: '清虛觀', landmark: true },
   { x: 955, y: 3060, w: 40, h: 40, sprite: 'pagoda', landmark: true },
   { x: 1150, y: 3088, w: 26, h: 20, sprite: 'well' },
   // 獵戶營地
@@ -65,11 +65,11 @@ export let STRUCTURES = [
   // 雁回嶺: a stone where the old road starts up the ridge
   { x: 2990, y: 300, w: 18, h: 8, sprite: 'stele', block: false, name: '雁回嶺' },
   // 落霞坊市
-  { x: 3820, y: 2470, w: 100, h: 56, sprite: 'shop' },
-  { x: 3690, y: 2420, w: 90, h: 56, sprite: 'teahouse' },
-  { x: 4090, y: 2460, w: 110, h: 60, sprite: 'teahouse' },
-  { x: 4220, y: 2400, w: 120, h: 70, sprite: 'auction', landmark: true },
-  { x: 3760, y: 2712, w: 100, h: 56, sprite: 'shop' },
+  { x: 3820, y: 2470, w: 100, h: 56, sprite: 'shop', name: '百草堂' },
+  { x: 3690, y: 2420, w: 90, h: 56, sprite: 'teahouse', name: '酒肆' },
+  { x: 4090, y: 2460, w: 110, h: 60, sprite: 'teahouse', name: '茶樓' },
+  { x: 4220, y: 2400, w: 120, h: 70, sprite: 'auction', name: '聚寶閣', landmark: true },
+  { x: 3760, y: 2712, w: 100, h: 56, sprite: 'shop', name: '丹坊' },
   { x: 3880, y: 2650, w: 40, h: 20, sprite: 'stall', block: false },
   { x: 4120, y: 2700, w: 40, h: 20, sprite: 'stall', block: false },
   { x: 3700, y: 2612, w: 40, h: 20, sprite: 'stall', block: false },
@@ -88,15 +88,15 @@ export let STRUCTURES = [
   { x: 3612, y: 2868, w: 30, h: 30, sprite: 'tower' },
   { x: 4308, y: 2868, w: 30, h: 30, sprite: 'tower' },
   // 青雲宗
-  { x: 4300, y: 980, w: 160, h: 80, sprite: 'bighall', landmark: true },
+  { x: 4300, y: 980, w: 160, h: 80, sprite: 'bighall', name: '青雲殿', landmark: true },
   { x: 4140, y: 1060, w: 44, h: 44, sprite: 'pagoda', landmark: true },
   { x: 4440, y: 1200, w: 70, h: 40, sprite: 'hut' },
   { x: 4480, y: 1040, w: 90, h: 60, sprite: 'house' },
-  { x: 4260, y: 1428, w: 120, h: 10, sprite: 'paifang', block: false, landmark: true },
+  { x: 4260, y: 1428, w: 120, h: 10, sprite: 'paifang', name: '青雲', block: false, landmark: true },
   // 古戰場
   { x: 2600, y: 610, w: 120, h: 40, sprite: 'stonegate', landmark: true },
   // 狐仙廟
-  { x: 3110, y: 2975, w: 70, h: 46, sprite: 'shrine' },
+  { x: 3110, y: 2975, w: 70, h: 46, sprite: 'shrine', name: '狐仙廟' },
   { x: 3030, y: 3012, w: 50, h: 8, sprite: 'torii', block: false },
   // 白鶴渡
   { x: 4480, y: 3880, w: 60, h: 40, sprite: 'hut' },
