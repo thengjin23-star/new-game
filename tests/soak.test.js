@@ -496,8 +496,11 @@ test('長玩・無盡海 2.0：那一夜之後，金丹順江出海隨機遊玩�
 
 test('長玩・命中注定 2.1：命簿一行一行地寫你，元嬰（或結嬰前的金丹）在陸上與海上來回（每一行的日子、閉關叫醒、蒼老的聲音、宿敵、神通與踏浪、颶風天岬頭上的夔、存讀檔），不出任何例外', () => {
   const sum = { settled: 0, met: 0, shen: 0, waves: 0, kui: 0, crossings: 0 };
+  // (to be there on the day is a matter of luck, one life in four or so: others are lived until one is)
+  const more = Array.from({ length: 12 }, (_, k) => [50 + k, 'page21land']);
   try {
-    for (const [seed, mode] of [[47, 'page21'], [48, 'page21ying'], [49, 'page21land']]) {
+    for (const [seed, mode] of [[47, 'page21'], [48, 'page21ying'], [49, 'page21land'], ...more]) {
+      if (seed > 49 && sum.met) break;
       const run = soak(seed, 220, true, mode);
       if (process.env.SOAK_LOG) console.log('RUN', mode, run.s?.day, JSON.stringify(run.tally), JSON.stringify(run.s?.vars.page?.lines), JSON.stringify(run.s?.vars.voice), JSON.stringify(run.s?.vars.rival));
       assert.equal(run.error, null, run.error || '');

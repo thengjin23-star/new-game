@@ -187,6 +187,8 @@ const MAY_NAME = {
   jl_arrive: ['拾骨人'], jl_ship: ['拾骨人'], ab_head: ['拾骨人'], hs_arrive: ['拾骨人'], hs_stall: ['拾骨人'],
   // whose name to write on a lantern: of those who have gone
   jz_again: 'all',
+  // whose furnace it was
+  dao_sun: ['孫掌櫃'],
   // on a day of their own (or a turn of one's own card), long before this
   zz_duel: 'all', night_boat: 'all', town_wanger_deathbed: 'all', yr_wanger_letter: 'all', yr_zhao: 'all', dengsou_name: 'all',
 };

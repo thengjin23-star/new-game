@@ -10,6 +10,7 @@ import { ago, dateOf } from '../../core/calendar.js';
 import { HEIRS, LINE, starBack } from '../../world/heirs.js';
 import { goneAs } from '../../world/lives.js';
 import { LAST, lastWord } from '../lives.js';
+import { lookAgain } from './dao.js';
 
 const LX = ['luoxing'];
 const awake = (s) => flag(s, 'sys_awakened');
@@ -257,6 +258,8 @@ export default [
           effects: (s) => (flag(s, 'ls_own_seen') ? [['mind', 1]] : [['flag', 'ls_own_seen'], ['insight', 3], ['mind', 3], ['sysexp', 30], ['log', '在落星原，找到了自己的坑：它落到一半，沒有落下來']]),
         },
       },
+      // (3.1) from 元嬰 on, once more (events/dao.js)
+      lookAgain('luoxing'),
     ],
   },
 

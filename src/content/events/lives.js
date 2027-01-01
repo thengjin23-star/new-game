@@ -10,6 +10,7 @@ import { cnCount, ownOf, placeName, yearWords } from '../../world/tianqing.js';
 import { lampLin, lastWord, letterFrom, letterLines } from '../lives.js';
 import { atWork, keeper } from '../../world/fan.js';
 import { DESK } from '../fan.js';
+import { lookAgain } from './dao.js';
 
 /**
  * Everyone who goes, and who may have something of theirs to hand you afterwards. (Written out here: nothing may be asked
@@ -319,7 +320,7 @@ const beside = (s, id) => {
 };
 // (the two who might have gone from either of two places have a grave in each: maps/ximo.js, maps/beiyuan.js, places.js)
 const TWICE = { gr_liao_kong_yq: 'liao_kong', gr_gu_yuan_ht: 'gu_yuan' };
-const grOf = (ctx) => TWICE[ctx.data.poi] || ctx.data.poi.slice(3);
+export const grOf = (ctx) => TWICE[ctx.data.poi] || ctx.data.poi.slice(3);
 
 const GRAVE = {
   id: 'lv_grave',
@@ -347,6 +348,8 @@ const GRAVE = {
         ],
       },
     },
+    // (3.1) from 元嬰 on, whom you saw off: their face (events/dao.js)
+    lookAgain('farewell'),
     { text: '站一會兒，走開。', out: {} },
   ],
 };

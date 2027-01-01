@@ -13,6 +13,7 @@ import { dayanOf, palaceEmpty, sameDay, soughtFor } from '../../world/dayan.js';
 import {
   tqOf, tqState, skyTouched, yanjiuLeft, yourYears, boardMoves, boardTurn, cnWhole, cnCount, yearNow, yearWords, knocks, gateListens, knocked, ownPit,
 } from '../../world/tianqing.js';
+import { lookAgain } from './dao.js';
 
 const HM = ['houmen'];
 const awake = (s) => flag(s, 'sys_awakened');
@@ -394,6 +395,8 @@ const buqiao = {
       },
       out: { goto: 'bq_swords' },
     },
+    // (3.1) from 元嬰 on: where to put it (events/dao.js)
+    lookAgain('buqiao'),
     { text: '走開。', out: {} },
   ],
 };

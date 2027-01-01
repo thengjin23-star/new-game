@@ -423,8 +423,11 @@ function soakYears(seed, how, until) {
 test('長玩・第三章的年月 2.2：從血月之後一路過到 3062 年（錢半仙的書、第三戰、王二病了、趙虎、甲子七夕、阿土），手指的四種後續，陸上與兩片海之間來回、長閉關被叫醒、存讀檔，不出任何例外', () => {
   const until = ATU_DAY + ATU_WAIT + 40;
   const sum = { jiazi: 0 };
+  // (to be at the river that night is a matter of luck, one life in four or so: others are lived until one is)
+  const more = Array.from({ length: 12 }, (_, k) => [2265 + k, ['destroyed', 'sealed', 'court', 'taken'][k % 4]]);
   try {
-    for (const [seed, how] of [[2261, 'destroyed'], [2262, 'sealed'], [2263, 'court'], [2264, 'taken']]) {
+    for (const [seed, how] of [[2261, 'destroyed'], [2262, 'sealed'], [2263, 'court'], [2264, 'taken'], ...more]) {
+      if (seed > 2264 && sum.jiazi) break;
       const run = soakYears(seed, how, until);
       if (process.env.SOAK_LOG) console.log('YEARS', how, run.s?.day, run.s?.world.map, JSON.stringify(run.tally), JSON.stringify(run.s?.vars.beats3), [...(run.seen || [])].filter((id) => /^(yr_|fm_|fg_|sn_|jz|atu|wanger)/.test(id)).join(' '));
       assert.equal(run.error, null, run.error || '');

@@ -10,6 +10,7 @@ import { seeOff } from './chapter.js';
 // (2.2) on his boat: the pole, and who he is (content/events/ferryman.js)
 import { rideFx, rideText, ASK, DOWN, TILT } from './ferryman.js';
 import { askToStay } from './fan.js';
+import { lookAgain } from './dao.js';
 
 const C = ['crane_ferry'];
 
@@ -110,6 +111,9 @@ export default [
       TILT,
       // (3.1) from 金丹 on: to be kept on, at the other oar (events/fan.js)
       askToStay('du'),
+      // (3.1) from 元嬰 on: a day on his boat; his pole (events/dao.js)
+      lookAgain('crane'),
+      lookAgain('boat', 'crane'),
       { text: '改天吧。', out: {} },
     ],
   },

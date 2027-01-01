@@ -80,10 +80,10 @@ test('the gates: 元嬰初期 full is a gate now, 化神 has its small gates, an
   assert.ok(atCeiling(s), 'the top of this age');
 });
 
-test('悟道: at the gate of 化神, what you understand counts up to 40', () => {
+test('感悟: at the gate of 化神, what you understand counts up to 40', () => {
   const s = fresh(33);
   full(at(s, 4, 3, { insight: 40, mind: 50 }));
-  const part = breakthroughInfo(s).parts.find(([label]) => label === '悟道');
+  const part = breakthroughInfo(s).parts.find(([label]) => label === '感悟');
   assert.ok(part && Math.abs(part[1] - 0.4) < 1e-9);
   full(at(s, 3, 3, { insight: 40, mind: 50 }));
   assert.ok(Math.abs(breakthroughInfo(s).parts.find(([label]) => label === '感悟')[1] - 0.2) < 1e-9, 'elsewhere it stops at 20');

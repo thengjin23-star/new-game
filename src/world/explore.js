@@ -30,6 +30,7 @@ import { fanWants, hasCraft } from './fan.js';
 import { said } from './when.js';
 import { underEye, eyeDark, stepBlink, blinkOf, lidAt, isDark } from './candle.js';
 import { darkAt } from './dark.js';
+import { waitsAt } from './dao.js';
 import { power } from '../core/cultivation.js';
 import { TECHS } from '../content/techniques.js';
 import { inquire, visit } from '../core/actions.js';
@@ -1755,7 +1756,7 @@ export function targetsNear(s, radius = 160) {
   for (const p of POIS) {
     if (!p.verb || !poiVisible(s, p)) continue;
     if (Math.abs(p.x - w.x) > radius || Math.abs(p.y - w.y) > radius) continue;
-    add({ kind: 'poi', id: p.id, x: p.x, y: p.y, name: poiName(s, p), verb: p.treasure ? '查看' : p.verb, reach: REACH.poi });
+    add({ kind: 'poi', id: p.id, x: p.x, y: p.y, name: poiName(s, p), verb: p.treasure ? '查看' : waitsAt(s, p.id) ? '再看一次' : p.verb, reach: REACH.poi });
   }
   const fighting = fightingPeople(s);
   for (const n of peopleInWorld(s)) {

@@ -12,6 +12,7 @@ import { weatherAt } from '../../world/weather.js';
 import { seaShuns } from '../../world/factions.js';
 import { rideFx, rideText, ASK, DOWN, TILT, CLOTH, clothFx } from './ferryman.js';
 import { hasClue } from '../../world/ferryman.js';
+import { lookAgain } from './dao.js';
 
 const LD = ['linjiang_docks'];
 const JK = ['jiangkou'];
@@ -121,6 +122,8 @@ const WAYS = [
       // (2.3) down into 歸墟 (content/events/xu.js)
       DOWN,
       TILT,
+      // (3.1) from 元嬰 on: his pole (events/dao.js)
+      lookAgain('boat'),
       { text: '再待一陣。', out: {} },
     ],
   },

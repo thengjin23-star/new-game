@@ -227,8 +227,8 @@ test('王二 falls ill: the letter finds you (on the sea, by 上官家\'s boat);
   assert.ok(s.flags.wg_woken);
   assert.ok(s.flags.wanger_dying);
   A.endSeclusionEarly?.(s, 1e12);
-  finish(s);
-  until(s, 'yr_wanger_letter');
+  // (it comes before whatever can wait)
+  upTo(s, 'yr_wanger_letter');
   assert.match(s.pending.text, /爺爺病了/);
   assert.match(s.pending.text, /——阿土/);
   assert.match(s.pending.text, /小石的字，是你教的/);

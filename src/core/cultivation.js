@@ -5,6 +5,7 @@ import { DAYS_PER_YEAR } from './calendar.js';
 import { skySigns } from '../world/weather.js';
 import { refineMult } from './refine.js';
 import { guardOf, GUARD_EDGE } from '../world/guard.js';
+import { EDGE, WAYS, daoOf } from '../world/dao.js';
 
 export const REALMS = [
   { id: 'fan', name: '凡人', stages: [''], req: [12], base: 1, lifespan: 70, auto: false },
@@ -394,12 +395,16 @@ export function breakthroughInfo(s, { pills = 0, fate = false } = {}) {
     }
   }
   if (p.realm > 0) {
-    // (0.26) at the gate of 化神, what you have come to understand counts for twice as much (悟道)
-    const dao = p.realm === 4 && kind === 'major';
-    const ins = Math.min(dao ? 40 : 20, p.insight) * 0.01;
+    // (0.26) at the gate of 化神, what you have come to understand counts for twice as much; (3.1) and a way of your own (悟道)
+    const last = p.realm === 4 && kind === 'major';
+    const ins = Math.min(last ? 40 : 20, p.insight) * 0.01;
     if (ins) {
-      parts.push([dao ? '悟道' : '感悟', ins]);
+      parts.push(['感悟', ins]);
       chance += ins;
+    }
+    if (last && daoOf(s)) {
+      parts.push([`道・${WAYS[daoOf(s)]}`, EDGE]);
+      chance += EDGE;
     }
     const mind = ((p.mind - 50) / 50) * 0.1;
     parts.push(['心境', mind]);

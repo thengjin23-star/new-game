@@ -20,6 +20,7 @@ import { runBeats4 } from './beats4.js';
 import { runFox } from './foxjie.js';
 import { runJiazi } from './jiazi.js';
 import { runDayan } from './palace.js';
+import { runDao } from './dao.js';
 import { dayanOf } from './dayan.js';
 import { FIRST } from '../content/copied.js';
 
@@ -456,6 +457,8 @@ export function recurring(s) {
   runJiazi(s);
   // (3.1) 大衍's end, by where the finger is
   runDayan(s);
+  // (3.1) 悟道: spoken of some days after 元嬰; asked about, if it came to you in an apron
+  runDao(s);
   // (0.25) 孫掌櫃, three months after his master's letter came back to him: out of seclusion, a layer up
   if (s.flags.sun_master_done && !s.flags.sun_out && s.day >= (s.vars.sun_secl_day ?? Infinity) + 90) {
     s.flags.sun_out = true;

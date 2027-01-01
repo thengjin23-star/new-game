@@ -25,6 +25,7 @@ import { nameNow, stillThere, ta, whoNow } from './heirs.js';
 import { copyGoal } from './beats4.js';
 import { foxGoal } from './foxjie.js';
 import { dayanGoal } from './palace.js';
+import { daoGoal } from './dao.js';
 import { dayanOf, palaceEmpty } from './dayan.js';
 
 /** (1.1) The day of the 生死約戰. */
@@ -464,6 +465,9 @@ export function nextGoal(s) {
     return { key: 'shen_letter', text: `${NODES[shen.loc]?.name || '青石鎮'}：沈清歌`, why: '沈家敗落了。她有話，要託人帶過江。' };
   // (0.22) 老秦 has waited forty years for the beacon at 西風口 to answer his
   if (s.flags.laoqin_promise && !s.flags.west_beacon_lit && !away) return { key: 'xm:beacon', text: '西風口：點烽燧', why: `${stillThere(s, 'lao_qin') ? `落日關的老秦，${ago(s, 40)}年沒等到東邊的烽燧亮` : '落日關的烽燧，每天黃昏都還點著，等東邊的那一座回它'}。到西風口的烽燧下，等天黑了，點一把火。` };
+  // (3.1) 元嬰, and no way of your own yet: what there is to look at once more
+  const dao = daoGoal(s);
+  if (dao) return dao;
   // the cave you found, not yet made your own
   if (s.flags.cave_found && !s.flags.home_claimed && !away) return { key: 'home', text: '收拾山腹洞府', why: '青石山腹那處洞府，收拾一下就是你的了：能閉關、煉丹、畫符，還能布聚靈陣，讓靈氣更濃。走到石縫前查看。' };
   // somewhere you have heard of

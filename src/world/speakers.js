@@ -303,6 +303,15 @@ export const TOLD = {
   wc_array: as('fat_man'),
   gd_gate: as('guard'),
   // (3.1) 大衍的下場: an empty hall has nobody in it, and a full one nobody who sees you, till a hand is laid on the page
+  // (3.1) 悟道: whoever you sit there with; nobody beside a stone, a star, a grave (events/dao.js)
+  dao_ye: 'ye_guhan',
+  dao_buqiao: 'bu_qiao',
+  dao_yunheng: 'ge_yunheng',
+  dao_sun: (s) => id(s.npcs?.sun_zg?.alive ? 'sun_zg' : 'h_chun'),
+  dao_crane: ferryman,
+  dao_boat: ferryman,
+  dao_jiazi: ferryman,
+  ...Object.fromEntries(['cleft', 'tomb', 'ge', 'home', 'dome', 'palace', 'guanxing', 'wanghe', 'mirror', 'luoxing', 'wanger', 'farewell', 'first', 'done', 'turn'].map((k) => [`dao_${k}`, nobody])),
   dy_walk: as('last_emperor'),
   dy_leave: (s, text, said) => (/老太監/.test(said || '') ? null : as('courtier')),
   dy_steps: as('imperial_guard'),

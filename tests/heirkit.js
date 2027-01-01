@@ -17,8 +17,11 @@ export function late(year = 51, { seed = 31, known = ALL, favor = 20, realm = 5 
   s.day = dayAt(year);
   for (const id of known) if (s.npcs[id]) Object.assign(s.npcs[id], { met: true, favor });
   s.sched = [];
+  s.vars.dao = spokenOf();
   return s;
 }
+/** 悟道 has been spoken of long ago (world/dao.js runDao: some days after 元嬰), and nothing has come of it. */
+export const spokenOf = () => ({ told: 0, wu: [], at: {}, way: null, since: null, asked: 0 });
 
 /** Days going by, ten at a time, whatever comes up let go by; each: something to look at on the way. */
 export function years(s, n, each = null) {
@@ -113,4 +116,4 @@ export function everySay(ev, base, say, fixed = []) {
   return true;
 }
 /** (cards that cannot be read without what they were called up with) */
-export const NEEDS_DATA = new Set(['night_rise', 'night_watch', 'hs_stall', 'pg_match_break', 'lv_letter', 'lv_night', 'lv_grave', 'lv_years']);
+export const NEEDS_DATA = new Set(['night_rise', 'night_watch', 'hs_stall', 'pg_match_break', 'lv_letter', 'lv_night', 'lv_grave', 'lv_years', 'dao_farewell']);

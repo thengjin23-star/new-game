@@ -67,21 +67,20 @@ export function pickEvent(s, trigger, node, opts = {}) {
 
 /** Take the first scheduled event that has come due and may fire here ((3.1) of those that would do: ok(id)). */
 export function takeDue(s, node, ok = null) {
-  for (let i = 0; i < s.sched.length; i++) {
-    const x = s.sched[i];
-    if (x.due > s.day || (ok && !ok(x.ev))) continue;
+  s.sched = s.sched.filter((x) => x.due > s.day || EVENTS[x.ev]);
+  const may = (x) => {
     const ev = EVENTS[x.ev];
-    if (!ev) {
-      s.sched.splice(i--, 1);
-      continue;
-    }
-    if (x.node && x.node !== node) continue;
-    if (!x.node && ev.nodes && !ev.nodes.includes(node)) continue;
-    if (ev.cond && !ev.cond(s)) continue;
-    s.sched.splice(i, 1);
-    return { id: x.ev, data: x.data };
-  }
-  return null;
+    if (x.due > s.day || (ok && !ok(x.ev))) return false;
+    if (x.node ? x.node !== node : ev.nodes && !ev.nodes.includes(node)) return false;
+    return !ev.cond || !!ev.cond(s);
+  };
+  // (3.1) what there is only today for comes before what can wait; otherwise as they were put down
+  const until = (x) => x.expire ?? Infinity;
+  let take = null;
+  for (const x of s.sched) if (may(x) && (!take || until(x) < until(take))) take = x;
+  if (!take) return null;
+  s.sched.splice(s.sched.indexOf(take), 1);
+  return { id: take.ev, data: take.data };
 }
 
 /**
@@ -280,7 +279,8 @@ function settle(s, c, out, check) {
     died: !!s.dead,
   };
   ctx.goto = null;
-  if (report.days) pend.result.chips.unshift({ text: `經過 ${report.days} 天`, tone: 'neutral' });
+  // ((3.1) the time it took is told once: by the effect that took it, if it was asked for)
+  if (report.days && !report.chips.some((c) => c.text.startsWith('耗時'))) pend.result.chips.unshift({ text: `經過 ${report.days} 天`, tone: 'neutral' });
 }
 
 /** Advance past a finished step or notice: next step, chained event, queued event, or close. */

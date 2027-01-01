@@ -14,6 +14,7 @@
 import { flag, variant } from '../helpers.js';
 import { cluesOf, hasClue, gainClue, sawSwallow, ferryTold, mayAsk, JIAZI_SHORES, hoursToJiaziDawn, jiaziNight, jiaziNow } from '../../world/ferryman.js';
 import { SIT, besideHim } from './jiazi.js';
+import { lookAgain } from './dao.js';
 
 /** How far the system has come (0: none bound). */
 const sysLv = (s) => (s.sys?.bound ? s.sys.lv || 0 : 0);
@@ -352,6 +353,8 @@ const JIAZI = [
       },
       // (3.1) the later ones may be sat through from here too (the first asked it on the shore, once)
       SIT,
+      // (3.1) from 元嬰 on: what his boat does (events/dao.js)
+      lookAgain('jiazi'),
       { text: '走開。', out: {} },
     ],
   },

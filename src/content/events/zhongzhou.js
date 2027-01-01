@@ -25,6 +25,7 @@ import { SWORD_DAY } from '../../world/onward.js';
 import { climbers } from '../../world/beats4.js';
 import { setFree } from '../../world/copies.js';
 import { palaceEmpty } from '../../world/dayan.js';
+import { lookAgain } from './dao.js';
 
 const HG = ['heguidu'];
 const LJ = ['linjiang'];
@@ -222,6 +223,7 @@ export default [
       // (2.3) down into 歸墟 (content/events/xu.js)
       DOWN,
       TILT,
+      lookAgain('boat'),
       { text: '再待一陣。', out: {} },
     ],
   },
@@ -1256,6 +1258,8 @@ export default [
           effects: [['flag', 'ye_lin_asked'], ['insight', 1], ['sysexp', 8]],
         },
       },
+      // (3.1) from 元嬰 on (events/dao.js)
+      lookAgain('ye'),
       { text: '看他練一會兒劍。', show: (s) => flag(s, 'ye_zz_met'), out: { text: '他練了一個時辰，你看了一個時辰。他的劍越來越慢，慢到最後，你覺得那一劍好像一直停在那裡，從來沒有動過。', effects: [['favor', 'ye_guhan', 2], ['insight', 1]] } },
       { text: '走了。', out: {} },
     ],
@@ -1321,6 +1325,7 @@ export default [
               effects: [['frag', 'frag_star'], ['flag', 'gx_page'], ['insight', 3], ['mind', 5], ['sysexp', 40], ['log', '在舊觀星台的石縫裡，找到玄微留下的一頁天機殘頁']],
             },
           },
+          lookAgain('guanxing'),
           { text: '躺下來看星。', show: (s) => flag(s, 'gx_page') && night(s), out: { text: '你看了一夜的星。天快亮的時候，你忽然覺得，那些星星排成的，像是字。', effects: [['mind', 2], ['insight', 1]] } },
           { text: '下山。', out: {} },
         ],
@@ -1842,6 +1847,7 @@ export default [
           effects: [['meet', 'ge_yunheng'], ['flag', 'ge_met'], ['favor', 'ge_yunheng', 2]],
         },
       },
+      lookAgain('yunheng'),
       { text: '走了。', out: {} },
     ],
   },

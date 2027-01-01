@@ -28,7 +28,7 @@ import * as AR from '../world/arts.js';
 import * as SK from '../world/skills.js';
 import { ROOTS, INJURY, BUFFS, REALMS, BEYOND, realmLabel, stageReq, age, lifespan, rateParts, breakthroughInfo, power, atBottleneck, atCeiling, coreOf, techOf } from '../core/cultivation.js';
 import { SLOTS, STAT_WORD, gearOf, slotOf } from '../core/body.js';
-import { dateOf, fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
+import { cnCount, dateOf, fmtDate, fmtDuration, seasonOf, SEASON_NAME } from '../core/calendar.js';
 import { NODES, canSecludeAt, descOf, nodeQi, mapOf } from '../world/map.js';
 import { MAPS, CROSSINGS, mapId, wayFrom } from '../world/atlas.js';
 import { pageCard, setPageWake, yingOpen, pageEnd, pageKept } from '../world/page.js';
@@ -69,6 +69,7 @@ import * as BM from '../core/benming.js';
 import { guardsFor, guardOf, setGuard } from '../world/guard.js';
 import { shenKnown, shenChoices, shenOf, setShen } from '../world/shentong.js';
 import { SHENTONG } from '../content/shentong.js';
+import { EDGE, daoPage, mayLook } from '../world/dao.js';
 
 /** A chapter's ending is up: the world waits (world/ending.js). */
 const endingOn = END.endingOpen;
@@ -2143,7 +2144,12 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           ? h('p.need', `${lv ? `加到${NUM[next.level]}重` : '布陣'}：${next.cost.ls} 靈石、${Object.entries(next.cost.items).map(([k, n]) => `${ITEMS[k].name} ${have(k)}/${n}`).join('、')}（靈氣再 +${(next.qi - (ARRAY[lv]?.qi || 0)).toFixed(1)}，費三個時辰）`)
           : h('p.small', '聚靈陣已經布到三重。再往上，是你如今的陣道參不透的了。'),
         next?.why && !next.why.startsWith('還缺') ? h('p.muted.small', next.why) : null,
-        next ? h('div.item-acts', h('button.btn.small', { disabled: !!next.why || !!s.secl, onclick: () => act((x) => CR.buildArray(x)) }, lv ? '加固陣法' : '布陣')) : null,
+        // (3.1) …and the array you drew yourself, looked at once more (world/dao.js)
+        next || mayLook(s, 'home')
+          ? h('div.item-acts',
+            next ? h('button.btn.small', { disabled: !!next.why || !!s.secl, onclick: () => act((x) => CR.buildArray(x)) }, lv ? '加固陣法' : '布陣') : null,
+            mayLook(s, 'home') ? h('button.btn.small', { disabled: !!s.secl, onclick: () => { closeSheet(); act((x) => startEvent(x, 'dao_home')); } }, '再看一次') : null)
+          : null,
       ),
       h('div.actions.four',
         h('button.action', { onclick: () => openSheet('alchemy') }, h('b', '煉丹'), h('span', '牆角的丹爐')),
@@ -2475,6 +2481,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     if (gc) put(wrap, gc);
     const sc = shenCard();
     if (sc) put(wrap, sc);
+    const dc = daoCard();
+    if (dc) put(wrap, dc);
     put(wrap, statusCard());
     put(wrap, ladderCard());
     return wrap;
@@ -2572,6 +2580,30 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           h('button.btn.small' + (cur === id ? '.on' : ''), { type: 'button', onclick: () => { setShen(s, id); persist(); renderLayer(); } }, SHENTONG[id].name)))
         : null,
       h('ul.shen-list', known.map((id) => h('li', h('b', SHENTONG[id].name), h('span.muted.small', SHENTONG[id].desc)))),
+    );
+  }
+
+  /** (3.1) 悟道 (world/dao.js): the way that is yours, the lines it was made of, and what there is to look at once more. */
+  function daoCard() {
+    const s = ui.s;
+    const D = daoPage(s);
+    if (!D) return null;
+    const worth = `在化神的關口，把握多${cnCount(EDGE * 10)}成。`;
+    const names = (w) => [
+      ...w.waits.map((n) => h('span', n)),
+      ...w.done.map((n) => h('span.muted', `${n}（看過了）`)),
+    ];
+    return h('section.card.dao',
+      h('h3', D.way ? `道・${D.way}` : '悟道'),
+      h('p.muted.small', D.way
+        ? `${fmtDate(D.since, { withDay: false })}，是${D.way}。${worth}想換一樣，就再去看：同一個地方，隔十年又能看一次。`
+        : s.player.realm >= 4
+          ? `從前看過的碑、墳、船、星星，到那裡再看一次，就是一回「悟」。看過三回，就有一樣是你的：${worth}`
+          : '到了元嬰，從前看過的碑、墳、船、星星，再去看一次，也是一回「悟」。'),
+      D.three.length ? h('ul.dao-lines', D.three.map((x) => h('li', h('b', x.line), h('span.muted.small', `${x.way}・${x.name}`)))) : null,
+      s.player.realm >= 4
+        ? h('dl.dao-ways', D.ways.map((w) => [h('dt', w.name), h('dd.small', names(w).length ? names(w) : h('span.muted', '還沒有'))]))
+        : null,
     );
   }
 

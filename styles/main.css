@@ -901,6 +901,41 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
+/* (3.1) 悟道: the lines it was made of; what there is to look at once more, by way */
+.dao-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+.dao-lines li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.dao-ways {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0;
+}
+
+.dao-ways dt {
+  font-weight: 700;
+}
+
+.dao-ways dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  align-self: center;
+}
+
 .pills {
   display: flex;
   align-items: center;

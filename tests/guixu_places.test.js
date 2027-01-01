@@ -23,6 +23,7 @@ import { BEAST_NOTES, NOT_IN_BOOK } from '../src/content/codex.js';
 import { AOBEI_SPRING } from '../src/world/maps/guixu.js';
 import { hsOffers, HS_GOODS, HS_OFFERS, NAME_PRICE, marketNight, SHIGU_WORK_EVERY, aobeiOpens } from '../src/content/events/guixu_places.js';
 import { fresh, resolvePending, goToPoi, pickText, finish, MEADOW } from './helpers.js';
+import { spokenOf } from './heirkit.js';
 
 const DT = 1 / 30;
 /** The world takes a step (a way over, taken, is gone over on the next one). */
@@ -41,6 +42,7 @@ function atGuixu(seed, realm = 4, stage = 0) {
   assert.equal(s.world.map, 'wuhai');
   s.sys.bound = true;
   s.sys.lv = 5;
+  s.vars.dao = spokenOf();
   s.tod = 10;
   s.world.cross = 'wh_far';
   tick(s);
