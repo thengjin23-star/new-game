@@ -3,7 +3,7 @@
 // 3.0 ones written by the code of 3.0.6: an 元嬰 in 天傾 in 3063, a 化神 in 3190). They do what the line at the top says, or anything else: sit for years, cross from land to land, live behind a counter, look at old things again, save
 // and load. Nothing is thrown; nothing is said that is no words; nobody who has gone speaks; and at the end of it
 // everything that was to come has come.
-//   SOAK_ALL=1     all twenty-five, each way of the finger with each end of the page (five of them otherwise); every old save
+//   SOAK_ALL=1     all twenty-five, each way of the finger with each end of the page (five of them otherwise); every old save, thirteen more
 //   SOAK_PART=0/3  …of these, every third, from the first on (to run three parts at once)
 //   SOAK_LOG=1     says how each of them went
 import { test } from 'node:test';
@@ -37,6 +37,8 @@ import { SPOTS, daoPage, wuOf } from '../src/world/dao.js';
 import { LOOKS } from '../src/content/dao.js';
 import { STALLS, mayStay } from '../src/world/fan.js';
 import * as CB from '../src/world/combat.js';
+import { jieFalls } from '../src/core/jie.js';
+import { cloudWaits } from '../src/world/leijie.js';
 import { afterNight, anything, dice, fightOut, go, reload } from './soakkit.js';
 import { ALL, NOT_WORDS, SETTLED } from './heirkit.js';
 import { goTo, goToPoi } from './helpers.js';
@@ -161,15 +163,35 @@ function rise(s, R) {
   s.world.fly = null;
   E.step(s, 0.05, null);
   through(s, R);
+  // (3.2) (the thunder waits: letFall)
+  if (!cloudWaits(s)) under(s, R);
+}
+
+/** In the middle of a 劫: fought for a while, then over one way or the other. */
+function under(s, R) {
+  const ground = s.jie?.place || s.jie?.kind;
+  s.world.fly = null;
   // (kept on your feet, and it a little weaker all the time)
   for (let k = 0; k < 150 && s.jie && !s.pending; k++) {
+    if (!CB.inCombat(s)) E.step(s, 0.05, null);
     for (const b of CB.beastsInWorld(s)) if (b.phantom && b.maxHp) b.hp = Math.min(b.hp, Math.max(1, b.maxHp * (1 - k / 60)));
     if (R.rnd() < 0.9) CB.hero(s).hp = CB.hero(s).cap;
     fightOut(s, R.rnd, R.tally, 30);
   }
-  assert.ok(!s.jie || s.pending, `a 劫 that does not end (${s.jie?.kind})`);
+  assert.ok(!s.jie || s.pending, `a 劫 that does not end (${s.jie?.kind}, ${ground})`);
   R.tally.jie = (R.tally.jie || 0) + 1;
+  R.grounds.push(ground);
   through(s, R);
+}
+
+/** (3.2) The 劫雲 that goes where you go: taken somewhere, or not, and let fall there. */
+const GROUNDS = ['qingshi_town', 'linjiang', 'mirror_lake', 'black_forest', 'wilds', 'iron_mine', 'leize', 'luoxing'];
+function letFall(s, R) {
+  if (R.rnd() < 0.7) travel(s, R, GROUNDS[Math.floor(R.rnd() * GROUNDS.length)]);
+  s.world.fly = null;
+  if (!cloudWaits(s) || A.cloudHeld(s)) return;
+  A.askCloud(s);
+  through(s, R, R.rnd() < 0.3 ? /先叫大家走開/ : /就在這裡/);
 }
 
 /** Do what the line at the top says, where it is of these years. */
@@ -180,6 +202,7 @@ function follow(s, R) {
   R.goals.add(goal.key.split(':')[0]);
   const [kind, what] = goal.key.split(':');
   if (kind === 'bt') rise(s, R);
+  else if (kind === 'jie') letFall(s, R);
   else if (kind === 'life' || kind === 'left') {
     const n = kind === 'life' ? s.npcs[what] : whoNow(s, what);
     if (!travel(s, R, n.loc)) return;
@@ -301,7 +324,7 @@ function reading(s, R) {
 /** from: an old save to take up (tests/fixtures), instead of a life of our own. */
 function play(seed, finger, page, from = null) {
   const R = {
-    rnd: dice(seed), seen: new Set(), goals: new Set(), wrong: new Set(), looks: { got: [], not: [] }, size: 0, sched: 0,
+    rnd: dice(seed), seen: new Set(), goals: new Set(), wrong: new Set(), looks: { got: [], not: [] }, grounds: [], size: 0, sched: 0,
     tally: { casts: 0, fights: 0, travels: 0, saves: 0, crossings: 0, sits: 0, stays: 0, shops: 0, deaths: 0, steps: 0 },
   };
   let s = from ? parseSave(readFileSync(new URL(`./fixtures/${from}`, import.meta.url), 'utf8')) : life(seed, finger, page);
@@ -355,6 +378,8 @@ function play(seed, finger, page, from = null) {
       }
       what += `; then ${s.pending?.id || 'nothing'}`;
       through(s, R);
+      // (the 劫 come down, by your leave or without it)
+      if (jieFalls(s)) under(s, R);
     }
   } catch (e) {
     return { ...R, s, first, error: `seed ${seed} (${finger}, ${page}), ${yearNow(s)}, step ${R.tally.steps} (${what}): ${e.stack}` };
@@ -377,7 +402,7 @@ test('長玩・重抄 3.1：3050 年活到 3330 年，跨過 3112、3212、3312 
       const t0 = performance.now();
       const run = play(k, finger, page, from);
       const { s } = run;
-      if (process.env.SOAK_LOG) console.log('CENTURIES', k, finger, page, `${Math.round(performance.now() - t0)} ms`, yearNow(s), JSON.stringify(run.tally), 'save', run.size, 'sched', run.sched, 'goals', [...run.goals].join(' '), 'events', process.env.SOAK_LOG > 1 ? [...run.seen].sort().join(' ') : run.seen.size, JSON.stringify({ copy: s.vars.copy?.plays, dayan: s.vars.dayan, hu: s.vars.hujie, jiazi: s.vars.jiazi, dao: s.vars.dao?.way, wu: s.vars.dao?.wu?.length, fan: s.vars.fan?.sum }), 'looks', JSON.stringify(run.looks));
+      if (process.env.SOAK_LOG) console.log('CENTURIES', k, finger, page, 'thunder', run.grounds.join(), `${Math.round(performance.now() - t0)} ms`, yearNow(s), JSON.stringify(run.tally), 'save', run.size, 'sched', run.sched, 'goals', [...run.goals].join(' '), 'events', process.env.SOAK_LOG > 1 ? [...run.seen].sort().join(' ') : run.seen.size, JSON.stringify({ copy: s.vars.copy?.plays, dayan: s.vars.dayan, hu: s.vars.hujie, jiazi: s.vars.jiazi, dao: s.vars.dao?.way, wu: s.vars.dao?.wu?.length, fan: s.vars.fan?.sum }), 'looks', JSON.stringify(run.looks));
       const who = `${from || `${finger}, ${page}`} (seed ${k})`;
       assert.equal(run.error, null, run.error || '');
       assert.deepEqual([...run.wrong], [], who);

@@ -182,6 +182,8 @@ export function cloudOver(s, how, J, { roofs = 0 } = {}, report = null) {
   if (ground === 'town' && roofs) s.queue.push('lj_town');
   if (ground === 'marsh' && how === 'won') {
     applyEffects(s, [['item', 'leisui', MARROW]], {}, report);
+    // (what it scraped off lies there on the water, at your feet: content/events/leijie.js)
+    if (!s.flags.lj_knife) s.queue.push('lj_knife');
     return '水面上浮著幾塊東西，還在亮。你伸手去撈，指尖麻了一下。是雷髓。別的地方的雷，落完了就沒有了；這裡的，會留下來。';
   }
   return '';

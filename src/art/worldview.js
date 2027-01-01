@@ -1877,7 +1877,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
           if (b.zones) for (const [zx, zy] of b.zones) lamp(zx, zy, [255, 176, 150], 74, 0.5);
           else lamp(b.x + (b.aim?.[0] || 0) * 44, b.y + (b.aim?.[1] || 0) * 44, [255, 176, 150], 120, 0.5);
         }
-        for (const q of [...(C.pools || []), ...(C.bursts || [])]) lamp(q.x, q.y, [255, 190, 170], q.r * 1.3, 0.4);
+        for (const q of [...(C.pools || []), ...(C.bursts || [])]) lamp(q.x, q.y, q.jolt ? [196, 190, 255] : [255, 190, 170], q.r * 1.3, 0.4);
       }
       for (const p of POIS) {
         if (!E.poiVisible(s, p)) continue;

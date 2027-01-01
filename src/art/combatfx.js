@@ -596,13 +596,33 @@ function ring(g, x, y, r) {
   g.arc(x, y, r, 0, Math.PI * 2);
 }
 
+/** Little lightning along a rim: from it inward and along it, never twice in one place. */
+function crackle(g, x, y, r, now, lw, seed, on = 1) {
+  const n = Math.floor(now * 13);
+  g.strokeStyle = rgba(THUNDER_LIT, 0.9 * on);
+  g.lineWidth = lw(1.3);
+  g.lineJoin = 'round';
+  for (let i = 0; i < 5; i++) {
+    const q = Math.abs(Math.sin((n + i * 3.7 + seed * 11.3) * 12.9898) * 43758.5453) % 1;
+    const a = (i / 5) * Math.PI * 2 + q * 1.2;
+    g.beginPath();
+    for (let j = 0; j <= 3; j++) {
+      const jag = ((q * (7 + j * 5)) % 1) - 0.5;
+      const k = r * (1 - (j % 2) * 0.16 - 0.1 * Math.abs(jag));
+      const an = a + j * 0.16 + jag * 0.1;
+      if (j) g.lineTo(x + Math.cos(an) * k, y + Math.sin(an) * k);
+      else g.moveTo(x + Math.cos(an) * k, y + Math.sin(an) * k);
+    }
+    g.stroke();
+  }
+}
+
 /**
  * (3.1) A ring of thunder on its way (world/foxfight.js): crackling along its rim, with a line to whom it goes for; dim and
  * bright by turns while it reads, its rim broken while it cannot see; and once it is about to come down, a warning like any
  * other blow's, red-rimmed and filling. (Whoever would take it for her steps in; whoever would not, out.)
  */
 function thunderRing(g, b, to, now, lw) {
-  const TAU = Math.PI * 2;
   const p = b.wind ? Math.min(1, b.st / b.wind) : 0;
   const reads = b.state === 'read';
   const blind = b.state === 'lost';
@@ -628,24 +648,7 @@ function thunderRing(g, b, to, now, lw) {
       g.stroke();
     }
   }
-  // the crackle: from the rim inward and along it, never twice in one place
-  const n = Math.floor(now * 13);
-  g.strokeStyle = rgba(THUNDER_LIT, 0.9 * on);
-  g.lineWidth = lw(1.3);
-  g.lineJoin = 'round';
-  for (let i = 0; i < 5; i++) {
-    const q = Math.abs(Math.sin((n + i * 3.7 + b.n * 11.3) * 12.9898) * 43758.5453) % 1;
-    const a = (i / 5) * TAU + q * 1.2;
-    g.beginPath();
-    for (let j = 0; j <= 3; j++) {
-      const jag = ((q * (7 + j * 5)) % 1) - 0.5;
-      const r = b.r * (1 - (j % 2) * 0.16 - 0.1 * Math.abs(jag));
-      const an = a + j * 0.16 + jag * 0.1;
-      if (j) g.lineTo(b.x + Math.cos(an) * r, b.y + Math.sin(an) * r);
-      else g.moveTo(b.x + Math.cos(an) * r, b.y + Math.sin(an) * r);
-    }
-    g.stroke();
-  }
+  crackle(g, b.x, b.y, b.r, now, lw, b.n, on);
   if (reads) {
     // what it makes of it: strokes of a character, one after another
     g.strokeStyle = rgba(THUNDER_LIT, 0.95);
@@ -842,6 +845,18 @@ export function drawGroundMarks(g, s, C, kit, u = 1, { round = false } = {}) {
   // (3.0) a star going out (星骸 brought down): where it will burst, filling as it comes to it
   for (const q of C.bursts || []) {
     const p = Math.max(0, Math.min(1, (now - q.t0) / Math.max(0.1, q.at - q.t0)));
+    if (q.jolt) {
+      // (3.2) thunder that went into the water and runs along the shore (world/thunder.js)
+      g.fillStyle = rgba(THUNDER, 0.16 + 0.2 * p);
+      ring(g, q.x, q.y, q.r);
+      g.fill();
+      crackle(g, q.x, q.y, q.r, now, lw, q.x + q.y, 0.5 + 0.5 * p);
+      g.strokeStyle = rgba(RED, 0.5 + 0.4 * p);
+      g.lineWidth = lw(1.8);
+      ring(g, q.x, q.y, q.r);
+      g.stroke();
+      continue;
+    }
     g.fillStyle = rgba(STAR, 0.16 + 0.12 * p);
     ring(g, q.x, q.y, q.r);
     g.fill();

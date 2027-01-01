@@ -530,6 +530,31 @@ test('at the water of 雷澤, once you have been through it: what the thunder is
   }
 });
 
+test('come through at 雷澤 itself, you are told there and then; and not a second time', () => {
+  const s = under({ region: 'leize' });
+  s.flags.sys_awakened = true;
+  through(s, 95);
+  assert.equal(s.player.realm, 5);
+  const next = () => { let n = 0; while (s.pending && s.pending.id !== 'lj_knife' && n++ < 8) continueEvent(s); return s.pending?.id; };
+  assert.equal(next(), 'lj_knife');
+  pickText(s, '放回水上');
+  finish(s);
+  assert.ok(s.flags.lj_knife);
+  assert.notEqual(pickEvent(s, 'explore', 'leize', { poi: 'lz_drift' }), 'lj_knife');
+  // (who has not come through it has seen nothing yet)
+  const t = under({ region: 'leize' });
+  Object.assign(t.player, { items: {}, yyRest: t.day });
+  t.vars.escape = t.day;
+  CB.combatOf(t).me.hp = 1;
+  play(t, 90, () => null, (x) => !x.jie);
+  let n = 0;
+  while (t.pending && n++ < 8) {
+    assert.notEqual(t.pending.id, 'lj_knife');
+    continueEvent(t);
+  }
+  assert.ok(!t.flags.lj_knife);
+});
+
 // ── saves ──
 
 test('a save of 3.1: one under way begins again where it stands; one not begun is given its seven days', () => {
