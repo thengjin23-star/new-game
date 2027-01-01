@@ -5,12 +5,16 @@
 // you), and whether you have it.
 
 import { ferryTold, jiaziList, jiaziMore } from '../world/ferryman.js';
-import { ago, cnCount, DAYS_PER_YEAR, fmtDate } from '../core/calendar.js';
+import { ago, cnCount, DAYS_PER_YEAR, fmtDate, START_YEAR } from '../core/calendar.js';
 import { tqOf, yearWords, skyTouched } from '../world/tianqing.js';
 import { dayLasted, dayanOf, endWay, soughtFor } from '../world/dayan.js';
+import { castOf } from '../world/copies.js';
 
 const frag = (s, id) => !!s.sys?.frags?.includes(id);
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
+
+/** (3.1) The plays before the gate that you saw or heard of: [[which time, how it went]], the earliest first. */
+const againIn = (s) => Object.entries(s.vars?.copy?.plays || {}).filter(([, P]) => P.seen || P.way != null).map(([k, P]) => [Number(k), P]).sort((a, b) => a[0] - b[0]);
 
 export const ERAS = ['上古', '天河斷絕', '三千年來', '近世', '不知年代'];
 
@@ -275,6 +279,23 @@ export const ANNALS = [
     id: 'wh_paper', era: '近世', title: '江上的紙', where: '無盡海・江口',
     got: (s) => !!s.flags.jk_paper_seen,
     text: '天元三千零二十二年七月十五以後，大江上漂下來很多紙，紙上的字大半被江水洇開了。江口的漁民說：紙上的字是給天上看的，撈到了就曬乾，曬乾了就燒。',
+  },
+  // (3.1) the same page again (world/copies.js), as far as it has gone that you know of
+  {
+    id: 'copied_out', era: '近世', title: '又是這一段', where: '東荒・青石鎮',
+    got: (s) => againIn(s).length > 0,
+    text: (s) => {
+      const list = againIn(s);
+      if (!list.length) return '';
+      const [k, P] = list[0];
+      const year = (n) => yearWords(START_YEAR + n * 100);
+      return [
+        `${year(k)}二月，青石鎮${castOf(k).his}家門前有人退婚。同一道台階，同一頂轎子，說的話跟${year(0)}林家門前那一回，一個字也不差。${P.gone ? '說到一半，那少年說了一聲「好」，走了；往下那一段，沒有人演。' : ''}`,
+        list.length > 1 ? `後來每隔一百年，${list.slice(1).map(([n]) => year(n)).join('、')}，都是這一段。` : '',
+        s.flags.ty_book_seen ? '寫命簿的那隻手，斷了一根指頭，寫不出新的字，只能照著舊的抄。抄到了頭，就翻回第一頁，從頭再抄一遍。' : '鎮上的人沒有一個覺得哪裡不對。',
+        s.vars.copy?.said ? '近來，街上的人偶爾會停下來，想一想：這句話，我是不是說過？' : '',
+      ].filter(Boolean).join('\n\n');
+    },
   },
   // (3.1) how 大衍 came to its end (world/dayan.js)
   {

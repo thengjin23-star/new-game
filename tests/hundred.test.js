@@ -496,7 +496,7 @@ test('見聞: how long ago it was goes by the day in the annals and the stories 
     for (const k of ['dengsou_name_read', 'yn_wait']) s.flags[k] = true;
     const out = {};
     for (const a of ANNALS) out[`annals ${a.id}`] = String(resolve(a.text, s));
-    for (const t of STORIES) out[`story ${t.id}`] = [...t.steps.map(([label]) => (typeof label === 'function' ? ifAny(() => label(s)) : label)), ifAny(() => t.end(s)), ifAny(() => t.next(s))].filter(Boolean).join('\n');
+    for (const t of STORIES) out[`story ${t.id}`] = [...(typeof t.steps === 'function' ? t.steps(s) : t.steps).map(([label]) => (typeof label === 'function' ? ifAny(() => label(s)) : label)), ifAny(() => t.end(s)), ifAny(() => t.next(s))].filter(Boolean).join('\n');
     return Object.fromEntries(Object.entries(out).map(([k, t]) => [k, t.replace(/「[^」]*」/g, '').match(N) || []]));
   };
   const [then, now] = [said(1), said(200)];

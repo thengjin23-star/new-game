@@ -17,9 +17,10 @@ import { landTable, landList, landPeopleTable } from './maps/index.js';
 import { about, both, lives, mark, not, said, since, until } from './when.js';
 import { huFox, huOver, huState, huWhole } from './foxnight.js';
 import { pitied, stallKeeper } from './houses.js';
-import { setFree } from './copies.js';
+import { PLAYERS, castOf, copied, copyOf, onStage, setFree } from './copies.js';
+import { pactAs } from './beats4.js';
 import { STREETS } from './twice.js';
-import { TWICE } from '../content/copied.js';
+import { GATE, TWICE, YARD } from '../content/copied.js';
 import { riverBackwards } from './ferryman.js';
 import { palaceNow } from './dayan.js';
 import { cnCount, yearNow } from '../core/calendar.js';
@@ -393,9 +394,41 @@ const CALLS = {
 /** What is called out there now. */
 export const callLines = (s, region) => said(s, CALLS[region]);
 
+// ── (3.1) the play before the two gates, while it waits for you to come upon it (copies.js onStage) ──
+
+const cast = (s) => castOf(copyOf(s));
+/** Before 林家's: everyone stands where they stood the first time. (then, the boy was 林塵 himself, and that is where he stands of a morning) */
+const atGate = (s) => onStage(s, 'lin_gate') !== null;
+const gateAgain = (s) => onStage(s, 'lin_gate') > 0;
+/** …three years on, before 沈家's (the first time, the two of them were people with days of their own). */
+const inYard = (...ends) => (s) => onStage(s, 'shen_gate') > 0 && ends.includes(pactAs(s, copyOf(s)));
+/** One of them: what they look like, and what they say, as far as it can still be read. */
+const part = (s, name, { calls, chat }) => ({ name, look: PLAYERS[name], calls: calls.map((t) => copied(t, copyOf(s))), chat: chat.map((t) => copied(t, copyOf(s))) });
+const player = (who, as = null) => (s) => {
+  const words = YARD[as || pactAs(s, copyOf(s))] || YARD.copied;
+  // (out of their parts, their words are their own, and whole)
+  const mine = words[who] || YARD.copied[who];
+  const name = cast(s)[who];
+  return words === YARD.copied ? part(s, name, mine) : { name, look: PLAYERS[name], ...mine, ...(words === YARD.bare && who === 'boy' ? { look: `${PLAYERS[name]}_smith` } : {}) };
+};
+const STAGE = { region: 'qingshi_town', hours: [0, 24], act: 'stand' };
+const ON_STAGE = [
+  { ...STAGE, id: 'cp_steward', name: '管事', look: 'steward', at: [2010, 3060], face: 1, act: 'tell', aloud: true, when: atGate, who: (s) => ({ ...part(s, `${cast(s).hers}家管事`, GATE.steward), look: 'steward' }) },
+  { ...STAGE, id: 'cp_front', name: '轎夫', look: 'bearer', at: [1899, 3096], face: 1, when: atGate, ...GATE.front },
+  { ...STAGE, id: 'cp_rear', name: '轎夫', look: 'bearer', at: [1981, 3096], face: -1, when: atGate, who: (s) => ({ calls: GATE.rear.calls, chat: copyOf(s) ? GATE.rear.again : GATE.rear.chat }) },
+  { ...STAGE, id: 'cp_boy', name: '少年', look: 'lu_ran', at: [2060, 3112], face: -1, when: gateAgain, who: (s) => part(s, cast(s).boy, GATE.boy) },
+  { ...STAGE, id: 'cp_yard_boy', name: '少年', look: 'lu_ran', at: [2512, 3094], face: 1, when: inYard('copied', 'won', 'bare'), who: player('boy') },
+  { ...STAGE, id: 'cp_yard_girl', name: '小姐', look: 'gu_wan', at: [2574, 3094], face: -1, when: inYard('copied', 'won', 'bare'), who: player('girl') },
+  { ...STAGE, id: 'cp_alone', name: '小姐', look: 'gu_wan', at: [2540, 3092], face: -1, aloud: true, when: inYard('gone'), who: player('girl', 'gone') },
+  // (at the bean curd, and not at the gate at all)
+  { ...STAGE, id: 'cp_bowl_boy', name: '少年', look: 'lu_ran', at: [2276, 3146], face: 1, act: 'sit', aloud: true, when: inYard('both'), who: player('boy', 'both') },
+  { ...STAGE, id: 'cp_bowl_girl', name: '小姐', look: 'gu_wan', at: [2326, 3148], face: -1, act: 'sit', aloud: true, when: inYard('both'), who: player('girl', 'both') },
+];
+
 /**
  * Townsfolk with a place and an hour of their own. (3.1) who: (s) => who has it now and what they are at, { name, look, act,
  * face, calls, chat }; their lines come and go as the street's do. when: (s) => whether they are there at all (these days).
+ * aloud: they talk to the whole street, one line after the other, and are heard before the rest of it.
  */
 export const EXTRAS = [
   {
@@ -445,6 +478,7 @@ export const EXTRAS = [
       '「小時候都叫小釘子，長大了都叫老韓。」他想了想，「我長得慢。」',
     ],
   },
+  ...ON_STAGE,
   // (the other maps' own: world/maps/)
   ...landList('extras'),
 ];
@@ -775,10 +809,14 @@ function updateChatter(s, L, dt) {
     if (lines?.length) cands.push([k, lines]);
   }
   if (!cands.length) return;
-  const [ent, lines] = cands[Math.floor(Math.random() * cands.length)];
+  const aloud = cands.filter(([e]) => e.aloud && e !== L.lastSpeaker);
+  const from = aloud.length && Math.random() < 0.75 ? aloud : cands;
+  const [ent, lines] = from[Math.floor(Math.random() * from.length)];
   if (ent === L.lastSpeaker && cands.length > 1) return;
   L.lastSpeaker = ent;
-  speak(L, ent, lines[Math.floor(Math.random() * lines.length)]);
+  // (who talks to the whole street says things in their order)
+  if (ent.aloud) ent.said = (ent.said ?? -1) + 1;
+  speak(L, ent, lines[ent.aloud ? ent.said % lines.length : Math.floor(Math.random() * lines.length)]);
 }
 
 /** The people of the world, for a frame. */

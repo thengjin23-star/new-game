@@ -30,6 +30,46 @@ export const WORD = {
   ye: (c) => `天劍宗的葉孤寒路過青雲宗，看見了${c.boy}。他把手按在劍上，站了一會兒，沒有拔。有人問他怎麼了。他說：「這句話，我說過了。」`,
 };
 
+// ── the play as it stands ready in the street, before you have walked up to it (docs 七; who and where: world/people.js) ──
+
+/** Before 林家's gate, in the first year's words and names (copies.js copied: whose they are changes, and letters go). */
+export const GATE = {
+  steward: {
+    calls: ['我家小姐已被青雲宗長老看中，不日便要入宗修行。', '林家少爺修為盡失，這門親事——作罷！', '婚書在此，請諸位鄰里做個見證。'],
+    chat: ['「退後些。」管事看著手裡那張紙，「我還沒唸完。」'],
+  },
+  front: { calls: ['讓一讓，讓一讓。', '這頂轎子，輕。'], chat: ['「輕。」轎夫揉著肩膀，「小姐不說話的時候，轎子特別輕。」'] },
+  rear: {
+    calls: ['日頭這麼大，還要站多久？', '等唸完就走。'],
+    chat: ['「抬過來，再抬回去。」轎夫說，「一樣的錢。」'],
+    again: ['「這條路，我頭一回走。」轎夫撓了撓頭，「可是腳認得。」'],
+  },
+  boy: { calls: ['……'], chat: ['他攥著拳頭，指節發白，沒有看你。'] },
+};
+/** The chair, if you look at it: she is in there. */
+export const CHAIR = '轎簾垂著。簾縫裡伸出兩根手指，把簾子撩開一線，停了一會兒，又放下了。';
+
+/** Three years on, before 沈家's: by how it is going to end (beats4.js pactAs). */
+export const YARD = {
+  copied: {
+    boy: { calls: ['我來了。'], chat: ['「三年。」他說，「一天也沒有多。」'] },
+    girl: { calls: ['你來了。'], chat: ['她按著劍，沒有看你。「開始了嗎？」她問。'] },
+  },
+  // he walked off three years ago
+  gone: { girl: { calls: ['……', '他該到了。'], chat: ['「你看見他了沒有？」她問。過了一會兒，又說：「……見了要說什麼，我也想不起來。」'] } },
+  // no ring: he has been at a forge
+  bare: {
+    boy: { calls: ['借過，借過。', '這個沉，小心腳。'], chat: ['他把懷裡的布包換了一隻手。「不是來打架的。」他說。'] },
+    girl: { calls: ['你來了。'], chat: ['「他抱著什麼？」她問你，手還按在劍上。'] },
+  },
+  // you walked up to them: on the bench by the bean curd
+  both: {
+    boy: { calls: ['放糖。', '誰家的豆花放鹽？'], chat: ['他把碗推過來。「你評評理。」'] },
+    girl: { calls: ['放鹽。', '那是你沒吃過。'], chat: ['「放鹽。」她說，「從前沒有人問過我，要放什麼。」'] },
+  },
+};
+YARD.won = YARD.copied;
+
 // ── the end of it (docs 七; the days and the staging: world/twice.js; the card: content/events/copied.js cp_twice) ──
 
 /** What somebody in the street says to you. Twice. */

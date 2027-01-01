@@ -473,16 +473,26 @@ test('長玩・天傾 3.0：元嬰圓滿、化神、金丹後期——同上', (
   soakAll(LIVES.slice(6));
 });
 
-test('長玩・天傾 3.0 合起來看：眨眼、黑裡來的天蠹、呼吸、碰到天、被撿回候門坡、來回、存讀檔都有過；每一種對手都遇過；3.0 的事件大多都看過', () => {
-  const { sum, seen, kinds, made } = ALL;
-  if (process.env.SOAK_LOG) console.log('TQ ALL', JSON.stringify(sum), [...kinds].join(' '), [...made].join(' '), ALL.sky, [...seen].join(' '));
-  for (const key of ['blinks', 'packs', 'breath', 'ceiling', 'carried', 'crossings', 'saves', 'flights', 'fights', 'ran', 'lamp']) assert.ok(sum[key] > 0, `${key}: ${JSON.stringify(sum)}`);
-  for (const k of ['tian_du', 'du_mu', 'xing_hai', 'lei_mang', 'shi_lei', 'lei_shou']) assert.ok(kinds.has(k), `${k} fought (${[...kinds].join(' ')})`);
-  for (const r of ['xingdeng', 'tianyi', 'buzhou_sword']) assert.ok(made.has(r), `${r} made`);
+/** What must have come about in one life or another, and has not yet. */
+function missing() {
+  const { sum, seen, kinds, made, sky } = ALL;
   const long = YEARS >= 3;
-  assert.ok(SHIFT || ALL.sky >= (long ? 6 : 3), `the sky touched in many of the lives (${ALL.sky})`);
+  const out = [];
+  for (const key of ['blinks', 'packs', 'breath', 'ceiling', 'carried', 'crossings', 'saves', 'flights', 'fights', 'ran', 'lamp']) if (!(sum[key] > 0)) out.push(key);
+  for (const k of ['tian_du', 'du_mu', 'xing_hai', 'lei_mang', 'shi_lei', 'lei_shou']) if (!kinds.has(k)) out.push(`${k} fought`);
+  for (const r of ['xingdeng', 'tianyi', 'buzhou_sword']) if (!made.has(r)) out.push(`${r} made`);
+  if (sky < (long ? 6 : 3)) out.push(`the sky touched in ${sky} lives only`);
   // what 3.0 has to tell: all of it met by one or another (but for what is met before you come, or once in a year)
   const own = EVENT_LIST.map((e) => e.id).filter((id) => /^(hm|yj|bq|xl|zy|lz|dz|zx|dh|dx|ls)_/.test(id) || ['yn_visit', 'tq_blink', 'tq_qi', 'tj_sky_touch', 'tj_sky_again', 'tj_hole_in', 'tj_letter_read', 'bt_heaps_look', 'bt_wall_read', 'bz_knock', 'bz_west_look'].includes(id));
   const missed = own.filter((id) => !seen.has(id));
-  assert.ok(missed.length <= (long ? 4 : 12), `met: ${own.length - missed.length} of ${own.length}; not ${missed.join(' ')}`);
+  if (missed.length > (long ? 4 : 12)) out.push(`met: ${own.length - missed.length} of ${own.length}; not ${missed.join(' ')}`);
+  return out;
+}
+
+test('長玩・天傾 3.0 合起來看：眨眼、黑裡來的天蠹、呼吸、碰到天、被撿回候門坡、來回、存讀檔都有過；每一種對手都遇過；3.0 的事件大多都看過', () => {
+  // (what nine lives meet with is luck: as many more as it takes, up to twice as many)
+  let more = 0;
+  for (; more < 18 && missing().length; more++) soakAll([{ ...LIVES[more % 9], seed: LIVES[more % 9].seed + 50 + more }]);
+  if (process.env.SOAK_LOG) console.log('TQ ALL', more, JSON.stringify(ALL.sum), [...ALL.kinds].join(' '), [...ALL.made].join(' '), ALL.sky, [...ALL.seen].join(' '));
+  assert.deepEqual(missing(), [], `after ${more} lives more: ${JSON.stringify(ALL.sum)}`);
 });

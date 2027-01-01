@@ -5,7 +5,7 @@
 // next(s) → what you might do now, or null }.
 
 import { WINDOWS } from '../world/arcs.js';
-import { ago, fmtDate } from '../core/calendar.js';
+import { ago, cnNum, dateOf, fmtDate, yearWords } from '../core/calendar.js';
 import { lineOf, openLine, pageEnd } from '../world/page.js';
 import { rivalOf, RIVAL_WINS } from '../world/rival.js';
 import { duel2Due, duel3Due } from '../world/duel.js';
@@ -16,6 +16,11 @@ import { tqOf, tqDay, skyTouched, knocks, gateListens, cnWhole } from '../world/
 import { nameNow, stillThere, whoNow } from '../world/heirs.js';
 import { foxShuns, huOver, huState } from '../world/foxnight.js';
 import { dayanOf, endWay } from '../world/dayan.js';
+import { castOf, pactDays } from '../world/copies.js';
+import { CRAFTS, FULL, STALLS, YEAR_SEASONS, seasonsAt, seasonsIn } from '../world/fan.js';
+import { FROM_REALM, SPOTS, WAYS, daoOf, leftToSee, wuOf } from '../world/dao.js';
+import { LIVES, dyingNow, goneAs } from '../world/lives.js';
+import { NODES } from '../world/map.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -105,7 +110,70 @@ const XW_END = {
   silent: '你沒有說話。他說：「走吧。路還長。」',
 };
 
-export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海', '天傾'];
+// ── (3.1) 重抄 (docs/3.1重抄做法.md) ──
+
+/** Those of the plays before the gate that you know of, seen or heard of, the earliest first: [[which time, how it went]]. */
+const plays = (s) => Object.entries(s.vars.copy?.plays || {}).filter(([, P]) => P.seen || P.way != null).map(([k, P]) => [Number(k), P]).sort((a, b) => a[0] - b[0]);
+/** What you did there, if it was more than to stand and look: of the first time you did. */
+const PART = {
+  her: '你走上台階，問她：「你自己，想撕嗎？」',
+  him: '你走上台階，問他：「吃過飯沒有？」',
+  paper: '你走上台階，接過那兩半婚書。十六年前寫的，墨還是濕的',
+  line: '你替他說了一句：「莫欺少年窮。」那一句，是寫好的',
+  took: '你接過那紙婚書。寫名字的那一格，空了',
+};
+const partIn = (s) => plays(s).map(([, P]) => PART[P.how === 'up' ? P.up : P.how]).find(Boolean);
+/** …and how the three years ended, [the step, the close of it]. (the last is for who was there, and had said the line) */
+const PACT = {
+  copied: ['三年之約：一劍，一句話', '一劍，一句話。都是寫好的。'],
+  gone: ['三年之約：他沒有來', '她等到中午，把劍收了：「那我今天做什麼？」'],
+  bare: ['三年之約：他帶了一把自己打的劍', '她收下了那把劍。說，比她那把好。'],
+  both: ['三年之約：台上一個人也沒有', '豆花該放糖，還是該放鹽，兩個人還在爭。'],
+  thanked: ['三年之約：一劍，一句話', '他贏了，回過頭來謝你。謝的那一句，也是寫好的。'],
+};
+const pactOf = (P) => (P?.pact ? PACT[P.pact === 'won' ? (P.pactSeen ? 'thanked' : 'copied') : P.pact] : null);
+/** The yard of the seventh month: you were there, or the day has gone by as it is written. */
+const yardIn = (s) => plays(s).some(([k, P]) => P.test || ((s.vars.copy.done?.test || 0) >= k && !P.gone && P.how !== 'up'));
+
+/** What 林塵 makes of it, when it is over (content/events/copied.js LIN_AFTER), by how it went. */
+const RING_END = {
+  copied: '「那一劍，」他說，「我一直以為，是我的。」',
+  gone: '「我那時候，」他說，「從來沒有想過，可以不去。」',
+  both: '「青石鎮的豆花，」他問，「還是三文？」',
+  bare: '它生氣了，三年沒有跟他說話。他好像覺得，這樣很好。',
+  thrown: '那孩子給他寫信，問淬火的事。他回信說，不懂。',
+};
+const ringEnd = (s) => {
+  const P = s.vars.copy?.plays?.[s.vars.copy.lin];
+  const how = P?.pact === 'won' ? 'copied' : P?.pact || 'copied';
+  return RING_END[how === 'bare' && s.flags.lin_ring_thrown ? 'thrown' : how];
+};
+/** Is one of them over that he has not spoken of yet? */
+const linWaits = (s) => !dead(s, 'lin_chen') && plays(s).some(([k]) => k > (s.vars.copy.lin || 0) && s.day >= pactDays(k)[1]);
+
+/** So many seasons, in words. */
+const YEARS = (n) => (n === 2 ? '兩' : cnNum(n));
+const stay = (n) => {
+  const y = Math.floor(n / YEAR_SEASONS);
+  const q = n % YEAR_SEASONS;
+  return !y ? `${YEARS(q)}季` : q ? `${YEARS(y)}年零${YEARS(q)}季` : `${YEARS(y)}年`;
+};
+/** What is with you, once there is a way that is yours. */
+const WAY_END = {
+  jian: '一片葉子從你面前落下來，分成了兩片。你沒有動過。',
+  dan: '一隻凍僵的蟲子在你手心裡坐了一會兒，飛走了。',
+  zhen: '風吹過來，繞過你的三個腳印，往兩邊去了。',
+  xing: '你看著天上什麼也沒有的地方。天黑以後，那裡亮起了頭一顆星。',
+  du: '雨落到你頭上的時候，都往旁邊讓了一讓。',
+  ren: '一個挑擔的人在你旁邊坐下，遞給你半個餅。他沒有讓路。',
+};
+/** Looked at once more: a thing of its own; the graves of those you saw off, any of them; an ordinary life. */
+const againAt = (spot) => (s) => (spot === 'fan' ? wuOf(s).some((x) => x.at === 'fan') : Object.keys(s.vars.dao?.at || {}).some((k) => (spot === 'farewell' ? k.startsWith('gr_') : k === spot)));
+/** Those you knew who go (world/lives.js), in their order. */
+const mine = (s) => Object.keys(LIVES).filter((id) => s.npcs[id]?.met && (s.npcs[id].alive || goneAs(s, id)));
+const WENT = { with: '最後那一晚，你在', bye: '你去道過別', none: '走的時候，你不在' };
+
+export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海', '天傾', '重抄'];
 
 export const STORIES = [
   // ── 主線 ──
@@ -224,6 +292,9 @@ export const STORIES = [
       ['候門坡：三個等門開的人', f('hm_met')],
       ['落星原：人走了，名字就從天上掉下來', seen('ls_arrive')],
       ['天腳：伸手，摸到了天', (s) => skyTouched(s) != null],
+      // (3.1) the same page again; and somebody who has heard himself
+      [(s) => (plays(s)[0]?.[1].seen ? '青石鎮，又有人退婚。你看過這一段' : '青石鎮，又有人退婚。你聽過這一段'), (s) => plays(s).length > 0],
+      ['街上有人問：「我剛才，是不是說過這句話？」', (s) => !!s.vars.copy?.said],
     ],
     end: () => null,
     next: (s) =>
@@ -231,7 +302,8 @@ export const STORIES = [
         : tqDay(s) == null ? '不周山的西邊，沒有人說得清是什麼樣子。斷雲崖往西，有一條小路。'
           : !s.flags.hm_met ? '往西走，坡上有一堆火。'
             : skyTouched(s) == null ? '順著倒下的柱子往西北走。天，在那裡碰到了地。'
-              : '門還沒有開。不急：隔些日子，去敲一回。',
+              : s.vars.copy?.said ? '門還沒有開。街上的人，開始聽見自己說過的話了。'
+                : '門還沒有開。不急：隔些日子，去敲一回。',
   },
   // ── 人物 ──
   {
@@ -1192,12 +1264,85 @@ export const STORIES = [
     end: (s) => (s.flags.xiaoqi_arm ? '他換回一顆金丹；那個人換回一條狗。' : null),
     next: (s) => (!s.flags.xiaoqi_arm ? '交情再深一點，他也許會說那條胳膊是怎麼沒的。' : null),
   },
+  // ── (3.1) 重抄 ──
+  {
+    id: 'copy', group: '重抄', title: '一字不差',
+    start: (s) => plays(s).length > 0,
+    steps: [
+      [(s) => {
+        const [k, P] = plays(s)[0];
+        const gate = `${castOf(k).his}家門前`;
+        return P.gone ? `${gate}，又有人來退婚。話才說了一半，他說了聲「好」，走了`
+          : P.seen ? `${gate}，又退了一次婚。一個字也沒有變` : `聽說${castOf(k).his}家又讓人退了婚。一個字也沒有變`;
+      }, (s) => plays(s).length > 0],
+      [partIn, (s) => !!partIn(s)],
+      ['七月，族比：一掌，三口血', yardIn],
+      [(s) => pactOf(plays(s).find(([, P]) => P.pact)?.[1])?.[0], (s) => plays(s).some(([, P]) => P.pact)],
+      ['又過了一百年，又是一回。這一回，連名字也沒有換', (s) => plays(s).some(([k], i) => i > 0 && k === 2)],
+      ['又一回。字，一個一個地少了', (s) => plays(s).some(([k], i) => i > 0 && k > 2)],
+    ],
+    end: (s) => pactOf(plays(s).at(-1)[1])?.[1] || null,
+    next: (s) => {
+      const k = plays(s).at(-1)[0];
+      return s.day < pactDays(k)[1] ? `三年之約：${yearWords(dateOf(pactDays(k)[0]).year)}二月底，${castOf(k).hers}家演武場。` : null;
+    },
+  },
+  {
+    id: 'copy_ring', group: '重抄', title: '傳戒',
+    start: seen('cp_ring'),
+    steps: [
+      ['林塵來找你。他聽見了兩個字：「傳戒。」', seen('cp_ring')],
+      [(s) => (s.vars.copy.ring === 'passed' ? '黑戒指，給了下一個人' : s.flags.lin_ring_thrown ? '戒指在江底。他空著手，去看了那個孩子' : '他把戒指又戴了回去，空著手，去看了那個孩子'), (s) => !!s.vars.copy?.ring],
+      ['那一場過去了，他跟你說起它', (s) => (s.vars.copy?.lin || 0) > 0],
+    ],
+    end: (s) => (s.vars.copy?.lin ? ringEnd(s) : null),
+    next: (s) => (linWaits(s) ? '那一場過去了。去找林塵坐一會兒。' : null),
+  },
+  {
+    id: 'fan', group: '重抄', title: '化凡',
+    start: (s) => Object.keys(s.vars.fan?.sum || {}).length > 0,
+    steps: [
+      ...Object.keys(STALLS).map((shop) => [(s) => `${STALLS[shop].name}：${stay(seasonsAt(s, shop))}${seasonsAt(s, shop) >= YEAR_SEASONS ? `，會${CRAFTS[shop]}了` : ''}`, (s) => seasonsAt(s, shop) > 0]),
+      ['一年凡人', (s) => seasonsIn(s) >= YEAR_SEASONS],
+      ['三年', (s) => seasonsIn(s) >= 3 * YEAR_SEASONS],
+      ['十年', (s) => seasonsIn(s) >= FULL],
+    ],
+    end: (s) => (seasonsIn(s) >= FULL ? '十年。飯是別人盛的，碗是自己洗的。' : null),
+    next: (s) => {
+      const left = Object.keys(STALLS).filter((shop) => !s.vars.fan.sum[shop]).map((shop) => STALLS[shop].name);
+      return left.length ? `${left.join('、')}也缺人手。坐下來，說：「我想留下來。」` : '回去看看。他們還認得你。';
+    },
+  },
+  {
+    id: 'dao', group: '重抄', title: '悟道',
+    start: (s) => wuOf(s).length > 0 || (s.vars.dao?.told != null && s.player.realm >= FROM_REALM),
+    steps: [
+      ...Object.keys(SPOTS).map((spot) => [`${SPOTS[spot].name}：${WAYS[SPOTS[spot].way]}`, againAt(spot)]),
+      [(s) => `你的道：${WAYS[daoOf(s)]}`, (s) => !!daoOf(s)],
+    ],
+    end: (s) => WAY_END[daoOf(s)] || null,
+    next: (s) => {
+      const left = leftToSee(s).slice(0, 3).map((spot) => SPOTS[spot].name);
+      return left.length ? `從前看過的，再看一次：${left.join('、')}。` : null;
+    },
+  },
+  {
+    id: 'gone', group: '重抄', title: '走了的人',
+    start: (s) => mine(s).some((id) => goneAs(s, id)),
+    steps: (s) => mine(s).map((id) => [`${s.npcs[id].name}：${WENT[goneAs(s, id)?.how] || WENT.none}`, () => !!goneAs(s, id)]),
+    end: (s) => (mine(s).every((id) => goneAs(s, id)) ? '你認識的那一輩人，都走了。' : null),
+    next: (s) => {
+      const id = dyingNow(s);
+      const n = s.npcs[id];
+      return n?.met && n.alive && NODES[n.loc] ? `${n.name}老了。到${NODES[n.loc].name}去看看。` : null;
+    },
+  },
 ];
 
 /** The threads you are in, each with the steps you have reached, its close (or what might come next). */
 export function storiesOf(s) {
   return STORIES.filter((t) => t.start(s)).map((t) => {
-    const steps = t.steps.map(([label, done]) => ({ label: typeof label === 'function' ? label(s) : label, done: !!done(s) }));
+    const steps = (typeof t.steps === 'function' ? t.steps(s) : t.steps).map(([label, done]) => ({ label: typeof label === 'function' ? label(s) : label, done: !!done(s) }));
     const end = t.end(s);
     const reached = steps.filter((x) => x.done);
     return { id: t.id, group: t.group, title: t.title, steps: reached, of: steps.length, end, next: end ? null : t.next(s), done: !!end };

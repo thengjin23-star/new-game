@@ -12,6 +12,7 @@ import { heights, heightAt, waterAt } from '../../world/height.js';
 import { stream } from '../../core/rng.js';
 import { Kit, K, roof, pieces } from './kit.js';
 import { createDecals } from './decals.js';
+import { overGate } from '../plaques.js';
 import { GLSL_COMMON, GLSL_LIGHT } from './env.js';
 import { IN_WATER } from './mirror.js';
 
@@ -272,7 +273,7 @@ export const BUILD = {
     walls(kit, 4, gw, gd, 24, COL.plaster, 12, gz);
     posts(kit, [-gw / 2 + 2, -9, 9, gw / 2 - 2], gz + gd / 2 + 1.5, 4, 24);
     kit.decal(dc.door(20, 19, [150, 48, 36]), 0, 4, gz + gd / 2 + 0.3, 20, 19);
-    kit.decal(dc.plaque(st.name || (st.x < 2300 ? '林府' : '沈府'), 16, 6), 0, 23.6, gz + gd / 2 + 0.4, 16, 6);
+    kit.decal(dc.plaque(st.gate ? () => overGate(st) : st.name, 16, 6), 0, 23.6, gz + gd / 2 + 0.4, 16, 6);
     for (const s of [-1, 1]) kit.decal(dc.lantern(), s * 12, 16, gz + gd / 2 + 2.2, 4, 6, 1);
     roofAt(kit, 0, gz, { w: gw, d: gd, y: 28, rise: 13, over: 6, col: COL.tile, lift: 5, ornament: COL.gold });
   },
@@ -1078,6 +1079,8 @@ function buildAll(env) {
     solid,
     /** What each building takes up: [x0, y0, z0, x1, y1, z1]. */
     boxes,
+    /** The names over the gates have changed: paint those boards again. */
+    reletter: dc.reletter,
     dispose() {
       for (const m of meshes) m.geometry.dispose();
       mat.dispose();

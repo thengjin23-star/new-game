@@ -117,8 +117,8 @@ export const SITTERS = {
   lost_merchant: { L: { robe: [164, 120, 78], trim: [104, 68, 46], hair: 'turban', wrapCol: [214, 200, 172] }, F: { hollow: 0.8, lipCol: [168, 118, 100] }, skin: [204, 154, 116], beardKind: 'short', mood: { open: 0.7, lift: 0.7, mouth: 0.3 }, pose: { nod: 0.1, tilt: -0.08 } },
   // (3.1) the two in the play copied a hundred years on (world/copies.js): the same faces, in other clothes; and the time after
   // that, when it does not trouble to change the names either, the very same
-  lu_ran: { ...FACES.lin_chen, L: { ...LOOKS.lin_chen, robe: [58, 74, 58], trim: [40, 38, 34], ribbon: [150, 66, 48], ring: false } },
-  gu_wan: { ...FACES.shen_qingge, L: { ...LOOKS.shen_qingge, robe: [188, 202, 224], trim: [70, 84, 132], skirt: [142, 160, 198], shawl: [228, 236, 246] } },
+  lu_ran: { ...FACES.lin_chen, L: SCENE_LOOKS.lu_ran },
+  gu_wan: { ...FACES.shen_qingge, L: SCENE_LOOKS.gu_wan },
   lin_again: { ...FACES.lin_chen, L: LOOKS.lin_chen },
   shen_again: { ...FACES.shen_qingge, L: LOOKS.shen_qingge },
   // 阿土, 王二's grandson: dark and thin; he has his grandfather's eyes

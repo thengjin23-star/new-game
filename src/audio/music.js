@@ -149,6 +149,17 @@ export const CUES = {
   ending3: { lead: 'xiao', second: 'guqin', pad: true, mode: 'yu', root: 45, bpm: 40, reg: [57, 79], bassReg: [33, 45], rhythm: { 1.5: 2, 2: 3, 3: 2 }, harm: 0.5, slide: 0.45, echo: 0.4, sway: 0.4, rest: [3, 6], play: [80, 120], pause: [30, 60] },
 };
 
+// (3.1) 重抄. 青石鎮 in a month that is copied: the town's own tune, the same instruments, slower, and half of its phrases the one
+// before over again to the note. The palace when they have all gone home: one 古琴, a few notes, and a long time nothing. The
+// palace on the one day that does not end: as on any day — and always the same phrase. A grave: the 簫 alone over a held 琴
+// string, very low. The evening somebody goes: the 古琴 and the 簫, unhurried, as two people who have said it all.
+Object.assign(CUES, {
+  'town:copied': { ...CUES['town:day'], bpm: 64, again: 0.5, echo: 0.1, rest: [2, 4] },
+  'emptypalace:day': { lead: 'guqin', mode: 'gong', root: 50, bpm: 38, reg: [62, 86], rhythm: { 2: 3, 3: 2 }, len: [3, 5], harm: 0.5, slide: 0.35, rest: [7, 13], play: [40, 70], pause: [80, 140] },
+  'sameday:day': { ...CUES['palace:day'], again: 1, rest: [3, 3], play: [110, 160], pause: [8, 14] },
+  grave: { lead: 'xiao', bass: 'guqin', mode: 'yu', root: 45, bpm: 40, reg: [57, 76], bassReg: [33, 45], rhythm: { 1.5: 2, 2: 3, 3: 2 }, slide: 0.3, rest: [4, 8], play: [60, 90], pause: [40, 80] },
+  farewell: { lead: 'guqin', second: 'xiao', bass: 'guqin', mode: 'gong', root: 48, bpm: 46, reg: [57, 81], bassReg: [36, 48], rhythm: { 1: 2, 1.5: 2, 2: 3, 3: 1 }, harm: 0.3, slide: 0.4, sway: 0.5, rest: [3, 6], play: [90, 140], pause: [20, 40] },
+});
 // ((2.2) 海市 is never up by day — under the sea it sounds as the sea does, audio/director.js — but for the same
 // table as every place: its day, the sea's)
 CUES['seamarket:day'] = CUES['guixu:day'];

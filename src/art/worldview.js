@@ -20,7 +20,8 @@ import * as E from '../world/explore.js';
 import { decorSprite, mountainSprite, structureSprite, wallSprite, propSprite, PROP_LAMPS } from './sprites.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, groundShadow, FIGURE } from './figures.js';
 import { heroLook, lookOfAge, folkLook, sceneLook } from './wardrobe.js';
-import { backOf, faceUs } from './facing.js';
+import { backOf, crowdLooks, faceUs } from './facing.js';
+import { readGates } from './plaques.js';
 import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
@@ -1061,6 +1062,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
 
   function draw(dt, snap = false) {
     LOOKS.player = heroLook(s);
+    readGates(s);
     const nowSeason = seasonLook(seasonOf(s.day));
     if (nowSeason !== season) {
       season = nowSeason;
@@ -1523,7 +1525,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const [cx, , way] = p.crowdAt || [0, 0, 0];
         const x = p.x + cx + (hash2(n, 2, p.x) - 0.5) * 120;
         const y = it.y;
-        drawPerson(ctx, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: way || (x < p.x ? 1 : -1) });
+        drawPerson(ctx, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face: way || (x < p.x ? 1 : -1), back: crowdLooks(way, n) });
         break;
       }
       case 'festive': {

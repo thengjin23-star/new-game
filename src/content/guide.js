@@ -1,6 +1,8 @@
 // 玩法說明 (0.14), in the game itself (系統 page): the short form of
 // docs/玩法.md, a topic at a time. when(s): shown only then (what would give the story away before its time).
 
+import { LIVES_FROM } from '../world/lives.js';
+
 export const GUIDE = [
   {
     title: '一輪在做什麼',
@@ -116,5 +118,16 @@ export const GUIDE = [
     // (2.1) shown only once the hand has begun on you: the page is not told of before
     when: (s) => !!s.flags?.page_first,
     text: '命簿一行一行地寫你，每一行都定了日子。日子到了，人在陸上，那件事就會找上你：照著走，好處是真的，墨也多一點；走別的路，有代價，不沾墨；那幾天都待在海上，墨寫不住，那一行就過去了。墨積得越多，找上你的東西越多。寫了些什麼，看上面的「你那一頁」。',
+  },
+  {
+    // (3.1) from the year it begins on (world/lives.js): what is asked before it, what is kept, that nobody comes back
+    title: '換代：人會老，會走',
+    when: (s) => s.day >= LIVES_FROM,
+    text: '從天元三千零六十五年起，有名有姓的人會一個一個老去。走以前至少一年，會先讓你知道：認得深的有信，其餘的聽得到傳聞；閉關的時候系統會叫醒你（不想被叫醒，這一頁的「閉關叫醒」可以關）。那一年裡去找他，可以道別；你們之間的事都做完了，還能說「今晚不走了」——那一晚，就是最後一晚。有事沒做完的，他會等你，最多三年；三年以後，欠你的東西由接手的人交給你。店、渡口、寨子照開，位子有人接。走了的人回不來：想留住現在這一刻，先到這一頁下面「匯出存檔」。見過的人都有一座墳，在地圖上；誰走了、留了什麼給你、現在是誰在那裡，看「見聞 → 人物」最底下。',
+  },
+  {
+    title: '化凡與悟道',
+    when: (s) => s.player.realm >= 3 || !!s.vars?.fan || (s.vars?.dao?.wu || []).length > 0,
+    text: '金丹以後，東荒有五個地方肯留你：青石鎮的豆花攤、回春堂，白鶴渡的渡船，落霞坊市的茶樓、百煉坊。走到跟前，說「我想留下來」，就在那裡當凡人：不用靈力，不長修為，一季一件小事，第二年起一年一件，都要你自己拿主意；每一季完了都可以走，再來，他們還認得你。每間店會有一夜出大事：你出手，人都沒事，可是這一回不算數；不出手，就得用凡人的法子。做滿一年，學會一樣手藝；前前後後做得久了，會有「悟」。元嬰以後，從前看過的碑、墳、船、星星，走到跟前可以「再看一次」，各有一問，答錯了只是多花些日子。悟過三回，就有一樣是你的道，走到化神那道關前面，把握多兩成。看過哪些、還剩哪些，都在修煉頁。',
   },
 ];

@@ -33,6 +33,35 @@ function walk(s, x, y, then = null, maxSteps = 4000) {
   return n;
 }
 
+test('(3.1) fast on your feet and few frames a second: round a corner, not to and fro before it while the hours go by', () => {
+  // (seconds to a frame: a good phone, a slow one, a very slow one; and the longest step the world takes)
+  const took = [1 / 60, 1 / 30, 1 / 20, 1 / 15, 1 / 10].map((dt) => {
+    const s = fresh();
+    Object.assign(s.player, { realm: 4, stage: 0 });
+    s.arcIdx = 99;
+    s.sched = [];
+    E.placeAt(s, 2305, 3162);
+    s.tod = 10;
+    let t = 0;
+    // (past the corner of a house or two each time)
+    for (const [gx, gy] of [[2660, 3340], [2305, 3162], [2100, 3340], [2660, 3340]]) {
+      const [x, y] = nearestOpen(s, gx, gy, 4);
+      s.pending = null;
+      assert.ok(E.walkTo(s, x, y));
+      for (const end = t + 30; E.pathOf(s) && t < end; t += dt) {
+        s.pending = null;
+        E.step(s, dt, null);
+      }
+      assert.ok(Math.hypot(s.world.x - x, s.world.y - y) < 30, `${Math.round(1 / dt)} a second: there, and not at ${Math.round(s.world.x)},${Math.round(s.world.y)}`);
+    }
+    return { t, walked: s.world.walked, hours: s.tod - 10 };
+  });
+  for (const x of took) {
+    assert.ok(x.walked < took[0].walked * 1.1, `as far as it is: ${JSON.stringify(took)}`);
+    assert.ok(x.hours < took[0].hours * 1.1 + 0.05);
+  }
+});
+
 test('every region of every map has ground you can walk to (from the temple, in 東荒)', () => {
   for (const map of Object.keys(MAPS)) {
     useMap(map);

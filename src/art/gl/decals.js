@@ -39,7 +39,12 @@ export function createDecals() {
     ctx.restore();
   }
 
-  function get(key, w, h, draw) {
+  const paintAll = (which) => {
+    for (const r of regions.values()) if (which(r)) paint(r);
+    tex.needsUpdate = true;
+  };
+
+  function get(key, w, h, draw, live = false) {
     let r = regions.get(key);
     if (r) return r.rect;
     const pw = Math.ceil(w * RES);
@@ -49,7 +54,7 @@ export function createDecals() {
       cy += row + 2;
       row = 0;
     }
-    r = { px: cx, py: cy, pw, ph, w, h, draw };
+    r = { px: cx, py: cy, pw, ph, w, h, draw, live };
     r.rect = [cx / SIZE, 1 - (cy + ph) / SIZE, (cx + pw) / SIZE, 1 - cy / SIZE];
     cx += pw + 2;
     row = Math.max(row, ph);
@@ -60,10 +65,7 @@ export function createDecals() {
   }
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
-    document.fonts.ready.then(() => {
-      for (const r of regions.values()) paint(r);
-      tex.needsUpdate = true;
-    });
+    document.fonts.ready.then(() => paintAll(() => true));
   }
 
   return {
@@ -127,9 +129,13 @@ export function createDecals() {
         c.strokeRect(0.45, 0.45, w - 0.9, h - 0.9);
       });
     },
-    /** A name board: dark lacquer, gold rim and gold letters. */
-    plaque(text, w, h, bg = [40, 36, 34], fg = GOLD) {
-      return get(`plaque:${text}:${w}:${bg}`, w, h, (c) => {
+    /** The boards whose words are read anew each time (plaque): paint them again. */
+    reletter: () => paintAll((r) => r.live),
+    /** A name board: dark lacquer, gold rim and gold letters. text may be a function: what it says now. */
+    plaque(words, w, h, bg = [40, 36, 34], fg = GOLD) {
+      const live = typeof words === 'function';
+      return get(`plaque:${live ? `live ${regions.size}` : words}:${w}:${bg}`, w, h, (c) => {
+        const text = live ? words() : words;
         c.fillStyle = rgb(bg);
         c.fillRect(0, 0, w, h);
         c.strokeStyle = rgb(fg, 0.9);
@@ -140,7 +146,7 @@ export function createDecals() {
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(text, w / 2, h / 2 + 0.2);
-      });
+      }, live);
     },
     /** A red paper lantern. */
     lantern(w = 4, h = 6) {

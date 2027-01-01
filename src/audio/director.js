@@ -15,6 +15,8 @@ import { seasonOf } from '../core/calendar.js';
 import { landTable } from '../world/maps/index.js';
 import { sunkCovers } from '../world/tide.js';
 import { jiaziNight, JIAZI_SHORES } from '../world/ferryman.js';
+import { breakupNow, pactNow, testNow } from '../world/copies.js';
+import { palaceNow } from '../world/dayan.js';
 import { seasonLook } from '../world/atlas.js';
 import { endingOpen } from '../world/ending.js';
 import { ctx, unlockOn, onReady, duck, muffle, setLight } from './engine.js';
@@ -134,6 +136,10 @@ const SOUNDS = {
   zhuyin: { beds: { wind: 0.25, breath: 1, drone: 0.15 }, day: { rubble: 0.008 }, night: { rubble: 0.008 } },
   skyfoot: { beds: { wind: 0.16, breath: 0.12 }, day: { paper: 0.12 }, night: { paper: 0.12 } },
   pillarheart: { beds: { drone: 0.32, breath: 0.16 }, day: { rubble: 0.035, gnaw: 0.05 }, night: { rubble: 0.035, gnaw: 0.05 } },
+  // (3.1) 天衍城's palace, by how it stands (world/dayan.js): with nobody in it, the wind through the halls, sparrows, a door somewhere;
+  // in the one day that will not end, the bell, and the bell
+  emptypalace: { beds: { wind: 0.85 }, day: { birds: 0.09, creak: 0.014 }, night: { creak: 0.018, owl: 0.008 } },
+  sameday: { beds: { wind: 0.4, crowd: 0.2 }, day: { bell: 0.035 }, night: { bell: 0.035 } },
 };
 
 /** Out on the water, no cricket sings. */
@@ -142,6 +148,11 @@ const NO_INSECTS = new Set(['peak', 'cave', 'ruins', 'sea', 'mirage', 'wreck', '
 
 /** (2.3) The cards that are only water: on the reef beside 玄微, and all of it remembered (content/events/xu.js). */
 const ONLY_WATER = new Set(['xu_reef', 'sys_whole']);
+/** (3.1) At a grave; and the evening somebody goes (content/events/lives.js). Their tune is not put as far back as another's. */
+const GRAVES = new Set(['lv_grave', 'dao_farewell', 'dao_wanger']);
+const leaving = (id) => id === 'lv_night' || id === 'lv_called' || id.startsWith('lv_bye_');
+/** (3.1) The anvil of 百煉坊, as far as it is heard, and its hours (world/people.js smith_han). */
+const ANVIL = { region: 'luoxia_market', x: 4244, y: 2653, r: 380, hours: [6, 19.5] };
 /** (2.3) The fights with your own ink: 墨色的你 at 歸墟's bottom, and the other you at night on land (world/xu.js). */
 const INK_FOES = new Set(['moxin', 'moxin_night']);
 
@@ -165,6 +176,8 @@ export function soundScene(s, view = {}) {
   let place = PLACE[region] || 'hill';
   // ((2.2) 海市: a market only on the night of the full moon — any other time it is under the sea, and sounds as the sea)
   if (place === 'seamarket' && sunkCovers(s)) place = 'guixu';
+  // ((3.1) the palace with nobody in it, or with one day in it)
+  if (place === 'palace') place = { empty: 'emptypalace', same: 'sameday' }[palaceNow(s)] || place;
   // ((3.0) over 天傾 it is night when 燭陰's eye is shut)
   const night = underEye() ? lidAt(s.tod ?? 8) < 0.5 : (s.tod ?? 8) < 5 || (s.tod ?? 8) >= 19;
   const season = seasonOf(s.day);
@@ -177,12 +190,22 @@ export function soundScene(s, view = {}) {
   if (place === 'shrine' && !night) cue = null; // (the shrine by day is quiet)
   // ((2.2) 甲子七夕: on a shore of the river the night it runs backwards, its own tune)
   if (jiaziNight(s) && JIAZI_SHORES[region]) cue = 'jiazi';
+  // (3.1) 青石鎮 in the months that are copied; at a grave; the evening somebody goes
+  if (region === 'qingshi_town' && !night && (breakupNow(s) || testNow(s) || pactNow(s))) cue = 'town:copied';
+  const card = s.pending?.id || '';
+  const theirs = GRAVES.has(card) ? 'grave' : leaving(card) ? 'farewell' : null;
+  if (theirs) cue = theirs;
   if (up) cue = 'sky';
   if (s.vars?.realmRun) cue = 'realm';
   if (s.secl) cue = 'secl';
   // the place's sounds
   const beds = { ...S.beds };
   const ev = { ...(night ? S.night : S.day) };
+  // ((3.1) 老韓 at his anvil: louder the nearer you stand)
+  if (region === ANVIL.region && (s.tod ?? 8) >= ANVIL.hours[0] && (s.tod ?? 8) < ANVIL.hours[1] && !up && !s.secl) {
+    const near = 1 - Math.hypot(s.world.x - ANVIL.x, s.world.y - ANVIL.y) / ANVIL.r;
+    if (near > 0) ev.anvil = 0.3 * near;
+  }
   if (night) {
     // (海市 is a market of the night: its murmur does not die down)
     if (beds.crowd && place !== 'seamarket') beds.crowd *= 0.2;
@@ -275,7 +298,7 @@ export function soundScene(s, view = {}) {
     low = me.hp < me.cap * 0.3;
   } else if (view.cbtReady && !s.pending && !s.secl) fight = 'tense';
   // under a story, the music steps back; under a page from the menu, a little
-  let duckTo = s.pending ? 0.45 : view.sheet ? 0.75 : 1;
+  let duckTo = theirs === 'grave' ? 0.6 : theirs ? 0.7 : s.pending ? 0.45 : view.sheet ? 0.75 : 1;
   // (3.0) its eye shut by day, a few breaths long: the wind drops, the music is far away, and there is a rustling
   if (underEye() && blinkOf(s).phase === 'shut' && !night) {
     for (const k of Object.keys(beds)) if (k !== 'breath') beds[k] *= 0.45;

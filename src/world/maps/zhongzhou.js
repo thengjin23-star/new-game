@@ -368,7 +368,7 @@ const STRUCTURES = [
   { x: 1640, y: 2960, w: 18, h: 18, sprite: 'well', block: false },
   // the north-east block: the town houses of the 世家
   { x: 2130, y: 2530, w: 170, h: 90, sprite: 'mansion', name: '謝府' },
-  { x: 2130, y: 2775, w: 160, h: 86, sprite: 'mansion' },
+  { x: 2130, y: 2775, w: 160, h: 86, sprite: 'mansion', name: '崔府' },
   { x: 1850, y: 2530, w: 90, h: 50, sprite: 'house' },
   { x: 1850, y: 2700, w: 70, h: 44, sprite: 'house' },
   // the south-east block: the east market — the tea house, shops, the smith, the hall of bounties

@@ -51,13 +51,16 @@ const between = (rng, [a, b]) => a + Math.floor(rng() * (b - a + 1));
 
 /**
  * A phrase. P: { root, mode, reg: [lo, hi], len: [min, max] notes,
- * rhythm: { beats: weight }, echo (chance to echo prev), slide, harm,
- * sway, trem (ornament chances) }. Returns { notes: [{ at, dur, midi,
+ * rhythm: { beats: weight }, echo (chance to echo prev), again ((3.1)
+ * chance to play prev over, to the note), slide, harm, sway, trem
+ * (ornament chances) }. Returns { notes: [{ at, dur, midi,
  * vel, slide, harm, sway, trem }], beats }.
  */
 export function phrase(P, rng = Math.random, prev = null) {
   const notes = scale(P.root, P.reg[0], P.reg[1]);
   if (!notes.length) return { notes: [], beats: 1 };
+  // (3.1) …or the phrase before, to the note: what is being copied (audio/music.js town:copied, sameday)
+  if (P.again && prev?.notes.length && rng() < P.again) return { notes: prev.notes.map((n) => ({ ...n })), beats: prev.beats, echo: true };
   // now and then the phrase before, again, a step or two higher or lower (a motif)
   if (prev && prev.notes.length > 2 && rng() < (P.echo ?? 0.3)) {
     const shift = [-2, -1, 1, 2][Math.floor(rng() * 4)];

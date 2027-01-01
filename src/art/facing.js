@@ -33,6 +33,9 @@ export function backOf(id, x, y, moving, keep = false) {
   return w.back;
 }
 
+/** Of a crowd in front of a place (the n-th of them), who has their eyes on it, their back to us. way: they all look that way instead. */
+export const crowdLooks = (way, n) => !way && n % 4 !== 2;
+
 /** They turn to face you (a blow, a word, sitting down). */
 export function faceUs(id) {
   const w = went.get(id);

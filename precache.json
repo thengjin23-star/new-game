@@ -54,6 +54,7 @@
  "./src/art/moods.js",
  "./src/art/person.js",
  "./src/art/pictures.js",
+ "./src/art/plaques.js",
  "./src/art/portrait/acting.js",
  "./src/art/portrait/brush.js",
  "./src/art/portrait/bust.js",

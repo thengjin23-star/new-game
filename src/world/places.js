@@ -9,7 +9,8 @@ import { T } from './geo.js';
 import { omenAt } from './happenings.js';
 import { liesHere } from './stars.js';
 import { both, since } from './when.js';
-import { copyCrowd } from './copies.js';
+import { castOf, copyCrowd, copyOf, onStage } from './copies.js';
+import { CHAIR } from '../content/copied.js';
 import { jiaziCrowd } from './ferryman.js';
 import { HU_AT, foxShuns, foxSits, huFox, huState, huWhole } from './foxnight.js';
 import { burialGround, chenYard, goldGone, linGate, linGateWords, shenGate, shenGateWords, stallKeeper, stoneWords, wangYard } from './houses.js';
@@ -23,8 +24,9 @@ const night = (s) => s.tod >= 19.5 || s.tod < 5;
  */
 export let STRUCTURES = [
   // 青石鎮
-  { x: 2010, y: 2985, w: 170, h: 90, sprite: 'mansion' },
-  { x: 2510, y: 2985, w: 160, h: 90, sprite: 'mansion' },
+  // (gate: whose name is over it changes with the years: houses.js, art/plaques.js)
+  { x: 2010, y: 2985, w: 170, h: 90, sprite: 'mansion', gate: 'lin' },
+  { x: 2510, y: 2985, w: 160, h: 90, sprite: 'mansion', gate: 'shen' },
   { x: 2160, y: 3040, w: 70, h: 44, sprite: 'house' },
   { x: 2280, y: 3040, w: 70, h: 44, sprite: 'house' },
   { x: 2380, y: 3035, w: 60, h: 40, sprite: 'house' },
@@ -124,12 +126,19 @@ export let POIS = [
   {
     id: 'lin_gate', region: 'qingshi_town', x: 2010, y: 3066, name: '林家大門', verb: '查看', auto: 150,
     crowd: (s) => (s.day >= 30 && s.day < 60 && !s.flags.lin_breakup_seen) || (s.day >= 180 && s.day < 210 && !s.flags.lin_test_seen) || copyCrowd(s, 'lin_gate'),
+    crowdAt: [8, 62], // (behind those they have come to look at: people.js ON_STAGE)
     rename: (s) => `${linGate(s)}家大門`, text: linGateWords,
   },
   {
     id: 'shen_gate', region: 'qingshi_town', x: 2510, y: 3066, name: '沈家大門', verb: '查看', auto: 150,
     crowd: (s) => (s.day >= 1099 && s.day < 1125 && !s.flags.pact_seen) || copyCrowd(s, 'shen_gate'),
+    crowdAt: [44, 62],
     rename: (s) => `${shenGate(s)}家大門`, text: shenGateWords,
+  },
+  // (3.1) the chair she comes in, as long as it has not been seen: the same one, on the same spot, every hundred years
+  {
+    id: 'copy_jiao', region: 'qingshi_town', x: 1940, y: 3092, name: '轎子', verb: '查看', sprite: 'jiao', text: CHAIR,
+    show: (s) => onStage(s, 'lin_gate') !== null, rename: (s) => `${castOf(copyOf(s)).hers}家的轎子`,
   },
   { id: 'tofu_stall', region: 'qingshi_town', x: 2305, y: 3132, name: '豆花攤', verb: '查看', auto: 110, text: (s) => `${stallKeeper(s).name}的豆花，三文錢一碗，加糖不加錢。` },
   { id: 'teahouse_town', region: 'qingshi_town', x: 2400, y: 3232, name: '茶館', verb: '打聽', action: 'inquire' },

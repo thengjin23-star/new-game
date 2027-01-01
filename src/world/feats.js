@@ -10,6 +10,8 @@ import { RIVAL_WINS } from './rival.js';
 import { shenKnown } from './shentong.js';
 import { GUIXU_NODES } from './maps/guixu.js';
 import { tqDay, tqOf, skyTouched, knocks } from './tianqing.js';
+import { FULL, YEAR_SEASONS, seasonsIn } from './fan.js';
+import { daoOf } from './dao.js';
 
 /** 歸墟一帶's places (any of them been to: you came that far). */
 const GUIXU_IDS = Object.keys(GUIXU_NODES);
@@ -22,6 +24,11 @@ const NANLING_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && mapOf(i
 const XIMO_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && mapOf(id) === 'ximo');
 const BEIYUAN_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && mapOf(id) === 'beiyuan');
 const TIANQING_PLACES = Object.keys(NODES).filter((id) => NODES[id].at && mapOf(id) === 'tianqing');
+
+/** (3.1) Of the plays before the gate (world/copies.js): is there one of which this is so? */
+const ofPlays = (s, is) => Object.values(s.vars.copy?.plays || {}).some(is);
+/** (3.1) Were you there when 大衍 came to its end, or did you see what was left of it (content/events/dayan.js)? */
+const DAYAN_SEEN = ['dy_walk', 'dy_leave', 'dy_hall', 'dy_sea', 'dy_field', 'dy_gate'];
 
 /** The marks: name, what it took, and the test. */
 /** (1.2) Everyone on the 血月名冊 still in 東荒 has a plan written for them. */
@@ -166,6 +173,18 @@ export const FEATS = [
   { id: 'sky', name: '是紙', desc: '走到天腳，伸手摸到了天。', test: (s) => skyTouched(s) != null },
   { id: 'gate_hand', name: '門的兩面', desc: '門裡的人說，他的手就放在門的那一面。你把手放了上去。', test: (s) => !!s.flags.gate_hand },
   { id: 'tianqing_all', name: '踏遍天傾', desc: '天傾的每個地方都去過（柱心也算）。', test: (s) => TIANQING_PLACES.every((id) => s.nodes[id]?.visited) },
+  // (3.1) 重抄 (docs/3.1重抄做法.md): those who go; the same page again; the thunder; an ordinary life; a way of your own
+  { id: 'send_off', name: '送行', desc: '有人老了，要走了。最後那一晚，你在。', test: (s) => Object.values(s.vars.lives?.gone || {}).some((x) => x.how === 'with') },
+  { id: 'these_years', name: '這些年', desc: '閉關出來，外面的人換了。有人一件一件，說給你聽。', test: (s) => !!s.seen?.lv_years },
+  { id: 'again', name: '看過這一段', desc: '青石鎮的退婚，隔了一百年，又看了一回。一個字也沒有變。', test: (s) => ofPlays(s, (P) => P.seen) },
+  { id: 'steps_up', name: '走上台階', desc: '退婚演到一半，你從人群裡走了上去。', test: (s) => ofPlays(s, (P) => P.how === 'up') },
+  { id: 'ring_word', name: '傳戒', desc: '林塵來問你：那枚黑戒指，傳，還是不傳。', test: (s) => !!s.seen?.cp_ring && !!s.vars.copy?.ring },
+  { id: 'hu_thunder', name: '守劫', desc: '九月初九，九道雷。你站在胡三娘旁邊，沒有走開。', test: (s) => s.vars.hujie?.end === 'won' && s.vars.hujie.how === 'you' },
+  { id: 'fan_year', name: '一年凡人', desc: '住在別人的店裡，做滿一年的活。', test: (s) => seasonsIn(s) >= YEAR_SEASONS },
+  { id: 'fan_ten', name: '十年凡人', desc: '前前後後，做了十年的凡人。', test: (s) => seasonsIn(s) >= FULL },
+  { id: 'dao_way', name: '成道', desc: '從前看過的東西，再看一次。看過三回，有一樣是你的了。', test: (s) => !!daoOf(s) },
+  { id: 'dayan_last', name: '退朝', desc: '大衍走到了頭。你看見了。', test: (s) => !!s.vars.dayan && DAYAN_SEEN.some((id) => s.seen?.[id]) },
+  { id: 'egg', name: '雙黃蛋', desc: '一個不認識的人，跟你說了一句話。走出幾步，他又說了一遍。', test: (s) => !!s.vars.copy?.said },
   { id: 'reborn', name: '再世', desc: '輪迴轉世，又活了一次。', test: (s) => (s.meta?.life || 1) >= 2 },
 ];
 

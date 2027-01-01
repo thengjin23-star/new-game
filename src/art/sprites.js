@@ -9,6 +9,7 @@ import { mapId } from '../world/atlas.js';
 import { skyProps } from './skyprops.js';
 import { graveProps } from './graveprops.js';
 import { TREES } from './trees.js';
+import { overGate } from './plaques.js';
 
 const RES = 2; // canvas pixels per world unit
 const FONT = "'LXGW WenKai TC', 'Kaiti TC', 'STKaiti', 'BiauKai', serif";
@@ -931,7 +932,7 @@ const BUILD = {
     door(ctx, b.fx, b.base - 4, 16, b.wallH * 0.78, [140, 48, 36]);
     for (const s of [-1, 1]) dab(ctx, b.fx + s * 4, b.base - 4 - b.wallH * 0.4, 0.9, GOLD, 1, 1);
     roofShape(ctx, gx0, gx1, b.base - 4 - b.wallH, 22, TILE, { snow: b.snow, ornament: GOLD });
-    plaque(ctx, b.fx, b.base - 4 - b.wallH + 6, b.st.name || (b.st.x < 2300 ? '林府' : '沈府'), 16);
+    plaque(ctx, b.fx, b.base - 4 - b.wallH + 6, overGate(b.st), 16);
     lantern(ctx, gx0 + 4, b.base - 4 - b.wallH + 10);
     lantern(ctx, gx1 - 4, b.base - 4 - b.wallH + 10);
   },
@@ -1917,7 +1918,7 @@ function mudWallSprite(dir, season) {
 
 /** A building or painted object from places.js STRUCTURES (by its index, on the map you are on). */
 export function structureSprite(st, index, season) {
-  return buildingSprite(`st:${mapId()}:${index}:${season}`, st, season);
+  return buildingSprite(`st:${mapId()}:${index}:${season}${st.gate ? `:${overGate(st)}` : ''}`, st, season);
 }
 
 /** A stretch of the market's wall (a fort's of mud, if mud), one cell long: 'h' runs across, 'v' runs away from you. */
@@ -2132,6 +2133,83 @@ const PROPS = {
     dab(ctx, 39, 6, 1.3, [190, 40, 36], 1, 1);
     line(ctx, [[40, 6], [44, 7]], 0.9, rgba(INK, 0.9));
     line(ctx, [[20, 26], [22, 27]], 0.8, rgba(INK, 0.8));
+  } },
+  // (3.1) the chair before 林家's gate, set down: its curtain closed, its poles on two trestles
+  jiao: { w: 108, h: 64, fx: 54, fy: 58, draw(ctx) {
+    const WOOD = [96, 62, 44];
+    const CLOTH = [156, 54, 46];
+    const ink = (w = 0.9) => { ctx.strokeStyle = rgba(INK, 0.82); ctx.lineWidth = w; ctx.stroke(); };
+    shadow(ctx, 54, 57, 24, 5, 0.3);
+    shadow(ctx, 12, 57, 6, 2, 0.2);
+    shadow(ctx, 96, 57, 6, 2, 0.2);
+    // the far pole, the trestles it rests on
+    line(ctx, [[3, 36.4], [105, 36.4]], 1.7, rgba([74, 48, 36], 1));
+    for (const x of [12, 96]) {
+      line(ctx, [[x - 3.4, 57], [x, 36.5], [x + 3.4, 57]], 1.5, rgba(WOOD, 1));
+      line(ctx, [[x - 2.2, 50], [x + 2.2, 50]], 1, rgba(WOOD, 1));
+    }
+    // the body: a narrow side in the shade (the way in, its curtain down), a broad one in the light
+    const box = (pts, c, a = 1) => {
+      ctx.fillStyle = rgba(c, a);
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y));
+      ctx.closePath();
+      ctx.fill();
+    };
+    box([[38, 19], [63, 19], [63, 56], [38, 56]], CLOTH);
+    ink();
+    box([[63, 19], [71, 17.4], [71, 53.6], [63, 56]], [118, 40, 38]);
+    ink();
+    // its folds
+    for (const [x, y] of [[65.4, 55], [67.2, 54.4], [69, 53.9]]) line(ctx, [[x, 21.5], [x - 0.3, y - 0.8]], 0.55, rgba([70, 22, 24], 0.75));
+    line(ctx, [[63.4, 22.6], [70.8, 21]], 1.1, rgba(GOLD, 0.9));
+    // the frame of it, and the panel under the window
+    for (const x of [38.8, 62.2]) line(ctx, [[x, 19], [x, 56]], 1.7, rgba(WOOD, 1));
+    line(ctx, [[38, 55.2], [63, 55.2]], 2, rgba(WOOD, 1));
+    line(ctx, [[63, 55.2], [71, 53]], 1.8, rgba([74, 48, 36], 1));
+    box([[41.4, 42.6], [59.6, 42.6], [59.6, 52.4], [41.4, 52.4]], [176, 76, 60]);
+    ink(0.6);
+    line(ctx, [[44, 47.6], [47.4, 45.2], [50.4, 47.8], [53.6, 45.2], [57, 47.6]], 0.8, rgba(GOLD, 0.85));
+    line(ctx, [[44, 49.8], [57, 49.8]], 0.6, rgba(GOLD, 0.6));
+    // the window: dark behind, a curtain over it not quite drawn
+    box([[43.4, 24.6], [57.6, 24.6], [57.6, 39.4], [43.4, 39.4]], [44, 30, 32]);
+    box([[43.4, 24.6], [55.2, 24.6], [54.2, 39.4], [43.4, 39.4]], [226, 190, 176]);
+    for (const x of [45.8, 48.4, 51, 53.4]) line(ctx, [[x, 25.4], [x - 0.4, 39]], 0.5, rgba([168, 108, 98], 0.7));
+    ctx.beginPath();
+    ctx.rect(43.4, 24.6, 14.2, 14.8);
+    ink(0.9);
+    // the roof: eaves turned up, a gold knob, a fringe and two tassels under it
+    line(ctx, [[36, 20.6], [63, 20.8], [73, 19]], 2, rgba(GOLD, 0.95));
+    for (let x = 37; x < 63; x += 2.2) line(ctx, [[x, 21], [x, 23.4]], 0.7, rgba(GOLD, 0.8));
+    ctx.fillStyle = rgba([88, 34, 36], 1);
+    ctx.beginPath();
+    ctx.moveTo(30.5, 17);
+    ctx.quadraticCurveTo(36, 18.6, 40, 16.4);
+    ctx.quadraticCurveTo(48, 11.4, 52.6, 6.4);
+    ctx.lineTo(55.4, 6.4);
+    ctx.quadraticCurveTo(61, 11.8, 69, 15.4);
+    ctx.quadraticCurveTo(73, 16.8, 78, 14.8);
+    ctx.quadraticCurveTo(74, 20, 64, 20.8);
+    ctx.lineTo(37, 20.8);
+    ctx.quadraticCurveTo(33, 20.2, 30.5, 17);
+    ctx.closePath();
+    ctx.fill();
+    ink(1);
+    line(ctx, [[54, 7], [47.4, 13.6], [39.6, 19]], 0.7, rgba([176, 84, 74], 0.9));
+    line(ctx, [[54.4, 7], [60.6, 14], [64.4, 19.6]], 0.7, rgba([176, 84, 74], 0.9));
+    dab(ctx, 54, 4.4, 2.5, GOLD, 1, 1);
+    dab(ctx, 53.3, 3.7, 0.9, [252, 236, 190], 1, 1);
+    for (const [x, y] of [[31.4, 17.6], [77.2, 15.6]]) {
+      line(ctx, [[x, y], [x, y + 4.6]], 0.6, rgba(GOLD, 0.95));
+      line(ctx, [[x, y + 4.4], [x, y + 9]], 1.7, rgba([190, 62, 48], 1));
+    }
+    // the near pole, over the body, a red cloth wound about its ends
+    line(ctx, [[1, 40.6], [107, 40.6]], 2.6, rgba(WOOD, 1));
+    line(ctx, [[1, 39.8], [107, 39.8]], 0.7, rgba([164, 118, 84], 0.9));
+    line(ctx, [[1, 42], [107, 42]], 0.5, rgba(INK, 0.7));
+    for (const x of [5.5, 102.5]) line(ctx, [[x - 2, 40.6], [x + 2, 40.6]], 3.2, rgba([176, 58, 46], 1));
+    line(ctx, [[37.4, 38.6], [37.4, 43]], 1.5, rgba([74, 48, 36], 1));
+    line(ctx, [[63.6, 38.6], [63.6, 43]], 1.5, rgba([74, 48, 36], 1));
   } },
   // (3.1) 百煉坊's fire: a furnace of brick, the box of the bellows beside it, a trough of water, an anvil on its stump
   forge: { w: 78, h: 52, fx: 39, fy: 45, draw(ctx, rnd) {

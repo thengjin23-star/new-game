@@ -4,7 +4,7 @@
 
 import { NAMED } from './npcs.js';
 import { whoNow } from './heirs.js';
-import { castOf, copyOf, playSeen } from './copies.js';
+import { PLAYERS, castOf, copyOf, playSeen } from './copies.js';
 import { jiaziCrowd } from './ferryman.js';
 import { freed, gateSitter, lastLook, palaceEmpty } from './dayan.js';
 import { STALLS, keeper, teller } from './fan.js';
@@ -198,8 +198,8 @@ const dying = (s, text) => (/沒有發生/.test(text) ? null : { look: 'old_sanx
  * the save knows, and look like 林塵 and 沈清歌 when it all began (art/portrait/sitters.js) — also when they are called so.
  */
 const play = (s) => playSeen(s, copyOf(s)) || {};
-const boy = (s) => ({ look: castOf(copyOf(s)).boy === '林塵' ? 'lin_again' : 'lu_ran', sex: '男', name: castOf(copyOf(s)).boy });
-const girl = (s) => ({ look: castOf(copyOf(s)).girl === '沈清歌' ? 'shen_again' : 'gu_wan', sex: '女', name: castOf(copyOf(s)).girl });
+const boy = (s) => ({ look: PLAYERS[castOf(copyOf(s)).boy], sex: '男', name: castOf(copyOf(s)).boy });
+const girl = (s) => ({ look: PLAYERS[castOf(copyOf(s)).girl], sex: '女', name: castOf(copyOf(s)).girl });
 /** Before the gate: the steward with his paper, as the first time; then whoever it was done to, or 沈清歌, come up the steps. */
 function breaking(s, text, said) {
   const P = play(s);

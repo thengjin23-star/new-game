@@ -133,7 +133,7 @@ test('someone who walks there without being asked: nothing about it at the top a
 test('故事: 第四章 on the main line and nine threads of 天傾, none of them there before you are in them, no step before you reach it', () => {
   const mine = STORIES.filter((t) => t.group === '天傾');
   assert.equal(mine.length, 9);
-  assert.equal(GROUPS[GROUPS.length - 1], '天傾', 'after the sea');
+  assert.equal(GROUPS.indexOf('天傾'), GROUPS.indexOf('無盡海') + 1, 'after the sea');
   const s = home(3403);
   for (const t of [...mine, STORIES.find((x) => x.id === 'main5')]) assert.ok(!thread(s, t.id), `${t.id}: not yet`);
   card(s, 'tq_call');

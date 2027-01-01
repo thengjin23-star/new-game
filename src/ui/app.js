@@ -3106,7 +3106,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       have.length
         ? ANNAL_ERAS.filter((era) => have.some((a) => a.era === era)).map((era) => [
           h('h3.story-group', era),
-          h('ul.annals', have.filter((a) => a.era === era).map((a) => h('li', h('div.person-head', h('b', a.title), h('span.muted.small', a.where)), h('p.small', a.text)))),
+          h('ul.annals', have.filter((a) => a.era === era).map((a) => h('li', h('div.person-head', h('b', a.title), h('span.muted.small', a.where)), a.text.split('\n\n').map((t) => h('p.small', t))))),
         ])
         : h('p.muted.pad', '一條也沒有。石碑、遺跡，和活得夠久的人，都記得一些事。'),
       h('h3.story-group', `天機殘頁 ${got.length} / ${FRAGMENT_TOTAL}`),

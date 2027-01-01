@@ -32,6 +32,8 @@ const CASTS = [
   { boy: '林塵', girl: '沈清歌', his: '林', hers: '沈' },
   { boy: '陸燃', girl: '顧晚', his: '陸', hers: '顧' },
 ];
+/** What those in it look like, in the street and beside their words (art/scenery.js SCENE_LOOKS): the same faces every time. */
+export const PLAYERS = { 林塵: 'lin_again', 沈清歌: 'shen_again', 陸燃: 'lu_ran', 顧晚: 'gu_wan' };
 /** Who is in it that time (whoever lives behind the two gates by then: houses.js). */
 export const castOf = (k) => CASTS[k % 2];
 
@@ -69,10 +71,23 @@ export const playSeen = (s, k) => s.vars?.copy?.plays?.[k] || null;
 /** Has anybody ever walked out of it? (names are gone from 臨江城's board since, and there are more 散修 in the streets and on the roads) */
 export const setFree = (s) => Object.values(s.vars?.copy?.plays || {}).some((P) => P.gone);
 
-/** Is there a crowd before that gate now ('lin_gate' | 'shen_gate')? It goes home once you have seen what it came for. */
+/**
+ * Which time it stands ready before that gate ('lin_gate' | 'shen_gate'), waiting for you to come upon it: the steward on the
+ * steps, the chair with its curtain down, the boy (world/people.js, places.js copy_jiao). 0: the first year's own; null: it
+ * does not (not its days, or you have seen it).
+ */
+export function onStage(s, gate) {
+  const k = copyOf(s);
+  const pact = gate === 'shen_gate';
+  if (!inside(s, (pact ? pactDays : breakupDays)(k))) return null;
+  const seen = k ? playSeen(s, k)?.[pact ? 'pactSeen' : 'seen'] : s.flags[pact ? 'pact_seen' : 'lin_breakup_seen'];
+  return seen ? null : k;
+}
+
+/** Is there a crowd before that gate now? It goes home once you have seen what it came for. */
 export function copyCrowd(s, gate) {
-  if (gate === 'shen_gate') return !!pactNow(s) && !playSeen(s, pactNow(s))?.pactSeen;
-  if (breakupNow(s)) return !playSeen(s, breakupNow(s))?.seen;
+  if (onStage(s, gate)) return true;
+  if (gate === 'shen_gate' || breakupNow(s)) return false;
   const P = testNow(s) ? playSeen(s, testNow(s)) : null;
   return !!testNow(s) && !P?.gone && !P?.test && P?.how !== 'up';
 }

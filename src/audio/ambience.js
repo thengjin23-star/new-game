@@ -5,7 +5,7 @@
 // wind chime, a far bell, the night watchman's clapper, a drop of water in
 // a cave, a wolf far off, a caravan's bells, a gull, a conch over the water, a ship's timbers creaking; (2.2) a whale's
 // song, 海市's bells of shell; and the low sound of 歸墟, the sea going down; (3.0) 天傾: the breath of what lies in its
-// west, a stone laid on a board, the sky's edge lifting like paper). A bed that has been silent a while is put to
+// west, a stone laid on a board, the sky's edge lifting like paper; (3.1) 百煉坊's anvil). A bed that has been silent a while is put to
 // sleep, and woken when it is wanted again.
 
 import { ctx, bus, noise } from './engine.js';
@@ -143,7 +143,7 @@ export function setBeds(levels) {
  * Now and then: odds per second of each thing happening (set with the
  * beds), rolled each call. ev: { birds, thunder, chimes, bell, clapper,
  * drip, howl, owl, frogs, moonbell, camelbell, gulls, conch, creak, whale, shellbell; (3.0) paper, ember, chess, rubble,
- * spark, starbell, gnaw }.
+ * spark, starbell, gnaw; (3.1) anvil }.
  */
 export function happen(ev, dt) {
   const c = ctx();
@@ -237,6 +237,22 @@ export function happen(ev, dt) {
     } else if (name === 'starbell') {
       // (3.0) 落星原 by night: a star, somewhere in the grass, giving out one note
       bell('chime', 91 + [0, 2, 4, 7][Math.floor(Math.random() * 4)], t, { ...o, vel: 0.42 });
+    } else if (name === 'anvil') {
+      // (3.1) 老韓: 叮——當. The small hammer on the face of the anvil to say where, and the big one there; now and then twice to say so
+      let at = t;
+      const ring = (from, vel) => {
+        for (const [r, v, d] of [[1, 1, 0.3], [2.71, 0.5, 0.16], [5.1, 0.22, 0.08]]) sweep(at, { ...o, type: 'sine', from: from * r, to: from * r * 0.995, dur: d, vel: vel * v, attack: 0.002 });
+        burst(at, { ...o, hz: 4200, q: 1.4, vel: vel * 1.6, len: 0.008 });
+      };
+      const far = 0.03 + Math.min(rate, 0.3) * 0.16;
+      const f0 = 1180 + Math.random() * 60;
+      const light = Math.random() < 0.35 ? 2 : 1;
+      for (let k = 0; k < light; k++) {
+        ring(f0 * 1.5, far * 0.7);
+        at += 0.24;
+      }
+      at += 0.1;
+      ring(f0, far);
     } else if (name === 'gnaw') {
       // (3.0) 天蠹 at the sky: a dry rustle, like a great many people turning pages
       const n = 5 + Math.floor(Math.random() * 6);

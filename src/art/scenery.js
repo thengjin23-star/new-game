@@ -20,6 +20,11 @@ const PLAINLY = { coat: undefined, jade: false, sleeve: undefined };
 const aged = (key, L) => ({ [key]: L, [`${key}_old`]: { ...L, hairCol: [214, 214, 210] } });
 
 /** How the people of the scenes look. */
+/** One of the two boys, and as he is when he has had three years at the forge: an apron over a plain jacket, and no ring. */
+function twoOf(key, look) {
+  return { [key]: look, [`${key}_smith`]: { ...look, robe: [112, 100, 88], trim: [74, 62, 54], apron: [92, 70, 56], short: true, ring: false } };
+}
+
 export const SCENE_LOOKS = {
   // (2.3) the other you, at night at 墨 9: you, as you are drawn, in ink
   ink_you: { robe: [24, 22, 30], trim: [54, 50, 62], inner: [70, 66, 78], hair: 'bun', skin: [74, 70, 80] },
@@ -50,6 +55,15 @@ export const SCENE_LOOKS = {
   // (3.1) the 禁軍 who stand along the 御階; one of the court, his hat under his arm
   imperial_guard: { robe: [58, 54, 58], trim: [176, 48, 42], hair: 'cap', capCol: [44, 42, 48], armor: [74, 72, 82], sash: [168, 46, 40], sword: true },
   courtier: { robe: [142, 52, 50], trim: [70, 34, 40], hair: 'topknot', jade: true, sleeve: 'wide', stance: 'front' },
+  // the play before the gate (world/people.js ON_STAGE): the one who reads it out, those who carry the chair, and the two of
+  // them, a hundred years on (world/copies.js PLAYERS): the same faces in other clothes; and the time after that, when it
+  // does not trouble to change the names either, the very same. (…_smith: three years at a forge instead)
+  steward: { robe: [92, 98, 118], trim: [196, 166, 100], hair: 'cap', capCol: [52, 54, 68], jadeCap: true, beard: 'short', stance: 'front', sleeve: 'mid' },
+  bearer: { robe: [86, 92, 88], trim: [152, 58, 46], sash: [168, 62, 48], hair: 'wrap', wrapCol: [74, 78, 76], short: true, sandals: true, big: true },
+  ...twoOf('lu_ran', { ...LOOKS.lin_chen, robe: [58, 74, 58], trim: [40, 38, 34], ribbon: [150, 66, 48], ring: false }),
+  ...twoOf('lin_again', LOOKS.lin_chen),
+  gu_wan: { ...LOOKS.shen_qingge, robe: [188, 202, 224], trim: [70, 84, 132], skirt: [142, 160, 198], shawl: [228, 236, 246] },
+  shen_again: LOOKS.shen_qingge,
   // the last emperor of 大衍 (world/dayan.js lastLook): in his hall; coming down the stair; and wherever he got to
   huangdi: { ...EMPEROR, crown: CROWN },
   last_emperor: EMPEROR,

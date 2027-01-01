@@ -47,7 +47,8 @@ import { createSpells } from './gl/spells.js';
 import { sunkSamples, SUNK_FLOOR } from '../world/height.js';
 import { drawPerson, aura, drawRide, drawGulls, LOOKS, FIGURE } from './figures.js';
 import { heroLook, lookOfAge, folkLook, sceneLook } from './wardrobe.js';
-import { backOf, faceUs } from './facing.js';
+import { backOf, crowdLooks, faceUs } from './facing.js';
+import { readGates } from './plaques.js';
 import { propSprite, SPRITE, PROP_LAMPS } from './sprites.js';
 import { liveProp, isLive } from './skyprops.js';
 import { drawEye, eyeSpot, skyLamps, bolts, drawBolt, hemHaze, EYE_W, EYE_H } from './skylive.js';
@@ -489,6 +490,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     // (someone at peace, in the round, where they stand)
     const put = (key, x, y, look, o) => people.person(key, x, heightAt(x, y), y, look, { t, dt, wind: wind * 0.45, ...o });
     LOOKS.player = heroLook(s);
+    if (readGates(s)) buildings.reletter();
     cards.begin();
     const sh = glows.shadows;
     sh.begin();
@@ -574,8 +576,10 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
           const x = p.x + cx + (hash2(n, 2, p.x) - 0.5) * 120;
           const y = p.y + cy + 6 + hash2(n, 1, p.x) * 50;
           const face = way || (x < p.x ? 1 : -1);
-          if (round) put(`crowd:${p.id}:${n}`, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face });
-          else cards.add(`crowd:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face }), { animated: true, fps: 6 });
+          // (most of them: one or two are telling a neighbour)
+          const to = crowdLooks(way, n) ? [p.x, p.y] : null;
+          if (round) put(`crowd:${p.id}:${n}`, x, y, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face, to });
+          else cards.add(`crowd:${p.id}:${n}`, x, heightAt(x, y), y, (c) => drawPerson(c, 0, 0, folkLook({ id: `c${p.id}${n}`, look: n }), { t: t + n, face, back: !!to }), { animated: true, fps: 6 });
           foot(x, y, 8);
         }
       }

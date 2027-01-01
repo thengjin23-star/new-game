@@ -319,8 +319,8 @@ const STRUCTURES = [
   { x: 2980, y: 2790, w: 56, h: 56, sprite: 'pagoda', name: '天驕閣', landmark: true },
   { x: 3120, y: 2810, w: 80, h: 50, sprite: 'hall' },
   // north-east block: the town houses of the 世家
-  { x: 3430, y: 2800, w: 170, h: 90, sprite: 'mansion' },
-  { x: 3650, y: 2810, w: 150, h: 86, sprite: 'mansion' },
+  { x: 3430, y: 2800, w: 170, h: 90, sprite: 'mansion', name: '盧府' },
+  { x: 3650, y: 2810, w: 150, h: 86, sprite: 'mansion', name: '鄭府' },
   // by the west gate: the 驛館
   { x: 1800, y: 3080, w: 130, h: 64, sprite: 'hall', name: '驛館', landmark: true },
   { x: 1990, y: 3070, w: 70, h: 44, sprite: 'house' },
@@ -333,7 +333,7 @@ const STRUCTURES = [
   { x: 2960, y: 3080, w: 160, h: 80, sprite: 'auction', name: '天衍拍賣行', landmark: true },
   { x: 3150, y: 3020, w: 70, h: 44, sprite: 'shop' },
   // east of the 長街's crossing: a mansion, houses
-  { x: 3480, y: 3080, w: 170, h: 90, sprite: 'mansion' },
+  { x: 3480, y: 3080, w: 170, h: 90, sprite: 'mansion', name: '裴府' },
   { x: 3680, y: 3060, w: 70, h: 44, sprite: 'house' },
   // south-west of the crossing: the inn
   { x: 1820, y: 3380, w: 110, h: 60, sprite: 'teahouse', name: '客棧' },

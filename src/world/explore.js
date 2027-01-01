@@ -517,6 +517,8 @@ export function step(s, dt, input) {
   let dx = 0;
   let dy = 0;
   let mag = 0;
+  // (no further in one step than to where the path turns: fast, and at few frames a second, you went past it and back for ever)
+  let most = Infinity;
   if (fight.steer) {
     // walking up to whoever you went for
     L.path = null;
@@ -557,6 +559,7 @@ export function step(s, dt, input) {
       dx = (tx - w.x) / d;
       dy = (ty - w.y) / d;
       mag = 1;
+      most = d;
     }
   }
   if (!mag) {
@@ -564,7 +567,7 @@ export function step(s, dt, input) {
     if (fight.moved > 0) afterMove(s, L, fight.moved, fight.on || !!s.rtFight);
     return;
   }
-  const want = WALK_SPEED * footing(s, w.x, w.y) * walkMult(s) * mag * dt * climb(w.x, w.y, dx, dy) * fight.mult;
+  const want = Math.min(most, WALK_SPEED * footing(s, w.x, w.y) * walkMult(s) * mag * dt * climb(w.x, w.y, dx, dy) * fight.mult);
   // pushing on into water, a cliff or a wall you could leap: a moment's push, and over you go
   if (!fight.on && !fight.steer && !L.path && mag > 0.5 && collides(s, w.x + dx * 8, w.y + dy * 8)) {
     const to = bodyArt(s) && leapLanding(s, w.x, w.y, dx, dy);
@@ -1236,6 +1239,7 @@ function swimStep(s, L, dt, input) {
   let dx = 0;
   let dy = 0;
   let mag = 0;
+  let most = Infinity;
   if (input && (input.x || input.y)) {
     L.path = null;
     L.then = null;
@@ -1251,13 +1255,14 @@ function swimStep(s, L, dt, input) {
       dx = (tx - w.x) / d;
       dy = (ty - w.y) / d;
       mag = 1;
+      most = d;
     }
   }
   if (!mag) {
     L.moving = false;
     return;
   }
-  const want = WALK_SPEED * swimPace(s).speed * (dry ? 1.7 : 1) * mag * dt;
+  const want = Math.min(most, WALK_SPEED * swimPace(s).speed * (dry ? 1.7 : 1) * mag * dt);
   const nx = w.x + dx * want;
   const ny = w.y + dy * want;
   if (Math.abs(dx) > 0.2) w.face = dx < 0 ? -1 : 1;
