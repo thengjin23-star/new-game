@@ -366,7 +366,7 @@ test('長玩・重抄 3.1：3050 年活到 3330 年，跨過 3112、3212、3312 
   const lives = [];
   let seed = 3100;
   for (const [i, f] of FINGERS.entries()) for (const [j, p] of PAGES.entries()) { seed += 1; if (process.env.SOAK_ALL || i === j) lives.push([seed, f, p]); }
-  for (const v of ['3.0-hs', '3.0-tq', ...(process.env.SOAK_ALL ? ['1.3', '2.0', '2.1-sea', '2.1', '2.2-guixu', '2.2', '2.3.1', '2.3.1-by'] : [])]) lives.push([seed += 1, null, v, `save-${v}.json`]);
+  for (const v of ['3.0-hs', '3.0-tq', ...(process.env.SOAK_ALL ? ['3.1-gate', '3.1-hs', '3.1-jie', '1.3', '2.0', '2.1-sea', '2.1', '2.2-guixu', '2.2', '2.3.1', '2.3.1-by'] : [])]) lives.push([seed += 1, null, v, `save-${v}.json`]);
   const [part, of] = (process.env.SOAK_PART || '0/1').split('/').map(Number);
   const sum = {};
   const goals = new Set();
