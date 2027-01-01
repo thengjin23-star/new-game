@@ -8,7 +8,7 @@
 // says there is time for it. Their names change with what is in them, so that
 // one that is kept never has to be asked for again.
 
-const VERSION = 'v306';
+const VERSION = 'v310';
 const CACHE = `yijie-${VERSION}`;
 const FONT_CACHE = 'yijie-fonts';
 const PICTURES = 'yijie-pictures';

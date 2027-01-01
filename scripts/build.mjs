@@ -43,7 +43,7 @@ const js = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
 const css = readFileSync(join(root, 'styles/main.css'), 'utf8');
 
 const page = `<title>一介散修</title>
-<meta name="claude:search" content="單機的修仙角色扮演遊戲，繁體中文，水墨淡彩的立體世界。從一個資質平平的散修開始，走遍東荒、南嶺、西漠、北原、中州、無涯海與天傾，採藥、煉丹、鬥法、閉關、渡劫，遇見有自己一生的人；每個選擇都留在這一世的命數裡。手機橫著玩，存檔留在瀏覽器裡，可以匯出。">
+<meta name="claude:search" content="單機的修仙角色扮演遊戲，繁體中文，水墨淡彩的立體世界。從一個資質平平的散修開始，走遍東荒、南嶺、西漠、北原、中州、無盡海與天傾，採藥、煉丹、鬥法、閉關、渡劫，遇見有自己一生的人；每個選擇都留在這一世的命數裡。手機橫著玩，存檔留在瀏覽器裡，可以匯出。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
