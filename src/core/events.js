@@ -144,8 +144,16 @@ export function enterStep(s, stepId) {
   pend.text = resolve(st.text, s, ctx);
   pend.enterChips = report.chips;
   pend.toasts = report.toasts;
+  pend.choices = choicesOf(s, pend, st);
+  pend.result = null;
+  if (s.dead) pend.result = { text: '', chips: [], toasts: [], died: true };
+}
+
+/** What there is to press on an open step, as things stand: each choice by its number in the step's own list (`i`). */
+function choicesOf(s, pend, st) {
+  const { ctx } = pend;
   const raw = st.choices && st.choices.length ? st.choices : [{ text: '繼續', out: {} }];
-  pend.choices = raw
+  const list = raw
     .map((c, i) => {
       if (c.show && !c.show(s, ctx)) return null;
       if (c.other && !EVENT_LIST.some((x) => eligible(s, x, ...otherTalk(s, pend)))) return null;
@@ -154,9 +162,24 @@ export function enterStep(s, stepId) {
     })
     .filter(Boolean);
   // Safety net: never leave the player with nothing they can press.
-  if (!pend.choices.some((c) => !c.disabled)) pend.choices.push({ i: -1, text: '離開。', hint: null, disabled: null, fallback: true });
-  pend.result = null;
-  if (s.dead) pend.result = { text: '', chips: [], toasts: [], died: true };
+  if (!list.some((c) => !c.disabled)) list.push({ i: -1, text: '離開。', hint: null, disabled: null, fallback: true });
+  return list;
+}
+
+/**
+ * (3.1) A card that stood open when the game was closed, and is opened again, by a newer build perhaps: what there is to press
+ * is read anew. (A choice is kept by its number; where one has been put in before it since, the old number is another's.)
+ * Answered already, it stays as it was; one that cannot be read any more is put away.
+ */
+export function reread(s) {
+  const pend = s.pending;
+  if (!pend || pend.notice || pend.result) return;
+  try {
+    if (pend.ctx.npcId) pend.ctx.npc = s.npcs[pend.ctx.npcId];
+    pend.choices = choicesOf(s, pend, stepsOf(EVENTS[pend.id])[pend.step]);
+  } catch {
+    s.pending = null;
+  }
 }
 
 export function choose(s, i) {

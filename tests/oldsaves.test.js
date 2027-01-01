@@ -14,7 +14,8 @@ import { firstStrokeDay, lineOf, WRITE_AFTER } from '../src/world/page.js';
 import { shenOpen, shenKnown, shenChoices } from '../src/world/shentong.js';
 import { checkFeats } from '../src/world/feats.js';
 import { resolvePending, waitUntil, finish, pickText, goToPoi } from './helpers.js';
-import { continueEvent, endRealFight } from '../src/core/events.js';
+import { choose, continueEvent, endRealFight, reread } from '../src/core/events.js';
+import { EVENTS } from '../src/content/index.js';
 import { inkOf, pageEnd } from '../src/world/page.js';
 import { doubleOf, doubleUp, xuKnows, inkSelfDown, inkSelfPower, INK_SELF_TOP, INK_SELF_FAINT } from '../src/world/xu.js';
 import { fightPower } from '../src/core/cultivation.js';
@@ -385,6 +386,65 @@ test('a 2.2 save on 歸墟一帶 (an 元嬰 at the rim, the finger destroyed, �
     s = playOn(s, 160, 97);
     assert.ok(!s.dead);
   } finally {
+    useMap('donghuang');
+  }
+});
+
+// The card of the pass, as 3.0.6 left it in a save when the game was closed over it (by night, with no papers). Since 3.1
+// there is another choice before these, and each of them has another number.
+const AT_THE_PASS = {
+  id: 'gd_gate', title: '官道關', step: 'start', ctx: { data: null, npcId: null }, pre: null, text: '關門緊閉，關樓上的兵丁比從前多了一倍。',
+  choices: [[1, '「令牌怎麼辦？」'], [2, '塞給守夜的校尉三百塊靈石。'], [3, '夜裡從關旁的山上繞過去。'], [4, '算了。']].map(([i, text]) => ({ i, text, hint: null, disabled: null, fight: false })),
+  result: null, enterChips: [], toasts: [],
+};
+
+/** A save of 3.0.6 with that card open (or another), opened as the page opens it (ui/app.js adopt). */
+function opened(pending) {
+  const s = parseSave(JSON.stringify({ ...JSON.parse(fixture('save-3.0-tq.json')), tod: 21, pending }));
+  s.player.ls = 1000;
+  E.ensureWorld(s);
+  reread(s);
+  return s;
+}
+
+test('a card that stood open when an older build was closed: what a button says is what it does', () => {
+  const press = (text) => {
+    const s = opened(structuredClone(AT_THE_PASS));
+    const c = s.pending.choices.find((x) => x.text === text);
+    assert.ok(c && !c.disabled, `${text}: there, and to be pressed`);
+    choose(s, c.i);
+    return s;
+  };
+  try {
+    let s = press('算了。');
+    assert.ok(s.pending.result && !s.pending.result.check, 'nothing more than that');
+    assert.equal(s.player.ls, 1000);
+    s = press('夜裡從關旁的山上繞過去。');
+    assert.equal(s.pending.result?.check?.kind, '機緣', 'over the mountain, if you are lucky');
+    assert.equal(s.player.ls, 1000, 'and nobody is paid for it');
+    s = press('塞給守夜的校尉三百塊靈石。');
+    assert.equal(s.player.ls, 700);
+    s = press('「令牌怎麼辦？」');
+    assert.match(s.pending.result.text, /令牌/);
+    assert.equal(s.player.ls, 1000);
+  } finally {
+    useMap('donghuang');
+  }
+});
+
+test('…answered already, it stays as it was; and one that cannot be read any more is put away', () => {
+  try {
+    const answered = { ...structuredClone(AT_THE_PASS), result: { text: '你轉身走了。', check: null, chips: [], toasts: [], next: null, goto: null, saved: false, died: false } };
+    let s = opened(answered);
+    assert.equal(s.pending.result.text, '你轉身走了。');
+    assert.deepEqual(s.pending.choices.map((c) => c.i), [1, 2, 3, 4]);
+    s = opened({ notice: true, title: '出關', text: '三年過去了。', chips: [], toasts: [], pre: null, ok: null });
+    assert.equal(s.pending.title, '出關');
+    for (const gone of [{ id: 'no_such_card' }, { step: 'no_such_page' }]) assert.equal(opened({ ...structuredClone(AT_THE_PASS), ...gone }).pending, null);
+    EVENTS._broken = { id: '_broken', title: '', steps: { start: { text: '', choices: [{ text: '好。', show: (x, ctx) => ctx.was.here, out: {} }] } } };
+    assert.equal(opened({ ...structuredClone(AT_THE_PASS), id: '_broken' }).pending, null);
+  } finally {
+    delete EVENTS._broken;
     useMap('donghuang');
   }
 });

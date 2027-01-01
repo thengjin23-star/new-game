@@ -13,7 +13,7 @@ import { createWorldView, paintWorldThumb } from '../art/worldview.js';
 import { createWorld3D, canDraw3D } from '../art/world3d.js';
 import { loadAssets, asset } from '../art/assets.js';
 import { newGame, rollFate, ORIGINS, ATTRS, attrWord } from '../core/state.js';
-import { startEvent, takeChoice, continueEvent, notice } from '../core/events.js';
+import { startEvent, takeChoice, continueEvent, notice, reread } from '../core/events.js';
 import * as A from '../core/actions.js';
 import * as E from '../world/explore.js';
 import { flyMeans } from '../world/air.js';
@@ -257,6 +257,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
   /** Take a save as the one being played. */
   function adopt(s) {
     E.ensureWorld(s);
+    reread(s);
     s.vars.seen ||= {};
     for (const id of Object.keys(s.player.items || {})) s.vars.seen[id] = true;
     ui.s = s;
