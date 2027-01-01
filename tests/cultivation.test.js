@@ -10,6 +10,7 @@ import { REALMS, TOP_REALM, BEYOND, CORE, atBottleneck, atCeiling, breakthroughI
 import { pools } from '../src/core/body.js';
 import { die } from '../src/core/effects.js';
 import { rise, openJie, jieOver } from '../src/core/jie.js';
+import { callDown } from '../src/world/leijie.js';
 import { newReport } from '../src/core/time.js';
 import { NODES } from '../src/world/map.js';
 import { weatherAt } from '../src/world/weather.js';
@@ -280,6 +281,8 @@ test('雷劫: the cloud is the sky — unseen, untouched; it strikes all over wh
   full(at(s, 4, 3, { weapon: 'qinggang_sword' }));
   openJie(s, 'leijie');
   resolvePending(s);
+  // ((3.2) it waits till you say where: tests/leijie.test.js)
+  callDown(s);
   play(s, 1);
   const cloud = C.combatOf(s).beasts.find((b) => b.kind === 'jieyun');
   assert.ok(cloud);

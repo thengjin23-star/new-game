@@ -29,7 +29,7 @@ import { power } from '../core/cultivation.js';
 import { pools, gearOf } from '../core/body.js';
 import { applyEffects, addItem } from '../core/effects.js';
 import { notice, startEvent, choose, fightChoice, endRealFight, resolve } from '../core/events.js';
-import { jieOver } from '../core/jie.js';
+import { jieFalls, jieOver } from '../core/jie.js';
 import { newReport, spendHours } from '../core/time.js';
 import { rand } from '../core/rng.js';
 import { weatherNow, moonTonight } from './weather.js';
@@ -37,12 +37,15 @@ import { watchOn, nightOf, fieldOf, pastNight, watchBegins, strokeLanded, helper
 import { onBeaten, banditsHostile } from './factions.js';
 import { SHENTONG } from '../content/shentong.js';
 import { shenOf, knowsShen } from './shentong.js';
-import { inkOf, luckOf, pageClosed } from './page.js';
+import { luckOf, pageClosed } from './page.js';
 import { GAP, SHARE, ALLY_SHARE, ALLY_LIFT, BOSS_HP, biteOver, takenOver } from './odds.js';
 import { darkAt } from './dark.js';
 import { hash2 } from './noise.js';
 // ((3.1) it and this file lend each other a hand: only ever called while a fight runs, never as they load)
 import { beginGuard, boltsNow, endGuard, guardFell, guardOn, guardTick } from './foxfight.js';
+// ((3.2) the 劫雲: where it falls, and what it does there)
+import { INK_FOUND, findsYou } from './leijie.js';
+import { cloudOn, drawn, landed } from './thunder.js';
 
 /** A beast of your own strength falls to about this many plain blows… */
 const HITS = 18;
@@ -1407,7 +1410,7 @@ function finish(s, C, io) {
   C.me.held = null;
   // won: you beat at least one of them, and none of those you fought is still standing
   const standing = beastsOf(s, C).some((b) => C.foes.has(b.uid) && alive(b) && present(s, b));
-  const won = C.beaten > 0 && !standing;
+  const won = C.jie ? !alive(C.jie.foe) : C.beaten > 0 && !standing;
   C.outcome = won ? 'won' : 'escaped';
   Object.assign(C.me, { auto: false, hold: false, press: 0, target: null, steer: null });
   io.signal({ combat: C.outcome });
@@ -1634,14 +1637,15 @@ export function updateCombat(s, dt, io) {
   }
   // (0.26) a 劫 waiting on you (the odds came up at the gate, and you have read what that means): it
   // begins where you stand, once you are on the ground (and if the game was closed in the middle of one,
-  // it begins again)
-  if (s.jie && !C.jie && !C.on && !s.pending && !s.rtFight && !s.secl && !w.fly) beginJie(s, C, io);
+  // it begins again) ((3.2) the 劫雲 goes about with you until you say where: core/jie.js jieFalls)
+  const falls = jieFalls(s);
+  if (falls && !C.jie && !C.on && !s.pending && !s.rtFight && !s.secl && !w.fly) beginJie(s, C, io);
   // (1.3) the night of the blood moon: a watch of it where you stand (world/night.js); if the game was closed in the
   // middle of one, that watch begins again
-  if (!C.night && watchOn(s) && !C.on && !s.pending && !s.rtFight && !s.secl && !w.fly && !s.jie) beginNight(s, C, io);
+  if (!C.night && watchOn(s) && !C.on && !s.pending && !s.rtFight && !s.secl && !w.fly && !falls) beginNight(s, C, io);
   if (C.night) nightTick(s, C, dt, io);
   // (3.1) somebody else's 雷劫, and you beside them (foxfight.js; the game closed in the middle: from the first bolt again)
-  if (!C.guard && guardOn(s) && !C.on && !s.pending && !s.rtFight && !s.secl && !w.fly && !w.swim && !s.jie) beginGuard(s, C, io);
+  if (!C.guard && guardOn(s) && !C.on && !s.pending && !s.rtFight && !s.secl && !w.fly && !w.swim && !falls) beginGuard(s, C, io);
   if (C.guard) guardTick(s, C, dt, io);
   if (s.pending || s.dead) return STILL;
   const steering = !!(io.input && (io.input.x || io.input.y));
@@ -1710,7 +1714,11 @@ export function updateCombat(s, dt, io) {
   if (C.on) {
     const still = C.bursts.length > 0 || beastsOf(s, C).some((b) => hunting(b) && present(s, b));
     C.quiet = still ? 0 : C.quiet + dt;
+    // ((3.2) a 劫 is over when what it is has gone, whatever else has wandered into it: that fight goes on)
+    const J = C.jie;
+    if (J && !alive(J.foe)) J.down = (J.down || 0) + dt;
     if (C.quiet > 0.6) finish(s, C, io);
+    else if (J?.down > 0.6) endJie(s, C, io, 'won');
     if (s.pending || s.dead) return STILL;
   }
   const act = me.act;
@@ -1914,6 +1922,7 @@ function think(s, C, b, dt, io) {
           C.fx.push({ kind: M.fx || 'quake', x: zx, y: zy, r: M.radius, t0: C.t, dur: M.hold ? M.hold[0] : M.fx === 'snowfall' ? 0.9 : 0.6 });
           const took = strikeAround(s, C, b, M, zx, zy, M.radius, io);
           if (s.pending || s.dead) return;
+          if (b.ground) landed(s, C, b, M, zx, zy, io, took);
           // roots up out of the ground: held fast where you stand
           if (M.hold && took >= 0) hold(C, b, M, true);
           if (M.pool) pool(C, b, zx, zy, M.pool);
@@ -2431,7 +2440,7 @@ function windup(b, move, ux, uy, d, quick = 1, more = false) {
   b.from = [b.x, b.y];
   if (M.shape === 'leap') b.len = Math.min(M.max + M.overshoot, d + M.overshoot);
   else if (M.shape === 'shot') b.len = M.range;
-  else if (M.shape === 'zone') b.zones = zonesOf(b, M, ux, uy, d);
+  else if (M.shape === 'zone') b.zones = drawn(b, M, zonesOf(b, M, ux, uy, d));
 }
 
 /** One of a run of blows (or springs): straight into the next, turned to whoever it is after. */
@@ -2457,10 +2466,11 @@ function zonesOf(b, M, ux, uy, d) {
   }
   // (0.26) scattered over all the ground about where you are (the 劫雲 cannot find you, so it strikes
   // all round), not one of them meant for where you stand. (2.1) Unless it can (b.found: ink 6 on your page):
-  // the first right where you stand, the rest close about it
+  // the first right where you stand, the rest close about it ((3.2) a stone cannot read: M.blind)
   if (M.scatter) {
-    const out = b.found ? [[x, y]] : [];
-    const spread = b.found ? M.scatter * FOUND_SPREAD : M.scatter;
+    const found = b.found && !M.blind;
+    const out = found ? [[x, y]] : [];
+    const spread = found ? M.scatter * FOUND_SPREAD : M.scatter;
     while (out.length < (M.count || 1)) {
       const a = b.rng() * Math.PI * 2;
       const q = Math.sqrt(b.rng()) * spread;
@@ -2581,7 +2591,7 @@ function strikeAround(s, C, b, M, x, y, r, io, push = 12) {
 // ── what a boss does besides ──
 
 /** Ground that hurts a while: venom where it was spat, fire where it burned. */
-function pool(C, b, x, y, P, r = P.r) {
+export function pool(C, b, x, y, P, r = P.r) {
   C.pools.push({ x, y, r, kind: P.kind || 'fire', t0: C.t, until: C.t + P.secs, mult: P.dps * 0.5, poison: P.poison || null, by: b, tick: 0.25 });
 }
 
@@ -2624,6 +2634,13 @@ function burstTick(s, C, io) {
   C.bursts = C.bursts.filter((q) => C.t < q.at);
   const w = s.world;
   for (const q of due) {
+    // ((3.2) thunder that ran along a shore: a little bolt, and it is for you)
+    if (q.jolt) {
+      C.fx.push({ kind: 'thunder', x: q.x, y: q.y, r: q.r, t0: C.t, dur: 0.5 });
+      strikeAround(s, C, q.by, { mult: q.mult }, q.x, q.y, q.r, io);
+      if (s.pending || s.dead) return;
+      continue;
+    }
     C.fx.push({ kind: 'starburst', x: q.x, y: q.y, r: q.r, t0: C.t, dur: 0.7 });
     for (const o of beastsOf(s, C)) {
       if (o === q.by || !foe(o) || !alive(o) || !present(s, o) || !o.armed || Math.hypot(o.x - q.x, o.y - q.y) > q.r + o.R.body) continue;
@@ -3788,25 +3805,33 @@ function beginJie(s, C, io) {
     b.weaponSet = weaponLook(s);
   } else {
     const a = Math.atan2(me.dir[1], me.dir[0]);
-    b = spawn(s, { id: `jie_${++C.uid}`, kind: 'jieyun', name: '劫雲', title: '雷劫', x: w.x - Math.cos(a) * 420, y: w.y - Math.sin(a) * 420, r: 50, power, tier: s.player.realm, phantom: true, cloud: 60 });
+    // (3.2) as thick, and as many 重, as it is over this ground (thunder.js)
+    const over = cloudOn(s);
+    b = spawn(s, {
+      id: `jie_${++C.uid}`, kind: 'jieyun', name: '劫雲', title: '雷劫', x: w.x - Math.cos(a) * 420, y: w.y - Math.sin(a) * 420, r: 50, power, tier: s.player.realm,
+      phantom: true, cloud: over.cloud, rt: over.rt,
+    });
+    b.ground = over.ground;
+    Object.assign(C.jie, { roofs: new Set(), line: over.line });
     // (2.1) ink enough on your page (墨 6): the sky can read your name now, and the thunder comes for where you stand
-    b.found = inkOf(s) >= INK_FOUND;
+    b.found = findsYou(s);
   }
+  C.jie.foe = b;
   look(b, w.x - b.x, w.y - b.y);
   beastsOf(s, C).push(b);
   arm(s, C, b);
   Object.assign(b, { state: 'chase', st: 0, aggro: true, lostT: 0 });
-  engage(s, C, b, io, kind === 'xinmo' ? b.R.cry : '劫雲壓頂。第一重雷，落下來了！');
+  engage(s, C, b, io, kind === 'xinmo' ? b.R.cry : C.jie.line);
   if (b.found) io.feed('bad', '劫雲裡像是睜開了一隻眼睛。它不再往四下亂劈——它看得見你了。');
 }
 
-/** (2.1) The ink on your page at which the 劫雲 can find you, and how close about you its thunder comes then. */
-export const INK_FOUND = 6;
+/** (2.1) The ink on your page at which the 劫雲 can find you (leijie.js), and how close about you its thunder comes then. */
+export { INK_FOUND };
 const FOUND_SPREAD = 0.45;
 
 /** The 劫 is over: what is left of it goes, and you come into the realm — or what failing costs, you pay. */
 function endJie(s, C, io, how) {
-  const kind = C.jie.kind;
+  const { kind, roofs } = C.jie;
   C.jie = null;
   for (const b of beastsOf(s, C)) if (b.phantom && b.state !== 'dead') {
     b.state = 'vanish';
@@ -3814,8 +3839,9 @@ function endJie(s, C, io, how) {
   }
   C.shots = [];
   C.pools = [];
+  C.bursts = [];
   const report = newReport();
-  jieOver(s, how === 'won' ? 'won' : 'lost', report, kind);
+  jieOver(s, how === 'won' ? 'won' : 'lost', report, kind, { roofs: roofs?.size || 0 });
   if (s.dead) return;
   const me = hero(s, C);
   Object.assign(me, { shield: 0, shieldT: 0, poison: null, regen: null, ward: null });

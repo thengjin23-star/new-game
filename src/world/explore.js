@@ -27,6 +27,7 @@ import { weatherNow, frigid } from './weather.js';
 import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
 import { jiaziWants } from './ferryman.js';
 import { HU, foxStep } from './foxjie.js';
+import { cloudStep, cloudWaits } from './leijie.js';
 import { dayanWants } from './dayan.js';
 import { fanWants, hasCraft } from './fan.js';
 import { said } from './when.js';
@@ -435,6 +436,15 @@ export function step(s, dt, input) {
     startEvent(s, work);
     return;
   }
+  // (3.2) the 劫雲 that goes where you go (world/leijie.js): its days over, here it falls (from the air: it presses you down first)
+  const cloud = cloudWaits(s) && !inCombat(s) ? cloudStep(s, (kind, text) => L.feed.push({ kind, text })) : null;
+  if (cloud === 'down') pressedDown(s, L);
+  else if (cloud) {
+    stopWalking(L);
+    L.moving = false;
+    startEvent(s, cloud);
+    return;
+  }
   // (3.1) one of those who walk by, with a sentence for you; and, when that is over, a street that stands still (world/twice.js)
   if (w.hush) {
     delete w.hush;
@@ -769,6 +779,14 @@ function comeDown(s, L, forced) {
     L.landing = null;
   } else L.landing = spot;
   return true;
+}
+
+/** (3.2) The 劫雲 will wait no longer, and you are up in the air: down with you, wherever there is ground. */
+function pressedDown(s, L) {
+  const F = s.world.fly;
+  if (F.forced || F.state === 'down') return;
+  L.feed.push({ kind: 'bad', text: '雲壓了下來，把你往地上按。' });
+  comeDown(s, L, true);
 }
 
 function flyStep(s, L, dt, input) {

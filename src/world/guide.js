@@ -24,6 +24,7 @@ import { WAIT_DAYS, byeDay, leftFor, openWith } from './lives.js';
 import { nameNow, stillThere, ta, whoNow } from './heirs.js';
 import { copyGoal } from './beats4.js';
 import { foxGoal } from './foxjie.js';
+import { jieGoal } from './leijie.js';
 import { dayanGoal } from './palace.js';
 import { daoGoal } from './dao.js';
 import { dayanOf, palaceEmpty } from './dayan.js';
@@ -343,6 +344,9 @@ export function nextGoal(s) {
   if (s.secl) return null;
   // over the hills (0.21): 東荒's doings are a long way off
   const away = (s.world?.map || 'donghuang') !== 'donghuang';
+  // (3.2) the 劫雲 over you: where it is to fall (world/leijie.js)
+  const cloud = jieGoal(s);
+  if (cloud) return cloud;
   // a step you can take now
   if (atBottleneck(s)) {
     return p.realm === 0

@@ -407,6 +407,8 @@ test('雷劫 with ink to 6 on your page: the cloud can see you — the first bol
     s.player.xw = REALMS[4].req[s.player.stage];
     openJie(s, 'leijie');
     resolvePending(s);
+    // ((3.2) on the open ground: what water or stone does with them is in tests/leijie.test.js)
+    s.jie.place = 'plain';
     const cloudOf = (x) => (C.combatOf(x).beasts || []).find((y) => y.kind === 'jieyun');
     const feed = [];
     assert.ok(play(s, 8, () => null, (x) => {

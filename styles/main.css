@@ -4308,12 +4308,20 @@ span.el {
 }
 
 /* 目標: what you could do next, under the place and the sky */
-.hud-goal {
-  appearance: none;
+.hud-goals {
   justify-self: start;
   /* (as long as it needs, past the card if it must: under the menu there is room for it) */
   width: max-content;
   max-width: max(100%, 66cqw);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-goal {
+  appearance: none;
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -4350,6 +4358,40 @@ span.el {
 }
 
 .game.combat .hud-goal {
+  visibility: hidden;
+}
+
+/* (3.2) the 劫雲 over you: let it fall here */
+.hud-jie {
+  appearance: none;
+  position: relative;
+  flex: none;
+  padding: 2px 15px;
+  border: 1px solid rgba(168, 50, 42, 0.7);
+  border-radius: 999px;
+  background: var(--red);
+  color: #f8f0e2;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: 0.15em;
+  text-indent: 0.15em;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(60, 12, 8, 0.28);
+}
+
+.hud-jie[hidden] {
+  display: none;
+}
+
+/* (a thumb's width to press, whatever it looks) */
+.hud-jie::after {
+  content: '';
+  position: absolute;
+  inset: -9px -6px;
+}
+
+.game.combat .hud-jie {
   visibility: hidden;
 }
 

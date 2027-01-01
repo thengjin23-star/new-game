@@ -1264,7 +1264,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     const kind = wet ? fall : motes || (fireflies ? 'firefly' : fall);
     // (3.1) in the rich picture they are out in the world itself (airAndWind), and the paper's grain is the pipeline's
     if (rich()) {
-      drawSkyVeil(octx, s, W, H, t);
+      drawSkyVeil(octx, s, W, H, t, worldToScreen);
       return;
     }
     if (!reduce && kind) {
@@ -1274,7 +1274,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
       drawParticles(octx, kind, particles, W, H, dt * 1000, t * 1000, false);
     }
-    drawSkyVeil(octx, s, W, H, t);
+    drawSkyVeil(octx, s, W, H, t, worldToScreen);
     if (!grain) {
       const gc = document.createElement('canvas');
       gc.width = gc.height = 128;

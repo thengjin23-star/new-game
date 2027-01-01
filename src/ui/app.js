@@ -67,6 +67,7 @@ import * as END from '../world/ending.js';
 import { refineLevel, refineMult } from '../core/refine.js';
 import * as BM from '../core/benming.js';
 import { guardsFor, guardOf, setGuard } from '../world/guard.js';
+import { cloudAway, cloudDays, cloudWaits, jieGoal } from '../world/leijie.js';
 import { shenKnown, shenChoices, shenOf, setShen } from '../world/shentong.js';
 import { SHENTONG } from '../content/shentong.js';
 import { EDGE, daoPage, mayLook } from '../world/dao.js';
@@ -514,7 +515,11 @@ export function startApp(root, { speed = 1, view = null } = {}) {
             h('button.place-tag', { onclick: showPlaceInfo }),
             h('div.hud-flags'),
           ),
-          h('button.hud-goal', { type: 'button', onclick: showGoal, hidden: true }, h('b', '目標'), h('span')),
+          h('div.hud-goals',
+            h('button.hud-goal', { type: 'button', onclick: showGoal, hidden: true }, h('b', '目標'), h('span')),
+            // (3.2) the 劫雲 over you: let it fall here (content/events/leijie.js lj_here)
+            h('button.hud-jie', { type: 'button', onclick: callCloud, hidden: true }, '渡劫'),
+          ),
         ),
         h('button.minimap-btn', { 'aria-label': '打開地圖', onclick: () => openSheet('map') }, h('canvas.minimap', { width: 192, height: 192 })),
         h('div.toasts', { 'aria-live': 'polite' }),
@@ -1610,7 +1615,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const wx = weatherNow(s);
     // ((3.0) no moon is to be seen from under the eye)
     const signs = still(loc) ? [] : skySigns(s);
-    const flagKey = `${!!s.secl}|${p.injury}|${Object.keys(p.buffs).join(',')}|${SEASON_NAME[seasonOf(s.day)]}|${wx.id}|${signs.join(',')}`;
+    const cloud = cloudWaits(s) ? (cloudAway(s) ? '劫雲在岸上' : cloudDays(s) ? `劫雲・${cnCount(cloudDays(s))}天` : '劫雲・今天') : '';
+    const flagKey = `${cloud}|${!!s.secl}|${p.injury}|${Object.keys(p.buffs).join(',')}|${SEASON_NAME[seasonOf(s.day)]}|${wx.id}|${signs.join(',')}`;
     if (force || ui.hudKeys.flags !== flagKey) {
       ui.hudKeys.flags = flagKey;
       const el = $('.hud-flags');
@@ -1619,6 +1625,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         h('span.pill.season', SEASON_NAME[seasonOf(s.day)]),
         wx.id !== 'clear' ? h('span.pill.weather', { title: '天氣' }, wx.name) : null,
         signs.map((k) => h('span.pill.sign.' + k, { title: SIGNS[k].desc }, SIGNS[k].name)),
+        cloud ? h('span.pill.bad', { title: '跟著你走，最多七天' }, cloud) : null,
         p.injury ? h('span.pill.bad', INJURY[p.injury].name) : null,
         Object.keys(p.buffs).filter((b) => BUFFS[b]).map((b) => h('span.pill.good', BUFFS[b].name)),
       );
@@ -1662,10 +1669,19 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     ui.goal = g;
     const el = $('.hud-goal');
     el.hidden = !g;
+    $('.hud-jie').hidden = !g || g.key !== 'jie' || cloudAway(s);
     if (g) {
       const span = el.querySelector('span');
       if (span.textContent !== g.text) span.textContent = g.text;
     }
+  }
+
+  /** (3.2) 「渡劫」: what this place is like under it, first. */
+  function callCloud() {
+    if (ui.sheet || CB.inCombat(ui.s)) return;
+    const why = A.cloudHeld(ui.s);
+    if (why) return toast(why);
+    act((s) => A.askCloud(s));
   }
 
   function showGoal() {
@@ -2471,6 +2487,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     );
     if (s.secl) put(wrap, seclusionCard());
     // (0.26) the odds came up: the gate is the 劫 now, out in the world
+    else if (cloudWaits(s)) put(wrap, cloudCard());
     else if (s.jie) put(wrap, h('section.card.bt', h('h3', JIE[s.jie.kind]?.name || '劫'), h('p', s.world?.fly ? '劫在等你。先落地。' : '劫在等你。回到世界裡，面對它。')));
     else if (atBottleneck(s)) put(wrap, breakthroughCard());
     else {
@@ -2637,7 +2654,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       yingAsk ? h('p.muted.small', '「結嬰，天降異象。」——讓它幫你：機率 +15%，心魔弱兩成，往後每一次結嬰都幫；墨 +3。只問這一次。') : null,
       info.kind === 'major' && p.realm >= 1 ? h('p.muted.small', '失敗會損失修為、受傷、心境下降；用掉的丹藥不會回來。') : null,
       info.jie === 'xinmo' ? h('p.warn', '機率過了，還有一關：心魔劫——跟另一個你打一場。輸了，修為與心境都會退，還要折壽十年。找一片空曠的地方。') : null,
-      info.jie === 'leijie' ? h('p.warn', '機率過了，還有一關：雷劫——落雷會打在你身邊的一整片地方，看清楚落點，躲開。輸了重傷，還要折壽三十年；帶傷渡劫是找死。') : null,
+      info.jie === 'leijie' ? h('p.warn', '機率過了，還有一關：雷劫。劫雲會跟著你，最多七天，在哪裡落由你挑。雷打的是你身邊的一整片地方，看清楚落點，躲開。輸了重傷，還要折壽三十年；帶傷渡劫是找死。') : null,
       h('button.btn.primary', { onclick: () => {
         closeSheet();
         const was = `${p.realm}:${p.stage}`;
@@ -2645,6 +2662,18 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         SND.tried(`${ui.s.player.realm}:${ui.s.player.stage}` !== was);
       } }, p.realm === 0 ? '引氣入體' : info.jie === 'xinmo' ? '碎丹成嬰' : info.jie === 'leijie' ? '引動天劫' : '衝擊瓶頸'),
       h('p.muted.small', '也可以繼續閉關：修為已滿，閉關只會讓時間流逝。'),
+    );
+  }
+
+  /** (3.2) The 劫雲 over you: what it is waiting for, and for how long. */
+  function cloudCard() {
+    const g = jieGoal(ui.s);
+    const why = A.cloudHeld(ui.s);
+    return h('section.card.bt',
+      h('h3', '雷劫'),
+      h('p', g.why),
+      cloudAway(ui.s) ? null : h('p.muted.small', cloudDays(ui.s) ? `它還等得了${cnCount(cloudDays(ui.s))}天。第七天還沒有挑，它就在你站的地方落下來。這幾天照常過日子，只是不能閉關。` : '它今天就要落了。'),
+      h('button.btn.primary', { disabled: !!why, onclick: () => { closeSheet(); callCloud(); } }, why || '就在這裡渡'),
     );
   }
 

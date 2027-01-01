@@ -486,4 +486,10 @@ export const BEAST_MOVES = {
   leiyu: { shape: 'zone', min: 0, max: 900, radius: 50, windup: 1.15, recover: 0.35, cd: 2.4, mult: 1.4, count: 6, scatter: 230, fx: 'thunder' },
   leiyu2: { shape: 'zone', min: 0, max: 900, radius: 50, windup: 1.05, recover: 0.3, cd: 2, mult: 1.4, count: 8, scatter: 220, fx: 'thunder' },
   leizhu: { shape: 'zone', min: 0, max: 900, radius: 80, windup: 1.6, recover: 0.5, cd: 7.5, first: 4, mult: 2.2, fx: 'thunder' },
+  // ((3.2) world/thunder.js) over 雷澤: thicker, and it numbs; under the ground: the hill coming down first, in great stones
+  // (blind: a stone does not know your name, whatever the cloud can read)
+  lz_yu: { shape: 'zone', min: 0, max: 900, radius: 50, windup: 1.1, recover: 0.3, cd: 2.1, mult: 1.4, count: 8, scatter: 230, fx: 'thunder', numb: 1 },
+  lz_yu2: { shape: 'zone', min: 0, max: 900, radius: 50, windup: 1.05, recover: 0.3, cd: 1.9, mult: 1.4, count: 10, scatter: 235, fx: 'thunder', numb: 1 },
+  luoshi: { shape: 'zone', min: 0, max: 900, radius: 84, windup: 1.6, recover: 0.5, cd: 2.8, mult: 2.1, count: 2, scatter: 190, fx: 'quake', blind: true },
+  luoshi2: { shape: 'zone', min: 0, max: 900, radius: 84, windup: 1.5, recover: 0.45, cd: 2.5, mult: 2.1, count: 3, scatter: 200, fx: 'quake', blind: true },
 };

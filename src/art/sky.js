@@ -7,6 +7,7 @@
 import { weatherNow, moonTonight, arid, still } from '../world/weather.js';
 import { flashOf, liveOf } from '../world/explore.js';
 import { landTable } from '../world/maps/index.js';
+import { drawCloudOver } from './cloudover.js';
 import { atSea } from '../world/page.js';
 import { bolts } from './skylive.js';
 
@@ -55,7 +56,7 @@ export function skyLight(s) {
 }
 
 /** Over the whole picture: a grey wash in the rain, a white veil in fog, red under a blood moon, white when the lightning strikes. t: seconds. */
-export function drawSkyVeil(ctx, s, W, H, t) {
+export function drawSkyVeil(ctx, s, W, H, t, proj = null) {
   if (underground(s)) {
     drawUnder(ctx, s, W, H);
     return;
@@ -113,6 +114,8 @@ export function drawSkyVeil(ctx, s, W, H, t) {
     ctx.fillStyle = 'rgba(150,30,20,0.09)';
     ctx.fillRect(0, 0, W, H);
   }
+  // (3.2) the 劫雲 that goes where you go
+  drawCloudOver(ctx, s, W, H, t, proj);
   // (1.3) the crack the night of the blood moon left over 東荒, never closed: a red seam across the top of the dark
   const hand = handInCrack(s);
   if (s.vars?.night_crack === 'open' && (s.world?.map || 'donghuang') === 'donghuang' && (s.tod >= 19 || s.tod < 5)) {

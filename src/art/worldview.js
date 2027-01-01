@@ -2055,7 +2055,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       }
       drawParticles(ctx, kind, particles, W, H, dt * 1000, t * 1000, false);
     }
-    drawSkyVeil(ctx, s, W, H, t);
+    drawSkyVeil(ctx, s, W, H, t, worldToScreen);
     if (!grainPattern) {
       const gc = document.createElement('canvas');
       gc.width = gc.height = 128;

@@ -23,6 +23,7 @@ import { lifeWake, yearsAway } from '../world/lives.js';
 import { letterFrom } from '../content/lives.js';
 import { copyWake } from '../world/beats4.js';
 import { foxWake } from '../world/foxjie.js';
+import { cloudAway, cloudWaits } from '../world/leijie.js';
 import { keeperOf } from '../world/speakers.js';
 import { ta } from '../world/heirs.js';
 import { hasCraft, smithCost } from '../world/fan.js';
@@ -98,6 +99,18 @@ const CHAT_LINES = [
   (n) => `${n.name}看見你，點了點頭。你們都沒說什麼，卻也不覺得尷尬。`,
   (n) => `${n.name}問起你最近的修行。你說了一些，留了一些。`,
 ];
+
+/** (3.2) Why the 劫雲 over you cannot be let fall just now (null: it can; world/leijie.js). */
+export function cloudHeld(s) {
+  if (!cloudWaits(s) || busy(s)) return '劫雲不在';
+  return cloudAway(s) ? '劫雲在岸上等你' : s.world?.fly ? '先落地' : null;
+}
+
+/** 「渡劫」: what the place you stand in is like under it, and whether it is to be here. */
+export function askCloud(s) {
+  if (cloudHeld(s)) return;
+  startEvent(s, 'lj_here');
+}
 
 // ── 閉關 ──
 

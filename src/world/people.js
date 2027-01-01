@@ -23,6 +23,7 @@ import { STREETS } from './twice.js';
 import { GATE, TWICE, YARD } from '../content/copied.js';
 import { riverBackwards } from './ferryman.js';
 import { palaceNow } from './dayan.js';
+import { cloudCalls } from './leijie.js';
 import { cnCount, yearNow } from '../core/calendar.js';
 
 /** Beyond this distance from you, nobody walks: they are already there. */
@@ -392,7 +393,7 @@ const CALLS = {
   ...landTable('calls'),
 };
 /** What is called out there now. */
-export const callLines = (s, region) => said(s, CALLS[region]);
+export const callLines = (s, region) => cloudCalls(s, region, said(s, CALLS[region]));
 
 // ── (3.1) the play before the two gates, while it waits for you to come upon it (copies.js onStage) ──
 

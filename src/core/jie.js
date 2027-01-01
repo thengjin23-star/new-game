@@ -3,12 +3,14 @@
 // attemptBreakthrough (core/actions.js) rolls the odds. At most gates the roll is the whole of it; at
 // the gate of 元嬰 (心魔劫) and of 化神 (雷劫) a roll that comes up only opens the 劫: you live through
 // it in the world (world/combat.js beginJie), and how it ends comes back here (jieOver).
+// (3.2) The 雷劫 waits for you to say where (world/leijie.js): WAIT days, and then it falls where you are.
 
 import { REALMS, realmLabel, coreGrade, CORE } from './cultivation.js';
 import { applyEffects, logLife } from './effects.js';
 import { notice } from './events.js';
 import { resetLifeWarnings } from './time.js';
 import { sysGain } from '../world/system.js';
+import { WAIT, cloudOver, findsYou } from '../world/leijie.js';
 import { rand } from './rng.js';
 
 /** What you feel as you come into a realm. */
@@ -40,6 +42,8 @@ export function rise(s, report, how = {}) {
   resetLifeWarnings(s);
   sysGain(s, p.realm === 1 ? 5 : 30, report);
   let text = RISE_TEXT[p.realm] || `你突破到了${realmLabel(p)}。`;
+  // (3.2) come through it with stone overhead: the sky, through the crack
+  if (p.realm === 5 && how.place === 'under') text = text.replace('最後一道雷落下來，劫雲散了。\n\n雲後面是天。你望著它', '最後一道雷落下來，把頭頂的石頭劈成了兩半。\n\n裂縫上面是天。你望著它');
   // (0.26) a core has a grade, settled as it forms
   if (p.realm === 3) {
     p.core = coreGrade(s, how, rand(s));
@@ -69,9 +73,19 @@ export function fallBack(s, kind, report) {
   applyEffects(s, effects, {}, report);
 }
 
+/** How you come to after the thunder has had you, by the ground it was on (world/leijie.js groundAt). */
+const LOST_AT = {
+  plain: '醒來的時候，四周一片焦土，劫雲早就散了。',
+  water: '醒來的時候，你半個身子泡在水裡，劫雲早就散了。',
+  wood: '醒來的時候，四周的樹都燒成了黑的，還在冒煙，劫雲早就散了。',
+  town: '醒來的時候，你躺在街心，兩邊的門都關著，劫雲早就散了。',
+  marsh: '醒來的時候，你躺在淺水裡。水面上的雷還在響，你頭頂上的那一朵，早就散了。',
+  under: '醒來的時候，你身上壓著碎石，頭頂裂了一道縫，看得見天。劫雲早就散了。',
+};
+
 /**
  * The 劫: what opens it, how it is fought, and what it costs to fail.
- * open: shown when the odds come up (before the fight); won, lost: how it ended.
+ * open: shown when the odds come up (before the fight); won, lost: how it ended. ((3.2) either may be a function.)
  * lost costs: the share of this stage's 修為 gone, 心境, wounds, and years of life.
  */
 export const JIE = {
@@ -86,32 +100,58 @@ export const JIE = {
   leijie: {
     name: '雷劫',
     title: '劫雲',
-    open: '元嬰在體內坐定的那一刻，天色暗了下來。\n\n劫雲從四面八方湧過來，壓在你頭頂上，黑得像墨。雲裡有雷在滾，一聲比一聲近。\n\n奇怪的是，那些雷像是找不到人。它們在雲裡轉來轉去，最後落下的，是一整片地方。\n\n叮——警告：雷劫。命簿上沒有宿主的名字，天雷鎖不住你，只能把這一片地方都劈一遍。本系統建議宿主：看清楚落點，跑。',
+    // (3.2) it comes, and does not fall: world/leijie.js
+    open: (s) => [
+      '元嬰在體內坐定的那一刻，天色暗了下來。',
+      '劫雲從四面八方湧過來，壓在你頭頂上，黑得像墨。雲裡有雷在滾，一聲比一聲近。',
+      '可是它沒有落下來。',
+      '你走了兩步。雲也跟著走了兩步。',
+      s.flags.sys_awakened
+        ? '「雷劫。」玄微說，「它會跟著你，你走到哪裡，它跟到哪裡。它等得了七天。這七天裡，在哪裡落，由你挑。」\n\n他停了一下。\n\n「七天以後，由它挑。」'
+        : '叮——警告：雷劫。劫雲已鎖定……\n\n叮——更正。劫雲跟著宿主走，最多七天。七天以內，在哪裡落，由宿主挑；七天以後，由它挑。',
+      findsYou(s) ? '雲裡亮了一下，像有人掀開簾子，看了你一眼。它認得你的名字。' : '雲裡的雷轉來轉去，像是在找人。命簿上沒有你的名字，它不知道要劈的是誰，只好把你腳下那一整片地方，都劈一遍。',
+    ].join('\n\n'),
     go: '抬頭。',
-    lost: '雷落在你身上的那一刻，你什麼也聽不見了。\n\n醒來的時候，四周一片焦土，劫雲早就散了。元嬰縮在丹田裡，一動也不動。\n\n失敗了。傷得很重，壽元也少了三十年。',
+    // (where you come to is the ground you chose)
+    lost: (s, place) => [
+      '雷落在你身上的那一刻，你什麼也聽不見了。',
+      `${LOST_AT[place] || LOST_AT.plain}元嬰縮在丹田裡，一動也不動。`,
+      '失敗了。傷得很重，壽元也少了三十年。',
+    ].join('\n\n'),
     cost: { xw: 0.3, mind: -10, hurt: 2, years: 30 },
   },
 };
 
-/** The odds came up at a gate with a 劫: it waits for you, and begins as soon as you face it. */
+const told = (text, ...on) => (typeof text === 'function' ? text(...on) : text);
+
+/**
+ * The odds came up at a gate with a 劫: the 心魔 waits for you, and begins as soon as you face it; (3.2) the 劫雲 goes where you go
+ * until you say where, or its days are over (world/leijie.js).
+ */
 export function openJie(s, kind) {
-  s.jie = { kind, day: s.day };
+  s.jie = { kind, day: s.day, ...(kind === 'leijie' ? { until: s.day + WAIT } : {}) };
   const J = JIE[kind];
-  notice(s, J.title, J.open, { ok: J.go });
+  notice(s, J.title, told(J.open, s), { ok: J.go });
 }
+
+/** Is there a 劫 to be faced where you stand, now? (A 劫雲 that only follows you about: not yet.) */
+export const jieFalls = (s) => !!s.jie && (s.jie.kind !== 'leijie' || !!s.jie.on || !!s.jie.place);
 
 /**
  * The 劫 is over: won (you come into the realm) or not (it costs you). kind: the 劫 that was fought (the
  * fight knows; if none is said, the one that was waiting). Settled only at the gate it was fought for.
  */
-export function jieOver(s, how, report, kind = s.jie?.kind) {
+export function jieOver(s, how, report, kind = s.jie?.kind, { roofs = 0 } = {}) {
   const J = JIE[kind];
+  const was = s.jie || {};
   s.jie = null;
   const p = s.player;
   const gate = { xinmo: 3, leijie: 4 }[kind];
   if (!J || p.realm !== gate || p.stage !== REALMS[p.realm].stages.length - 1) return;
+  // (3.2) the ground it came down on, and what it left there
+  const left = kind === 'leijie' ? cloudOver(s, how, was, { roofs }, report) : '';
   if (how === 'won') {
-    const text = rise(s, report);
+    const text = [rise(s, report, { place: was.place }), left].filter(Boolean).join('\n\n');
     notice(s, '突破成功', text, { chips: report.chips, toasts: report.toasts });
     return;
   }
@@ -120,8 +160,8 @@ export function jieOver(s, how, report, kind = s.jie?.kind) {
   p.xw -= lost;
   report.chips.push({ text: `修為 -${lost}`, tone: 'bad' });
   // (years gone, never leaving less than five)
-  const left = REALMS[p.realm].lifespan + (p.lifeBonus || 0) - (p.age0 + s.day / 360);
-  const years = Math.max(0, Math.min(c.years, Math.floor(left - 5)));
+  const rest = REALMS[p.realm].lifespan + (p.lifeBonus || 0) - (p.age0 + s.day / 360);
+  const years = Math.max(0, Math.min(c.years, Math.floor(rest - 5)));
   if (years) {
     p.lifeBonus = (p.lifeBonus || 0) - years;
     report.chips.push({ text: `壽元 -${years} 年`, tone: 'bad' });
@@ -129,5 +169,5 @@ export function jieOver(s, how, report, kind = s.jie?.kind) {
   applyEffects(s, [['mind', c.mind], ['hurt', c.hurt, `${J.name}失敗`]], {}, report);
   logLife(s, `渡${J.name}失敗`);
   if (s.dead) return;
-  notice(s, `${J.name}失敗`, J.lost, { chips: report.chips, toasts: report.toasts });
+  notice(s, `${J.name}失敗`, told(J.lost, s, was.place), { chips: report.chips, toasts: report.toasts });
 }
