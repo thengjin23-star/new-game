@@ -25,6 +25,7 @@ import { copyWake } from '../world/beats4.js';
 import { foxWake } from '../world/foxjie.js';
 import { keeperOf } from '../world/speakers.js';
 import { ta } from '../world/heirs.js';
+import { hasCraft, smithCost } from '../world/fan.js';
 
 export const MS_PER_DAY = 3000;
 
@@ -59,11 +60,11 @@ function fireDue(s, report) {
   return true;
 }
 
-/** Ask around (at a teahouse, a crossroads): two hours of talk. */
+/** Ask around (at a teahouse, a crossroads): two hours of talk; one, (3.1) for who has carried the tea there for a year. */
 export function inquire(s, region = s.player.loc) {
   if (busy(s)) return;
   const report = newReport();
-  spendHours(s, 2, report);
+  spendHours(s, hasCraft(s, 'cha') ? 1 : 2, report);
   if (s.dead) return finishDeath(s, report);
   if (fireDue(s, report)) return;
   const id = pickEvent(s, 'inquire', region) || 'generic_inquire';
@@ -141,9 +142,10 @@ export function startSeclusion(s, days, now, speed = 1) {
 
 /**
  * What the system wakes you from seclusion for, and when: (1.3) three days before the blood moon; (2.1) three days
- * before a line on your page comes due (world/page.js: not on the sea, and not if you turned it off).
+ * before a line on your page comes due (world/page.js: not on the sea, and not if you turned it off). (3.1: and from behind
+ * a counter: world/mortal.js, in words of its own.)
  */
-function wakers(s) {
+export function wakers(s) {
   const out = [];
   if (!nightDone(s) && !s.flags.night_warned) {
     out.push({ at: nightDay(s) - 3, until: nightDay(s), why: 'bloodmoon', say: '叮——天象異常。本系統建議宿主：出關。', mark: () => { s.flags.night_warned = true; } });
@@ -464,15 +466,15 @@ export function buy(s, id) {
   s.vars.seen[id] = true;
 }
 
-/** What it takes to have it made: the 靈石 and the things you bring. */
-export function craftCost(id) {
-  return ITEMS[id]?.craft || null;
+/** What it takes to have it made: the 靈石 and the things you bring ((3.1) for you, if it is said who asks). */
+export function craftCost(id, s = null) {
+  return smithCost(s, ITEMS[id]?.craft) || null;
 }
 
 /** Could this shop make it for you now (have you what it takes)? */
 export function canCraft(s, id) {
   const shop = shopHere(s);
-  const c = craftCost(id);
+  const c = craftCost(id, s);
   if (!shop || !c || !(shop.recipes || []).includes(id)) return false;
   if (s.player.ls < (c.ls || 0)) return false;
   return Object.entries(c.items || {}).every(([k, n]) => (s.player.items[k] || 0) >= n);
@@ -481,7 +483,7 @@ export function canCraft(s, id) {
 /** Have it made: what you brought goes into it. */
 export function craft(s, id) {
   if (busy(s) || !canCraft(s, id)) return;
-  const c = craftCost(id);
+  const c = craftCost(id, s);
   const report = newReport();
   applyEffects(s, [['ls', -(c.ls || 0)], ...Object.entries(c.items || {}).map(([k, n]) => ['item', k, -n]), ['item', id, 1]], {}, report);
   const shop = shopHere(s);

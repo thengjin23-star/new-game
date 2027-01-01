@@ -271,6 +271,7 @@ export default [
       const lines = ['寅時，月亮一點一點白了回去。海面上的紅光褪了，潮水又開始動了。'];
       if (n?.place === 'slept') lines.unshift('你醒過來的時候，天已經亮了。外頭的人都在說同一件事：昨夜海上的月亮是紅的，望潮城外頭，亮了一夜的紅線。');
       else if (n?.place === 'secl') lines.unshift('你出關的時候，七月十五已經過去了。外頭的人都在說：那一夜，海上的月亮是紅的。');
+      else if (n?.place === 'shop') lines.unshift('七月十五已經過去了。來的客人都在說：那一夜，海上的月亮是紅的，望潮城外頭，亮了一夜的紅線。');
       else if (n?.fell) lines.unshift('你醒過來的時候，天快亮了。身上的傷口結了痂，四下裡一片狼藉。');
       lines.push(awake(s) ? '玄微很久沒有說話。' : '叮——天象異常結束。');
       return lines.join('\n\n');

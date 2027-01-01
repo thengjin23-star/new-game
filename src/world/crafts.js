@@ -13,6 +13,7 @@ import { refineLevel } from '../core/refine.js';
 import { shopHere } from '../core/actions.js';
 import { passTime } from './explore.js';
 import * as CB from './combat.js';
+import { hasCraft, smithCost } from './fan.js';
 
 const has = (s, id, n = 1) => (s.player.items[id] || 0) >= n;
 
@@ -101,10 +102,11 @@ export function brewWhy(s, id) {
   return lacking(s, R.in);
 }
 
-/** (0.25) How wide the moment to bank the fire is: 《葛氏丹經》 in the 行囊 makes it three tenths wider. */
+/** (0.25) How wide the moment to bank the fire is: 《葛氏丹經》 in the 行囊 makes it three tenths wider; (3.1) a year at 回春堂, a little. */
 export function zoneOf(s, id) {
   const z = RECIPES[id]?.zone || 0.2;
-  return has(s, 'ge_danjing') ? Math.min(0.5, z * 1.3) : z;
+  const more = (has(s, 'ge_danjing') ? 1.3 : 1) * (hasCraft(s, 'yao') ? 1.15 : 1);
+  return more > 1 ? Math.min(0.5, z * more) : z;
 }
 
 /** The grade a fire held this well gives. */
@@ -254,7 +256,7 @@ export function refinable(s) {
   for (const [slot, id] of Object.entries(gearOf(s))) {
     if (!id || !(ITEMS[id]?.stats || ITEMS[id]?.power)) continue;
     const level = refineLevel(s, id);
-    const cost = REFINE.cost[level + 1] || null;
+    const cost = smithCost(s, REFINE.cost[level + 1]) || null;
     let why = null;
     if (!shop?.recipes || shop.refine === false) why = '要到百煉坊。';
     else if (!cost) why = '已經精煉到頭了。';

@@ -8,6 +8,8 @@ import { byeDay, dyingNow, goes, goneAs, leftFor, livesOf, openWith } from '../.
 import { HEIRS, whoNow } from '../../world/heirs.js';
 import { cnCount, ownOf, placeName, yearWords } from '../../world/tianqing.js';
 import { lampLin, lastWord, letterFrom, letterLines } from '../lives.js';
+import { atWork, keeper } from '../../world/fan.js';
+import { DESK } from '../fan.js';
 
 /**
  * Everyone who goes, and who may have something of theirs to hand you afterwards. (Written out here: nothing may be asked
@@ -112,7 +114,16 @@ const BRINGS = {
   guixu: '一條小船靠過來，船上的人把一封信塞給你，看了看四周的海，一刻也不肯多待，掉頭就走了。',
   tianqing: '送信的人只肯走到這裡。他把信壓在一塊石頭底下，遠遠地朝你喊了一聲，轉身就跑了。',
 };
-const brings = (s) => BRINGS[s.world?.map || 'donghuang'] || BRINGS.donghuang;
+function brings(s, from = null) {
+  // (3.1) …or to the shop you work in (world/fan.js): from the very one who keeps it, he hands it to you himself
+  const shop = atWork(s);
+  if (shop) {
+    const k = keeper(s, shop);
+    if (from && k.id === from) return `${k.name}從袖子裡摸出一封信。「寫給你的。」${k.ta}說，「寫完了才想起來，你就在前頭。」`;
+    return `有人把一封信擱在${DESK[shop]}：「你的。換過四個人的手了，總算沒有丟。」`;
+  }
+  return BRINGS[s.world?.map || 'donghuang'] || BRINGS.donghuang;
+}
 
 const LETTER = {
   id: 'lv_letter',
@@ -129,7 +140,7 @@ const LETTER = {
       );
     }
     return join(
-      brings(s),
+      brings(s, id),
       letterLines(s, id),
       `署名是${n.name}。`.replace('是燈叟', '的地方沒有字'),
       openWith(s, id)

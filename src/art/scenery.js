@@ -35,6 +35,9 @@ export const SCENE_LOOKS = {
   farmer: FOLK_LOOKS[0],
   performer: { robe: [190, 66, 50], trim: [234, 194, 94], hair: 'bun', ribbon: [234, 194, 94], short: true },
   thief: { robe: [68, 64, 60], trim: [42, 40, 38], hair: 'bun', short: true, mask: [44, 42, 46] },
+  // (3.1) 老韓 of 百煉坊, at his fire
+  smith: { robe: [126, 96, 72], trim: [74, 54, 42], hair: 'wrap', wrapCol: [106, 82, 62], apron: [92, 70, 56], short: true, big: true, beard: 'short' },
+  bellows_boy: { robe: [126, 104, 84], trim: [78, 60, 48], hair: 'wrap', wrapCol: [124, 98, 74], apron: [92, 70, 56], short: true, child: true },
   vendor: { robe: [154, 130, 92], trim: [94, 72, 52], hair: 'cap', capCol: [96, 84, 70], apron: [222, 208, 178], short: true },
   guard: { robe: [66, 80, 98], trim: [196, 166, 94], hair: 'cap', capCol: [58, 60, 70], sword: true, armor: [122, 130, 142] },
   disciple: FOLK_LOOKS[5],

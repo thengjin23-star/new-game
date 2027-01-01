@@ -6,6 +6,7 @@ import { newReport } from './time.js';
 import { NODES } from '../world/map.js';
 import { oddsOf } from '../world/odds.js';
 import { POI_BY_ID } from '../world/places.js';
+import { fanWants } from '../world/fan.js';
 
 /** Resolve a text field: a string with {name}/{npc}/{loc} tokens, or a function. */
 export function resolve(x, s, ctx = {}) {
@@ -64,11 +65,11 @@ export function pickEvent(s, trigger, node, opts = {}) {
   return ev ? ev.id : null;
 }
 
-/** Take the first scheduled event that has come due and may fire here. */
-export function takeDue(s, node) {
+/** Take the first scheduled event that has come due and may fire here ((3.1) of those that would do: ok(id)). */
+export function takeDue(s, node, ok = null) {
   for (let i = 0; i < s.sched.length; i++) {
     const x = s.sched[i];
-    if (x.due > s.day) continue;
+    if (x.due > s.day || (ok && !ok(x.ev))) continue;
     const ev = EVENTS[x.ev];
     if (!ev) {
       s.sched.splice(i--, 1);
@@ -308,6 +309,8 @@ export function continueEvent(s) {
     const { id, data = null, npcId = null } = typeof next === 'string' ? { id: next } : next;
     if (EVENTS[id]) startEvent(s, id, { data, npcId });
   }
+  // (3.1) living in one of the shops of 東荒: whatever it was, it is seen to, and there is work to do
+  if (fanWants(s)) startEvent(s, 'fan_on');
 }
 
 /** Something to come once what is on the screen is done with: an event, and what it is about (what a due event was scheduled with). */

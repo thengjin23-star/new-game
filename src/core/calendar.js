@@ -80,10 +80,14 @@ export function dayAt(yearIndex, month = 1, d = 1) {
 export const yearNow = (s) => dateOf(s.day).year;
 /** A year in full: 天元三千零六十二年. */
 export const yearWords = (y) => `天元${cnWhole(y)}年`;
-/** Any whole number up to 9999, in words (三千零六十二). */
+/** Any whole number, in words (三千零六十二, 一萬零八百). */
 export function cnWhole(n) {
   n = Math.floor(n);
   if (n === 0) return '零';
+  if (n >= 10000) {
+    const rest = n % 10000;
+    return `${cnWhole(n / 10000)}萬${rest ? (rest < 1000 ? '零' : '') + tens(rest) : ''}`;
+  }
   const units = [[1000, '千'], [100, '百'], [10, '十'], [1, '']];
   let out = '';
   let gap = false;
@@ -102,8 +106,11 @@ export function cnWhole(n) {
   return out;
 }
 
+/** (a number below a hundred that follows something greater: 一十, not 十) */
+const tens = (n) => (n >= 10 && n < 20 ? '一' : '') + cnWhole(n);
+
 /** The same as a count of something, the way it is said aloud: 兩年, 兩百年, 兩千五百年 (never of a year's own name). */
-export const cnCount = (n) => (Math.floor(n) === 2 ? '兩' : cnWhole(n).replace(/^二(?=[百千])/, '兩'));
+export const cnCount = (n) => (Math.floor(n) === 2 ? '兩' : cnWhole(n).replace(/^二(?=[百千萬])/, '兩'));
 /** (3.1) A number of years as the stories tell it (in 三千零一十二), as one would say it now: 四十 then, 兩百四十 two hundred years on. */
 export const ago = (s, n) => cnCount(agoN(s, n));
 /** (the same, as a number) */

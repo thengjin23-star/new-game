@@ -1,6 +1,7 @@
 import { WINDOWS } from '../../world/arcs.js';
 import { ago, dayAt } from '../../core/calendar.js';
 import { has, flag, favor, alive, within, needLs, variant, night } from '../helpers.js';
+import { askToStay } from './fan.js';
 
 const T = ['qingshi_town'];
 
@@ -173,6 +174,8 @@ export default [
           ],
         },
       },
+      // (3.1) from 金丹 on: to be kept on (events/fan.js)
+      askToStay('yao'),
       { text: '隨便看看。', out: { text: '你在藥櫃前站了一會兒，記住了幾十種藥材的名字。' } },
     ],
   },

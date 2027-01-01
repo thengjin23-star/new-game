@@ -7,6 +7,8 @@ import { whoNow } from './heirs.js';
 import { castOf, copyOf, playSeen } from './copies.js';
 import { jiaziCrowd } from './ferryman.js';
 import { freed, gateSitter, lastLook, palaceEmpty } from './dayan.js';
+import { STALLS, keeper, teller } from './fan.js';
+import { SHOP, YEARS } from '../content/fan.js';
 
 /** Those of no name: [what they are called, what they look like (art/portrait/sitters.js), 男 or 女 if it is said]. The first that fits counts. */
 export const CALLINGS = [
@@ -353,6 +355,51 @@ export const TOLD = {
   xu_reef: as('xuanwei'),
 };
 
+// (3.1) 化凡 (content/events/fan.js). Whose card it is stands with its words (content/fan.js, face): 'k' whoever keeps the shop
+// now, 't' whoever tells the stories there, 'friend' the one who stopped in front of it, or what they look like. What came of it
+// is said over the same face; the days after that, over the keeper's.
+
+const shopNow = (s, pend) => pend?.ctx?.shop || s.vars?.fan?.at || s.vars?.fan?.last || null;
+function inShop(s, pend, face, shop = shopNow(s, pend)) {
+  if (!shop) return null;
+  const code = typeof face === 'function' ? face({ shop, su: keeper(s, shop).key === 'su' }) : face;
+  if (code === 'friend') {
+    const is = pend?.ctx?.friend || s.vars?.fan?.now?.friend;
+    return is ? { id: is } : null;
+  }
+  if (code !== 'k' && code !== 't') return { look: code, key: `fan|${shop}|${code}` };
+  const p = code === 'k' ? keeper(s, shop) : teller(s);
+  return p.id ? { id: p.id } : { look: p.look, name: p.name, sex: p.gender, key: `fan|${shop}|${p.key || p.name}` };
+}
+const by = (face, shop) => (s, _text, _said, pend) => inShop(s, pend, face, shop);
+const then = (face, shop) => (s, _text, _said, pend) => inShop(s, pend, pend?.ctx?.again ? 'k' : face, shop);
+for (const [id, face] of [['fan_ask', 'k'], ['fan_on', 'k'], ['fan_quiet', 'k'], ['fan_leave', 'k']]) TOLD[id] = by(face);
+TOLD.fan_wu = nobody;
+for (const shop of Object.keys(STALLS)) {
+  const T = SHOP[shop];
+  if (T.door) TOLD[`fan_door_${shop}`] = by(T.door.face, shop);
+  for (const x of ['spring', 'summer', 'autumn', 'winter']) {
+    TOLD[`fan_${shop}_${x}`] = by(T[x].face, shop);
+    TOLD[`fan_${shop}_${x}/after`] = then(T[x].face, shop);
+  }
+  T.years.forEach((x, i) => {
+    TOLD[`fan_${shop}_y${i + 1}`] = by(x.face, shop);
+    TOLD[`fan_${shop}_y${i + 1}/after`] = then(x.face, shop);
+  });
+  TOLD[`fan_${shop}_end`] = by('k', shop);
+  // the night that is not small: what came of it has a face of its own
+  const P = T.peril;
+  TOLD[`fan_${shop}_peril`] = (s, _text, said, pend) => inShop(s, pend, !said ? P.face : pend.result?.next === 'after' ? P.saved : P.lastFace || P.face, shop);
+  TOLD[`fan_${shop}_peril/last`] = by(P.lastFace || P.face, shop);
+  TOLD[`fan_${shop}_peril/broke`] = by(P.broke, shop);
+  TOLD[`fan_${shop}_peril/lost`] = by(P.lost, shop);
+  TOLD[`fan_${shop}_peril/after`] = by('k', shop);
+}
+for (const [k, x] of Object.entries(YEARS)) {
+  TOLD[`fan_y_${k}`] = by(x.face);
+  TOLD[`fan_y_${k}/after`] = then(x.face);
+}
+
 /** (3.0.6) Who keeps a shop (content/items.js SHOPS): an id, or what they look like. */
 export const KEEPERS = {
   luoxia: as('keeper'),
@@ -408,11 +455,11 @@ export function speakerOf(s, pend, { before = null, scene = null } = {}) {
   if (!pend || pend.notice || !pend.id) return null;
   const told = TOLD[`${pend.id}/${pend.step}`] !== undefined ? TOLD[`${pend.id}/${pend.step}`] : TOLD[pend.id];
   if (told !== undefined) {
-    const t = typeof told === 'function' ? told(s, pend.text || '', pend.result?.text) : typeof told === 'string' ? { id: told } : told;
+    const t = typeof told === 'function' ? told(s, pend.text || '', pend.result?.text, pend) : typeof told === 'string' ? { id: told } : told;
     if (!t) return null;
     // (one who is gone does not stand there: whoever else speaks may)
     if (!t.id) return { key: pend.id, ...t };
-    if (!gone(s, t.id) || t.dressed) return { ...t, sex: NAMED[t.id]?.gender };
+    if (!gone(s, t.id) || t.dressed) return { ...t, sex: s.npcs?.[t.id]?.gender ?? NAMED[t.id]?.gender };
   }
   const ctx = pend.ctx || {};
   if (ctx.npcId && s.npcs?.[ctx.npcId]) return { id: ctx.npcId, sex: s.npcs[ctx.npcId].gender };

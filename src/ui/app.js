@@ -2735,10 +2735,10 @@ export function startApp(root, { speed = 1, view = null } = {}) {
           shop.recipes?.length ? h('h3.sub', '打造（帶材料來）') : null,
           shop.recipes?.length ? h('ul.items', shop.recipes.map((id) => {
             const it = ITEMS[id];
-            const c = A.craftCost(id);
+            const c = A.craftCost(id, s);
             const need = Object.entries(c.items || {}).map(([k, n]) => `${ITEMS[k].name} ${p.items[k] || 0}/${n}`);
             return h('li',
-              h('div.item-head', h('b', it.name), h('span.price', `${c.ls || 0} 靈石`)),
+              h('div.item-head', h('b', it.name), h('span.price' + (c.ls < it.craft.ls ? '.off' : ''), `${c.ls || 0} 靈石`)),
               h('p.gearstats', statLine(id)),
               h('p.need', `材料：${need.join('、')}`),
               h('p', it.desc),

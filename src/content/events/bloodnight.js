@@ -446,10 +446,12 @@ export default [
       const lines = ['寅時，月亮一點一點白了回去。天上那道縫慢慢合上，像一隻閉上的眼睛。'];
       if (n?.place === 'slept') lines.unshift('你醒過來的時候，天已經亮了。外頭的人都在說同一件事：昨夜月亮是紅的，天上攤開了一本書。');
       else if (n?.place === 'secl') lines.unshift('你出關的時候，七月十五已經過去了。外頭的人都在說同一件事：那一夜，月亮是紅的，天上攤開了一本書。');
+      // (3.1) behind the door of a shop, with everybody else (world/mortal.js)
+      else if (n?.place === 'shop') lines.unshift('你把門板卸下來的時候，天已經亮了。街上的人一個一個從屋裡出來，都在說同一件事：昨夜月亮是紅的，天上攤開了一本書。');
       else if (n?.fell) lines.unshift('你醒過來的時候，天快亮了。身上的傷口結了痂，四下裡一片狼藉。');
       if (n?.place === 'peak' && n.stoppedAt) lines.push('峰頂的風停了。那根手指縮回了雲裡；池子裡的墨，一點一點地退回了石縫。');
       if (!hasMoonPage(s)) {
-        lines.push(n?.place === 'slept' || n?.place === 'secl'
+        lines.push(['slept', 'secl', 'shop'].includes(n?.place)
           ? '你的枕邊多了一頁紙。沒有人知道它是什麼時候來的。'
           : '天亮的時候，你在身邊找到了一頁紙——子時從天上那本書裡飄下來的，一直跟著你。');
       }

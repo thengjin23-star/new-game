@@ -14,11 +14,12 @@ export function newReport() {
 
 /**
  * Let `days` pass. mode 'seclusion' cultivates at full rate; 'active'
- * (exploring, travelling) at 20%, the nights spent meditating.
+ * (exploring, travelling) at 20%, the nights spent meditating; (3.1) 'mortal'
+ * (behind a counter: world/mortal.js) not at all.
  */
 export function advance(s, days, mode, report) {
   if (report.rumorsBefore === null) report.rumorsBefore = s.rumors.length;
-  const factor = mode === 'seclusion' ? 1 : 0.2;
+  const factor = { seclusion: 1, mortal: 0 }[mode] ?? 0.2;
   const p = s.player;
   for (let i = 0; i < days; i++) {
     if (s.dead) break;

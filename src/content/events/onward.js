@@ -5,6 +5,7 @@ import { dayAt } from '../../core/calendar.js';
 import { ELDER_DAY } from '../../world/onward.js';
 import { alive, flag, met, needLs, variant } from '../helpers.js';
 import { askGirl } from './copied.js';
+import { askToStay } from './fan.js';
 
 const once = (mark, fx = []) => [['flag', mark], ...fx];
 
@@ -285,6 +286,7 @@ const SU_TEA = {
             effects: (s) => [['ls', foe(s) ? -6 : -3], ['favor', 'su_qingyao', 2], ['mind', 1]],
           },
         },
+        askToStay('cha'),
         { text: '走了。', out: {} },
       ],
     },

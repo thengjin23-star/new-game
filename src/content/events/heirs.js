@@ -19,6 +19,7 @@ import beiyuan from './beiyuan.js';
 import zhongzhou from './zhongzhou.js';
 import wuhai from './wuhai.js';
 import guixuPlaces from './guixu_places.js';
+import { askToStay } from './fan.js';
 
 /**
  * Whose card each of these takes over, and which of its choices is the day's work: the fourth says it all again. (The
@@ -235,6 +236,7 @@ function choicesOf(id) {
       },
     },
     workOf(id),
+    ...(id === 'h_chun' ? [askToStay('yao')] : []),
     { text: '告辭。', out: {} },
   ];
 }

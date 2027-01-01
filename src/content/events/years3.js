@@ -150,8 +150,11 @@ const DUEL3 = [
 
 // ── 王二 falls ill: the letter ──
 
+/** In his own town already ((3.1) kept on at the bean curd stall, at 回春堂). */
+const inTown = (s) => s.player.loc === 'qingshi_town';
 const DELIVERY = (s) => {
   const map = s.world?.map || 'donghuang';
+  if (inTown(s)) return '一個半大孩子跑到你跟前，把一封信往你手裡一塞，轉身就跑了。跑到街角，他又回頭看了你一眼。';
   if (atSeaMap(s)) return '一條上官家的樓船從旁邊經過，船上的夥計認出了你，扔過來一個油紙包：「東荒捎來的！在船上壓了半個月了！」';
   if (map === 'zhongzhou' || map === 'tianyan') return '上官商棧的一個夥計找到你，手裡捏著一封信：「東荒捎來的。託了三個人，才找到你。」';
   return '一個半大孩子跑得滿頭大汗地找到你，把一封信往你手裡一塞：「青石鎮的！」轉身就跑了。';
@@ -178,7 +181,7 @@ const LETTER = [
     choices: [
       {
         text: '把信收好。',
-        out: { text: '你把信折好，收進懷裡。青石鎮在很遠的地方——可是再遠，也在這個春天以前。', effects: [['flag', 'wanger_letter2'], ['mind', 2], ['log', '青石鎮來信：王二病了']] },
+        out: { text: (s) => (inTown(s) ? '你把信折好，收進懷裡。王二家，就在街的那一頭。' : '你把信折好，收進懷裡。青石鎮在很遠的地方——可是再遠，也在這個春天以前。'), effects: [['flag', 'wanger_letter2'], ['mind', 2], ['log', '青石鎮來信：王二病了']] },
       },
     ],
   },

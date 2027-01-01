@@ -8,6 +8,7 @@ import { LOOKS, FOLK_LOOKS, HEIR_LOOKS } from './figures.js';
 import { SCENE_LOOKS, lookOf } from './scenery.js';
 import { hashStr } from '../core/rng.js';
 import { mapId } from '../world/atlas.js';
+import { atWork } from '../world/fan.js';
 
 const kept = new Map();
 const keep = (key, make) => {
@@ -60,8 +61,12 @@ const HERO_F = [
 /** What you carry shows: a sword in its sheath over the shoulder, a bow and its arrows; the rest as they are. */
 const SHEATH = { qinggang_sword: [96, 62, 48], hantie_sword: [64, 84, 122], qingfeng_sword: [58, 104, 88], duantian_sword: [58, 52, 66], kuishou_sword: [150, 44, 42], yanguang_sword: [108, 92, 150] };
 
+/** (3.1) …and behind the counter of one of the five shops (world/fan.js): what anybody wears there, and an apron; whatever you carry is put away. */
+const WORKS = Object.fromEntries([['m', HERO[0]], ['f', HERO_F[0]]].map(([k, own]) => [k, { ...own, apron: [214, 204, 180], sleeve: undefined }]));
+
 /** You, as you are now. (LOOKS.player is set to it by the views, so that whatever draws you draws the same.) */
 export function heroLook(s) {
+  if (atWork(s)) return WORKS[s.player.gender === '女' ? 'f' : 'm'];
   const n = Math.max(0, Math.min(HERO.length - 1, s?.player?.realm ?? 1));
   const w = s?.player?.weapon;
   const her = s?.player?.gender === '女';

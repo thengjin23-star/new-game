@@ -2133,6 +2133,90 @@ const PROPS = {
     line(ctx, [[40, 6], [44, 7]], 0.9, rgba(INK, 0.9));
     line(ctx, [[20, 26], [22, 27]], 0.8, rgba(INK, 0.8));
   } },
+  // (3.1) 百煉坊's fire: a furnace of brick, the box of the bellows beside it, a trough of water, an anvil on its stump
+  forge: { w: 78, h: 52, fx: 39, fy: 45, draw(ctx, rnd) {
+    shadow(ctx, 26, 44, 24, 5, 0.24);
+    shadow(ctx, 62, 45, 11, 3, 0.22);
+    const ink = (w = 0.9) => { ctx.strokeStyle = rgba(INK, 0.82); ctx.lineWidth = w; ctx.stroke(); };
+    // the bellows: a long box, its rod pulled half out
+    ctx.fillStyle = rgba([128, 94, 62], 1);
+    ctx.beginPath();
+    ctx.rect(3, 30, 15, 13);
+    ctx.fill();
+    ink();
+    for (let y = 33.5; y < 42; y += 3.4) line(ctx, [[4, y], [17, y]], 0.5, rgba(INK, 0.35));
+    line(ctx, [[0.6, 36.5], [3, 36.5]], 1.4, rgba([92, 66, 44], 1));
+    line(ctx, [[0.8, 33.6], [0.8, 39.6]], 1.5, rgba([92, 66, 44], 1));
+    // the furnace: brick, narrowing to a lip, black at the top
+    ctx.fillStyle = rgba([156, 100, 78], 1);
+    ctx.beginPath();
+    ctx.moveTo(17, 44);
+    ctx.lineTo(19, 24);
+    ctx.quadraticCurveTo(20, 17, 24, 15);
+    ctx.lineTo(37, 15);
+    ctx.quadraticCurveTo(41, 17, 42, 24);
+    ctx.lineTo(44, 44);
+    ctx.closePath();
+    ctx.fill();
+    ink(1);
+    for (let y = 21, k = 0; y < 43; y += 3.7, k++) {
+      const out = 1 + (y - 15) * 0.09;
+      line(ctx, [[20.6 - out, y], [40.4 + out, y]], 0.5, rgba([92, 56, 44], 0.6));
+      for (let x = 22 + (k % 2) * 3; x < 41; x += 6) line(ctx, [[x, y], [x, y + 3.7]], 0.45, rgba([92, 56, 44], 0.5));
+    }
+    dab(ctx, 30.5, 14.6, 7, [40, 34, 32], 0.9, 0.36);
+    dab(ctx, 30.5, 14.2, 4.4, [236, 110, 48], 0.85, 0.34);
+    // its mouth
+    ctx.fillStyle = rgba([44, 32, 28], 1);
+    ctx.beginPath();
+    ctx.moveTo(24, 43);
+    ctx.lineTo(24, 34);
+    ctx.quadraticCurveTo(30.5, 26.5, 37, 34);
+    ctx.lineTo(37, 43);
+    ctx.closePath();
+    ctx.fill();
+    dab(ctx, 30.5, 39.6, 5.4, [232, 96, 40], 0.95, 0.62);
+    dab(ctx, 30.5, 40.4, 3.4, [255, 176, 74], 1, 0.6);
+    dab(ctx, 30.5, 41, 1.8, [255, 236, 176], 1, 0.6);
+    for (let i = 0; i < 5; i++) dab(ctx, 25 + rnd() * 11, 41.6 + rnd() * 1.6, 0.9, [70, 52, 46], 0.9, 0.8);
+    // the trough
+    ctx.fillStyle = rgba([112, 86, 62], 1);
+    ctx.beginPath();
+    ctx.moveTo(45, 38);
+    ctx.lineTo(55, 38);
+    ctx.lineTo(54, 44);
+    ctx.lineTo(46, 44);
+    ctx.closePath();
+    ctx.fill();
+    ink(0.7);
+    line(ctx, [[46, 39.2], [54, 39.2]], 1.3, rgba([92, 122, 140], 1));
+    // the anvil, on its stump; a hammer laid across it
+    ctx.fillStyle = rgba([120, 92, 66], 1);
+    ctx.beginPath();
+    ctx.rect(58.5, 36.5, 10, 9);
+    ctx.fill();
+    ink(0.8);
+    ctx.beginPath();
+    ctx.ellipse(63.5, 36.6, 5, 1.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = rgba([166, 134, 98], 1);
+    ctx.fill();
+    ctx.fillStyle = rgba([66, 68, 74], 1);
+    ctx.beginPath();
+    ctx.moveTo(60, 36);
+    ctx.lineTo(61.4, 32.6);
+    ctx.lineTo(56, 30.4);
+    ctx.lineTo(56, 28.6);
+    ctx.lineTo(71, 28.6);
+    ctx.lineTo(71, 31);
+    ctx.lineTo(66, 32.6);
+    ctx.lineTo(67.4, 36);
+    ctx.closePath();
+    ctx.fill();
+    ink(0.8);
+    line(ctx, [[58, 28.8], [70, 28.8]], 0.8, rgba([150, 154, 162], 0.9));
+    line(ctx, [[60, 27.4], [73.4, 25]], 1.1, rgba([150, 116, 78], 1));
+    line(ctx, [[59.4, 25.8], [60.6, 29]], 2.6, rgba([78, 80, 86], 1));
+  } },
   lin_down: { w: 46, h: 22, fx: 23, fy: 18, draw(ctx) {
     shadow(ctx, 23, 16, 20, 4, 0.2);
     ctx.fillStyle = rgba([60, 70, 90], 0.95);
@@ -2631,6 +2715,8 @@ function seaLantern(ctx, x, y, r) {
 export const PROP_LAMPS = {
   sea_stalls: [[-62, -58, 1], [62, -58, 1], [-47, -54, 0.45], [-23, -53, 0.45], [0, -53, 0.45], [23, -53, 0.45], [47, -54, 0.45]],
   name_stall: [[32, -46, 0.8]],
+  // (3.1) not a lantern: the mouth of 百煉坊's furnace
+  forge: [[-8, -6, 1], [-8, -30, 0.35]],
 };
 
 /** Is there a drawing of this kind of thing? */

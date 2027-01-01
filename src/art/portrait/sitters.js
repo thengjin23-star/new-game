@@ -5,6 +5,7 @@
 
 import { LOOKS, FOLK_LOOKS } from '../figures.js';
 import { SCENE_LOOKS } from '../scenery.js';
+import { atWork } from '../../world/fan.js';
 import { heroLook, lookFor, lookOfAge, looksOld, sceneLook, strangerLook, yearsOn } from '../wardrobe.js';
 import { FACES, SCENE_FACES, named, someone, withYears } from './faces.js';
 import { pictureOf, pictureOfHeir, pictureOfInk, pictureOfLook, pictureOfStranger, pictureOfYou } from './gallery.js';
@@ -93,6 +94,9 @@ export const SITTERS = {
   thief: scenic('thief'),
   girl: { L: { robe: [214, 128, 112], trim: [152, 70, 66], hair: 'twin', child: true, fem: true, ribbon: [204, 54, 46] }, mood: { lift: 0.4 }, pose: { nod: 0.06 } },
   child: scenic('child'),
+  // (3.1) 小豁子 of 青石鎮, a front tooth missing; and the boy at the bellows of 百煉坊, thirteen, soot on him
+  gap_tooth: { L: { robe: [112, 130, 122], trim: [76, 88, 84], hair: 'bun', child: true, ribbon: [150, 126, 90], short: true }, F: { cheek: 44, jaw: 34, eh: 8.4, blush: 0.7 }, mood: { smile: 0.5 }, pose: { nod: 0.05 } },
+  bellows_boy: { kind: 'child', L: { robe: [126, 104, 84], trim: [78, 60, 48], hair: 'wrap', wrapCol: [124, 98, 74], apron: [92, 70, 56], short: true }, F: { cheek: 42, jaw: 31.6, long: 52, eh: 7, blush: 0.3 }, skin: [232, 192, 156], mood: { lift: 0.2 }, pose: { yaw: 0.2 } },
   snow_child: { L: { ...SCENE_LOOKS.child, robe: [148, 108, 82], trim: [92, 66, 52], fur: [214, 204, 188] }, F: { blush: 1 }, mood: { smile: 0.5 } },
   villager: { L: SCENE_LOOKS.villager, skin: [230, 194, 158], beardKind: 'stubble' },
   miner: { L: { robe: [104, 92, 82], trim: [66, 58, 52], hair: 'cap', capCol: [78, 66, 58], fur: [168, 156, 140], short: true }, skin: WIND, beardKind: 'short' },
@@ -145,7 +149,9 @@ const painted = (who, pic) => {
 /** You, as you are now. */
 export const heroSitter = (s) => {
   const L = heroLook(s);
-  return keep(`you|${L.fem ? 'f' : 'm'}|${s.player.realm}|${s.player.weapon || ''}`, () => painted(someone(L, L.fem ? FACES.heroine : FACES.player), pictureOfYou(s.player.realm, L.fem)));
+  // ((3.1) behind the counter of one of the five shops: as anybody there, world/fan.js)
+  const realm = atWork(s) ? 0 : s.player.realm;
+  return keep(`you|${L.fem ? 'f' : 'm'}|${atWork(s) ? 'work' : `${realm}|${s.player.weapon || ''}`}`, () => painted(someone(L, L.fem ? FACES.heroine : FACES.player), pictureOfYou(realm, L.fem)));
 };
 
 /** Dressed otherwise than every day, where the story says so ((3.1) or changed for good): { L over their look; F, … over their face }. */

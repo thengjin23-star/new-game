@@ -1,5 +1,6 @@
 import { ago } from '../../core/calendar.js';
 import { has, flag, favor, met, needLs, needItem, variant, roaming } from '../helpers.js';
+import { askToStay } from './fan.js';
 
 const M = ['luoxia_market'];
 
@@ -203,6 +204,7 @@ export default [
           ],
         },
       },
+      askToStay('cha'),
     ],
   },
 

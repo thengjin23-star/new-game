@@ -418,6 +418,27 @@ export const EXTRAS = [
     calls: ['再……再來一壺！', '我、我沒醉！', '嗝。'],
     chat: ['「想當年，老子也是築過基的……築、築過基的人，嗝，不跟你一般見識。」', '「你知道聚寶閣底下埋著什麼嗎？……嗝。我也不知道。」'],
   },
+  {
+    // (3.1) at the fire of 百煉坊 since before anybody can remember, and never the same one (world/fan.js keeper)
+    id: 'smith_han', region: 'luoxia_market', name: '鐵匠老韓', look: 'smith', at: [4244, 2653], face: 1, hours: [6, 19.5], act: 'stand',
+    calls: ['叮——當。', '叮、叮——當。', '火！別讓它睡著！'],
+    chat: [
+      '「要打什麼，跟前頭說。要看打鐵，站遠一點。」',
+      '「鐵不騙人。你騙它，它也不騙你。」',
+      '「人家來找的是老韓。我是哪一個老韓，不要緊。」',
+      '老韓拿鉗子夾起一塊鐵，看了看顏色，又放了回去。「急什麼。」他說。也不知道是跟你說，還是跟鐵說。',
+    ],
+  },
+  {
+    // …and the boy at the bellows, who will be 老韓 himself one day
+    id: 'smith_boy', region: 'luoxia_market', name: '小釘子', look: 'bellows_boy', at: [4188, 2652], face: 1, hours: [6, 19.5], act: 'stand',
+    calls: ['呼——哧。呼——哧。', '師父，火紅了！', '師父，吃飯了沒？'],
+    chat: [
+      '「別跟我說話。」小釘子兩眼發直，「我數到幾了？」',
+      '「風箱急了它嗆，慢了它睡。」小釘子說，「師父說的。師父的師父也這麼說。」',
+      '「小時候都叫小釘子，長大了都叫老韓。」他想了想，「我長得慢。」',
+    ],
+  },
   // (the other maps' own: world/maps/)
   ...landList('extras'),
 ];

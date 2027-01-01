@@ -26,6 +26,7 @@ import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
 import { jiaziWants } from './ferryman.js';
 import { HU, foxStep } from './foxjie.js';
 import { dayanWants } from './dayan.js';
+import { fanWants, hasCraft } from './fan.js';
 import { said } from './when.js';
 import { underEye, eyeDark, stepBlink, blinkOf, lidAt, isDark } from './candle.js';
 import { darkAt } from './dark.js';
@@ -421,6 +422,14 @@ export function step(s, dt, input) {
     stopWalking(L);
     L.moving = false;
     startEvent(s, last);
+    return;
+  }
+  // (3.1) in the apron of one of the five shops, and no card up (one was lost): back to work (world/fan.js)
+  const work = fanWants(s);
+  if (work) {
+    stopWalking(L);
+    L.moving = false;
+    startEvent(s, work);
     return;
   }
   updatePeople(s, L, dt);
@@ -1139,6 +1148,12 @@ export const GLIDE = 320;
  */
 export const SWIM = { speed: 0.35, sink: 7, drain: 0.006, floor: 0.2, rescue: 120 };
 
+/** …and how you swim: a year at the oar of 白鶴渡 (3.1), and the water carries you further, and wears less. */
+export function swimPace(s) {
+  const row = hasCraft(s, 'du');
+  return { speed: SWIM.speed * (row ? 1.25 : 1), drain: SWIM.drain * (row ? 0.75 : 1) };
+}
+
 /** Are you in the sea? */
 export function swimming(s) {
   return !!s.world?.swim;
@@ -1192,7 +1207,7 @@ function swimStep(s, L, dt, input) {
   // held off you (a 避水丹 working, or something worn that turns it: 蜃珠, 鮫人紗衣); then you swim as long as you like
   const dry = (p.buffs?.bishui || 0) > 0 || gearStats(s).water >= 1;
   if (!dry) {
-    p.hp = Math.max(Math.min(p.hp, V.cap * SWIM.floor), p.hp - V.cap * SWIM.drain * dt);
+    p.hp = Math.max(Math.min(p.hp, V.cap * SWIM.floor), p.hp - V.cap * swimPace(s).drain * dt);
     if (S.t > SWIM.rescue || p.hp <= V.cap * SWIM.floor + 1e-6) return rescued(s, L);
   }
   if (S.t > 20 && !S.said) {
@@ -1223,7 +1238,7 @@ function swimStep(s, L, dt, input) {
     L.moving = false;
     return;
   }
-  const want = WALK_SPEED * SWIM.speed * (dry ? 1.7 : 1) * mag * dt;
+  const want = WALK_SPEED * swimPace(s).speed * (dry ? 1.7 : 1) * mag * dt;
   const nx = w.x + dx * want;
   const ny = w.y + dy * want;
   if (Math.abs(dx) > 0.2) w.face = dx < 0 ? -1 : 1;
@@ -2079,7 +2094,9 @@ export function rest(s, until) {
   const hours = typeof until === 'number' ? until : (target - s.tod + 24) % 24 || 24;
   passHours(s, L, hours);
   if (s.dead) return;
-  if (s.player.mind < 60 && chance(s, 0.3)) s.player.mind += 1;
+  // ((3.1) whoever has made bean curd for a year knows how to sit still)
+  const calm = hasCraft(s, 'tofu');
+  if (s.player.mind < (calm ? 80 : 60) && chance(s, calm ? 0.6 : 0.3)) s.player.mind += 1;
   L.feed.push({ kind: 'ambient', text: until === 'dawn' ? '天亮了。' : until === 'dusk' ? '太陽落山了。' : until === 'night' ? '夜深了。' : '你歇了一會兒。' });
   // blood and 靈力 come back as you rest
   const [hp, mp] = rested(s, hours);

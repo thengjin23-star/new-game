@@ -484,7 +484,7 @@ export function hoursToDawn(s) {
   return Math.max(0, end - now);
 }
 
-/** The night went by without you in it (slept or rested through: 'slept'; sat through in seclusion: 'secl'). */
+/** The night went by without you in it (slept or rested through: 'slept'; sat through in seclusion: 'secl'; (3.1) behind the door of a shop: 'shop'). */
 export function missNight(s, why = 'slept', T = tonight(s)) {
   const n = s.vars?.[T.key] || openNight(s, why, T);
   n.place = why;

@@ -68,14 +68,14 @@ const OF_THEM = {
   李二勺: '「這把勺子，我太爺爺的。磨薄了，一勺比從前多半口，賺的全賠在勺子上了。」',
 };
 
-/** Who keeps the 豆花攤 now: { name, gender, look, chat }. */
+/** Who keeps the 豆花攤 now: { name, gender, look, chat, nth (how many had the ladle before) }. */
 export function stallKeeper(s) {
   const price = '「三文錢一碗，加糖不加錢。客官，來一碗？」';
-  if (s.day < day(SHIFTS[0])) return { name: '老李頭', gender: '男', look: 'vendor', chat: [price, '「我這豆花，賣了三十年了。林家少爺小時候，一口氣能吃五碗。」'] };
+  if (s.day < day(SHIFTS[0])) return { nth: -1, name: '老李頭', gender: '男', look: 'vendor', chat: [price, '「我這豆花，賣了三十年了。林家少爺小時候，一口氣能吃五碗。」'] };
   // (thirty years each, after the third: the first name over again)
   const n = s.day < day(SHIFTS[2]) ? SHIFTS.findLastIndex((y) => s.day >= day(y)) : 2 + Math.floor((s.day - day(SHIFTS[2])) / (30 * YEAR));
   const [name, gender] = LADLE[wangs(s) ? '王' : '李'][n % 3];
-  return { name, gender, look: gender === '女' ? 'villager_f' : 'vendor', chat: [price, OF_THEM[name]] };
+  return { nth: n, name, gender, look: gender === '女' ? 'villager_f' : 'vendor', chat: [price, OF_THEM[name]] };
 }
 
 // ── 王二's yard ──

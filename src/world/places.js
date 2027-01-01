@@ -189,6 +189,8 @@ export let POIS = [
   { id: 'market_alley', region: 'luoxia_market', x: 4250, y: 2760, name: '小巷', verb: '查看', auto: 90, text: '巷子裡堆著破筐和爛菜葉。' },
   { id: 'su_stall', region: 'luoxia_market', x: 3880, y: 2672, name: '雜貨攤', verb: '查看', auto: 110, text: '攤上堆著一堆說不清用途的破爛。' },
   { id: 'smithy_stall', region: 'luoxia_market', x: 4180, y: 2648, name: '百煉坊', verb: '購物', action: 'shop', shop: 'smithy' },
+  // (3.1) …and behind it the fire itself: 老韓, whichever of them it is (people.js smith_han), and room for one more (events/fan.js)
+  { id: 'smithy_forge', region: 'luoxia_market', x: 4228, y: 2644, name: '百煉坊的爐子', verb: '查看', sprite: 'forge', text: (s) => ((s.tod ?? 12) >= 6 && (s.tod ?? 12) < 20 ? '爐子的火壓得很低。鐵砧上擱著一根燒了一半的鐵條，顏色正一點一點暗下去。' : '爐子封了，磚還是溫的。') },
   { id: 'talisman_stall', region: 'luoxia_market', x: 3700, y: 2638, name: '符籙攤', verb: '購物', action: 'shop', shop: 'talisman' },
   { id: 'bounty_board', region: 'luoxia_market', x: 4040, y: 2580, name: '懸賞榜', verb: '查看', action: 'board', board: 'market', sprite: 'board' },
   // 靈溪谷
