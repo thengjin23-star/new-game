@@ -18,6 +18,8 @@ import { about, both, lives, mark, not, said, since, until } from './when.js';
 import { huFox, huOver, huState, huWhole } from './foxnight.js';
 import { pitied, stallKeeper } from './houses.js';
 import { setFree } from './copies.js';
+import { STREETS } from './twice.js';
+import { TWICE } from '../content/copied.js';
 import { riverBackwards } from './ferryman.js';
 import { palaceNow } from './dayan.js';
 import { cnCount, yearNow } from '../core/calendar.js';
@@ -374,7 +376,11 @@ export const FOLK_LINES = {
   ...landTable('folk'),
 };
 /** What is talked of in the street there now. */
-export const folkLines = (s, region) => said(s, FOLK_LINES[region] || FOLK_LINES.qingshi_town);
+export const folkLines = (s, region) => [
+  ...said(s, FOLK_LINES[region] || FOLK_LINES.qingshi_town),
+  // ((3.1) since somebody noticed that he had said it before: world/twice.js)
+  ...(s.vars?.copy?.said && STREETS.includes(region) ? TWICE.since : []),
+];
 
 /** What the street sounds like: short things people call out as you pass. */
 const CALLS = {
@@ -723,10 +729,15 @@ function sayOf(L, ent) {
   return ent.sayUntil > L.t ? ent.say : null;
 }
 
-function speak(L, ent, text) {
+export function speak(L, ent, text, secs = 3.6) {
   ent.say = text;
-  ent.sayUntil = L.t + 3.6;
+  ent.sayUntil = L.t + secs;
 }
+
+/** (3.1) For a moment everybody in the street has stopped (world/twice.js). */
+const stands = (L) => {
+  for (const e of [...folkOf(L), ...Object.values(walkersOf(L))]) Object.assign(e, { moving: false, sayUntil: 0 });
+};
 
 function updateChatter(s, L, dt) {
   const w = s.world;
@@ -772,6 +783,10 @@ function updateChatter(s, L, dt) {
 
 /** The people of the world, for a frame. */
 export function updatePeople(s, L, dt) {
+  if (L.hush > L.t) {
+    stands(L);
+    return;
+  }
   const before = L.peopleClock;
   updateWalkers(s, L, dt);
   updateFolk(s, L, dt, before !== undefined && (L.peopleClock - before > 1.5 || L.peopleClock < before));

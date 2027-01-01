@@ -259,6 +259,7 @@
  "./src/world/terrain.js",
  "./src/world/tianqing.js",
  "./src/world/tide.js",
+ "./src/world/twice.js",
  "./src/world/weather.js",
  "./src/world/when.js",
  "./src/world/wildlife.js",

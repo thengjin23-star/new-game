@@ -14,10 +14,12 @@ import { landTable } from './maps/index.js';
 import { bioOf } from './heirs.js';
 import { reveal, fogOf, syncFog, forgetFog } from './fog.js';
 import { stageScene, updateScenes, sceneTargets, sceneByUid, meetScene, scenesOf, sceneUp } from './director.js';
-import { peopleNow, folkNow, folkChat, updatePeople } from './people.js';
+import { peopleNow, folkNow, folkChat, speak, updatePeople } from './people.js';
+import { STILL, twiceStep } from './twice.js';
 import { updateWild, wildNow, spawnCritter } from './wildlife.js';
 import { sysGain } from './system.js';
 import { ITEMS, displayItem } from '../content/items.js';
+import { TWICE } from '../content/copied.js';
 import { pickEvent, startEvent, takeDue, notice, enqueue } from '../core/events.js';
 import { updateCombat, beastTargets, beastsInWorld, fightingPeople, comeUpon, strikeAt, FIGHT_HOURS, combatOf, inCombat, leaveMap, nightFight } from './combat.js';
 import { bodyArt, leapLanding, leapTo, leapShape, leapRules, FLIGHT, flyMeans, flyBlocked, farEdge, landingNear, flyCost } from './air.js';
@@ -433,7 +435,23 @@ export function step(s, dt, input) {
     startEvent(s, work);
     return;
   }
+  // (3.1) one of those who walk by, with a sentence for you; and, when that is over, a street that stands still (world/twice.js)
+  if (w.hush) {
+    delete w.hush;
+    L.hush = L.t + STILL;
+  }
+  if (L.hush && L.t >= L.hush) {
+    L.hush = 0;
+    L.feed.push({ kind: 'ambient', text: TWICE.on });
+  }
   updatePeople(s, L, dt);
+  const twice = inCombat(s) ? null : twiceStep(s, L, dt, folkNow(s, L), (f, words, secs) => speak(L, f, words, secs));
+  if (twice) {
+    stopWalking(L);
+    L.moving = false;
+    startEvent(s, 'cp_twice', { data: twice });
+    return;
+  }
   updateWild(s, L, dt);
   // a fight goes on in the world as it is: the beasts out there, on this ground, on this clock
   const fight = updateCombat(s, dt, { input, feed: (kind, text) => L.feed.push({ kind, text }), signal: (x) => L.signals.push(x), scene: (id) => scenesOf(L).find((sc) => sc.def.id === id) || null });
@@ -1366,7 +1384,9 @@ function afterMove(s, L, moved, fighting = false) {
     if (s.pending) return;
   }
   findHidden(s, L, 1);
-  if (fighting) return;
+  // ((3.1) somebody in the street is in the middle of telling you something, or the whole street stands still: whatever
+  // else there is waits until that is over)
+  if (fighting || L.twice || hushed(s)) return;
   if (L.arriveLater) {
     const to = L.arriveLater;
     L.arriveLater = null;
@@ -1711,6 +1731,9 @@ function ambient(s, L) {
 export function peopleInWorld(s) {
   return peopleNow(s, liveOf(s));
 }
+
+/** (3.1) Has the whole street stopped, for a moment? */
+export const hushed = (s) => liveOf(s).hush > liveOf(s).t;
 
 /** What someone (a person or a passer-by) is saying right now, if anything. */
 export function sayingOf(s, ent) {

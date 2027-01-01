@@ -29,3 +29,41 @@ export const WORD = {
   // 葉孤寒, who said 「你很好。」 the first time
   ye: (c) => `天劍宗的葉孤寒路過青雲宗，看見了${c.boy}。他把手按在劍上，站了一會兒，沒有拔。有人問他怎麼了。他說：「這句話，我說過了。」`,
 };
+
+// ── the end of it (docs 七; the days and the staging: world/twice.js; the card: content/events/copied.js cp_twice) ──
+
+/** What somebody in the street says to you. Twice. */
+export const EGG = '我家那隻雞，昨天下了個雙黃蛋。';
+
+/** The street when it stops: one thing in it, by town. */
+export const HUSH = {
+  qingshi_town: '豆花攤的勺子停在半空，一滴豆花掛在勺沿上，沒有落下去。',
+  luoxia_market: '討價還價的兩個人，各伸著三根手指，誰也沒有再往下說。',
+  linjiang: '挑擔的停在路中央，兩頭的筐還在晃。',
+  wangchao: '補網的老人捏著梭子，線頭在風裡飄。',
+};
+
+export const TWICE = {
+  // (ta: 他, or 她)
+  title: '雙黃蛋',
+  // (over the message strip, each time)
+  heard: `有人對你說：「${EGG}」`,
+  text: (ta) => `你不認識這個人。${ta}說：「${EGG}」你點了點頭，走了過去。\n\n走出幾步，${ta}又說了一遍：「${EGG}」\n\n一個字也沒有變。你回過頭。${ta}自己先愣住了，嘴還張著。\n\n「……我剛才，」${ta}說，「是不是說過這句話？」`,
+  says: [
+    [() => '「說過。」', (ta) => `「一模一樣？」\n\n「一模一樣。」\n\n${ta}低下頭，扳著手指，算那顆蛋是哪一天下的。`, 'yes'],
+    [() => '「沒有。」', (ta) => `「哦。」${ta}說。${ta}沒有走。\n\n「那就怪了。」${ta}摸了摸自己的嘴，「這句話，還是熱的。」`, 'no'],
+    [(ta) => `看著${ta}，不說話。`, (ta) => `${ta}看著你的臉，看了一會兒。\n\n「說過。」${ta}自己說，「不只一遍。」`, 'hush'],
+  ],
+  still: '街上忽然很安靜。',
+  think: '每一個人都停了下來，想了一下。',
+  // whose voice it is: [the system's, before it knows who it is; 玄微's]
+  voice: ['叮——重複語句一則，已略過。\n\n叮——重複語句一則，已略過。\n\n……', '「抄得太多遍了。」玄微說。\n\n過了一會兒，他又說：「紙會薄的。」'],
+  // and when they go on
+  on: '有人咳了一聲。大家繼續走。',
+  // what is said in the street since
+  since: [
+    '我這兩天說話，說到一半就停下來想：這句，我是不是說過？',
+    '隔壁老陳見了我，先愣一下，才打招呼。他說他想換一句。',
+    '我娘子說，這句話我說過了。我說，那我換一句。想了半天，還是那一句。',
+  ],
+};

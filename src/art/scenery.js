@@ -2464,6 +2464,23 @@ export function poseOf(p, night) {
   return POSES.has(p.act) ? p.act : 'stand';
 }
 
+/**
+ * (3.1) The clock the people about breathe, sweep and beat their gongs by: it stops when the whole street does
+ * (world/twice.js), and goes on from where it stopped. → (t, stopped) → their time
+ */
+export function ownTime() {
+  let lag = 0;
+  let since = null;
+  return (t, stopped) => {
+    if (stopped) since ??= t;
+    else if (since !== null) {
+      lag += t - since;
+      since = null;
+    }
+    return (since ?? t) - lag;
+  };
+}
+
 /** Break a line of speech into short lines: at a pause if one comes, else at about `n` characters. */
 function wrap(text, n) {
   const chars = [...text];

@@ -159,6 +159,8 @@ export function soundScene(s, view = {}) {
   if (endingOpen(s) && !s.pending) return { ...quiet, cue: s.flags.chapter3_ending ? 'ending3' : 'ending', beds: { wind: 0.15 } };
   // (2.3) the ninth page, and 「你恨我嗎？」: no music; the sea, and the water going down
   if (s.pending && ONLY_WATER.has(s.pending.id)) return { ...quiet, beds: { surf: 0.5, abyss: 0.35 }, muffle: 9000 };
+  // (3.1) the whole street has stopped to think (world/twice.js): not a sound but the wind
+  if (!s.pending && E.hushed(s)) return { ...quiet, beds: { wind: 0.12 } };
   const region = s.player.loc;
   let place = PLACE[region] || 'hill';
   // ((2.2) 海市: a market only on the night of the full moon — any other time it is under the sea, and sounds as the sea)

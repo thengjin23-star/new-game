@@ -230,6 +230,8 @@ export const TOLD = {
   cp_test: boy,
   cp_pact: settling,
   cp_ring: 'lin_chen',
+  // whoever it was, in the street (world/twice.js)
+  cp_twice: (s, text, said, pend) => ({ look: pend.ctx?.data?.look || 'villager' }),
   town_wanger_wedding: id('wang_er', 'groom'),
   town_wanger_deathbed: id('wang_er', 'abed'),
   town_zhao_changed: 'zhao_hu',

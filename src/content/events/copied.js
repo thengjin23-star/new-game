@@ -10,6 +10,8 @@ import { REALMS } from '../../core/cultivation.js';
 import { HUNDRED, breakupNow, castOf, copied, copyBook, copyOf, pactDays, pactNow, playOf, playSeen, testNow } from '../../world/copies.js';
 import { RING_OWN, pactAs, ringByHim, ringOn, walkedOff, wayOf } from '../../world/beats4.js';
 import { addInk, atSea, pageOf } from '../../world/page.js';
+import { EGG, HUSH, TWICE } from '../copied.js';
+import { NODES } from '../../world/map.js';
 import town from './town.js';
 
 const T = ['qingshi_town'];
@@ -698,4 +700,30 @@ export const askGirl = {
   },
 };
 
-export default [BREAKUP, TEST, RING, PACT_CARD, LIN];
+// ── and at the end of it, a sentence ── (played out in the street first: world/twice.js)
+
+const voice = (s) => (s.sys?.bound ? TWICE.voice[flag(s, 'sys_awakened') ? 1 : 0] : null);
+const taOf = (ctx) => (ctx?.data?.look === 'woman' ? '她' : '他');
+const EGGS = {
+  id: 'cp_twice',
+  trigger: 'scheduled',
+  title: TWICE.title,
+  text: (s, ctx) => TWICE.text(taOf(ctx)),
+  choices: TWICE.says.map(([text, answer, told]) => ({
+    text: (s, ctx) => text(taOf(ctx)),
+    out: {
+      text: (s, ctx) => join(answer(taOf(ctx)), `${TWICE.still}${HUSH[s.player.loc] || ''}${TWICE.think}`, voice(s)),
+      effects: (s) => [
+        (x) => {
+          copyBook(x).said = { day: x.day, at: x.player.loc, told };
+          // (and for some seconds so they do)
+          x.world.hush = true;
+        },
+        ['insight', 3], ['mind', 3], ['sysexp', 30],
+        ['log', `${NODES[s.player.loc]?.name || ''}的街上，一個不認識的人把同一句話說了兩遍，自己發現了：「${EGG}」`],
+      ],
+    },
+  })),
+};
+
+export default [BREAKUP, TEST, RING, PACT_CARD, LIN, EGGS];

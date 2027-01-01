@@ -25,7 +25,7 @@ import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
 import { moodOf } from './moods.js';
-import { drawActor, drawPose, poseOf, drawSpeech } from './scenery.js';
+import { drawActor, drawPose, ownTime, poseOf, drawSpeech } from './scenery.js';
 import * as CB from '../world/combat.js';
 import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay, mirrorOf } from './combatfx.js';
 import { seasonOf } from '../core/calendar.js';
@@ -835,6 +835,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
   let zoom = 0.82;
   const cam = { x: 1060, y: 3200 };
   let season = 'spring';
+  const theirs = ownTime();
   let raf = 0;
   let running = false;
   let last = 0;
@@ -1582,7 +1583,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const face = n.moving || n.fixed ? n.face : dn < 260 || n.face === undefined ? (n.x > w.x ? -1 : 1) : n.face;
         ctx.save();
         ctx.translate(n.x, n.y);
-        drawPose(ctx, look, poseOf(n, E.isNight(s)), { t: t + n.x * 0.01, face, moving: n.moving, back: backOf(n.id, n.x, n.y, n.moving) });
+        drawPose(ctx, look, poseOf(n, E.isNight(s)), { t: theirs(t, E.hushed(s)) + n.x * 0.01, face, moving: n.moving, back: backOf(n.id, n.x, n.y, n.moving) });
         ctx.restore();
         if (n.id === 'hu_sanniang') glowDot(n.x, n.y - 20, [120, 170, 240], 28, 0.35);
         break;
@@ -1591,7 +1592,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         const fk = it.a;
         ctx.save();
         ctx.translate(fk.x, fk.y);
-        drawPose(ctx, folkLook(fk), poseOf(fk, E.isNight(s)), { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back: backOf(`f${fk.id}`, fk.x, fk.y, fk.moving) });
+        drawPose(ctx, folkLook(fk), poseOf(fk, E.isNight(s)), { t: theirs(t, E.hushed(s)) + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back: backOf(`f${fk.id}`, fk.x, fk.y, fk.moving) });
         ctx.restore();
         break;
       }

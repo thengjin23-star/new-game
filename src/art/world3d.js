@@ -54,7 +54,7 @@ import { drawEye, eyeSpot, skyLamps, bolts, drawBolt, hemHaze, EYE_W, EYE_H } fr
 import { makeParticles, drawParticles } from './ink.js';
 import { seasonOf } from '../core/calendar.js';
 import { asset } from './assets.js';
-import { drawActor, drawPose, poseOf, drawSpeech, LIVE_PROPS, drawSwordLight } from './scenery.js';
+import { drawActor, drawPose, ownTime, poseOf, drawSpeech, LIVE_PROPS, drawSwordLight } from './scenery.js';
 import { swordLights } from '../world/skylanes.js';
 import * as CB from '../world/combat.js';
 import { SHENTONG } from '../content/shentong.js';
@@ -476,6 +476,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
   };
 
   let foreseen = 0; // when a beast was last shaped ahead of its being seen
+  const theirs = ownTime();
   function standing(dt, snap) {
     show.length = 0;
     const round = rich() && !!figs;
@@ -620,6 +621,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     }
     const night = E.isNight(s);
     const inFight = CB.fightingPeople(s);
+    const pt = theirs(t, E.hushed(s));
     for (const n of E.peopleInWorld(s)) {
       if (!near(n.x, n.y) || inFight.has(n.id)) continue;
       const dn = Math.hypot(n.x - w.x, n.y - w.y);
@@ -633,8 +635,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const pic = pose === 'stand' && !n.moving && picture(`npc:${n.id}`, look.big ? 58 : 50);
       const back = backOf(n.id, n.x, n.y, n.moving);
       // (one with a name, close by, is seen through whatever hides them; the rest of a town may well be behind its houses)
-      if (round && !pic) put(`npc:${n.id}`, n.x, n.y, look, { t: t + n.x * 0.01, pose, moving: n.moving, face, to: !n.fixed && dn < 260 ? [w.x, w.y] : null, ghost: 0.4 * Math.max(0, Math.min(1, (280 - dn) / 60)) });
-      else cards.add(`npc:${n.id}`, n.x, heightAt(n.x, n.y), n.y, pic || ((c) => drawPose(c, look, pose, { t: t + n.x * 0.01, face, moving: n.moving, back })), { animated: !pic, fps: n.moving ? 24 : 8 });
+      if (round && !pic) put(`npc:${n.id}`, n.x, n.y, look, { t: pt + n.x * 0.01, pose, moving: n.moving, face, to: !n.fixed && dn < 260 ? [w.x, w.y] : null, ghost: 0.4 * Math.max(0, Math.min(1, (280 - dn) / 60)) });
+      else cards.add(`npc:${n.id}`, n.x, heightAt(n.x, n.y), n.y, pic || ((c) => drawPose(c, look, pose, { t: pt + n.x * 0.01, face, moving: n.moving, back })), { animated: !pic, fps: n.moving ? 24 : 8 });
       foot(n.x, n.y, look.big ? 11 : pose === 'sit' || pose === 'fish' ? 11 : 9);
     }
     for (const fk of E.folkInWorld(s)) {
@@ -642,8 +644,8 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       const pose = poseOf(fk, night);
       const pic = pose === 'stand' && picture(`folk:${fk.look}`, 48);
       const back = backOf(`f${fk.id}`, fk.x, fk.y, fk.moving);
-      if (round && !pic) put(`folk:${fk.id}`, fk.x, fk.y, folkLook(fk), { t: t + fk.line + fk.x * 0.01, pose, moving: fk.moving, face: fk.face });
-      else cards.add(`folk:${fk.id}`, fk.x, heightAt(fk.x, fk.y), fk.y, pic || ((c) => drawPose(c, folkLook(fk), pose, { t: t + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back })), { animated: !pic, fps: fk.moving ? 24 : 8 });
+      if (round && !pic) put(`folk:${fk.id}`, fk.x, fk.y, folkLook(fk), { t: pt + fk.line + fk.x * 0.01, pose, moving: fk.moving, face: fk.face });
+      else cards.add(`folk:${fk.id}`, fk.x, heightAt(fk.x, fk.y), fk.y, pic || ((c) => drawPose(c, folkLook(fk), pose, { t: pt + fk.line + fk.x * 0.01, moving: fk.moving, face: fk.face, back })), { animated: !pic, fps: fk.moving ? 24 : 8 });
       foot(fk.x, fk.y, pose === 'sit' ? 11 : 8.5);
     }
     // the small lives of the wild: grazing, hopping, taking wing
