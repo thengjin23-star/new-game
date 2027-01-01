@@ -117,3 +117,5 @@ export function everySay(ev, base, say, fixed = []) {
 }
 /** (cards that cannot be read without what they were called up with) */
 export const NEEDS_DATA = new Set(['night_rise', 'night_watch', 'hs_stall', 'pg_match_break', 'lv_letter', 'lv_night', 'lv_grave', 'lv_years', 'dao_farewell']);
+/** What must never be read anywhere: a number that is none, a thing for its name, the code itself. */
+export const NOT_WORDS = /undefined|NaN|\[object|=>|\$\{/;

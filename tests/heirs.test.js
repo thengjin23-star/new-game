@@ -26,7 +26,7 @@ import { fresh, resolvePending, waitUntil } from './helpers.js';
 import { put } from './heirkit.js';
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
-const SAVES = ['1.3', '2.0', '2.1-sea', '2.1', '2.2-guixu', '2.2', '2.3.1', '2.3.1-by'];
+const SAVES = ['1.3', '2.0', '2.1-sea', '2.1', '2.2-guixu', '2.2', '2.3.1', '2.3.1-by', '3.0-tq', '3.0-hs'];
 const ALL = Object.keys(LIVES);
 
 /** A life that lasts, on the first day of a year, knowing whom it knows (all of them, unless said) so well. */

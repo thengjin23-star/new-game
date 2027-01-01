@@ -11,6 +11,7 @@
 // What 化凡 brought you (s.vars.fan.wu, world/mortal.js) counts with them, and is read from there.
 
 import { DAYS_PER_YEAR, cnNum } from '../core/calendar.js';
+import { hashStr } from '../core/rng.js';
 import { isScheduled, schedule, unschedule } from '../core/schedule.js';
 import { FAN_LINES } from '../content/dao.js';
 import { atWork } from './fan.js';
@@ -160,9 +161,16 @@ export function runDao(s) {
 /** Where a thing is: the region (somebody's grave: wherever it is). */
 const regionOf = (s, spot) => SPOTS[spot].region || s.npcs[seenOff(s).find((id) => rested(s, `gr_${id}`))]?.wentAt || null;
 
-/** Is it worth going to? (the cave's own array can be seen from nowhere else, and is; the river keeps its own days) */
-const waits = (s, spot) => (spot === 'home' ? seen(s, 'home') && rested(s, 'home') : spot !== 'jiazi' && mayLook(s, spot));
-/** What there is left to look at again, the nearest first: here, in this land, the rest. */
+/** Is it worth going to? (the cave's own array can be seen from nowhere else, and is; the river keeps its own days; at the pier he is asked about his pole after the boat) */
+function waits(s, spot) {
+  if (spot === 'home') return seen(s, 'home') && rested(s, 'home');
+  return spot !== 'jiazi' && mayLook(s, spot) && !(spot === 'boat' && mayLook(s, 'crane'));
+}
+/**
+ * What there is left to look at again, the nearest first: here, in this land, the rest. Of those as near as each other: what
+ * is of a piece with the last thing you saw; otherwise each life has an order of its own (or everybody would be sent the
+ * same way).
+ */
 export function leftToSee(s) {
   const here = s.world?.region ?? s.player.loc;
   const land = s.world?.map || mapOf(s.player.loc);
@@ -170,7 +178,11 @@ export function leftToSee(s) {
     const r = regionOf(s, spot);
     return r === here ? 0 : r && mapOf(r) === land ? 1 : 2;
   };
-  return Object.keys(SPOTS).filter((spot) => waits(s, spot)).map((spot, i) => [spot, far(spot), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([spot]) => spot);
+  const last = wuOf(s).at(-1)?.way;
+  const turn = (spot) => (SPOTS[spot].way === last ? 0 : 1);
+  return Object.keys(SPOTS).filter((spot) => waits(s, spot))
+    .map((spot) => [spot, far(spot), turn(spot), hashStr(`${s.seed}:${spot}`)])
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([spot]) => spot);
 }
 
 /** The goal line: the nearest of them, until there is a way (world/guide.js). */

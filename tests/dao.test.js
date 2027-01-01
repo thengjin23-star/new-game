@@ -631,6 +631,54 @@ test('the goal line: a place near by first; how many there are; gone once there 
   assert.equal(daoGoal(t), null);
 });
 
+test('the goal line sends different lives different ways; and goes on with what has been begun, if that is no further off', async () => {
+  const { leftToSee } = await import('../src/world/dao.js');
+  const first = {};
+  let on = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = life();
+    s.seed = seed * 104729;
+    for (const x of Object.keys(SEE)) SEE[x](s);
+    see(s, 'temple_hall');
+    clear(s);
+    s.vars.dao = { told: s.day, wu: [], at: {} };
+    // (the one seen off lies in 北原)
+    const here = (spot) => !!SPOTS[spot].region && mapOf(SPOTS[spot].region) === 'donghuang';
+    const [a] = leftToSee(s);
+    assert.ok(here(a), `${a}: in this land`);
+    first[SPOTS[a].way] = (first[SPOTS[a].way] || 0) + 1;
+    wu(s, a);
+    see(s, 'temple_hall');
+    clear(s);
+    const [b, ...rest] = leftToSee(s);
+    const same = [b, ...rest].filter((x) => SPOTS[x].way === SPOTS[a].way && here(x));
+    if (same.length && SPOTS[b].region !== s.world.region) {
+      on += 1;
+      assert.equal(SPOTS[b].way, SPOTS[a].way, `seed ${seed}: after ${a}, ${b}`);
+    }
+    // (and the same life is told the same again)
+    assert.deepEqual(leftToSee(s), [b, ...rest]);
+  }
+  assert.ok(Object.keys(first).length >= 4, `the first place, by its way: ${JSON.stringify(first)}`);
+  assert.ok(Object.values(first).every((n) => n <= 24), `no way for most of them: ${JSON.stringify(first)}`);
+  assert.ok(on > 10, `${on}`);
+});
+
+test('what the goal line names can be asked for where it sends you: his pole only after the boat itself', async () => {
+  const { leftToSee } = await import('../src/world/dao.js');
+  const s = life();
+  for (const x of ['crane', 'boat']) SEE[x](s);
+  s.vars.dao = { told: s.day, wu: [], at: {} };
+  for (const want of ['crane', 'boat']) {
+    see(s, 'ferry_pier');
+    assert.ok(asks(s, want), `${want}: on the card at the pier`);
+    clear(s);
+    assert.deepEqual(leftToSee(s), [want]);
+    wu(s, want);
+  }
+  assert.deepEqual(leftToSee(s), []);
+});
+
 test('the button says so where there is one to look at again', () => {
   const s = life();
   see(s, 'sword_cleft');

@@ -21,7 +21,7 @@ import { onwardDay } from '../src/world/onward.js';
 import fs from 'node:fs';
 import { NODES, descOf } from '../src/world/map.js';
 import { fresh } from './helpers.js';
-import { ALL, GONE_NAMES, NEEDS_DATA, SETTLED, everySay, late, nightOver, put, world } from './heirkit.js';
+import { ALL, GONE_NAMES, NEEDS_DATA, NOT_WORDS, SETTLED, everySay, late, nightOver, put, world } from './heirkit.js';
 import { dayAt } from '../src/core/calendar.js';
 
 const goneIn = (t, allowed = []) => GONE_NAMES.filter((n) => t.includes(n) && !allowed.includes(n));
@@ -175,9 +175,6 @@ test('the white hollow, once 阿山 has gone: nobody to save any more, somebody 
 // ── every event, tried once ──
 
 /** Those that may name somebody who has gone: a memory, a page read, a trade that goes by the name; or only on a day of their own. */
-/** What must never be read on a card: a number that is none, a thing for its name, the code itself. */
-const NOT_WORDS = /undefined|NaN|\[object|=>|\$\{/;
-
 const MAY_NAME = {
   temple_legacy: ['松鶴'], // (whose book it was)
   // remembered, or written somewhere
