@@ -316,7 +316,8 @@ test('衍九 knows to the year how long he has; the game of eight hundred years 
   assert.equal(boardMoves(s) - m, 2);
   assert.notEqual(boardTurn({ day: dayAt(48, 1, 1) }), boardTurn({ day: dayAt(52, 1, 1) }), 'turn about');
   s.day = dayAt(48 + 500, 1, 1);
-  assert.equal(yanjiuLeft(s), 1, 'never under one while he is there to say it');
+  // ((3.2) and then it is that year: tests/yanless.test.js)
+  assert.equal(yanjiuLeft(s), 0, 'never under none');
   assert.deepEqual([2, 12, 20, 200, 341, 2000, 2500].map(cnCount), ['兩', '十二', '二十', '兩百', '三百四十一', '兩千', '兩千五百']);
   assert.deepEqual([3060, 3100, 3105, 2969].map(cnWhole), ['三千零六十', '三千一百', '三千一百零五', '二千九百六十九']);
 });

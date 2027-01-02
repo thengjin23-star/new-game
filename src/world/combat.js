@@ -46,6 +46,8 @@ import { beginGuard, boltsNow, endGuard, guardFell, guardOn, guardTick } from '.
 // ((3.2) the 劫雲: where it falls, and what it does there)
 import { INK_FOUND, findsYou } from './leijie.js';
 import { cloudOn, drawn, landed } from './thunder.js';
+// ((3.2) 衍九, who comes for your body in the middle of it, and whoever sits by for you: again hand in hand)
+import { fenced, yanAside, yanBegins, yanLeaves, yanStops, yanTick } from './yanfight.js';
 
 /** A beast of your own strength falls to about this many plain blows… */
 const HITS = 18;
@@ -118,7 +120,7 @@ export function combatOf(s) {
   if (!C) {
     C = {
       on: false, t: 0, me: null, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, notes: [], signals: [],
-      beaten: 0, foes: new Set(), quiet: 0, outcome: null, trial: null, jie: null, night: null, guard: null, rt: null, heard: {}, told: {}, uid: 0, bursts: [],
+      beaten: 0, foes: new Set(), quiet: 0, outcome: null, trial: null, jie: null, night: null, guard: null, rt: null, heard: {}, told: {}, uid: 0, bursts: [], cage: null,
     };
     LIVE.set(s, C);
   }
@@ -133,7 +135,7 @@ export function inCombat(s) {
 /** You crossed into another map: its beasts are another lot, and nothing from the last one is in the air. */
 export function leaveMap(s) {
   const C = combatOf(s);
-  Object.assign(C, { on: false, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, foes: new Set(), trial: null, jie: null, guard: null, outcome: null, whirl: null, bursts: [] });
+  Object.assign(C, { on: false, beasts: null, shots: [], fx: [], pops: [], pools: [], hits: [], preview: null, foes: new Set(), trial: null, jie: null, guard: null, outcome: null, whirl: null, bursts: [], cage: null });
   if (C.me) Object.assign(C.me, { act: null, dash: null, kb: null, target: null, auto: false, hold: false, press: 0, steer: null, trail: [] });
 }
 
@@ -342,9 +344,9 @@ export function beastsInWorld(s, radius = 1400) {
   return beastsOf(s).filter((b) => b.state !== 'gone' && b.state !== 'vanished' && !b.def.cloud && present(s, b) && Math.abs(b.x - w.x) < radius && Math.abs(b.y - w.y) < radius);
 }
 
-/** The people (by id) in a fight the story started, or still standing there after it ((3.1) or whom you stand by): drawn as fighters, not where they would be. */
+/** The people (by id) in a fight the story started, or still standing there after it ((3.1) or whom you stand by, (3.2) or who came into your 劫): drawn as fighters, not where they would be. */
 export function fightingPeople(s) {
-  return new Set(beastsOf(s).filter((b) => (b.story || b.def.guarded) && b.npcId && b.state !== 'vanished').map((b) => b.npcId));
+  return new Set(beastsOf(s).filter((b) => (b.story || b.def.guarded || b.def.flesh) && b.npcId && b.state !== 'vanished').map((b) => b.npcId));
 }
 
 /** The boss you are fighting, if it is one (for the bar across the top): its blood, the marks where it changes, its rage. */
@@ -359,8 +361,10 @@ export function bossOf(s) {
     const d = Math.hypot(b.x - w.x, b.y - w.y);
     // (one left far behind is not the one in front of you)
     if (d > AWAKE) continue;
-    if (d < bd) {
-      bd = d;
+    // ((3.2) whoever comes at you out of the 劫雲 is who you are fighting, not the cloud)
+    const far = d + (C.jie && b.def.cloud ? AWAKE : 0);
+    if (far < bd) {
+      bd = far;
       best = b;
     }
   }
@@ -510,7 +514,7 @@ function hitOf(b) {
  * Move something (with x, y) along (ux, uy) by len, sliding along whatever it bumps into (hit: what stops it, if not
  * the usual). Returns how far it went.
  */
-function slide(s, o, ux, uy, len, r, hit = collides) {
+export function slide(s, o, ux, uy, len, r, hit = collides) {
   if (!(len > 0)) return 0;
   const n = Math.max(1, Math.ceil(len / 6));
   let moved = 0;
@@ -537,7 +541,7 @@ function paceOf(b) {
   return Math.pow(speedAt(b.x, b.y), b.R.bulk ?? 1);
 }
 
-function beastStep(s, b, ux, uy, len) {
+export function beastStep(s, b, ux, uy, len) {
   // it will not come into a town after you (people from a story go where they please)
   if (!b.phantom && !b.story && refuge(s, b.x + ux * Math.min(len + 14, 30), b.y + uy * Math.min(len + 14, 30))) return 0;
   // ((3.0) what only comes out in the dark will not set foot in the light; one caught out in it may go where it likes)
@@ -817,6 +821,12 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   }
   // a spar is not to the death
   if (b.hp <= 0 && b.def.spar) b.hp = 1;
+  // ((3.2) 衍九: no hand of yours can end him — it is written when he ends. He owns himself beaten)
+  if (b.hp <= 0 && b.def.yields) {
+    yanStops(s, C, b, io);
+    killed(s, C, b, true);
+    return true;
+  }
   if (b.hp <= 0) {
     fell(s, C, b, io);
     killed(s, C, b);
@@ -870,7 +880,7 @@ function killed(s, C, b, soft = false) {
  * enrage, line }): it gathers itself with a roar, and comes on another way —
  * near the end, in a rage.
  */
-function phaseUp(s, C, b, io) {
+export function phaseUp(s, C, b, io) {
   const P = b.R.phases;
   let up = false;
   while (b.phase < P.length && b.hp <= b.maxHp * P[b.phase].at) {
@@ -993,8 +1003,8 @@ export function hurtMe(s, C, b, mult, io, push = null, M = null) {
 
 /** A blow lands on one of those at your side: they turn on whoever struck them; enough, and they are down. */
 function hurtAlly(s, C, a, b, mult, io, M = null) {
-  // ((3.1) nothing but the thunder touches whoever sits under it)
-  if (!alive(a) || a.def.guarded) return;
+  // ((3.1) nothing but the thunder touches whoever sits under it; (3.2) and yours is for nobody but you)
+  if (!alive(a) || a.def.guarded || (C.jie && b.def.cloud)) return;
   if (!b.armed) arm(s, C, b);
   const dmg = Math.max(1, Math.round(b.dmg * mult * (0.85 + rand(s) * 0.3) * (b.enraged ? 1.2 : 1)));
   a.hp -= dmg;
@@ -1697,7 +1707,12 @@ export function updateCombat(s, dt, io) {
   }
   // phantoms that are done, gone
   if (list.some((b) => b.state === 'vanished')) C.beasts = list.filter((b) => b.state !== 'vanished');
-  let moved = heroTick(s, C, dt, io);
+  // ((3.2) 衍九 in the middle of your 雷劫: his card, his coming, his stones about you, his hand that draws you in — before
+  // you have moved)
+  let moved = yanTick(s, C, dt, io);
+  if (s.pending || s.dead) return STILL;
+  if (!C.jie) yanLeaves(s, C);
+  moved += heroTick(s, C, dt, io);
   if (s.pending || s.dead) return STILL;
   // ((2.3) 墟底: the water about the deepest place turning; the boat, out of its reach)
   if (C.whirl) moved += whirlTick(s, C, dt, io);
@@ -2232,6 +2247,8 @@ function chase(s, C, b, dt, io, d, ux, uy) {
     return;
   }
   if (R.darkling && balked(s, C, b, dt, io)) return;
+  // ((3.2) 衍九, out from under a bolt)
+  if (b.def.yields && yanAside(s, C, b, dt)) return;
   if (b.pause > 0) {
     // a moment before it sees what you are about
     b.pause -= dt;
@@ -2381,7 +2398,8 @@ function pickMove(s, C, b, d, ux, uy, dt) {
     } else if (M.shape === 'leap') {
       if (d >= M.min && d <= M.max && b.rng() < dt * 2.4 && clearPath(s, b, ux, uy, d)) return id;
     } else if (M.shape === 'ring') {
-      if (d <= M.radius * 0.8 && b.rng() < dt * 3) return id;
+      // ((3.2) one that draws you in first: from further off)
+      if (d <= (M.pull ?? M.radius * 0.8) && b.rng() < dt * 3) return id;
     } else if (M.shape === 'zone') {
       if (d >= M.min && d <= M.max + 40 && b.rng() < dt * 1.6) return id;
     } else if (M.shape === 'call') {
@@ -2436,7 +2454,8 @@ function windup(b, move, ux, uy, d, quick = 1, more = false) {
   look(b, ux, uy);
   if (b.R.turn) b.aim = [...b.dir];
   if (!more) b.combo = M.combo || 0;
-  b.wind = (more ? M.again : M.windup) * (b.enraged ? 0.82 : 1) * quick;
+  // ((3.2) b.late: 燈叟's lamp held up, and you see sooner where it will fall)
+  b.wind = (more ? M.again : M.windup) * (b.enraged ? 0.82 : 1) * quick + (b.late || 0);
   b.from = [b.x, b.y];
   if (M.shape === 'leap') b.len = Math.min(M.max + M.overshoot, d + M.overshoot);
   else if (M.shape === 'shot') b.len = M.range;
@@ -2900,7 +2919,7 @@ function heroTick(s, C, dt, io) {
     const y0 = w.y;
     // ((2.1) in the sea: a burst of swimming, through the water and only so far)
     const want = Math.min((D.dist / D.time) * dt * (w.swim ? SWIM_DASH : 1), D.dist - D.went);
-    const went = slide(s, w, D.ux, D.uy, want, PLAYER_R, w.swim ? seaHit : collides);
+    const went = slide(s, w, D.ux, D.uy, want, PLAYER_R, D.k?.blink ? collides : stopsYou(C, w));
     D.went += went;
     D.t += dt;
     moved += went;
@@ -2913,7 +2932,7 @@ function heroTick(s, C, dt, io) {
     if (!me.dash && D.k?.blink) C.fx.push({ kind: 'blink', x: w.x, y: w.y, t0: C.t, dur: 0.5 });
   } else if (me.kb) {
     const want = Math.min(me.kb.left, 280 * dt);
-    const went = slide(s, w, me.kb.ux, me.kb.uy, want, PLAYER_R, w.swim ? seaHit : collides);
+    const went = slide(s, w, me.kb.ux, me.kb.uy, want, PLAYER_R, stopsYou(C, w));
     me.kb.left -= want;
     moved += went;
     if (me.kb.left <= 0.5 || went < want * 0.3) me.kb = null;
@@ -2931,6 +2950,12 @@ function heroTick(s, C, dt, io) {
   }
   if (me.auto) keepStriking(s, C);
   return moved;
+}
+
+/** What stops you, going fast: rock and walls (in the sea, the land); (3.2) 衍九's stones, if they are about you (瞬移 is not stopped by them). */
+function stopsYou(C, w) {
+  const hit = w.swim ? seaHit : collides;
+  return C.cage ? (s, x, y, r) => hit(s, x, y, r) || fenced(C, w.x, w.y, x, y) : hit;
 }
 
 function faceTo(s, me, ux, uy) {
@@ -3714,7 +3739,7 @@ export function startTrial(s) {
 }
 
 /** Open ground this far off, with nothing between it and you (the way you face first), or null. */
-function openGround(s, me, dist) {
+export function openGround(s, me, dist) {
   const w = s.world;
   const a0 = Math.atan2(me.dir[1], me.dir[0]);
   for (let k = 0; k < 16; k++) {
@@ -3823,6 +3848,7 @@ function beginJie(s, C, io) {
   Object.assign(b, { state: 'chase', st: 0, aggro: true, lostT: 0 });
   engage(s, C, b, io, kind === 'xinmo' ? b.R.cry : C.jie.line);
   if (b.found) io.feed('bad', '劫雲裡像是睜開了一隻眼睛。它不再往四下亂劈——它看得見你了。');
+  if (kind === 'leijie') yanBegins(s, C, io);
 }
 
 /** (2.1) The ink on your page at which the 劫雲 can find you (leijie.js), and how close about you its thunder comes then. */
@@ -3831,9 +3857,12 @@ const FOUND_SPREAD = 0.45;
 
 /** The 劫 is over: what is left of it goes, and you come into the realm — or what failing costs, you pay. */
 function endJie(s, C, io, how) {
-  const { kind, roofs } = C.jie;
+  const { kind, roofs, yan } = C.jie;
   C.jie = null;
+  C.cage = null;
   for (const b of beastsOf(s, C)) if (b.phantom && b.state !== 'dead') {
+    // ((3.2) whoever sat there sits there still, while it is told: yanfight.js yanLeaves)
+    if (b.def.flesh && b.state === 'sit' && how === 'won') continue;
     b.state = 'vanish';
     b.st = 0;
   }
@@ -3841,7 +3870,7 @@ function endJie(s, C, io, how) {
   C.pools = [];
   C.bursts = [];
   const report = newReport();
-  jieOver(s, how === 'won' ? 'won' : 'lost', report, kind, { roofs: roofs?.size || 0 });
+  jieOver(s, how === 'won' ? 'won' : 'lost', report, kind, { roofs: roofs?.size || 0, came: !!yan?.came });
   if (s.dead) return;
   const me = hero(s, C);
   Object.assign(me, { shield: 0, shieldT: 0, poison: null, regen: null, ward: null });

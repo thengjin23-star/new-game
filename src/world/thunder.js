@@ -15,6 +15,7 @@ import { T } from './geo.js';
 import { terrainAt } from './terrain.js';
 import { HOMES, waterBy } from './leijie.js';
 import { pool } from './combat.js';
+import { alsoDrawn, thunderOn } from './yanfight.js';
 
 /** In how many seconds the cloud has poured itself out, and what it does: where that is not as on the plain. */
 const LAND = {
@@ -62,8 +63,10 @@ export function cloudOn(s) {
 /** So near water, a bolt may go to it. */
 const DRAW = 150;
 
-/** The spots a volley was meant for (the first of them for where you stand, if it can find you or is one great pillar), as the water leaves them. */
-export function drawn(b, M, zones) {
+/** The spots a volley was meant for (the first of them for where you stand, if it can find you or is one great pillar), as the water leaves them — and as 衍九 does, if he is there (yanfight.js). */
+export const drawn = (b, M, zones) => alsoDrawn(b, M, byWater(b, M, zones));
+
+function byWater(b, M, zones) {
   if (b.ground !== 'water' || M.fx !== 'thunder') return zones;
   return zones.map(([x, y], k) => {
     const q = waterBy(x, y, DRAW);
@@ -140,6 +143,7 @@ function onRoof(s, C, x, y, io) {
 /** One of them has come down at (x, y) (took: what it took of you; null: it missed). */
 export function landed(s, C, b, M, x, y, io, took) {
   if (!C.jie) return;
+  thunderOn(s, C, b, M, x, y, io);
   if (b.ground === 'water' && terrainAt(x, y) === T.WATER) alongShore(C, b, x, y, io);
   else if (b.ground === 'wood' && M.fx === 'thunder') burns(C, b, x, y, io);
   else if (b.ground === 'town' && took == null) onRoof(s, C, x, y, io);

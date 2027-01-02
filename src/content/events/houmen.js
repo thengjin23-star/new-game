@@ -7,13 +7,18 @@
 // And the gate itself (poi bz_gate, on 不周山 in 北原), which can be knocked at, once 玄微's page is taken from under it:
 // 「又來一個。」 Who it is that answers is not said here, nor who cut the river (docs/第四章規劃.md 二; 3.3) — only that he
 // is there, that he hears, and that he has not slept.
+//
+// (3.2) 衍九 may not be there any more (world/yanjiu.js): gone ahead to 雷澤, or gone. Every line that had him in it is here
+// twice, once with him and once without (tests/yanless.test.js reads them all).
 import { has, flag, met, alive, variant, night } from '../helpers.js';
 import { ago, dateOf } from '../../core/calendar.js';
 import { dayanOf, palaceEmpty, sameDay, soughtFor } from '../../world/dayan.js';
 import {
   tqOf, tqState, skyTouched, yanjiuLeft, yourYears, boardMoves, boardTurn, cnWhole, cnCount, yearNow, yearWords, knocks, gateListens, knocked, ownPit,
 } from '../../world/tianqing.js';
+import { YAN, yanAtBoard, yanEndOf, yanWaits, yjOf } from '../../world/yanjiu.js';
 import { lookAgain } from './dao.js';
+import { GIVE_HIM, WHAT_FOR } from './yanjiu.js';
 
 const HM = ['houmen'];
 const awake = (s) => flag(s, 'sys_awakened');
@@ -21,6 +26,14 @@ const voice = (s, plain, his) => (!s.sys?.bound ? '' : awake(s) ? his : plain);
 const join = (parts) => parts.filter(Boolean).join('\n\n');
 /** 衍九's number, as he says it. */
 const N = (s) => cnCount(yanjiuLeft(s));
+/** …and as it goes into a sentence: in the last of his years there are only months of it. */
+const left = (s) => (yanjiuLeft(s) > 0 ? `${N(s)}年` : '幾個月');
+const wasLong = (s) => `「我二十歲的時候，」他說，「覺得${yanjiuLeft(s) > 20 ? N(s) : '兩千'}年很長。」`;
+/** Is he there, at the board? */
+const his = yanAtBoard;
+/** The bowls by the stove: how many stand the right way up, and how many are turned over (his too, once 雲娘 has done it: events/yanjiu.js hm_less). */
+const standing = (s) => (his(s) ? '正著放的有四隻' : flag(s, 'hm_less') ? '正著放的有三隻' : '正著放的有三隻，還有一隻也正著，裡面是乾的');
+const turned = (s) => (flag(s, 'hm_less') ? '二十四' : '二十三');
 /** Mark something of theirs as told, and how it leaves you with them. */
 const told = (key, who, n = 4) => [['flag', key], ['favor', who, n]];
 
@@ -47,6 +60,41 @@ function yearsHeard(s) {
   return '「那你還早。」他說，「還早得很。」';
 }
 
+/** …and what 雲娘 says he would have made of them, where he is not there to be asked. */
+function wouldHear(s) {
+  const mine = yourYears(s);
+  if (mine < 20) return '她點了點頭，什麼也沒有說，把火撥旺了一點。';
+  if (mine < 150) return '「他聽了，會說：『不多。也不少，夠你後悔兩三件事。』」她說。';
+  if (mine < 1000) return '「他聽了，會有一點高興，」她說，「又覺得不該高興。」';
+  return '「他聽了，會說：『那你還早。』」她說，「他對誰都這麼說。」';
+}
+/** What she says of him, to one who never saw him there. */
+const ofHim = (s) =>
+  yanWaits(s)
+    ? '「那裡坐的是衍九。」她看了看那塊空著的石頭，「他出門去了。說是去等一道雷。」'
+    : yanEndOf(s)?.how === 'old'
+      ? '「那裡從前坐的是衍九。」她看了看那塊空著的石頭，「那天早上，他出來，報了一個『零』，落了一子，就坐在那裡。我倒了茶，他沒有喝。我才知道。」'
+      : '「那裡從前坐的是衍九。」她看了看那塊空著的石頭，「有一天，他說要出去一趟。茶也沒有帶。」';
+
+/** The fire, as you first see it: three of them; three, and one of them you have seen before, coming down out of a cloud ((3.2) world/yanjiu.js); or two. */
+function firstSight(s) {
+  const Y = yjOf(s) || {};
+  const out = flag(s, 'tq_carried') ? '你掀開披風，推開石屋的門，走到了外面。' : '';
+  const place = '坡上有三間石屋，一堆火，一爐茶，一盤棋。';
+  const stove = '爐子邊上坐著一個女人，在等水開。';
+  if (!his(s))
+    return join([
+      out, place, '棋盤邊上只坐著一個人，膝上橫著一把劍，劍沒有鞘。他對面的那塊石頭，空著。', stove, '你走近了。他們都抬起了頭。',
+      '「以前，都是他先開口的。」女人看了看那塊空著的石頭，「那我替他問吧。」', '「你還有多少年？」',
+    ]);
+  if (Y.n)
+    return join([
+      out, place, `棋盤兩邊坐著兩個人。一個膝上橫著一把劍，劍沒有鞘。另一個，你見過：${Y.beat != null ? '那時候，他的頭髮也是全白的' : '他從雲裡走下來的時候，穿的也是這件舊袍子'}。`, stove, '你走近了。三個人都抬起了頭。',
+      Y.sent != null ? '「你來了。」他說。他轉過頭去，跟抱劍的那一個說：「我說過，會有人來。」' : '「你來了。」他說，好像一點也不意外。', '他把棋罐往旁邊挪了挪，空出一塊地方。\n\n「上一回，忘了問你。」他說：\n\n「你還有多少年？」',
+    ]);
+  return `${out ? `${out}\n\n` : ''}${place}\n\n棋盤兩邊坐著兩個人。一個穿著一件舊得看不出顏色的袍子，袖口上還剩一點金線；一個膝上橫著一把劍，劍沒有鞘。兩個人都看著棋盤，一動也不動。\n\n${stove}\n\n你走近了。三個人都抬起了頭。\n\n穿袍子的那一個看了你一會兒。他開口問的第一句話是：\n\n「你還有多少年？」`;
+}
+
 const meeting = {
   id: 'hm_first',
   trigger: ['arrive', 'explore'],
@@ -59,7 +107,7 @@ const meeting = {
   steps: {
     start: {
       // (carried here first, not walked: 雲娘 found you out there — world/explore.js carriedHome)
-      text: (s) => `${flag(s, 'tq_carried') ? '你掀開披風，推開石屋的門，走到了外面。\n\n' : ''}坡上有三間石屋，一堆火，一爐茶，一盤棋。\n\n棋盤兩邊坐著兩個人。一個穿著一件舊得看不出顏色的袍子，袖口上還剩一點金線；一個膝上橫著一把劍，劍沒有鞘。兩個人都看著棋盤，一動也不動。\n\n爐子邊上坐著一個女人，在等水開。\n\n你走近了。三個人都抬起了頭。\n\n穿袍子的那一個看了你一會兒。他開口問的第一句話是：\n\n「你還有多少年？」`,
+      text: firstSight,
       choices: [
         { text: (s) => `「${cnCount(yourYears(s))}年。」`, out: { next: 'said' } },
         { text: '「你呢？」', out: { next: 'back' } },
@@ -67,34 +115,40 @@ const meeting = {
       ],
     },
     said: {
-      text: (s) => `${yearsHeard(s)}\n\n「${N(s)}年。」他指了指自己，「我。」\n\n「我二十歲的時候，」他說，「覺得${N(s)}年很長。」`,
-      choices: [{ text: '看看另外兩個人。', out: { next: 'who' } }],
+      text: (s) => (his(s) ? `${yearsHeard(s)}\n\n「${left(s)}。」他指了指自己，「我。」\n\n${wasLong(s)}` : wouldHear(s)),
+      choices: [{ text: (s) => (his(s) ? '看看另外兩個人。' : '看看抱劍的那一個。'), out: { next: 'who' } }],
     },
     back: {
-      text: (s) => `「${N(s)}年，零四個月。」他一點也沒有停，像是早就等著有人問。\n\n「我二十歲的時候，」他說，「覺得${N(s)}年很長。」`,
-      choices: [{ text: '看看另外兩個人。', out: { next: 'who' } }],
+      text: (s) => (his(s) ? `「${yanjiuLeft(s) > 0 ? `${N(s)}年，零四個月` : '四個月'}。」他一點也沒有停，像是早就等著有人問。\n\n${wasLong(s)}` : '「我？」她笑了，「沒算過。夠燒開很多壺水。」\n\n「他算過。」她又看了那塊石頭一眼，「一年也不差。」'),
+      choices: [{ text: (s) => (his(s) ? '看看另外兩個人。' : '看看抱劍的那一個。'), out: { next: 'who' } }],
     },
     mum: {
-      text: (s) => `你沒有答。\n\n「不說也好。」燒水的女人笑了，「他見誰都問。答得最快的，多半是最怕的那一個。」\n\n「${N(s)}年。」穿袍子的人說。沒有人問他。`,
-      choices: [{ text: '看看另外兩個人。', out: { next: 'who' } }],
+      text: (s) => `你沒有答。\n\n「不說也好。」燒水的女人笑了，「他見誰都問。答得最快的，多半是最怕的那一個。」${his(s) ? `\n\n「${left(s)}。」${yjOf(s)?.n ? '他自己' : '穿袍子的人'}說。沒有人問他。` : ''}`,
+      choices: [{ text: (s) => (his(s) ? '看看另外兩個人。' : '看看抱劍的那一個。'), out: { next: 'who' } }],
     },
     who: {
-      text: '膝上橫著劍的那一個，眼睛已經回到了棋盤上。「沒算過。」他說。\n\n「我的，」女人把水沖進壺裡，「夠燒開很多壺水。」\n\n她倒了一碗茶，放在火邊的石頭上。爐子旁邊擺著一排碗，有四隻是正著放的，剩下的都倒扣著，扣了長長的一排，數不過來。\n\n「坐吧。」她說，「這一隻沒有人用。」',
+      text: (s) => `膝上橫著劍的那一個，眼睛已經回到了棋盤上。「沒算過。」他說。\n\n${his(s) ? '「我的，」女人把水沖進壺裡，「夠燒開很多壺水。」\n\n' : ''}她倒了一碗茶，放在火邊的石頭上。爐子旁邊擺著一排碗，有${his(s) ? '四' : '幾'}隻是正著放的，剩下的都倒扣著，扣了長長的一排，數不過來。\n\n「坐吧。」她說，「這一隻沒有人用。」`,
       choices: [{ text: '「你們在這裡做什麼？」', out: { next: 'wait' } }],
     },
     wait: {
       text: (s) =>
         join([
-          '「等門開。」三個人一起說。\n\n說完，他們互相看了一眼，好像很久沒有這麼整齊過。',
-          '「衍九。」穿袍子的說。\n\n「不鞘。」抱劍的說。\n\n「叫我雲娘就好。」女人說，「倒在這一帶的人，都是我撿回來的。你走路看著點：聽見有人嘆氣，就往有火的地方跑。」',
-          voice(s, '叮——檢測到三名化神修士。\n\n叮——檢測到……一爐茶。水溫適中。', flag(s, 'hl_seen') ? '「……衍。」玄微低聲說。\n\n你知道他說的不是眼前這個人。七個孩子裡，最小的那一個，也叫衍。\n\n「眉毛一樣。」他說。' : '「……衍。」玄微低聲說，「我教過一個孩子，也叫這個名字。」'),
+          his(s) ? '「等門開。」三個人一起說。\n\n說完，他們互相看了一眼，好像很久沒有這麼整齊過。' : '「等門開。」兩個人一起說。\n\n說完，他們往那塊空著的石頭看了一眼，好像少了一個聲音。',
+          `${his(s) ? (met(s, YAN) ? '「衍九。」他又說了一遍自己的名字，「怕你忘了。」\n\n' : `「衍九。」${yjOf(s)?.n ? '你見過的那一個' : '穿袍子的'}說。\n\n`) : ''}「不鞘。」抱劍的說。\n\n「叫我雲娘就好。」女人說，「倒在這一帶的人，都是我撿回來的。你走路看著點：聽見有人嘆氣，就往有火的地方跑。」`,
+          his(s) ? null : ofHim(s),
+          voice(s, `叮——檢測到${his(s) ? '三' : '兩'}名化神修士。\n\n叮——檢測到……一爐茶。水溫適中。`, flag(s, 'hl_seen') ? `「……衍。」玄微低聲說。\n\n你知道他說的不是${his(s) ? '眼前這個人' : '這一個'}。七個孩子裡，最小的那一個，也叫衍。${his(s) ? '\n\n「眉毛一樣。」他說。' : ''}` : '「……衍。」玄微低聲說，「我教過一個孩子，也叫這個名字。」'),
         ]),
       choices: [
         {
           text: '坐下來，喝茶。',
           out: {
             text: '茶很苦。喝到第三口，不苦了。\n\n你忽然想起來，自己已經很久沒有這樣坐著，什麼事也不做。',
-            effects: [['hours', 1], ['heal', 1], ['hp', 0.5], ['mp', 0.5], ['meet', 'yan_jiu'], ['meet', 'bu_qiao'], ['meet', 'yun_niang'], ['flag', 'hm_met'], ['insight', 2], ['mind', 4], ['sysexp', 40], ['log', '在候門坡遇見三個等門開的人：衍九、不鞘、雲娘']],
+            // ((3.2) one whose day came round before you ever did: she has told you, and turned his bowl over long ago)
+            effects: (s) => [
+              ['hours', 1], ['heal', 1], ['hp', 0.5], ['mp', 0.5], ...(his(s) ? [['meet', YAN]] : []), ['meet', 'bu_qiao'], ['meet', 'yun_niang'], ['flag', 'hm_met'],
+              ...(yanEndOf(s)?.how === 'old' ? [['flag', 'hm_less']] : []),
+              ['insight', 2], ['mind', 4], ['sysexp', 40], ['log', his(s) ? '在候門坡遇見三個等門開的人：衍九、不鞘、雲娘' : '在候門坡遇見兩個等門開的人：不鞘、雲娘。棋盤對面，空著一塊石頭'],
+            ],
           },
         },
       ],
@@ -135,6 +189,7 @@ const yanjiu = {
       `「${N(s)}。」衍九看見你，先報了一個數。你不用問，他每回都先說這個。`,
       `衍九坐在棋盤邊上，手裡捏著一枚黑子。${boardTurn(s) === 'yan_jiu' ? '輪到他了。他落子一向很快，今天卻捏了很久。' : '不是輪到他，他只是捏著。'}\n\n「${N(s)}。」他說。`,
       `衍九在看天。他看天的時候，眼睛是一行一行往下挪的，像在看書。\n\n「${N(s)}。」他頭也不回地說。`,
+      ...(yjOf(s)?.beat != null ? [`衍九坐在棋盤邊上，一頭白髮。\n\n「${N(s)}。」他先報了一個數，又補了一句：「你那副身子，還好用嗎？」`] : []),
     ]),
   choices: [
     {
@@ -237,6 +292,9 @@ const yanjiu = {
       },
       out: { goto: 'yj_game' },
     },
+    // (3.2) what he came for, or would have; and your word (events/yanjiu.js)
+    WHAT_FOR,
+    GIVE_HIM,
     { text: '走開。', out: {} },
   ],
 };
@@ -277,7 +335,7 @@ const game = {
       },
       fail: {
         before: true,
-        text: (s) => join([gameSaid(s), `第三天的黃昏，他數完了棋。你${lostBy(games(s))}\n\n「不急。」他把棋子一枚一枚收回罐子裡，「我還有${N(s)}年。」`]),
+        text: (s) => join([gameSaid(s), `第三天的黃昏，他數完了棋。你${lostBy(games(s))}\n\n「不急。」他把棋子一枚一枚收回罐子裡，「我還有${left(s)}。」`]),
         effects: [['days', 3], ['insight', 2], ['mind', 2], ['favor', 'yan_jiu', 3], (x) => playedGame(x, false, games(x))],
       },
     },
@@ -296,9 +354,9 @@ function playedGame(s, won, by) {
 const BU_FINGER = {
   destroyed: (s) => `「那根手指，」你說，「化成灰了。」\n\n他抬起頭，看著你。這是他頭一回，這麼看你。\n\n「灰？」\n\n「風吹走了。」\n\n他低下頭，看著膝上的劍，看了一盞茶的工夫。\n\n「那，」他說，「可以收起來了。」\n\n他伸手往腰上摸了摸，摸了個空。\n\n「我沒有鞘。」他說。\n\n${ago(s, 900)}年，他沒有想過這件事。\n\n雲娘在爐子那邊說：「我給你縫一個。」`,
   sealed: () => '「封回玉指峰底下了。」你說。\n\n「那就還在。」他說。\n\n劍還是橫在他的膝上。',
-  taken: () => '「在我身上。」你說。\n\n他的手，放到了劍柄上。\n\n火堆啪地響了一聲。雲娘和衍九都沒有動。\n\n「祖訓說，指在一日，劍不入鞘。」他慢慢地說，「沒有說，帶著它的人，要不要斬。」\n\n「那你斬不斬？」\n\n他想了很久。這一回，比一步棋還要久。\n\n「茶涼了。」他說。他把手從劍柄上拿開，端起了碗。',
+  taken: (s) => `「在我身上。」你說。\n\n他的手，放到了劍柄上。\n\n火堆啪地響了一聲。${his(s) ? '雲娘和衍九都' : '雲娘'}沒有動。\n\n「祖訓說，指在一日，劍不入鞘。」他慢慢地說，「沒有說，帶著它的人，要不要斬。」\n\n「那你斬不斬？」\n\n他想了很久。這一回，比一步棋還要久。\n\n「茶涼了。」他說。他把手從劍柄上拿開，端起了碗。`,
   thrown: () => '「我把它扔進歸墟了。」你說。\n\n「歸墟，是什麼地方？」\n\n「水流到頭的地方。」\n\n他想了想：「那是還在，還是不在了？」\n\n「不知道。」\n\n「那我再等等。」他說。可是他把劍，往下放低了一點。',
-  court: (s) => `${dayanOf(s) ? '「還在玉指峰上。」你說，「沒有人管它了。」' : '「還在皇朝手裡。」你說。'}\n\n不鞘看了一眼衍九。衍九看著棋盤，好像沒有聽見。\n\n「那就還在。」不鞘說。`,
+  court: (s) => `${dayanOf(s) ? '「還在玉指峰上。」你說，「沒有人管它了。」' : '「還在皇朝手裡。」你說。'}\n\n${his(s) ? '不鞘看了一眼衍九。衍九看著棋盤，好像沒有聽見。' : '不鞘看了一眼對面那塊空著的石頭。'}\n\n「那就還在。」不鞘說。`,
 };
 
 const buqiao = {
@@ -311,7 +369,7 @@ const buqiao = {
     variant(s, [
       `不鞘看著棋盤。${flag(s, 'bq_sheath') ? '劍靠在他腿邊，套著一個灰布縫的套子，針腳歪歪扭扭的。' : '劍橫在他膝上，劍身上映著火光。'}他沒有抬頭。`,
       '「坐。」不鞘說。\n\n過了一個時辰，他又說：「茶在爐子上。」',
-      `${boardTurn(s) === 'bu_qiao' ? '輪到不鞘了。他手裡的白子捏了不知道多久，捏得都暖了。' : '不鞘剛落了一子。他看起來很累，像是走了很遠的路。'}`,
+      !his(s) ? '不鞘手裡捏著一枚黑子。他對面的那塊石頭，空著。\n\n「他下一步，走這裡。」他說。他沒有馬上落下去。' : `${boardTurn(s) === 'bu_qiao' ? '輪到不鞘了。他手裡的白子捏了不知道多久，捏得都暖了。' : '不鞘剛落了一子。他看起來很累，像是走了很遠的路。'}`,
     ]),
   choices: [
     {
@@ -397,6 +455,15 @@ const buqiao = {
     },
     // (3.1) from 元嬰 on: where to put it (events/dao.js)
     lookAgain('buqiao'),
+    // (3.2) the game goes on
+    {
+      text: '「他的棋，你替他下？」',
+      show: (s) => !his(s) && !flag(s, 'bq_for_him'),
+      out: {
+        text: (s) => `「嗯。」\n\n「你知道他要走哪裡？」\n\n「下了${ago(s, 800)}年了。」不鞘說，「他走哪裡，我都知道。」\n\n「那你怎麼還要想三年？」\n\n他捏著那枚黑子，想了很久。\n\n「我想的是，」他說，「他要是忽然不走那裡呢。」`,
+        effects: [...told('bq_for_him', 'bu_qiao', 6), ['mind', 4], ['insight', 1], ['sysexp', 15], ['log', '不鞘一個人下兩邊的棋：「他要是忽然不走那裡呢。」']],
+      },
+    },
     { text: '走開。', out: {} },
   ],
 };
@@ -410,7 +477,7 @@ const swords = {
     join([
       '他看了你一會兒，把膝上的劍拿了起來。\n\n「三劍。」他說，「接得住，就接。接不住，就躲。」',
       tqOf(s)?.swords?.won ? '「上一回，你接住了。」他想了想，「這一回，我認真一點。」' : '「躲也算接？」\n\n「活著就算。」',
-      '雲娘把茶碗往旁邊挪了挪。衍九連棋盤也一起搬開了。',
+      his(s) ? '雲娘把茶碗往旁邊挪了挪。衍九連棋盤也一起搬開了。' : '雲娘把茶碗往旁邊挪了挪。棋盤是他自己搬開的，搬得很慢，一枚子也沒有動。',
     ]),
   choices: [
     {
@@ -431,7 +498,7 @@ const swords = {
       },
       flee: { text: '你退出了他的劍能到的地方。\n\n他把劍放回了膝上。「也行。」他說。', effects: [(x) => stoodSwords(x, false)] },
     },
-    { text: '「改天。」', out: { text: '「嗯。」他把劍放了回去。衍九把棋盤搬了回來。' } },
+    { text: '「改天。」', out: { text: (s) => `「嗯。」他把劍放了回去${his(s) ? '。衍九' : '，又'}把棋盤搬了回來。` } },
   ],
 };
 function stoodSwords(s, won) {
@@ -450,9 +517,11 @@ const yunniang = {
   text: (s) =>
     variant(s, [
       '雲娘在等水開。她把手放在壺上，好像在聽。',
-      `雲娘在擦碗。正著放的四隻，她每天擦一遍；倒扣著的那些，她每年擦一遍。`,
+      `雲娘在擦碗。正著放的${his(s) ? '四隻' : flag(s, 'hm_less') ? '三隻' : '那幾隻'}，她每天擦一遍；倒扣著的那些，她每年擦一遍。`,
       ...(s.vars.kills?.lei_shou > 0 && s.world?.mobs?.tq_leishou > s.day ? ['雲娘提著壺，站在坡邊上，朝南邊聽了一會兒。\n\n「今天沒有打雷。」她說，回過頭來看了看你，給你換了一隻大一點的碗。'] : []),
       flag(s, 'bq_sheath') ? '雲娘在縫東西。灰布，針腳歪歪扭扭的。「劍套。」她說，「他那把劍，太長了。」' : '雲娘看見你，已經把碗擺好了。「坐。」她說。',
+      ...(yanWaits(s) ? ['雲娘倒茶，多倒了一碗。她把那一碗推到火邊，溫著。\n\n「他走得慢。」她說，「說不定，又走回來了。」'] : []),
+      ...(flag(s, 'hm_less') ? ['雲娘倒了三碗茶。她看著第三碗，看了一會兒，把它端起來，自己喝了。'] : []),
     ]),
   choices: [
     {
@@ -496,7 +565,7 @@ const yunniang = {
       text: '「路口那塊石頭，是你刻的？」',
       show: (s) => flag(s, 'xl_stone_back') && !flag(s, 'yn_stone'),
       out: {
-        text: '「怕人撞著頭。」她說。\n\n「有人撞過？」\n\n雲娘沒有說話，看了一眼棋盤那邊。\n\n衍九正在很認真地看棋。他的額角上，有一塊很舊的疤。',
+        text: (s) => `「怕人撞著頭。」她說。\n\n「有人撞過？」\n\n${his(s) ? '雲娘沒有說話，看了一眼棋盤那邊。\n\n衍九正在很認真地看棋。他的額角上，有一塊很舊的疤。' : '雲娘看了一眼棋盤邊上，那塊空著的石頭。\n\n「額角上，這麼大一塊疤。」她用手指比了一下，「問他，他總說是小時候摔的。」'}`,
         effects: [...told('yn_stone', 'yun_niang', 4), ['mind', 3]],
       },
     },
@@ -522,8 +591,8 @@ const yunniang = {
       out: {
         text: (s) =>
           flag(s, 'tj_print_seen')
-            ? '「還在就好。」她說。\n\n你沒有走。她看了看你。\n\n「旁邊那個印子，」雲娘說，「你也看見了。」\n\n「……你知道？」\n\n「我每年去看一次。」她低下頭，往爐子裡添了一塊不知道是什麼的東西，火旺了一點，「它每年，都深一點。」\n\n過了一會兒，她又說：「我沒有告訴他們兩個。你也別說。」'
-            : '「還在就好。」她說。\n\n水開了。她提起壺，把四隻碗都燙了一遍。',
+            ? '「還在就好。」她說。\n\n你沒有走。她看了看你。\n\n「旁邊那個印子，」雲娘說，「你也看見了。」\n\n「……你知道？」\n\n「我每年去看一次。」她低下頭，往爐子裡添了一塊不知道是什麼的東西，火旺了一點，「它每年，都深一點。」\n\n過了一會兒，她又說：「我沒有告訴' + (his(s) ? '他們兩個' : '他') + '。你也別說。」'
+            : `「還在就好。」她說。\n\n水開了。她提起壺，把${his(s) ? '四隻碗' : '碗'}都燙了一遍。`,
         effects: (s) => [...told('yn_told_letter', 'yun_niang', 8), ['mind', 3], ...(flag(s, 'tj_print_seen') ? [['flag', 'yn_print'], ['insight', 2], ['sysexp', 20], ['log', '雲娘早就知道那個指印：它每年都深一點']] : [['sysexp', 8]])],
       },
     },
@@ -592,8 +661,11 @@ const board = {
     const n = boardMoves(s);
     return join([
       seen == null ? '棋盤是一整塊黑石頭磨的，邊上磨得發亮。盤上黑白交錯，你數了數。' : seen === n ? '盤上還是老樣子。' : null,
-      seen == null ? `${cnWhole(n)}手。\n\n「下了${ago(s, 800)}年。」衍九說，「我走一步，一盞茶。他走一步，三年。」` : seen === n ? `${cnWhole(n)}手。${boardTurn(s) === 'bu_qiao' ? '輪到不鞘。' : '輪到衍九。'}` : `${cnWhole(n)}手。你上回來的時候，是${cnWhole(seen)}手。`,
-      boardTurn(s) === 'bu_qiao' ? '不鞘捏著一枚白子，看著右下角。他已經這樣看了很久。' : '衍九捏著一枚黑子，抬手，又放下了。「他這一步，」他說，「想了三年。我總得裝作想一想。」',
+      seen == null
+        ? `${cnWhole(n)}手。\n\n「下了${ago(s, 800)}年。」${his(s) ? '衍九說，「我走一步，一盞茶。他走一步，三年。」' : '不鞘說。過了一會兒，他又說：「是我慢。」'}`
+        : seen === n ? `${cnWhole(n)}手。${!his(s) ? '' : boardTurn(s) === 'bu_qiao' ? '輪到不鞘。' : '輪到衍九。'}` : `${cnWhole(n)}手。你上回來的時候，是${cnWhole(seen)}手。`,
+      !his(s) ? '不鞘坐在這一邊，手伸到那一邊的罐子裡，拿出一枚黑子，落了下去。\n\n然後他坐直了，看著那一手，像是頭一回看見。'
+        : boardTurn(s) === 'bu_qiao' ? '不鞘捏著一枚白子，看著右下角。他已經這樣看了很久。' : '衍九捏著一枚黑子，抬手，又放下了。「他這一步，」他說，「想了三年。我總得裝作想一想。」',
     ]);
   },
   choices: [
@@ -601,7 +673,7 @@ const board = {
       text: '指一指右下角。',
       show: (s) => !flag(s, 'hm_kibitz'),
       out: {
-        text: (s) => `兩個人一起抬起頭，看著你。\n\n誰也沒有說話。\n\n「${ago(s, 300)}年前，」雲娘在爐子那邊說，「也有一個人指過。」\n\n「後來呢？」\n\n「就是你坐著的那塊石頭。」\n\n你站了起來。\n\n「她說笑的。」衍九說。過了一會兒，他又補了兩個字：「大概。」`,
+        text: (s) => `${his(s) ? '兩個人一起抬起頭' : '不鞘抬起頭'}，看著你。\n\n${his(s) ? '誰也' : '他'}沒有說話。\n\n「${ago(s, 300)}年前，」雲娘在爐子那邊說，「也有一個人指過。」\n\n「後來呢？」\n\n「就是你坐著的那塊石頭。」\n\n你站了起來。\n\n「她說笑的。」${his(s) ? '衍九' : '不鞘'}說。過了一會兒，他又補了兩個字：「大概。」`,
         effects: [['flag', 'hm_kibitz'], ['mind', 3], ['favor', 'yun_niang', 3], (x) => { tqState(x).board = boardMoves(x); }],
       },
     },
@@ -618,20 +690,28 @@ const stove = {
   text: (s) =>
     join([
       '一隻小小的泥爐，一把黑鐵壺。爐子裡沒有炭，燒的是從火堆裡借來的一點火。',
-      `爐邊一排碗。正著放的有四隻；倒扣著的，${flag(s, 'hm_bowls') ? '一共二十三隻。' : '有長長的一排。'}`,
+      `爐邊一排碗。${standing(s)}；倒扣著的，${flag(s, 'hm_bowls') ? `一共${turned(s)}隻。` : '有長長的一排。'}`,
     ]),
   choices: [
     {
       text: '數一數倒扣著的碗。',
       show: (s) => !flag(s, 'hm_bowls'),
       out: {
-        text: '二十三隻。\n\n「都是在這裡等過的人。」雲娘說，「走了的，碗就扣過來。」\n\n「走了，是去哪裡？」\n\n「有的是年歲到了。有的說不等了，往西走，走進天裡去了。」她說，「有一個，就是坐在那裡，喝完了一碗茶。」\n\n她拿起最邊上的一隻，擦了擦，又扣了回去。',
-        effects: [['flag', 'hm_bowls'], ['mind', 2], ['insight', 1], ['sysexp', 12], ['log', '候門坡的茶爐邊，倒扣著二十三隻碗']],
+        text: (s) => `${turned(s)}隻。\n\n「都是在這裡等過的人。」雲娘說，「走了的，碗就扣過來。」\n\n「走了，是去哪裡？」\n\n「有的是年歲到了。有的說不等了，往西走，走進天裡去了。」她說，「有一個，就是坐在那裡，喝完了一碗茶。」\n\n她拿起最邊上的一隻，擦了擦，${flag(s, 'hm_less') ? '看了一會兒，' : ''}又扣了回去。`,
+        effects: [['flag', 'hm_bowls'], ['mind', 2], ['insight', 1], ['sysexp', 12], ['log', (s) => `候門坡的茶爐邊，倒扣著${turned(s)}隻碗`]],
       },
     },
     { text: '走開。', out: {} },
   ],
 };
+
+/** …and what the two of them do, with the third gone ((3.2) his star in your hand: it has a place at the board). */
+const TWO = (s) => [
+  '夜裡，兩個人坐在火邊。沒有星，也沒有月亮，天上黑得像一塊布。\n\n「他要是在，」雲娘忽然說，「這時候，該說他昨天夢見什麼了。」\n\n不鞘想了想。\n\n「夢見他當皇帝。」他說。\n\n「他當過。」雲娘說。\n\n火啪地響了一聲。',
+  '夜裡，火堆邊上。\n\n「門要是開了，」雲娘忽然說，「你第一件事做什麼？」\n\n「還劍。」不鞘說。\n\n過了一會兒，他又說：「先去告訴他一聲。」',
+  '夜裡，不鞘忽然開口了。\n\n「我的師父，」他說，「怕貓。」\n\n雲娘看著他，等著。\n\n等了很久。\n\n「就這樣。」不鞘說。',
+  ...(has(s, 'yan_star') ? ['夜裡，你把那顆很小的星拿出來，放在棋盤邊上。它亮了一下。\n\n不鞘看了它一眼，把黑子的罐子，往那邊推了推。\n\n「輪到他了。」他說。'] : []),
+];
 
 /** By night, now and then: what the three of them talk of. */
 const talk = {
@@ -642,7 +722,7 @@ const talk = {
   cond: (s) => flag(s, 'hm_met') && night(s),
   title: '火邊',
   text: (s) =>
-    variant(s, [
+    variant(s, !his(s) ? TWO(s) : [
       '夜裡，三個人都坐在火邊。沒有星，也沒有月亮，天上黑得像一塊布。\n\n「門要是開了，」雲娘忽然說，「你們第一件事做什麼？」\n\n「走進去。」衍九說。\n\n「還劍。」不鞘說。\n\n「你呢？」他們問她。\n\n「燒水。」雲娘說，「他走了那麼遠的路，一定渴了。」',
       '夜裡，火堆邊上。\n\n「我昨天夢見我當皇帝。」衍九說。\n\n「你當過。」不鞘說。\n\n「夢裡，那抄本是空的。」他說，「我坐在上面，一句話也說不出來。滿朝的人都在等。」\n\n沒有人說話。\n\n「後來我說，」他看著火，「今天天氣不錯。」\n\n「然後呢？」\n\n「然後我就笑醒了。」',
       '夜裡，不鞘忽然開口了。\n\n「我的師父，」他說，「怕貓。」\n\n衍九和雲娘都看著他，等著。\n\n等了很久。\n\n「就這樣。」不鞘說。',
@@ -791,7 +871,7 @@ const gate = {
     },
     five: {
       effects: [mark('five')],
-      text: '你敲了三下。\n\n「坡下有三個人，」你說，「在等你開門。」\n\n「三個？」\n\n門裡的人好像愣了一下。\n\n「上回，」他說，「是五個。」',
+      text: (s) => `你敲了三下。\n\n「坡下有${his(s) ? '三' : '兩'}個人，」你說，「在等你開門。」\n\n「${his(s) ? '三' : '兩'}個？」\n\n門裡的人好像愣了一下。\n\n「上回，」他說，「是五個。」`,
       choices: [
         {
           text: '（你想起了爐子邊上，那一排倒扣著的碗。）',

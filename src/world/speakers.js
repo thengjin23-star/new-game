@@ -339,6 +339,15 @@ export const TOLD = {
   sn_letter: nobody,
   hm_first: 'yun_niang',
   bq_swords: 'bu_qiao',
+  // (3.2) 衍九: in the thunder, by the water, and a step too late; nobody beside a star or a stone (events/yanjiu.js)
+  yj_told: 'yan_jiu',
+  yj_thunder: 'yan_jiu',
+  yj_sat: 'yan_jiu',
+  yj_star: nobody,
+  yj_stone: nobody,
+  yj_leize: 'yan_jiu',
+  yj_late: 'yan_jiu',
+  hm_less: 'yun_niang',
   yr_atu: as('a_tu'),
   // ── 海上、江上 ──
   jk_paper: as('fisherman'),

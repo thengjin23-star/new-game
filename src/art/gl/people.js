@@ -3,7 +3,7 @@
 
 import { armOf } from '../arms.js';
 import { drawnOf } from '../scenery.js';
-import { personLook, mirrorOf, styleOf, cutOf, GLOW } from '../combatfx.js';
+import { personLook, mirrorOf, styleOf, cutOf, GLOW, fleshly } from '../combatfx.js';
 import { BEAST_MOVES } from '../../content/moves.js';
 import { B } from './body.js';
 import { Q, guard, swing, raised, cast, dash, reel, dazed, fallen, ride, swim, BOTH } from './motions.js';
@@ -97,7 +97,7 @@ export function createPeople(fig) {
     const flash = clamp(1 - (now - (b.flashT ?? -9)) / 0.2);
     let alpha = 1 - (b.fade || 0);
     // ((3.1) whoever you stand guard over is there, flesh and blood)
-    const phantom = b.phantom && !b.def.guarded;
+    const phantom = b.phantom && !fleshly(b);
     if (phantom) alpha *= 0.86;
     const p = st === 'windup' ? Math.min(1, b.st / (b.wind || 0.5)) : 0;
     if (st === 'windup' && M?.shape === 'blink') alpha *= 1 - 0.75 * p;

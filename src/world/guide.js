@@ -27,6 +27,7 @@ import { foxGoal } from './foxjie.js';
 import { jieGoal } from './leijie.js';
 import { dayanGoal } from './palace.js';
 import { daoGoal } from './dao.js';
+import { yanGoal } from './yanjiu.js';
 import { dayanOf, palaceEmpty } from './dayan.js';
 
 /** (1.1) The day of the 生死約戰. */
@@ -425,6 +426,9 @@ export function nextGoal(s) {
   // (3.1) one of them is in this very land
   const life = lifeGoal(s, 'here');
   if (life) return life;
+  // (3.2) 衍九: he has something to tell you; or waits by the water
+  const yan = yanGoal(s);
+  if (yan && s.world?.map === 'tianqing') return yan;
   // where the stories of the land you are in stand
   if (away) {
     const g = { nanling: nanlingGoal, ximo: ximoGoal, beiyuan: (x) => gateGoal(x) || beiyuanGoal(x) || knockGoal(x), tianqing: tianqingGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal, wuhai: wuhaiGoal, guixu: guixuGoal }[s.world.map]?.(s);
@@ -452,6 +456,7 @@ export function nextGoal(s) {
   // (3.1) …or an empty palace, that you have not been to see
   const hall = dayanGoal(s, 'far');
   if (hall) return hall;
+  if (yan) return yan;
   // (0.23) a dead man's letter, carried home from the north
   if (s.player.items.frozen_letter > 0 && !away) return { key: 'chen', text: '鎮南田野：陳家', why: '那封凍住的信，寫著「青石鎮南，陳家小石收」。' };
   // 築基: the chapter's end is across the river

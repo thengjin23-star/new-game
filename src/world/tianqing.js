@@ -30,9 +30,9 @@ export { ago, cnCount, cnWhole, yearNow, yearWords };
 
 // ── 候門坡 ──
 
-/** 衍九: how many years he has left. He has always known, to the year: it is written, and he has read it. */
+/** 衍九: how many years he has left (none: it is this very year). He has always known, to the year: it is written, and he has read it. */
 export const YAN_JIU_LEFT_3060 = 341;
-export const yanjiuLeft = (s) => Math.max(1, YAN_JIU_LEFT_3060 - (yearNow(s) - 3060));
+export const yanjiuLeft = (s) => Math.max(0, YAN_JIU_LEFT_3060 - (yearNow(s) - 3060));
 
 /** Your own years left, as you would say them (at least one). */
 export const yourYears = (s) => Math.max(1, Math.floor(yearsLeft(s)));

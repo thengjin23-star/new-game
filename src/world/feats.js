@@ -163,7 +163,7 @@ export const FEATS = [
   // (3.0) 天傾 (content/events/tianqing.js, houmen.js, luoxing.js): the gate knocked at, the land under the leaning sky, its people, what lives there
   { id: 'gate_knock', name: '又來一個', desc: '在不周山頂敲了天門，門裡有人應了。', test: (s) => knocks(s) > 0 },
   { id: 'tianqing', name: '天傾', desc: '繞到不周山的西邊。那裡的天，是斜的。', test: (s) => tqDay(s) != null },
-  { id: 'houmen', name: '候門', desc: '在候門坡坐下來，跟三個等門開的人喝了一碗茶。', test: (s) => !!s.flags.hm_met },
+  { id: 'houmen', name: '候門', desc: '在候門坡坐下來，跟等門開的人喝了一碗茶。', test: (s) => !!s.flags.hm_met },
   { id: 'eye', name: '其視乃明', desc: '在燭陰谷，走到了那隻眼睛的底下。', test: (s) => !!s.flags.zy_eye_met },
   { id: 'sanjian', name: '三劍', desc: '接住不鞘的三劍。', test: (s) => !!tqOf(s)?.swords?.won },
   { id: 'banmu', name: '半目', desc: '跟衍九下棋，贏了他半目。', test: (s) => !!s.flags.yj_won },

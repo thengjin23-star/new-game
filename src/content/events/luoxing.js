@@ -8,6 +8,7 @@ import { flag, variant, night, alive } from '../helpers.js';
 import { STAR_SLOTS, starAt, starsOf, starRead, readStar, wentHow, placeName, ownOf, ownPit, tqState, yearWords, cnCount } from '../../world/tianqing.js';
 import { ago, dateOf } from '../../core/calendar.js';
 import { HEIRS, LINE, starBack } from '../../world/heirs.js';
+import { YAN, yanCarried, yjOf, yjState } from '../../world/yanjiu.js';
 import { goneAs } from '../../world/lives.js';
 import { LAST, lastWord } from '../lives.js';
 import { lookAgain } from './dao.js';
@@ -46,6 +47,8 @@ const NAMED_STAR = {
         ? ['橫死街頭，無人收屍。', '他走過來了。沒有繞開。', '後面四個字，被劃掉了。']
         : ['橫死街頭，無人收屍。', '小時候，我也排過隊，買豆花。'],
   lin_chen: (s) => ['與葉孤寒三戰，', flag(s, 'lin_saved') ? '欠他一次。還沒有還。' : '三年。', '後面的字，被血洇開了，認不出來。'],
+  // (3.2) 衍九, if it is not in your sleeve (world/yanjiu.js): the line he had read so often — and the one he had only wondered about
+  yan_jiu: (s, x) => ['天元三千四百零一年，歿。', '那一天早上，是我笑的。', dateOf(x.day).year < 3401 ? `字是對的，日子不對。他走的那一天，是${wentYear(x)}。` : '一天也不差。'],
 };
 
 /** Those the night tore out: what is left to say, at the edge of the pit. */
@@ -225,6 +228,19 @@ export default [
             const first = readStar(s, x.id);
             (tqState(s).named ||= {})[x.id] = s.day;
             return [['hours', 2], ['mind', 6], ['insight', 2], ['sysexp', first ? 30 : 15], ['log', `在落星原，替${x.n.name}刻了一塊石頭`]];
+          },
+        },
+      },
+      // (3.2) 衍九's can be taken along: there is somewhere it wanted to go
+      {
+        text: '放進袖子裡，帶走。',
+        show: (s, ctx) => here(s, ctx)?.id === YAN && !yanCarried(s),
+        out: {
+          before: true,
+          text: (s) => `你把它放進袖子裡。它比一枚棋子還小，一點聲音也沒有。${yjOf(s)?.why != null || flag(s, 'yj_wait') ? '\n\n門開的時候，它走得進去。' : ''}`,
+          effects: (s, ctx) => {
+            readStar(s, here(s, ctx).id);
+            return [(x) => { yjState(x).end.taken = x.day; }, ['item', 'yan_star', 1], ['mind', 4], ['insight', 2], ['sysexp', 25], ['log', '在落星原找到衍九的星，把它收進了袖子裡']];
           },
         },
       },

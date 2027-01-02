@@ -98,6 +98,7 @@ export const looksOld = (n) => showing(ROUGH[realmOf(n)], ageOn(n, n.metDay ?? 0
  */
 export function yearsOn(n, day) {
   if (n?.born === undefined) return 0;
+  if (n.white && WHITE[n.id]) return 1;
   const y = YEARS[realmOf(n)];
   if (n.heir) return lookFor(n) === LOOKS[n.of] ? 0 : Math.round(showing(y, ageOn(n, day)) * 4) / 4;
   if (!LOOKS[n.id] && looksOld(n)) return 0;
@@ -149,10 +150,12 @@ export function strangerLook(npc) {
 const heirs = new Map();
 /** Changed for good by what became of them (their record's whole): 胡三娘, through her 雷劫, has neither tail nor mole. */
 const WHOLE = { hu_sanniang: { ...LOOKS.hu_sanniang, tail: undefined, mole: undefined } };
+/** (3.2) …and 衍九's hair, from the day the thunder stopped and he was beaten (their record's white: world/yanjiu.js). */
+export const WHITE = { yan_jiu: { ...LOOKS.yan_jiu, hairCol: undefined, white: true } };
 /** How someone of the story is drawn (n: their record): their own look, or the next in line's; a stranger, as they are. */
 export function lookFor(n) {
   if (!n) return LOOKS.stranger;
-  if (!n.heir) return (n.whole && WHOLE[n.id]) || LOOKS[n.id] || strangerLook(n);
+  if (!n.heir) return (n.whole && WHOLE[n.id]) || (n.white && WHITE[n.id]) || LOOKS[n.id] || strangerLook(n);
   const kin = HEIR_LOOKS[n.id];
   const look = kin?.[kin.length === 1 ? 0 : (n.gen - 1) % 4] || LOOKS[n.of] || LOOKS.stranger;
   if (n.gender !== '女' || look.fem) return look;

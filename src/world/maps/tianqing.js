@@ -15,6 +15,7 @@ import { ago } from '../../core/calendar.js';
 import { T } from '../geo.js';
 import { fbm } from '../noise.js';
 import { STAR_SLOTS, starAt } from '../stars.js';
+import { yanAtBoard, yanEndOf, yanWaits } from '../yanjiu.js';
 import { isDark, lidAt } from '../candle.js';
 
 // ── the land ──
@@ -326,7 +327,7 @@ const POIS = [
   // 候門坡: the fire, the board, the stove, the room to rest in, the stump
   {
     id: 'hm_fire', region: 'houmen', x: FIRE[0], y: FIRE[1], name: '不滅的火', verb: '烤火', rest: true, auto: 170, sprite: 'hm_fire', glow: () => true, fire: true,
-    text: '火堆裡沒有柴，也沒有炭，就是火。三個人裡來得最早的衍九說，他來的時候，它就在這裡了。',
+    text: (s) => `火堆裡沒有柴，也沒有炭，就是火。${yanAtBoard(s) ? '三個人裡來得最早的衍九說，他來的時候，它就在這裡了。' : '來得最早的那一個說過，他來的時候，它就在這裡了。'}`,
   },
   { id: 'hm_board', region: 'houmen', x: BOARD[0], y: BOARD[1], name: '棋盤', verb: '看棋', sprite: 'hm_board' },
   { id: 'hm_stove', region: 'houmen', x: STOVE[0], y: STOVE[1], name: '茶爐', verb: '查看', sprite: 'hm_stove' },
@@ -418,7 +419,14 @@ export const TIANQING_PLACES = { STRUCTURES, POIS, BEASTS };
 export const TIANQING_PEOPLE = {
   yan_jiu: {
     name: '衍九', title: '退了位的皇帝', gender: '男', age: 2111, realm: 5, stage: 3, loc: 'houmen',
-    bio: (s) => `大衍第九個皇帝。在位五十年，忽然有一天沒有去上朝，往西走了。他在候門坡等門開，等了${ago(s, 1400)}年。知道自己還剩多少年，一年也不差。`,
+    // ((3.2) at the board; by the water of 雷澤, waiting for you; or gone: world/yanjiu.js)
+    bio: (s) => {
+      const end = yanEndOf(s);
+      const who = '大衍第九個皇帝。在位五十年，忽然有一天沒有去上朝，往西走了。';
+      if (end) return `${who}他在候門坡等門開，等了${ago({ day: end.day }, 1400)}年。${{ star: '門還沒有開，他先走了，走在一個書上沒有寫的日子。', stone: '你渡化神雷劫的那一天，他從雲裡走下來，沒有走回去。', old: '三千四百零一年五月，門還沒有開，他自己的那一天先到了。' }[end.how]}`;
+      if (yanWaits(s)) return `${who}他在候門坡等門開，等了${ago(s, 1400)}年。現在他不等門了。他在雷澤的水邊，等一道雷，和你。`;
+      return `${who}他在候門坡等門開，等了${ago(s, 1400)}年。知道自己還剩多少年，一年也不差。`;
+    },
   },
   bu_qiao: {
     name: '不鞘', title: '天劍宗的太上長老', gender: '男', age: 1452, realm: 5, stage: 1, loc: 'houmen',
@@ -448,7 +456,7 @@ const encounter = {
 /** What you notice as you walk (world/explore.js; by region, before the lines kept by kind of place). */
 const ambient = {
   xilu: ['你的影子拖在身後，很長，一直拖回你來的那條路上。', '風從西邊吹過來，帶著一點點舊書的味道。', '往西看，天一點一點低下去。'],
-  houmen: ['棋盤那邊，兩個人都沒有動。', '爐上的水開了。雲娘沒有起身，水自己靜了下來。', '火堆裡沒有柴。火還在燒。'],
+ houmen: [['棋盤那邊，兩個人都沒有動。', yanAtBoard], ['不鞘看著棋盤。他對面的那塊石頭，空著。', (s) => !yanAtBoard(s)], '爐上的水開了。雲娘沒有起身，水自己靜了下來。', '火堆裡沒有柴。火還在燒。'],
   daozhu: ['腳下的石頭是溫的。', '風吹過柱身上的凹槽，嗚嗚地響，一節一節地遠了。', '石頭上有一道一道鑿過的痕跡，順著柱身，一直往西北去。'],
   luoxing: ['腳邊有一塊石頭，半埋在土裡，灰撲撲的。', '你踩到一個淺坑。坑是空的，邊上的土還是鬆的。', '風從平原上吹過去，沒有聲音。'],
   butian: ['五堆石頭，青、赤、黃、白、黑。黃的那一堆，剩得最少。', '坑壁上有字，很淺，被人用手摸過很多遍。', '石頭滾了一塊下來，自己停住了。'],
@@ -461,13 +469,15 @@ const ambient = {
 };
 
 /** Where the three of 候門坡 are through the day (world/people.js ROUTINES): two at the board, one at the stove. */
+/** (3.2) Where 衍九 waits for you, if it comes to that: a dry place by the water of 雷澤, a few steps from the black scales. */
+const WATER_SIDE = [3430, 1476];
 const routines = {
-  yan_jiu: { houmen: [[0, [4604, 3300], 'home'], [5, [BOARD[0] - 30, BOARD[1] + 2], 'sit'], [20.5, [FIRE[0] - 34, FIRE[1] + 6], 'sit'], [23, [4604, 3300], 'home']] },
+  yan_jiu: { houmen: [[0, [4604, 3300], 'home'], [5, [BOARD[0] - 30, BOARD[1] + 2], 'sit'], [20.5, [FIRE[0] - 34, FIRE[1] + 6], 'sit'], [23, [4604, 3300], 'home']], leize: [[0, WATER_SIDE, 'sit']] },
   bu_qiao: { houmen: [[0, [BOARD[0] + 30, BOARD[1] + 2], 'sit'], [20.5, [FIRE[0] + 6, FIRE[1] + 30], 'sit'], [23, [BOARD[0] + 30, BOARD[1] + 2], 'sit']] },
   yun_niang: { houmen: [[0, [4746, 3278], 'home'], [5, [STOVE[0] - 30, STOVE[1] + 4], 'sit'], [20.5, [FIRE[0] + 36, FIRE[1] + 4], 'sit'], [23, [4746, 3278], 'home']] },
 };
 const spots = {
-  yan_jiu: { houmen: [BOARD[0] - 30, BOARD[1] + 2] },
+  yan_jiu: { houmen: [BOARD[0] - 30, BOARD[1] + 2], leize: WATER_SIDE },
   bu_qiao: { houmen: [BOARD[0] + 30, BOARD[1] + 2] },
   yun_niang: { houmen: [STOVE[0] - 30, STOVE[1] + 4] },
 };

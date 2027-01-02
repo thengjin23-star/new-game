@@ -28,6 +28,7 @@ import { nightWants, openNight, missNight, tonight, placeOf } from './night.js';
 import { jiaziWants } from './ferryman.js';
 import { HU, foxStep } from './foxjie.js';
 import { cloudStep, cloudWaits } from './leijie.js';
+import { fenced } from './yanfight.js';
 import { dayanWants } from './dayan.js';
 import { fanWants, hasCraft } from './fan.js';
 import { said } from './when.js';
@@ -591,17 +592,20 @@ export function step(s, dt, input) {
   } else L.leapPush = 0;
   const n = Math.max(1, Math.ceil(want / 5));
   let moved = 0;
+  // ((3.2) 衍九's stones about you: three sides of it shut — world/yanfight.js)
+  const C = combatOf(s);
+  const stops = (x, y) => collides(s, x, y) || (C.cage && fenced(C, w.x, w.y, x, y));
   for (let k = 0; k < n; k++) {
     const sx = (dx * want) / n;
     const sy = (dy * want) / n;
-    if (!collides(s, w.x + sx, w.y + sy)) {
+    if (!stops(w.x + sx, w.y + sy)) {
       w.x += sx;
       w.y += sy;
       moved += Math.hypot(sx, sy);
-    } else if (sx && !collides(s, w.x + sx, w.y)) {
+    } else if (sx && !stops(w.x + sx, w.y)) {
       w.x += sx;
       moved += Math.abs(sx);
-    } else if (sy && !collides(s, w.x, w.y + sy)) {
+    } else if (sy && !stops(w.x, w.y + sy)) {
       w.y += sy;
       moved += Math.abs(sy);
     } else break;

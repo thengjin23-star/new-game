@@ -6,6 +6,7 @@ import { goneAs, livesOf } from '../../world/lives.js';
 import { atWork } from '../../world/fan.js';
 import { ferryTold } from '../../world/ferryman.js';
 import { ta } from '../../world/heirs.js';
+import { yanAtBoard } from '../../world/yanjiu.js';
 import { SPOTS, WAYS, asks, daoOf, gain, lastThree, leaning, leaveIt, leftToSee, looked, mayLook, mayNow, settle, told } from '../../world/dao.js';
 import { grOf } from './lives.js';
 import { DAYS, DONE, DONE_SAYS, FIRST, LOOKS, SAME_AS_HIS, TURN, WAY_WORDS } from '../dao.js';
@@ -23,7 +24,7 @@ function wordsOf(s, ctx, spot) {
   const w = {
     awake: awake(s), night: s.tod >= 19.5 || s.tod < 5, realm: s.player.realm,
     sunGone: !!goneAs(s, 'sun_zg'), sunTorn: !!sun?.nightTorn,
-    sheath: flag(s, 'bq_sheath'), torn: !!s.npcs?.wang_er?.nightTorn, told: ferryTold(s),
+    sheath: flag(s, 'bq_sheath'), yan: yanAtBoard(s), torn: !!s.npcs?.wang_er?.nightTorn, told: ferryTold(s),
   };
   if (spot === 'sun') {
     const n = sun?.alive ? sun : s.npcs?.h_chun || sun;

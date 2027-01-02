@@ -15,6 +15,7 @@ import { npcAge } from './npcs.js';
 import { yearWords, YAN_JIU_LEFT_3060 } from './tianqing.js';
 import { huFox, huWhole } from './foxnight.js';
 import { dayanOf, endWay } from './dayan.js';
+import { yanEndOf } from './yanjiu.js';
 
 const f = (s, k) => !!s.flags[k];
 const npc = (s, id) => s.npcs[id] || {};
@@ -386,6 +387,8 @@ const WET = {
   hu_sanniang: (s) => f(s, 'fox_betrayed'),
   ye_guhan: (s) => s.vars?.duel === 'draw' || s.vars?.duel === 'lin_dead' || f(s, 'duel3_hand') || s.vars?.finger?.held === 'together',
   zhao_hu: (s) => f(s, 'zhao_changed') || throughNight(s, 'zhao_hu') || ['saved', 'buried'].includes(s.vars?.zhao_end),
+  // (3.2) a day he chose himself, because of what you said
+  yan_jiu: (s) => yanEndOf(s)?.how === 'star',
 };
 
 /** Is this person's line one you have changed (命簿全頁, 系統六級)? */
@@ -407,7 +410,16 @@ const AFTER = {
       buried: '命簿：橫死街頭，無人收屍。——前四個字寫上了。後四個字沒有兌現：收屍的是你。',
       street: '命簿：橫死街頭，無人收屍。——這一行，寫完了。',
     })[s.vars?.zhao_end] || null,
+  // (3.2) world/yanjiu.js: the thunder is what it scrapes its lines off with; and a day he chose is one it never wrote
+  yan_jiu: (s) =>
+    ({
+      star: `${YAN_LINE}——這一行沒有兌現。他早走了一步，走在一個沒有寫過的日子。`,
+      stone: `${YAN_LINE}——這一行，被雷刮過了。刮得很乾淨，只剩下一點印子。`,
+      old: `${YAN_LINE}——這一行，寫完了。一天也不差。`,
+    })[yanEndOf(s)?.how] || null,
 };
+/** 衍九's line, as he has read it himself. */
+const YAN_LINE = `命簿：${yearWords(3060 + YAN_JIU_LEFT_3060)}，歿。`;
 
 /** (2.2) The third fight's word, as each of them has it. */
 const DUEL3_LIN = { lin: '勝', ye: '負', draw: '平' };
@@ -483,7 +495,7 @@ export function fateLine(s, id) {
       return f(s, 'zhao_changed') ? '命簿：橫死街頭，無人收屍。——「無人收屍」四個字的墨淡了，像是快要寫不住了。' : '命簿：橫死街頭，無人收屍。';
     // (3.0) 候門坡: he has read his own; the other two have hardly anything written, day after day
     case 'yan_jiu':
-      return `命簿：${yearWords(3060 + YAN_JIU_LEFT_3060)}，歿。——這一行，他自己讀過很多遍了。`;
+      return `${YAN_LINE}——這一行，他自己讀過很多遍了。`;
     case 'bu_qiao':
       return '命簿：坐。三年，落一子。——底下還是這一行。再底下，也是。';
     case 'yun_niang':

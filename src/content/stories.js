@@ -289,7 +289,7 @@ export const STORIES = [
       [(s) => (s.flags.sys_awakened ? '玄微想回不周山頂，再敲一次天門' : '一項任務：到不周山頂，敲門。查不到是誰下的'), f('tq_called')],
       ['敲了天門。門裡有人說：「又來一個。」', f('bz_knocked')],
       ['繞到不周山的西邊：天是斜的', (s) => tqDay(s) != null],
-      ['候門坡：三個等門開的人', f('hm_met')],
+      ['候門坡：等門開的人', f('hm_met')],
       ['落星原：人走了，名字就從天上掉下來', seen('ls_arrive')],
       ['天腳：伸手，摸到了天', (s) => skyTouched(s) != null],
       // (3.1) the same page again; and somebody who has heard himself

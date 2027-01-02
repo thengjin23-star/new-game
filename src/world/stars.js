@@ -5,6 +5,7 @@
 // the world is there to be asked.
 
 import { dayAt } from '../core/calendar.js';
+import { YAN, yanCarried } from './yanjiu.js';
 
 /** How many stars you can find of your own dead (maps/tianqing.js: ls_star_0 …), the earliest gone first. */
 export const STAR_SLOTS = 30;
@@ -45,6 +46,8 @@ export function goneOf(s) {
   const out = [];
   for (const [id, n] of Object.entries(s.npcs || {})) {
     if (n.alive || !n.met) continue;
+    // ((3.2) a star in your sleeve does not lie on the plain)
+    if (id === YAN && yanCarried(s)) continue;
     out.push({ id, n, day: n.diedDay ?? (n.named ? GONE_DAY[id]?.(s) : n.metDay) ?? 0, torn: !!n.nightTorn });
   }
   for (const x of s.vars?.lives?.past || []) {

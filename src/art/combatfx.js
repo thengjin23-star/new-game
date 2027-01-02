@@ -21,6 +21,7 @@ import { BEAST_MOVES } from '../content/moves.js';
 import { SHENTONG } from '../content/shentong.js';
 import { FAXIANG_FADE } from '../world/combat.js';
 import { nameTag, drawTags, drawPops } from './tags.js';
+import { WHITE } from './wardrobe.js';
 
 const RED = [168, 50, 42];
 const JADE = [59, 106, 91];
@@ -158,6 +159,8 @@ for (const P of Object.values(PEOPLE)) if (P.unveil) P.bared = { ...P, look: { .
 
 /** (3.0) One whose sword is on his back with nothing over it has it in his hand when he fights. */
 const IN_HAND = { bu_qiao: { ...LOOKS.bu_qiao, bare: false } };
+/** (3.2) Flesh and blood, though they are of this fight only (world/yanfight.js): not thin, not washed, no haze about them. */
+export const fleshly = (b) => !!(b.def.guarded || b.def.flesh);
 
 /** (0.26) The 心魔 and its shadows: you, as you are drawn, holding what you hold — washed in ink. */
 // ((2.3) and 墨色的你 at 歸墟's bottom, and its shadows: you, in ink, the same)
@@ -169,7 +172,7 @@ export function personLook(b) {
   if (mirrorOf(b)) return { look: LOOKS.player, weapon: b.weaponSet || b.master?.weaponSet || 'qinggang_sword' };
   const P = PEOPLE[b.kind];
   if (P) return P.bared && b.enraged ? P.bared : P;
-  return { look: (b.npcId && (IN_HAND[b.npcId] || LOOKS[b.npcId])) || lookOf(b.R.look || 'foe'), weapon: b.R.weapon || 'qinggang_sword' };
+  return { look: (b.npcId && ((b.white && WHITE[b.npcId]) || IN_HAND[b.npcId] || LOOKS[b.npcId])) || lookOf(b.R.look || 'foe'), weapon: b.R.weapon || 'qinggang_sword' };
 }
 
 /**
@@ -185,7 +188,7 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
   let alpha = 1 - (b.fade || 0);
   // (a phantom is thin; what came up out of the ink is ink, all of it there)
   const ink = b.kind === 'zhumo_kui' || b.kind === 'zhumo_big';
-  if (b.phantom && !ink && !b.def.guarded) alpha *= 0.8;
+  if (b.phantom && !ink && !fleshly(b)) alpha *= 0.8;
   ctx.globalAlpha *= alpha;
   const M = b.move ? BEAST_MOVES[b.move] : null;
   const p = st === 'windup' ? Math.min(1, b.st / (b.wind || 0.5)) : 0;
@@ -245,7 +248,7 @@ export function paintBeast(ctx, b, t, now, { tint = true, pic = null } = {}) {
     if (ink) {
       ctx.fillStyle = 'rgba(150,22,18,0.16)';
       ctx.fillRect(-70, -90, 140, 100);
-    } else if (b.phantom && !b.def.nightPack && !b.def.nightAlly && !b.def.guarded) {
+    } else if (b.phantom && !b.def.nightPack && !b.def.nightAlly && !fleshly(b)) {
       ctx.fillStyle = mirrorOf(b) ? 'rgba(16,12,20,0.62)' : 'rgba(120,170,235,0.42)';
       ctx.fillRect(-70, -90, 140, 100);
     }

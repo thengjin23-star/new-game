@@ -9,6 +9,8 @@
 // shop from what you bring ({ ls, items }), not bought. A weapon's strike:
 // whose swing it borrows (STRIKES), if it has none of its own.
 
+import { yanAtBoard } from '../world/yanjiu.js';
+
 export const ITEMS = {
   // ── 藥草與材料 ──
   ningqi_grass: {
@@ -817,6 +819,15 @@ export const ITEMS = {
     name: '皇帝的那一頁', kind: 'token', sell: 0, keep: true,
     desc: '從太極殿的案上揭下來的一頁。一行一行的小字都乾了；最底下兩個字是新的：「萬歲」。紅的，濕的，沾手。乾了的墨，只有歸墟洗得掉；沒有乾的，水就行，要夠大的水。',
   },
+  // (3.2) 衍九 (content/events/yanjiu.js): his star, if you said you would take it through the gate; or what the thunder left of him
+  yan_star: {
+    name: '一顆很小的星', kind: 'token', sell: 0, keep: true,
+    desc: '比一枚棋子還小，很輕，涼涼的。面上有字，你沒有去讀。你答應過，門開的時候，帶著它走進去。',
+  },
+  yan_stone: {
+    name: '還燙著的黑子', kind: 'token', sell: 0, keep: true,
+    desc: '一枚棋子，黑的，磨得很圓。他捏了一千多年。一道化神的雷劫打在上面，到現在也沒有涼。',
+  },
   mystery: {
     name: '未知之物', kind: 'unknown', price: 12, sell: 2,
     desc: '一件說不出用途的舊物。鑑定之後才知道是什麼。',
@@ -991,8 +1002,9 @@ export const SHOPS = {
     stock: ['heal_pill', 'qingxin_pill', 'nuanshen_pill', 'bingxin_pill', 'peiying_pill', 'dinglei_pill', 'return_talisman'],
     recipes: ['xingdeng', 'tianyi', 'buzhou_sword'],
     refine: false,
-    made: (id) => (id === 'buzhou_sword'
-      ? '雲娘看了看那幾塊柱石，沒有收，往棋盤那邊努了努嘴。不鞘放下棋子，把石頭接了過去。\n\n他磨了三天。衍九看著棋盤，等了三天。\n\n第四天早上，一把黑色的石劍放在火邊。「它立過。」不鞘說。'
+    // ((3.2) s: 衍九 may not be there to wait: world/yanjiu.js)
+    made: (id, s) => (id === 'buzhou_sword'
+      ? `雲娘看了看那幾塊柱石，沒有收，往棋盤那邊努了努嘴。不鞘放下棋子，把石頭接了過去。\n\n他磨了三天。${yanAtBoard(s) ? '衍九看著棋盤，等了三天' : '棋盤上，一枚子也沒有多'}。\n\n第四天早上，一把黑色的石劍放在火邊。「它立過。」不鞘說。`
       : '{keeper}收下東西，看了看，坐到爐子邊上，穿針引線。水開了三回，{ta}把一件{item}放在你膝上：「試試。」'),
   },
   guyu: {

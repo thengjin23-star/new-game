@@ -10,7 +10,7 @@ import { continueEvent } from '../src/core/events.js';
 import { dayAt } from '../src/core/calendar.js';
 import { endPage } from '../src/world/page.js';
 import { late, nightOver } from './heirkit.js';
-import { resolvePending } from './helpers.js';
+import { pickText, resolvePending } from './helpers.js';
 
 export const DT = 1 / 30;
 
@@ -68,7 +68,14 @@ export function play(s, secs, brain = () => null, done = () => false) {
   }
   return false;
 }
-export const cloudOf = (s) => (CB.combatOf(s).beasts || []).find((b) => b.kind === 'jieyun' && b.state !== 'vanished') || null;
+/** The cloud over you now (not the one of the last time, still breaking up). */
+export const cloudOf = (s) => CB.combatOf(s).jie?.foe || (CB.combatOf(s).beasts || []).find((b) => b.kind === 'jieyun' && b.state !== 'vanished') || null;
+/** In the third 重 衍九 comes, with a question first (tests/yanjiu.test.js). Asked to go, he goes: it is you and the thunder again. */
+export function alone(s) {
+  if (s.pending?.id !== 'yj_thunder') return;
+  pickText(s, '現在不行');
+  continueEvent(s);
+}
 /** What has been said in the world since last asked. */
 export const fed = (s) => E.takeFeed(s).map((f) => f.text).join('\n');
 

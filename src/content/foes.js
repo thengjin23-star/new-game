@@ -1099,6 +1099,17 @@ export const FOES = {
       cry: '不鞘站了起來。劍尖垂著，離地三寸。「看好。」', done: '第三劍過去了。不鞘把劍放了下來。',
     },
   },
+  // - (3.2) 衍九, come for your body in the middle of your 雷劫 (docs/3.2化神做法.md 二; world/yanfight.js): to walk into an empty
+  //   one he has come half empty himself — no realm above you, and a little stronger. He keeps his distance, and puts his
+  //   hand down on the ground about you; worn down, he puts it out for what is yours. He does not fall: he sits down
+  yan_jiu: {
+    name: '衍九', el: '土', hp: 1, atk: 1, boss: true,
+    rt: {
+      tier: 5, person: true, weapon: 'fists', speed: 96, walk: 40, sight: 2000, lose: 99999, loseT: 99, leash: 99999, body: 11, tall: 39,
+      notice: 0, moves: ['yj_zhang', 'yj_wei', 'yj_xi'], keep: [80, 190], parry: 0.8, steady: true, fearless: true,
+      phases: [{ at: 0.3, moves: ['yj_shou', 'yj_wei', 'yj_xi', 'yj_zhang'], line: '他不笑了。他把手伸了出來，掌心是平的，一條紋也沒有。——這一下很慢，也很大，跑遠一點！' }],
+    },
+  },
   // - 天蠹: what eats the sky. Ash-white, flat, quick, in swarms. Only in the dark (darkling: it will not set foot in
   //   light — world/dark.js; dawn: when the light comes back it scurries off); its jaws go through 護體 like paper.
   //   Of 金 (it eats through anything), and dry as paper: fire takes it

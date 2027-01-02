@@ -11,6 +11,7 @@ import { notice } from './events.js';
 import { resetLifeWarnings } from './time.js';
 import { sysGain } from '../world/system.js';
 import { WAIT, cloudOver, findsYou } from '../world/leijie.js';
+import { yanOver } from '../world/yanjiu.js';
 import { rand } from './rng.js';
 
 /** What you feel as you come into a realm. */
@@ -83,6 +84,13 @@ const LOST_AT = {
   under: '醒來的時候，你身上壓著碎石，頭頂裂了一道縫，看得見天。劫雲早就散了。',
 };
 
+/** …and the last you saw of 衍九: his hand put out for what you had left lying there; or he, beaten, sitting where he was. */
+const LOST_BY = {
+  hand: (s) => `一隻手伸到了你的眉心前面。掌心是平的，一條紋也沒有。\n\n只差一點點。\n\n然後雷找到了他。你最後看見的，是${yanName(s)}的背影，往西邊走，走得很慢，一步一步，像在數。`,
+  beat: (s) => `${yanName(s)}坐在原來的地方，看著你倒下去。你的身子空在那裡，離他只有兩步。他的手放在膝上，沒有伸出來。`,
+};
+const yanName = (s) => (s.npcs.yan_jiu?.met ? '衍九' : '那個人');
+
 /**
  * The 劫: what opens it, how it is fought, and what it costs to fail.
  * open: shown when the odds come up (before the fight); won, lost: how it ended. ((3.2) either may be a function.)
@@ -112,12 +120,13 @@ export const JIE = {
       findsYou(s) ? '雲裡亮了一下，像有人掀開簾子，看了你一眼。它認得你的名字。' : '雲裡的雷轉來轉去，像是在找人。命簿上沒有你的名字，它不知道要劈的是誰，只好把你腳下那一整片地方，都劈一遍。',
     ].join('\n\n'),
     go: '抬頭。',
-    // (where you come to is the ground you chose)
-    lost: (s, place) => [
+    // (where you come to is the ground you chose; (3.2) his: what you saw of 衍九 as you fell, world/yanjiu.js yanOver)
+    lost: (s, place, his) => [
       '雷落在你身上的那一刻，你什麼也聽不見了。',
+      LOST_BY[his]?.(s),
       `${LOST_AT[place] || LOST_AT.plain}元嬰縮在丹田裡，一動也不動。`,
       '失敗了。傷得很重，壽元也少了三十年。',
-    ].join('\n\n'),
+    ].filter(Boolean).join('\n\n'),
     cost: { xw: 0.3, mind: -10, hurt: 2, years: 30 },
   },
 };
@@ -139,16 +148,18 @@ export const jieFalls = (s) => !!s.jie && (s.jie.kind !== 'leijie' || !!s.jie.on
 
 /**
  * The 劫 is over: won (you come into the realm) or not (it costs you). kind: the 劫 that was fought (the
- * fight knows; if none is said, the one that was waiting). Settled only at the gate it was fought for.
+ * fight knows; if none is said, the one that was waiting). Settled only at the gate it was fought for. ((3.2) roofs: how many it
+ * came down on, in a town; came: 衍九 was there.)
  */
-export function jieOver(s, how, report, kind = s.jie?.kind, { roofs = 0 } = {}) {
+export function jieOver(s, how, report, kind = s.jie?.kind, { roofs = 0, came = false } = {}) {
   const J = JIE[kind];
   const was = s.jie || {};
   s.jie = null;
   const p = s.player;
   const gate = { xinmo: 3, leijie: 4 }[kind];
   if (!J || p.realm !== gate || p.stage !== REALMS[p.realm].stages.length - 1) return;
-  // (3.2) the ground it came down on, and what it left there
+  // (3.2) what became of 衍九 in it (told first); the ground it came down on, and what it left there
+  const his = kind === 'leijie' ? yanOver(s, how, was, came) : null;
   const left = kind === 'leijie' ? cloudOver(s, how, was, { roofs }, report) : '';
   if (how === 'won') {
     const text = [rise(s, report, { place: was.place }), left].filter(Boolean).join('\n\n');
@@ -169,5 +180,5 @@ export function jieOver(s, how, report, kind = s.jie?.kind, { roofs = 0 } = {}) 
   applyEffects(s, [['mind', c.mind], ['hurt', c.hurt, `${J.name}失敗`]], {}, report);
   logLife(s, `渡${J.name}失敗`);
   if (s.dead) return;
-  notice(s, `${J.name}失敗`, told(J.lost, s, was.place), { chips: report.chips, toasts: report.toasts });
+  notice(s, `${J.name}失敗`, told(J.lost, s, was.place, his), { chips: report.chips, toasts: report.toasts });
 }

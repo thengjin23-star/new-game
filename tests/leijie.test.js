@@ -20,7 +20,7 @@ import { nightDay } from '../src/world/night.js';
 import { nextGoal } from '../src/world/guide.js';
 import { weatherNow } from '../src/world/weather.js';
 import { NODES } from '../src/world/map.js';
-import { DT, atGate, clouded, cloudOf, fed, play, setDown } from './jiekit.js';
+import { DT, alone, atGate, clouded, cloudOf, fed, play, setDown } from './jiekit.js';
 import { MEADOW, finish, pickText } from './helpers.js';
 
 const BAD = /undefined|NaN|\[object|=>|\$\{|null/;
@@ -252,6 +252,7 @@ function under(opts) {
 function through(s, secs, see, brain = () => null) {
   const C = CB.combatOf(s);
   play(s, secs, brain, () => {
+    alone(s);
     if (C.me) Object.assign(C.me, { hp: C.me.cap, shield: 0 });
     see?.(C);
     return !C.jie;

@@ -172,7 +172,12 @@ function under(s, R) {
   const ground = s.jie?.place || s.jie?.kind;
   s.world.fly = null;
   // (kept on your feet, and it a little weaker all the time)
-  for (let k = 0; k < 150 && s.jie && !s.pending; k++) {
+  for (let k = 0; k < 150 && s.jie && (!s.pending || s.pending.id === 'yj_thunder'); k++) {
+    // (衍九, come in the third 重: whatever you answer him)
+    if (s.pending) {
+      through(s, R);
+      R.grounds.push(`衍九:${s.jie?.yj}`);
+    }
     if (!CB.inCombat(s)) E.step(s, 0.05, null);
     for (const b of CB.beastsInWorld(s)) if (b.phantom && b.maxHp) b.hp = Math.min(b.hp, Math.max(1, b.maxHp * (1 - k / 60)));
     if (R.rnd() < 0.9) CB.hero(s).hp = CB.hero(s).cap;

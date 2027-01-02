@@ -9,6 +9,7 @@ import { ago, cnCount, DAYS_PER_YEAR, fmtDate, START_YEAR } from '../core/calend
 import { tqOf, yearWords, skyTouched } from '../world/tianqing.js';
 import { dayLasted, dayanOf, endWay, soughtFor } from '../world/dayan.js';
 import { castOf } from '../world/copies.js';
+import { yanAtBoard, yanWaits } from '../world/yanjiu.js';
 
 const frag = (s, id) => !!s.sys?.frags?.includes(id);
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -324,8 +325,11 @@ export const ANNALS = [
     got: (s) => !!s.flags.hm_met,
     text: (s) =>
       `不周山的西邊有一個坡，叫候門坡。山頂上那道門關上以後，一直有人住在這裡，等它開。${
-        s.flags.hm_bowls ? '爐子邊上倒扣著二十三隻碗，都是等過的人：有的年歲到了；有的說不等了，往西走，走進天裡去了；有一個，喝完了一碗茶，就再也沒有站起來。' : ''
-      }現在等著的是三個化神：大衍第九個皇帝衍九，天劍宗的不鞘，煮茶的雲娘。`,
+        s.flags.hm_bowls ? `爐子邊上倒扣著${s.flags.hm_less ? '二十四' : '二十三'}隻碗，都是等過的人：有的年歲到了；有的說不等了，往西走，走進天裡去了；有一個，喝完了一碗茶，就再也沒有站起來。` : ''
+      }${
+        yanAtBoard(s) ? '現在等著的是三個化神：大衍第九個皇帝衍九，天劍宗的不鞘，煮茶的雲娘。'
+          : `現在等著的是兩個化神：天劍宗的不鞘，煮茶的雲娘。${yanWaits(s) ? '大衍第九個皇帝衍九，往雷澤去了。' : '大衍第九個皇帝衍九也在這裡等過，門還沒有開，他先走了。'}`
+      }`,
   },
   // ── 不知年代 ──
   {

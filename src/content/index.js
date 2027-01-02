@@ -36,6 +36,7 @@ import onward from './events/onward.js';
 import copied from './events/copied.js';
 import foxjie from './events/foxjie.js';
 import leijie from './events/leijie.js';
+import yanjiu from './events/yanjiu.js';
 import dayan from './events/dayan.js';
 import fan from './events/fan.js';
 import dao from './events/dao.js';
@@ -51,7 +52,7 @@ import generic, { GENERIC_EXPLORE } from './events/generic.js';
 
 export const EVENT_LIST = [
   ...opening, ...town, ...hill, ...temple, ...forest, ...market, ...valley,
-  ...sect, ...ruins, ...shrine, ...ferry, ...pass, ...nanling, ...ximo, ...beiyuan, ...zhongzhou, ...tianyan, ...bloodnight, ...finale, ...wuhai, ...guixu, ...guixuPlaces, ...ferryman, ...jiazi, ...xu, ...years3, ...finger, ...seanight, ...page, ...tianqing, ...houmen, ...luoxing, ...lives, ...heirs, ...onward, ...copied, ...foxjie, ...dayan, ...fan, ...dao, ...leijie, ...fields, ...travel, ...air, ...realms, ...world, ...chapter, ...lore, ...inquire, ...generic,
+  ...sect, ...ruins, ...shrine, ...ferry, ...pass, ...nanling, ...ximo, ...beiyuan, ...zhongzhou, ...tianyan, ...bloodnight, ...finale, ...wuhai, ...guixu, ...guixuPlaces, ...ferryman, ...jiazi, ...xu, ...years3, ...finger, ...seanight, ...page, ...tianqing, ...houmen, ...luoxing, ...lives, ...heirs, ...onward, ...copied, ...foxjie, ...dayan, ...fan, ...dao, ...leijie, ...yanjiu, ...fields, ...travel, ...air, ...realms, ...world, ...chapter, ...lore, ...inquire, ...generic,
   GENERIC_INQUIRE, GENERIC_EXPLORE,
 ];
 

@@ -451,6 +451,14 @@ export const BEAST_MOVES = {
   bq_one: { shape: 'shot', min: 0, max: 460, range: 480, windup: 1.35, speed: 1500, width: 44, recover: 1.1, cd: 99, mult: 1.6, fx: 'foeqi' },
   bq_two: { shape: 'fan', reach: 196, arc: 3.4, windup: 1.2, recover: 1.3, cd: 99, mult: 2.3, lunge: 0, fx: 'cut' },
   bq_three: { shape: 'ring', radius: 290, windup: 2.7, recover: 1.2, cd: 99, mult: 3.7, push: 60, fx: 'swordring' },
+  // (3.2) 衍九 (world/yanfight.js): his palm on the ground where you stand, and on either side of you; the stones — three sides
+  // shut, and the fourth stone for whoever has not left by the one that is open; the open hand (drag: how fast it draws you
+  // in, from as far as pull), and whoever is near him when it closes is thrown; and, worn down, the hand put out for what is
+  // yours: the slowest there is, and the widest
+  yj_zhang: { shape: 'zone', min: 0, max: 360, radius: 74, windup: 1.2, recover: 0.75, cd: 3.2, mult: 1.3, count: 3, spread: 120, fx: 'palm' },
+  yj_wei: { shape: 'zone', min: 0, max: 420, radius: 84, windup: 1.7, recover: 0.9, cd: 7.5, first: 1.5, mult: 2.2, fx: 'gostone', stones: true },
+  yj_xi: { shape: 'ring', radius: 104, windup: 1.5, recover: 0.9, cd: 9, first: 4, mult: 1.5, push: 30, fx: 'ring', pull: 330, drag: 170 },
+  yj_shou: { shape: 'zone', min: 0, max: 600, radius: 118, windup: 2.4, recover: 1.6, cd: 12, first: 0.6, mult: 3, fx: 'palm' },
   // 天蠹: a bite (it eats 護體 twice as fast); a dart out of the dark
   du_bite: { shape: 'fan', reach: 34, arc: 1.6, windup: 0.34, recover: 0.45, cd: 1.1, mult: 1, lunge: 12, fx: 'bite', gnaw: 2 },
   du_dart: { shape: 'leap', min: 60, max: 170, windup: 0.5, speed: 620, width: 20, overshoot: 26, recover: 0.7, cd: 4.5, mult: 1.2, gnaw: 2 },
