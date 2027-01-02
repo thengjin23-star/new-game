@@ -215,7 +215,8 @@ export const PILL_CD = 8;
  * pool: ground that hurts a while after — { secs, r, dps (share of a blow each second), kind:
  *   'venom' | 'fire' | 'blood', poison }; on a fan it lies along its reach.
  * trail: a rush that leaves the ground burning behind it ({ secs, width, dps }).
- * hold: a rush (or roots out of the ground: a zone) that, catching you, holds you fast — [seconds,
+ * shell: shut up in its shell while it rushes — only this share of a blow gets through.
+ * hold: a rush, a bite (or roots out of the ground: a zone) that, catching you, holds you fast — [seconds,
  *   share of a blow each half-second] (step aside to break free).
  * pool kind 'water': a whirlpool — it drags at your feet (you go slower while you stand in it).
  * fire: it is fire (what you wear against fire keeps some of it off).
@@ -314,6 +315,11 @@ export const BEAST_MOVES = {
   qifan: { shape: 'shot', min: 50, max: 300, range: 360, windup: 0.6, speed: 520, width: 18, recover: 0.5, cd: 4.5, mult: 0.85, count: 3, spread: 0.26, fx: 'foeqi' },
   whirlpool: { shape: 'zone', min: 0, max: 280, radius: 48, windup: 1, recover: 0.6, cd: 5.5, mult: 0.9, fx: 'whirl', pool: { secs: 4.5, r: 48, dps: 0.25, kind: 'water' } },
   whirlrain: { shape: 'zone', min: 0, max: 300, radius: 44, windup: 1.05, recover: 0.7, cd: 8.5, mult: 0.9, count: 3, spread: 90, fx: 'whirl', pool: { secs: 4.5, r: 44, dps: 0.25, kind: 'water' } },
+  // (3.2) 老黿: a neck as long again as its back, out of the shell and on you from further off than you would think — and
+  // what it has bitten it does not let go of (「黿咬住了東西，打雷才放」: R.lets); and, shut up in its shell (hardly a
+  // blow gets through: shell), it comes at you spinning, and back again
+  yuan_bite: { shape: 'fan', reach: 88, arc: 0.62, windup: 0.8, recover: 0.9, cd: 6, mult: 1.3, lunge: 12, fx: 'snap', hold: [2.2, 0.28] },
+  yuan_spin: { shape: 'leap', min: 70, max: 270, windup: 1, speed: 400, width: 60, overshoot: 70, recover: 1, cd: 8.5, mult: 1.5, combo: 2, again: 0.55, fx: 'spin', shell: 0.25 },
   tide: { shape: 'ring', radius: 120, windup: 0.95, recover: 0.8, cd: 9, mult: 1.2, push: 90, fx: 'ring' },
 
   // ── 0.21 南嶺 ──

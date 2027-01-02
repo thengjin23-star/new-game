@@ -2146,6 +2146,80 @@ function giltStone(ctx, rnd, worn) {
 const PROPS = {
   // (3.0) 天傾's
   ...skyProps({ dab, shadow, line }),
+  // (3.2) a 九葉玄蓮 in flower: nine leaves flat on the water, black and polished; in the middle of them the flower, white
+  lotus_bloom: { w: 112, h: 72, fx: 56, fy: 60, draw(ctx) {
+    const pad = (x, y, rx, ry, turn, k) => {
+      // (each with its notch, its veins, and the sky lying on one side of it)
+      dab(ctx, x + 1, y + 2.2, rx, [22, 34, 44], 0.3, ry / rx);
+      ctx.fillStyle = rgba(k % 3 === 1 ? [36, 52, 48] : [26, 38, 38], 1);
+      ctx.strokeStyle = rgba([12, 18, 20], 0.95);
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let i = 0; i <= 26; i++) {
+        const a = turn + 0.2 + (i / 26) * (Math.PI * 2 - 0.4);
+        const r = 1 + 0.03 * Math.sin(i * 2.3 + k);
+        ctx.lineTo(x + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = rgba([92, 118, 108], 0.5);
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      for (let i = 1; i < 9; i++) {
+        const a = turn + (i / 9) * Math.PI * 2;
+        ctx.moveTo(x + Math.cos(a) * rx * 0.14, y + Math.sin(a) * ry * 0.14);
+        ctx.lineTo(x + Math.cos(a) * rx * 0.86, y + Math.sin(a) * ry * 0.86);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = rgba([196, 222, 226], 0.6);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 0.4, rx * 0.8, ry * 0.74, 0, -2.3, -1.15);
+      ctx.stroke();
+    };
+    const AT = [[30, 30, 13, 6.4], [56, 25, 14, 6.4], [83, 31, 13, 6.2], [17, 44, 14, 7], [96, 45, 13, 6.8], [33, 57, 15, 7.6], [80, 58, 15, 7.6], [57, 63, 15, 7.4], [57, 45, 12, 6]];
+    AT.forEach(([x, y, rx, ry], k) => pad(x, y, rx, ry, Math.atan2(45 - y, 57 - x) + (k === 8 ? 1 : 0), k));
+    // the stalk, out of the water; the flower on it
+    line(ctx, [[57, 47], [56.4, 34]], 2, rgba([50, 72, 56], 1));
+    const petal = (a, long, wide, y, c, edge) => {
+      const [cs, sn] = [Math.cos(a), Math.sin(a) * 0.62];
+      const [tx, ty] = [56 + cs * long, y + sn * long - long * 0.34];
+      const [nx, ny] = [-sn * wide, cs * wide * 0.8];
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(56, y);
+      ctx.quadraticCurveTo(56 + cs * long * 0.55 + nx, y + sn * long * 0.5 + ny + long * 0.06, tx, ty);
+      ctx.quadraticCurveTo(56 + cs * long * 0.55 - nx, y + sn * long * 0.5 - ny + long * 0.06, 56, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    };
+    const ring = (n, long, wide, y, c, turn) => {
+      const list = Array.from({ length: n }, (_, i) => turn + (i / n) * Math.PI * 2).sort((p, q) => Math.sin(p) - Math.sin(q));
+      for (const a of list) petal(a, long * (Math.sin(a) < -0.3 ? 0.9 : 1), wide, y, c, rgba([96, 110, 120], 0.75));
+    };
+    ring(9, 17.5, 5.4, 33, 'rgba(226,234,236,1)', 0.2);
+    ring(8, 14.5, 4.8, 30.5, 'rgba(242,246,245,1)', 0.55);
+    // (in the heart of it the pod, still green)
+    for (let i = 0; i < 16; i++) line(ctx, [[56, 27], [56 + Math.cos(i * 0.4) * 6.4, 26 + Math.sin(i * 0.4) * 3.2]], 0.5, rgba([226, 190, 92], 0.95));
+    ctx.fillStyle = rgba([112, 146, 78], 1);
+    ctx.strokeStyle = rgba([46, 66, 40], 0.95);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.ellipse(56, 23.6, 4.5, 2.5, 0, Math.PI, 0);
+    ctx.lineTo(58.2, 28.6);
+    ctx.lineTo(53.8, 28.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    dab(ctx, 56, 23.6, 4.4, [150, 180, 102], 1, 0.52);
+    for (const [x, y] of [[53.6, 23.4], [56, 22.5], [58.4, 23.4], [54.9, 24.6], [57.2, 24.6]]) dab(ctx, x, y, 0.65, [58, 82, 46], 1, 0.8);
+    ring(5, 9.6, 3.8, 32, 'rgba(252,253,250,0.97)', 0.95);
+  } },
   ...graveProps({ dab, shadow, line }),
   crane_hurt: { w: 44, h: 30, fx: 22, fy: 27, draw(ctx) {
     ctx.fillStyle = rgba([248, 248, 246], 1);

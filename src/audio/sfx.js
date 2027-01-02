@@ -200,6 +200,19 @@ export function talisman() {
   whoosh(t + 0.05, S({ from: 400, to: 1800, dur: 0.3, vel: 0.16 }));
 }
 
+/** (3.2) 脈望 (world/maiwang.js): 'tick', once round on the stone; 'stiff', the light has it; 'off', and it is away again. */
+export function mai(what, pan = 0, near = 1) {
+  if (!ctx()) return;
+  const t = t0();
+  const o = (x) => S({ pan, ...x });
+  if (what === 'tick') {
+    if (every('mai', 0.05)) burst(t, o({ hz: 4200, q: 5, vel: 0.16 * near, len: 0.012 }));
+  } else if (what === 'stiff') {
+    bell('chime', 96, t, o({ vel: 0.5 * near }));
+    bell('chime', 103, t + 0.09, o({ vel: 0.3 * near }));
+  } else whoosh(t, o({ from: 2600, to: 5200, dur: 0.16, vel: 0.14 * near, q: 2.4 }));
+}
+
 /** What cries like paper torn, not like a wolf ((3.0) 天蠹 and its mother: dry all through). */
 const PAPERY = new Set(['tian_du', 'du_mu']);
 
@@ -222,6 +235,17 @@ export function effect(kind, pan = 0, near = 1, of = null) {
         burst(t, o({ hz: 1700, q: 1.2, vel: 0.28 * v, len: 0.02 }));
         sweep(t + 0.01, o({ from: 220, to: 90, dur: 0.06, vel: 0.3 * v }));
       }
+      break;
+    case 'snap':
+      // (3.2) 老黿's neck shot out, and the jaws of it shut: a rush of water, a crack like a plank
+      whoosh(t, o({ from: 500, to: 2300, dur: 0.12, vel: 0.3 * v }));
+      burst(t + 0.05, o({ hz: 1250, q: 1.4, vel: 0.5 * v, len: 0.03 }));
+      sweep(t + 0.05, o({ from: 240, to: 58, dur: 0.13, vel: 0.5 * v }));
+      break;
+    case 'spin':
+      // (3.2) …shut up in its shell, and round: stone on mud, faster and faster
+      burst(t, o({ type: 'lowpass', hz: 260, q: 0.7, vel: 0.4 * v, len: 0.5 }));
+      for (let k = 0; k < 6; k++) whoosh(t + k * 0.11 - k * k * 0.005, o({ from: 220 + k * 30, to: 520 + k * 60, dur: 0.12, vel: 0.2 * v, q: 1.4 }));
       break;
     case 'dash':
       whoosh(t, o({ from: 500, to: 1900, dur: 0.24, vel: 0.24 }));

@@ -8,7 +8,7 @@
  * 中品; 上品 gives one more, 下品 one fewer); mp: 靈力 to hold the fire;
  * zone: how wide the sweet spot of the fire is (narrower: harder);
  * known: the flag that says you have the 丹方 (read in a book, or taught you) — none: everyone
- * knows it; min: the least grade that makes it.
+ * knows it; min: the least grade that makes it; spare: what does not burn (spoiled, it is there to be taken out of the ashes).
  */
 export const RECIPES = {
   juqi_pill: { in: { ningqi_grass: 3 }, out: 2, mp: 8, zone: 0.26 },
@@ -22,6 +22,8 @@ export const RECIPES = {
   ningjin_pill: { in: { lingsui: 1, xuelian: 2, beast_core: 2 }, out: 1, mp: 40, zone: 0.12, known: 'recipe_ningjin', min: 2 },
   // (2.1) 無盡海: 燈叟's, for one about to form 元嬰 — the sea's 海芙蓉, a 鮫人's tear, the horn of the 夔
   jieying_pill: { in: { haifurong: 3, jiaozhu: 1, kui_horn: 1 }, out: 1, mp: 60, zone: 0.1, known: 'recipe_jieying', min: 2 },
+  // (3.2) 候門坡: off the bottom of 雲娘's kettle, for one about to form 化神 — a small fire; and of what goes in, only the flower burns
+  huashen_pill: { in: { xuanlian_hua: 1, maiwang: 1, wuseshi: 3 }, out: 1, mp: 90, zone: 0.08, known: 'recipe_huashen', min: 2, spare: ['maiwang', 'wuseshi'] },
 };
 
 /**

@@ -87,8 +87,8 @@ test('every fight in the stories is fought where you stand: those in it exist an
   // 2.2: the pirates waiting off 鯨落 for the bone ship, and the 海市之主 on the night of the full moon; and
   // 玉指峰那一夜 — the 朱墨傀 out of the three strokes, 葉孤寒 at your side; 2.3: 墨色的你, at 歸墟's bottom; and at
   // 墨 9, another you, on land at night; 3.0: 不鞘's three strokes, at 候門坡;
-  // 3.1: the 白絲洞 again, long after, with nobody left in it to save)
-  assert.equal(n, 84);
+  // 3.1: the 白絲洞 again, long after, with nobody left in it to save; 3.2: the old 黿 by the lotus of 雲夢大澤)
+  assert.equal(n, 85);
   for (const f of Object.values(FOES)) for (const [, item] of f.loot || []) assert.ok(ITEMS[item], `loot ${item}`);
 });
 

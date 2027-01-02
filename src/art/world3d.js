@@ -11,7 +11,10 @@ import { world, hash2 } from '../world/terrain.js';
 import { POIS, STRUCTURES } from '../world/places.js';
 import { VALLEY, LAKES } from '../world/geo.js';
 import { NODES, mapOf } from '../world/map.js';
-import { heightAt, waterAt, LEVEL } from '../world/height.js';
+import { heightAt, waterAt, seatOf, LEVEL } from '../world/height.js';
+import { maiOf } from '../world/maiwang.js';
+import { drawMai } from './maiwang.js';
+import { LYING } from './laoyuan.js';
 import { SEA_REGION, EDGE_RIVER, LAMP, SKY, POCKETS } from '../world/geo.js';
 import { awayFrom, lightOf, eyeLid } from '../world/candle.js';
 import { hasLamp } from '../world/dark.js';
@@ -55,7 +58,7 @@ import { drawEye, eyeSpot, skyLamps, bolts, drawBolt, hemHaze, EYE_W, EYE_H } fr
 import { makeParticles, drawParticles } from './ink.js';
 import { seasonOf } from '../core/calendar.js';
 import { asset } from './assets.js';
-import { drawActor, drawPose, ownTime, poseOf, drawSpeech, LIVE_PROPS, drawSwordLight } from './scenery.js';
+import { drawActor, drawBigBeast, drawPose, ownTime, poseOf, drawSpeech, LIVE_PROPS, drawSwordLight } from './scenery.js';
 import { swordLights } from '../world/skylanes.js';
 import * as CB from '../world/combat.js';
 import { SHENTONG } from '../content/shentong.js';
@@ -72,7 +75,7 @@ const DEG = Math.PI / 180;
  * room left for the squash of a blow gathering): drawn this much smaller into it, the card shown that much larger.
  */
 const CARD_FIT = {
-  wolf_king: 0.9, skeleton: 0.8, fire_tiger: 0.7, xuan_turtle: 0.65, gu_mother: 0.6, sand_jiao: 0.65, stone_general: 0.55,
+  wolf_king: 0.9, skeleton: 0.8, fire_tiger: 0.7, xuan_turtle: 0.65, lao_yuan: 0.4, gu_mother: 0.6, sand_jiao: 0.65, stone_general: 0.55,
   bailang_king: 0.8, ice_qilin: 0.9, star_beast: 0.8, yunmeng_jiao: 0.55, bixi: 0.45, baize: 0.85, xiezhi: 0.7,
   ghost_captain: 0.6, shen: 0.55, shen_ghost: 0.55, shark: 0.8, kui: 0.65, zhumo_big: 0.6, walk_tree: 0.6,
   // (3.0) 天傾's
@@ -562,11 +565,21 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
         }
         foot(p.x, p.y, sp.w * 0.45, 0.24);
       } else if (sp) {
-        cards.add(`prop:${kind}`, p.x, heightAt(p.x, p.y), p.y, (c) => {
+        cards.add(`prop:${kind}`, p.x, seatOf(p), p.y, (c) => {
           c.drawImage(sp.c, -sp.fx, -sp.fy, sp.w, sp.h);
           astir(c);
         }, { animated: moving, fps: 12 });
-        foot(p.x, p.y, sp.w * 0.45, 0.24);
+        if (!p.afloat) foot(p.x, p.y, sp.w * 0.45, 0.24);
+      }
+      // ((3.2) a beast that lies there and is taken for a stone)
+      if (p.beast) {
+        const [fx, fy] = p.faces || [p.x + 1, p.y];
+        if (round && beasts.has(p.beast)) beasts.still(`poi:${p.id}`, p.beast, p.x, p.y, { pose: 'lie', aside: Math.atan2(fx - p.x, fy - p.y) }, { t, dt, wind: wind * 0.45 });
+        else cards.add(`poi:${p.id}`, p.x, heightAt(p.x, p.y), p.y, (c) => {
+          c.scale(CARD_FIT[p.beast] || 1, CARD_FIT[p.beast] || 1);
+          drawBigBeast(c, p.beast, { t, face: fx < p.x ? -1 : 1, pose: LYING });
+        }, { animated: true, fps: 8, scale: 1 / (CARD_FIT[p.beast] || 1) });
+        foot(p.x, p.y, round && beasts.has(p.beast) ? beasts.footOf(p.beast) : 30, 0.3);
       }
       // a crowd, a wedding's lanterns, a camp
       if (p.crowd?.(s)) {
@@ -666,6 +679,12 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
       }
       cards.add(`wild:${c.id}`, c.x, heightAt(c.x, c.y) + c.fly * 46, c.y, (cx) => drawActor(cx, { a: 'beast', beast: c.kind, face: c.face, moving: c.moving, fly: c.fly, n: c.seed }, { t }), { animated: true, fps: c.moving || c.fly ? 20 : 6, alpha });
       if (!c.fly) foot(c.x, c.y, c.kind === 'deer' || c.kind === 'spirit_deer' ? 11 : 6, 0.24 * alpha);
+    }
+    // (3.2) 脈望, rolling about in the dark of 蠹穴
+    const mai = maiOf(s);
+    if (mai && near(mai.x, mai.y)) {
+      cards.add('mai', mai.x, heightAt(mai.x, mai.y), mai.y, (c) => drawMai(c, mai, t, { dark: !!mai.dark }), { animated: true, fps: 30 });
+      foot(mai.x, mai.y, 5, 0.24);
     }
     // (1.0) 中州's sky: sword-light by day, lamps by night, going between the city and the sects
     for (const f of swordLights(s.world.map, t)) {
@@ -875,7 +894,7 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
     }
     for (const p of POIS) {
       if (!near(p.x, p.y) || !E.poiVisible(s, p)) continue;
-      const g = heightAt(p.x, p.y);
+      const g = seatOf(p);
       if (p.glow?.(s) && !p.fire && !p.lit) {
         const c = p.region === 'fox_shrine' ? [0.45, 0.65, 1] : p.region === 'ancient_ruins' ? [0.62, 0.5, 1] : [0.95, 0.92, 0.75];
         L.add(p.x, g + 16 + Math.sin(t * 2 + p.x) * 2, p.y, 42, ...c, 0.2 + 0.45 * dark);
@@ -890,6 +909,13 @@ export function createWorld3D(canvas, { onFrame, idle, quality = 'high', onSlow 
           M.add(p.x + Math.cos(a) * p.zone * 0.35, g + 18, p.y + Math.sin(a * 0.8) * p.zone * 0.2, p.zone * 0.8, 0.5, 0.36, 0.6, 0.26);
         }
       }
+    }
+    // (3.2) 脈望: a thread of light off it, or it could not be told from the dark
+    const mai = maiOf(s);
+    if (mai && near(mai.x, mai.y, 700)) {
+      const g = heightAt(mai.x, mai.y);
+      if (mai.dark) L.add(mai.x, g + 8, mai.y + 1, 15, 0.72, 0.76, 1, 0.5);
+      else if (mai.state === 'stiff') L.add(mai.x, g + 4, mai.y + 1, 20 + 3 * Math.sin(t * 2.1), 1, 0.84, 0.5, 0.5);
     }
     for (const h of world().herbs) {
       if (!near(h.x, h.y, 700) || !E.herbReady(s, h)) continue;

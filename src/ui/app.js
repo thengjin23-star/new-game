@@ -68,6 +68,7 @@ import { refineLevel, refineMult } from '../core/refine.js';
 import * as BM from '../core/benming.js';
 import { guardAtThunder, guardsFor, guardOf, setGuard } from '../world/guard.js';
 import { cloudAway, cloudDays, cloudWaits, jieGoal } from '../world/leijie.js';
+import { MOST as HSD_MOST, PILL as HSD_PILL, hsdEaten } from '../world/huashen.js';
 import { shenKnown, shenChoices, shenOf, setShen } from '../world/shentong.js';
 import { SHENTONG } from '../content/shentong.js';
 import { EDGE, daoPage, mayLook } from '../world/dao.js';
@@ -2651,6 +2652,7 @@ export function startApp(root, { speed = 1, view = null } = {}) {
         ? h('div.pills', h('span', `服用${pillName}：`), [0, 1, 2].filter((n) => n <= Math.min(2, pillsOwned)).map((n) =>
             h('button.btn.small' + (ui.pills === n ? '.on' : ''), { onclick: () => { ui.pills = n; renderLayer(); } }, n === 0 ? '不用' : `${n} 顆`)))
         : null,
+      p.realm === 4 && atGate ? pillLine(s) : null,
       yingAsk
         ? h('div.pills', h('span', '命簿上那一行：'),
             h('button.btn.small' + (!ui.fate ? '.on' : ''), { onclick: () => { ui.fate = false; renderLayer(); } }, '自己結'),
@@ -2668,6 +2670,15 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       } }, p.realm === 0 ? '引氣入體' : info.jie === 'xinmo' ? '碎丹成嬰' : info.jie === 'leijie' ? '引動天劫' : '衝擊瓶頸'),
       h('p.muted.small', '也可以繼續閉關：修為已滿，閉關只會讓時間流逝。'),
     );
+  }
+
+  /** (3.2) 化神丹, at the gate it is for: those you have swallowed, and one to swallow now (world/huashen.js). */
+  function pillLine(s) {
+    const [eaten, mine] = [hsdEaten(s), s.player.items[HSD_PILL] || 0];
+    if (!eaten && !mine) return null;
+    return h('div.pills',
+      h('span', eaten >= HSD_MOST ? '化神丹：兩顆都吃過了。' : `化神丹：吃過${cnCount(eaten)}顆${mine ? `，行囊裡有 ${mine} 顆` : ''}。`),
+      mine && eaten < HSD_MOST ? h('button.btn.small', { onclick: () => act((x) => A.useItem(x, HSD_PILL)) }, '吃一顆（從此 +10%）') : null);
   }
 
   /** (3.2) The 劫雲 over you: what it is waiting for, and for how long. */

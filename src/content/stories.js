@@ -21,6 +21,7 @@ import { CRAFTS, FULL, STALLS, YEAR_SEASONS, seasonsAt, seasonsIn } from '../wor
 import { FROM_REALM, SPOTS, WAYS, daoOf, leftToSee, wuOf } from '../world/dao.js';
 import { LIVES, dyingNow, goneAs } from '../world/lives.js';
 import { NODES } from '../world/map.js';
+import { LOTUS, MOST, PILL, bloomAt, hsdEaten, maiHere } from '../world/huashen.js';
 
 const f = (k) => (s) => !!s.flags[k];
 const heard = (s, piece) => (s.rumors || []).some((r) => r.text.includes(piece));
@@ -56,6 +57,18 @@ const WEI_LAST = {
   free: ['「我說：來了。」', '一屋子的人，一個一個地回過頭來看他。'],
 };
 /** (2.2) the side you took that night on the sea, as the story has it */
+/** (3.2) what there is still to do for a 化神丹 */
+const pillNext = (s) => {
+  const has = (id, n = 1) => (s.player.items[id] || 0) >= n;
+  if (has(PILL)) return '化神丹在行囊裡。吃下去就一直算數。';
+  if (has('xuanlian_hua') && has('maiwang') && has('wuseshi', 3)) return '三樣都齊了。開爐，小火。';
+  const left = [
+    has('xuanlian_hua') ? null : bloomAt(s) != null ? `雲夢大澤，${LOTUS[bloomAt(s)].name}：玄蓮開著` : s.flags.ym_wall ? '等玄蓮開花（漁屋的牆上記著年份）' : '雲夢大澤的漁屋，問玄蓮哪一年開',
+    has('maiwang') ? null : maiHere(s) ? '蠹穴：脈望' : '蠹穴：等下一枚脈望',
+    has('wuseshi', 3) ? null : '補天坑：五色石',
+  ].filter(Boolean);
+  return `還缺：${left.join('；')}。`;
+};
 const SEA_TOOK = { city: '站在望潮城那一邊', court: '接過筆，替欽天監畫圈' };
 /** (2.1) The lines the hand writes on your page, as you lived them — or, not there, only that one came and went. */
 const LINES = ['manual', 'match', 'contest', 'secret', 'rival', 'ying'];
@@ -173,7 +186,7 @@ const againAt = (spot) => (s) => (spot === 'fan' ? wuOf(s).some((x) => x.at === 
 const mine = (s) => Object.keys(LIVES).filter((id) => s.npcs[id]?.met && (s.npcs[id].alive || goneAs(s, id)));
 const WENT = { with: '最後那一晚，你在', bye: '你去道過別', none: '走的時候，你不在' };
 
-export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海', '天傾', '重抄'];
+export const GROUPS = ['主線', '人物', '東荒', '南嶺', '西漠', '北原', '中州', '無盡海', '天傾', '重抄', '化神'];
 
 export const STORIES = [
   // ── 主線 ──
@@ -1265,6 +1278,21 @@ export const STORIES = [
     next: (s) => (!s.flags.xiaoqi_arm ? '交情再深一點，他也許會說那條胳膊是怎麼沒的。' : null),
   },
   // ── (3.1) 重抄 ──
+  // ── (3.2) 化神 ──
+  {
+    id: 'hs_pill', group: '化神', title: '第三顆是水',
+    start: f('recipe_huashen'),
+    steps: [
+      ['雲娘的壺底，刻著一張丹方', f('recipe_huashen')],
+      ['問到三樣東西在哪裡', f('yn_three')],
+      ['一朵開著的玄蓮', (s) => (s.vars.hsd?.n || 0) > 0],
+      ['一枚脈望', (s) => s.vars.hsd?.mai != null],
+      ['吃下一顆化神丹', (s) => hsdEaten(s) >= 1],
+      ['吃下第二顆', (s) => hsdEaten(s) >= MOST],
+    ],
+    end: (s) => (hsdEaten(s) >= MOST ? '「一生兩顆。第三顆是水。」' : s.player.realm >= 5 ? '你走過去的時候，沒有用到它。' : null),
+    next: (s) => (!f('yn_three')(s) ? '問問雲娘，這三樣東西去哪裡找。' : pillNext(s)),
+  },
   {
     id: 'copy', group: '重抄', title: '一字不差',
     start: (s) => plays(s).length > 0,

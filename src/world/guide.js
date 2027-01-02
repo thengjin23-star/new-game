@@ -28,6 +28,7 @@ import { jieGoal } from './leijie.js';
 import { dayanGoal } from './palace.js';
 import { daoGoal } from './dao.js';
 import { yanGoal } from './yanjiu.js';
+import { hsdGoal, hsdEaten, MOST as HSD_MOST } from './huashen.js';
 import { dayanOf, palaceEmpty } from './dayan.js';
 
 /** (1.1) The day of the 生死約戰. */
@@ -348,12 +349,17 @@ export function nextGoal(s) {
   // (3.2) the 劫雲 over you: where it is to fall (world/leijie.js)
   const cloud = jieGoal(s);
   if (cloud) return cloud;
+  // (3.2) 化神丹: what there is to do for it here. At the gate of 化神 it comes before the gate; else after what will not wait
+  const pill = hsdGoal(s);
   // a step you can take now
   if (atBottleneck(s)) {
+    if (pill && p.realm === 4 && atGateOf(p)) return pill;
     return p.realm === 0
       ? { key: 'qi', text: '引氣入體', why: '修為夠了。打開右上的「修煉」，按「引氣入體」，就是煉氣一層的修士了。' }
       : p.realm === 2 && atGateOf(p)
         ? { key: 'bt', text: '結丹', why: `修為已經圓滿，可以衝擊金丹了（「修煉」頁）。凝金丹每顆加一成五（最多兩顆，丹方在北原的寒衣那裡）；在北原的靈脈結上衝擊再加一成${s.flags.hanyi_guard ? '，寒衣會替你護法' : ''}。失敗會受傷、掉修為。` }
+        : p.realm === 4 && atGateOf(p) && hsdEaten(s) < HSD_MOST
+          ? { key: 'bt', text: '衝擊化神', why: `修為已經圓滿，可以衝擊化神了（「修煉」頁）。化神丹一顆多一成，一生兩顆${s.flags.recipe_huashen ? '' : '：方子刻在一把鐵壺的壺底，壺在候門坡，雲娘天天拿它煮茶'}。感悟、心境、護法也都算數。` }
         : { key: 'bt', text: '衝擊瓶頸', why: '修為已經圓滿。到「修煉」頁衝擊瓶頸；築基可以服築基丹提高成功率，失敗會受傷、掉修為。' };
   }
   if (p.realm === 0) return { key: 'secl0', text: '閉關，攢夠修為', why: '在清虛觀這種靈氣好的地方按「坐」→「閉關」。閉關要真實時間（遊戲一天約三秒），關掉遊戲也會繼續。修為攢夠就能引氣入體。' };
@@ -423,6 +429,8 @@ export function nextGoal(s) {
   // (2.3) your own page: at 墟底, or a step from it (歸墟 knows you, and you are out on its sea) — before the rest of it
   const page = pageGoal(s);
   if (page && s.world?.map === 'guixu' && (inXudi(s) || xuKnows(s))) return page;
+  // (3.2) a lotus in flower here, or a pill to make or to take
+  if (pill && ['hsd:lotus', 'hsd:brew', 'hsd:eat'].includes(pill.key)) return pill;
   // (3.1) one of them is in this very land
   const life = lifeGoal(s, 'here');
   if (life) return life;
@@ -434,6 +442,7 @@ export function nextGoal(s) {
     const g = { nanling: nanlingGoal, ximo: ximoGoal, beiyuan: (x) => gateGoal(x) || beiyuanGoal(x) || knockGoal(x), tianqing: tianqingGoal, zhongzhou: zhongzhouGoal, tianyan: tianyanGoal, wuhai: wuhaiGoal, guixu: guixuGoal }[s.world.map]?.(s);
     if (g) return g;
   }
+  if (pill) return pill;
   // the work you took
   const taken = Q.takenOf(s).map((q) => Q.progress(s, q)).filter(Boolean);
   const done = taken.find((w) => w.done);

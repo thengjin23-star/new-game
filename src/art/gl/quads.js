@@ -639,6 +639,30 @@ const shell = ({ y = 6.2, long = 10.6, wide = 9.4, high = 7.6, col, rim, kind = 
     spike(k, [0, y + 0.4 + h, z], [0, 1, -0.5], 2.0, 1.1, rim, w, { thick: 1.1, kind: PLATE, steps: 2, sides: 5 });
   }
 };
+/** (3.2) What has come to grow on a shell in three thousand years: moss, and a willow. (o: as the shell it grows on) */
+const grown = ({ y, long, wide, high }) => ({ k }) => {
+  const w = only(BELLY);
+  const top = (r) => y + 0.7 + Math.sin(Math.acos(r ** (1 / 0.86))) * high;
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.4;
+    const r = 0.16 + 0.72 * ((i * 0.618) % 1);
+    const s = 1.1 + ((i * 0.37) % 1) * 1.1;
+    k.ball([Math.sin(a) * wide * r, top(r) - 0.12, Math.cos(a) * long * r], [s * 1.25, 0.42, s], i % 3 ? [92, 128, 66] : [124, 152, 82], w, { sides: 7, rows: 4, kind: FELL, ink: false });
+  }
+  // (a hand high: a crooked stem, and what hangs from it)
+  const [x, z] = [-1.6, -2.2];
+  const g = top(0.3);
+  spike(k, [x, g - 0.3, z], [0.12, 1, 0.05], 5.6, 0.42, [88, 70, 50], w, { thick: 0.42, bend: [0.1, 0, 0.16], kind: BARK, steps: 4, sides: 5, blunt: 0.5 });
+  const c = [x + 1.1, g + 5.3, z + 1];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.7;
+    const far = 1.5 + (i % 3) * 0.55;
+    const drop = 2.2 + (i % 4) * 0.55;
+    spike(k, [c[0] + Math.sin(a) * 0.3, c[1], c[2] + Math.cos(a) * 0.3], [Math.sin(a), 0.5, Math.cos(a)], far * 1.5, 0.62, i % 2 ? [142, 174, 88] : [112, 150, 74], w, { thick: 0.5, bend: [0, (-drop / far) * 1.1, 0], soft: 0.5, kind: FELL, steps: 5, sides: 4, blunt: 0.3, ink: false });
+  }
+};
+/** …of 老黿: hardly a hump. */
+const OLD_SHELL = { y: 6.2, long: 11.6, wide: 10.4, high: 4.1 };
 /** The stone a 贔屭 bears: nothing has been written on it. */
 const stele = ({ col, top = 34, wide = 6.4, thick: d = 1.9, y = 12 }) => ({ k }) => {
   const w = only(BELLY);
@@ -730,6 +754,13 @@ export const QUADS = {
   xuan_turtle: {
     like: 'turtle', size: 1.55, kind: HIDE, headKind: HIDE, legKind: HIDE, claws: 1.2, foot: 13, level: true, slit: true, more: [shell({ col: [58, 84, 78], rim: [34, 50, 52] })],
     coat: { ...coat([84, 104, 92], [40, 54, 54], [250, 206, 84]), back: [64, 84, 76], belly: [170, 176, 146], cheek: [138, 150, 124], leg: [76, 96, 86], claw: [206, 200, 176] },
+  },
+  // (3.2) the old one of 雲夢大澤: soft-shelled, flat, as wide as a cart (snout: how far its teeth are before the joint of its head)
+  lao_yuan: {
+    like: 'turtle', size: 2.3, kind: HIDE, headKind: HIDE, legKind: HIDE, claws: 1.5, foot: 15, level: true, slit: true, neck: 0.92, paws: 1.35, rings: 34, top: 19,
+    gait: { crane: true, snout: 5, pace: [900, 1800], stoop: 0.1 },
+    more: [shell({ ...OLD_SHELL, col: [92, 94, 64], rim: [140, 134, 98], kind: HIDE }), grown(OLD_SHELL)],
+    coat: { ...coat([104, 104, 78], [58, 60, 48], [240, 200, 84]), back: [84, 86, 64], belly: [190, 182, 146], cheek: [168, 160, 124], leg: [98, 98, 74], claw: [214, 206, 180] },
   },
   bixi: {
     like: 'turtle', size: 1.75, kind: STONE, headKind: STONE, legKind: STONE, foot: 14, level: true, slit: null, head: 1.15, top: 36, more: [shell({ col: [150, 148, 144], rim: [116, 114, 114], kind: STONE }), stele({ col: [168, 166, 162] })],

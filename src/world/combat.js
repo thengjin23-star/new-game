@@ -767,7 +767,9 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   // ((3.0) stone in front, open behind — 石儡; and 天蠹母, hard in the dark, soft in the light)
   const plate = b.R.armor && kind !== 'burn' ? plateOf(b, by || s.world) : 1;
   const glare = b.R.glare ? b.R.glare[darkAt(s, b.x, b.y, eaten(C)) ? 0 : 1] : 1;
-  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa * tinder * wash * plate * glare));
+  // ((3.2) shut up in its shell, and coming at you: 老黿)
+  const shut = b.state === 'leap' ? BEAST_MOVES[b.move]?.shell ?? 1 : 1;
+  const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa * tinder * wash * plate * glare * shut));
   b.hp -= dmg;
   b.flashT = C.t;
   // ((3.2) whose doing it is, when he goes down: world/yanfight.js)
@@ -793,7 +795,7 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
     C.fx.push({ kind: 'hitfx', x: b.x, y: b.y, tall: b.R.tall, t0: C.t, dur: crit ? 0.42 : 0.3, el, of, blow: mine ? blow : 'ally', crit, dir: [ux, uy] });
     if (mine) hit(C, crit ? 'crit' : blow, b.x, b.y, { el, share: dmg / b.maxHp, boss: !!b.K.boss });
   }
-  pop(C, b.x, b.y, String(dmg), crit ? 'crit' : kind === 'burn' ? 'burn' : spirit < 1 || ke === 'under' || plate < 0.5 || glare < 1 ? 'weak' : ke === 'over' || plate > 1 || glare > 1 ? 'ke' : mine && blow === 'heavy' ? 'heavy' : 'dmg', b.R.tall);
+  pop(C, b.x, b.y, String(dmg), crit ? 'crit' : kind === 'burn' ? 'burn' : spirit < 1 || ke === 'under' || plate < 0.5 || glare < 1 || shut < 1 ? 'weak' : ke === 'over' || plate > 1 || glare > 1 ? 'ke' : mine && blow === 'heavy' ? 'heavy' : 'dmg', b.R.tall);
   if (spirit < 1 && !C.told.spirit) {
     C.told.spirit = true;
     io.feed('sys', `兵刃從${b.name}身上穿了過去，傷不了它多少——法術才管用。`);
@@ -813,6 +815,16 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   if (plate > 1 && !C.told.back) {
     C.told.back = true;
     io.feed('good', `打中了${b.name}的背後，石縫嘩啦一聲裂開了一大塊！`);
+  }
+  if (shut < 1 && !C.told.shut) {
+    C.told.shut = true;
+    io.feed('sys', `${b.name}整個縮在殼裡，刀劍砍上去只有一個白印。等牠停下來！`);
+  }
+  // ((3.2) 「咬住了東西，打雷才放」)
+  if (b.R.lets && of === 'thunder' && C.me.held?.by === b) {
+    C.me.held = null;
+    b.rec = Math.min(b.rec, b.st + 0.9);
+    io.feed('good', b.R.lets);
   }
   if (glare < 1 && !C.told.dim) {
     C.told.dim = true;
@@ -843,7 +855,7 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   }
   const R = b.R;
   if (R.yield && b.hp <= b.maxHp * R.yield) {
-    giveUp(s, C, b, io);
+    giveUp(s, C, b, io, b.def.spar ? null : R.done);
     killed(s, C, b, true);
     return true;
   }
@@ -1578,6 +1590,8 @@ function placeTale(s, C, io, f, nFoes, nAllies) {
     list.push([ac.x, ac.y]);
     ac.fought = true;
   }
+  // ((3.2) …or the story says where they are: [[x, y], …])
+  if (f.spec.at) out.foes.push(...f.spec.at);
   const dist = f.spec.close ? 75 : 165;
   // the way they come from: the scene, else where you face — whichever way is open
   const a0 = sc ? Math.atan2(sc.y - w.y, sc.x - w.x) : Math.atan2(me.dir[1], me.dir[0]);
@@ -1929,10 +1943,18 @@ function think(s, C, b, dt, io) {
         beastStep(s, b, b.aim[0], b.aim[1], M.lunge || 0);
         C.fx.push({ kind: M.fx || 'bite', x: b.x, y: b.y, dir: b.aim, reach: M.reach, arc: M.arc, t0: C.t, dur: M.pool ? 0.5 : 0.3, foe: foe(b) });
         spent(b, M);
-        strikeFan(s, C, b, M, io);
+        const took = strikeFan(s, C, b, M, io);
         if (M.pool) poolsAlong(C, b, M);
+        // ((3.2) 老黿: what it has bitten, it holds)
+        if (M.hold && took >= 0 && !s.pending && !s.dead) {
+          hold(C, b, M, false, b.R.lets && weatherNow(s).thunder ? 0.3 : 1);
+          b.holding = false;
+          b.rec = Math.max(b.rec, C.me.held.left + 0.15);
+          break;
+        }
       } else if (M.shape === 'leap') {
         Object.assign(b, { state: 'leap', st: 0, went: 0, hit: false, hitSet: new Set(), from: [b.x, b.y], trailAt: 0 });
+        if (M.fx === 'spin') C.fx.push({ kind: M.fx, x: b.x, y: b.y, dir: b.aim, r: M.width, t0: C.t, dur: 0.5, foe: foe(b) });
         break;
       } else if (M.shape === 'ring') {
         // all round it at once
@@ -2557,7 +2579,7 @@ function targetFor(s, C, b) {
   return best;
 }
 
-/** A blow in a fan lands on whoever is in it: you and those at your side (or, from one of yours, those against you). */
+/** A blow in a fan lands on whoever is in it: you and those at your side (or, from one of yours, those against you). → what you lost by it (−1: nothing landed on you). */
 function strikeFan(s, C, b, M, io) {
   const w = s.world;
   for (const x of beastsOf(s, C)) {
@@ -2565,9 +2587,10 @@ function strikeFan(s, C, b, M, io) {
     if (!inFan(b.x, b.y, b.aim, M.reach + x.R.body, M.arc, x.x, x.y)) continue;
     if (foe(b)) hurtAlly(s, C, x, b, M.mult, io, M);
     else hurtBeast(s, C, x, b.dmg * M.mult, io, { by: b });
-    if (s.pending || s.dead) return;
+    if (s.pending || s.dead) return -1;
   }
-  if (foe(b) && inFan(b.x, b.y, b.aim, M.reach + PLAYER_R, M.arc, w.x, w.y)) hurtMe(s, C, b, M.mult, io, [b.aim[0], b.aim[1], 16], M);
+  if (foe(b) && inFan(b.x, b.y, b.aim, M.reach + PLAYER_R, M.arc, w.x, w.y)) return hurtMe(s, C, b, M.mult, io, M.hold ? null : [b.aim[0], b.aim[1], 16], M);
+  return -1;
 }
 
 /** A rush along a line catches whoever it passes (each once). */
@@ -2588,17 +2611,17 @@ function strikeLine(s, C, b, M, x0, y0, io) {
   }
 }
 
-/** Coiled about you: you cannot go anywhere, and it squeezes — until you step aside out of it. */
-function hold(C, b, M, root = false) {
+/** Coiled about you: you cannot go anywhere, and it squeezes — until you step aside out of it. share: of the time it would hold you else. */
+function hold(C, b, M, root = false, share = 1) {
   const web = M.fx === 'web';
   const ice = M.fx === 'icesilk';
-  C.me.held = { left: M.hold[0], tick: 0.5, mult: M.hold[1], by: b, root, web, ice };
+  C.me.held = { left: M.hold[0] * share, tick: 0.5, mult: M.hold[1], by: b, root, web, ice, jaws: M.fx === 'snap' };
   C.me.kb = null;
   if (!root) {
     b.holding = true;
     b.went = b.len;
   }
-  say(C, 'bad', web ? '蛛網兜頭罩下，黏住了你！快閃避掙脫！' : ice ? '冰絲罩下來，連腳帶腿凍在地上！快閃避掙脫！' : root ? '藤蔓從地下鑽出來，纏住了你的腳！快閃避掙脫！' : `${b.name}纏住了你！快閃避掙脫！`);
+  say(C, 'bad', web ? '蛛網兜頭罩下，黏住了你！快閃避掙脫！' : ice ? '冰絲罩下來，連腳帶腿凍在地上！快閃避掙脫！' : root ? '藤蔓從地下鑽出來，纏住了你的腳！快閃避掙脫！' : M.fx === 'snap' ? `${b.name}咬住了你，不放！快閃避掙脫！` : `${b.name}纏住了你！快閃避掙脫！`);
 }
 
 /** Everyone against it within r of (x, y) is caught (and you thrown out from there by push). */

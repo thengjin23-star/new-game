@@ -106,6 +106,9 @@ export function waterAt(x, y) {
   return w > -1e5 ? w : null;
 }
 
+/** What a place on the map stands on: the ground — or, if it floats (afloat), the water over it. */
+export const seatOf = (p) => (p.afloat ? Math.max(heightAt(p.x, p.y), waterAt(p.x, p.y) ?? -1e9) + 0.4 : heightAt(p.x, p.y));
+
 /** Slope of the ground between two points (rise over run). */
 export function slopeBetween(x0, y0, x1, y1) {
   const d = Math.hypot(x1 - x0, y1 - y0);

@@ -45,6 +45,31 @@ export function createCreatures(fig, heightAt) {
     return Math.atan2(heightAt(x + dx, y + dy) - heightAt(x - dx, y - dy), 2 * r);
   };
 
+  /**
+   * (3.2) One with a neck like a spear and a shell to shut itself up in (gaits.js craneAct): how long it stands there, how far
+   * off its teeth are to be, how far it is shut, how far round it has spun — and when it stops it has its face to you.
+   */
+  const cranes = (m, b, at, dt, M, last) => {
+    const st = b.state;
+    const fx = (st === 'recover' ? last : M)?.fx;
+    const rec = b.rec || last?.recover || 0.9;
+    const spins = fx === 'spin' && (st === 'windup' || st === 'leap');
+    if (spins) {
+      m.w = st === 'leap' ? 20 : Math.min(20, (m.w || 0) + 26 * dt);
+      m.spin = (m.spin || 0) + m.w * dt;
+      m.shut = Math.min(1, (m.shut || 0) + dt * 3.4);
+      m.stops = null;
+    } else if (fx === 'spin' && st === 'recover') {
+      m.stops ||= [m.spin || 0, (Math.ceil((m.spin || 0) / TAU) + 2) * TAU];
+      const u = clamp(b.st / (rec * 0.6));
+      m.spin = m.stops[0] + (m.stops[1] - m.stops[0]) * (1 - (1 - u) ** 2);
+      m.shut = 1 - clamp((b.st / rec - 0.25) / 0.45);
+      m.w = 0;
+    } else Object.assign(m, { spin: 0, w: 0, shut: 0, stops: null });
+    const has = fx === 'snap' && st === 'recover' && rec > (last?.recover || 0.9) + 0.1;
+    return { rec, far: has ? Math.min(last.reach, Math.hypot(at.x - b.x, at.y - b.y)) : last?.reach, spin: wrap(m.spin), shut: m.shut };
+  };
+
   /** Whether this kind has been made round. */
   const has = (kind) => !!SPECIES[kind];
 
@@ -99,7 +124,7 @@ export function createCreatures(fig, heightAt) {
       state: st, t: now, st: b.st, p, shape: cur?.shape, fx: cur?.fx, move: st === 'recover' ? b.last : b.move, left: m.left, struck: Math.max(struck * 0.8, back), guard: fights && !down,
       after: st === 'recover' ? clamp(b.st / (last?.recover || 0.6)) : 0,
       q: st === 'leap' ? clamp((b.went || 0) / Math.max(1, b.len || 1)) : st === 'hop' ? clamp(b.st / 0.26) : 0,
-      moving: b.moving, b, phase: b.phase, enraged: b.enraged, gen: b.gen || 0,
+      moving: b.moving, b, phase: b.phase, enraged: b.enraged, gen: b.gen || 0, ...(S.gait?.crane ? cranes(m, b, at, dt, M, last) : null),
     };
     const scale = S.scaleOf ? S.scaleOf(b) : 1;
     const ghostly = b.K.spirit;
@@ -118,7 +143,7 @@ export function createCreatures(fig, heightAt) {
       foe: !ally && fights && !down,
       gaze: fights && !down && !ally && st !== 'leap' && st !== 'recover' ? toYou : null,
       slope: b.R.sea || st === 'leap' ? 0 : slopeOf(S, b.x, b.y, m.heading, (S.size || 1) * scale),
-      over: st === 'windup' ? 0.1 : st === 'leap' ? 0.08 : st === 'recover' ? 0.06 : 0.16,
+      over: st === 'windup' ? 0.1 : st === 'leap' ? (f.fx === 'spin' ? 0.02 : 0.08) : st === 'recover' ? 0.06 : 0.16,
       act: (q, F, _s, tt, go) => {
         GAITS[F.plan].act(q, F, f, tt);
         return st === 'windup' || st === 'recover' ? `${st}${f.move}` : st === 'leap' || st === 'hop' || st === 'howl' || st === 'roar' || down || st === 'stun' ? st : go ? null : fights ? 'guard' : null;

@@ -239,6 +239,20 @@ export const FOES = {
     },
   },
   // 鏡湖東岸: the old black tortoise of the lake, as big as a millstone
+  // (3.2) 老黿, that lies by the lotus of 雲夢大澤 the summer it flowers (content/events/huashen.js): nobody has killed it. It
+  // is driven off — into the water, its head drawn in
+  lao_yuan: {
+    name: '老黿', el: '水', hp: 2.1, atk: 1.15, boss: true,
+    rt: {
+      share: 1.2, tier: 4, speed: 92, walk: 20, sight: 600, lose: 99999, leash: 99999, body: 30, bulk: 0.9, tall: 44, fearless: true,
+      notice: 0.8, moves: ['yuan_bite', 'shellbite', 'yuan_spin', 'whirlpool'], yield: 0.1, lets: '天上一聲響——老黿鬆了口！',
+      phases: [
+        { at: 0.62, moves: ['yuan_bite', 'shellbite', 'yuan_spin', 'whirlrain', 'jetfan'], line: '老黿把頭一伸，身後的水面整片立了起來！' },
+        { at: 0.32, moves: ['yuan_bite', 'shellbite', 'yuan_spin', 'whirlrain', 'jetfan', 'tide'], enrage: true, line: '老黿不動了。過了一會兒，整片泥地都在抖——牠生氣了！' },
+      ],
+      cry: '那塊石頭站了起來。泥水從牠背上嘩嘩地往下流。', done: '老黿把頭縮了回去。牠慢慢轉過身，一步一步，走進了水裡。',
+    },
+  },
   xuan_turtle: {
     name: '玄龜', el: '水', hp: 1.75, atk: 1.15, boss: true, loot: [[1, 'beast_core', 2], [1, 'turtle_shell', 1]],
     rt: {

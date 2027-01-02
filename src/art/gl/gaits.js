@@ -3,6 +3,7 @@
 // own way to where the feet are to be. A foot on the ground stays where it was set down: no paw slides.
 
 import { euler, mul, put, between, unit, reach } from './turns.js';
+import { neckIn, neckOut } from '../laoyuan.js';
 
 const TAU = Math.PI * 2;
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -22,7 +23,8 @@ export const SWELL = TURN + MOST * 3; // how much larger each is
 const FOOT = SWELL + MOST; // x, y, z from where the foot stands at rest, + the heel up
 export const LOOSE = FOOT + FEET * 4; // 0: the feet on the ground … 1: carried along with the body
 export const APART = LOOSE + 1; // 0: whole … 1: fallen into its pieces, each lying where F.heap says
-export const BEAST_POSE = APART + 1;
+export const STRETCH = APART + 1; // (F.crane) how much longer the neck is than at rest; −1: none of it out of the shell
+export const BEAST_POSE = STRETCH + 1;
 
 /** Turn a bone by so much more. */
 export const turn = (q, b, yaw = 0, pitch = 0, roll = 0) => {
@@ -166,6 +168,7 @@ function bound(q, F, ph, L) {
  */
 function quadAct(q, F, o) {
   if (F.ape && apeAct(q, F, o)) return;
+  if (F.crane && craneAct(q, F, o)) return;
   const h = F.leg;
   const { state, t, p = 0, after = 0, shape, fx } = o;
   const tremble = p > 0.72 ? Math.sin(t * 62) * 0.16 : 0;
@@ -386,6 +389,73 @@ function apeAct(q, F, o) {
   }
   return false;
 }
+/**
+ * What 老黿 does its own way (art/laoyuan.js): its neck into the shell, and out of it longer than its back — and there it stays,
+ * if it has hold of something (o.rec: how long it stands there; o.far: how far off its teeth are to be); shut up and
+ * spinning (o.shut, o.spin); lying by its flower, a stone; going, its head drawn in. True: this was all.
+ */
+function craneAct(q, F, o) {
+  const { state, t, p = 0, fx } = o;
+  const h = F.leg;
+  /** Neck, head and legs in under the shell, so far, and the shell down on the ground. */
+  const shut = (k, neck = -0.94) => {
+    q[STRETCH] = neck * k;
+    for (const b of [HEAD, JAW]) swell(q, b, -0.34 * k);
+    q[LOOSE] = Math.max(q[LOOSE], k);
+    F.legs.forEach((g, n) => step(q, n, -g.ball[0] * 0.46 * k, h * 0.62 * k, -g.ball[2] * 0.42 * k));
+    body(q, 0, -h * 0.42 * k, 0);
+    turn(q, TAIL, 0, -0.5 * k);
+  };
+  const straight = (k) => {
+    for (const b of [NECK, HEAD]) for (const i of [0, 2]) q[TURN + b * 3 + i] *= 1 - k;
+  };
+  if (fx === 'snap' && state === 'windup') {
+    const k = neckIn(p);
+    straight(k);
+    q[STRETCH] = -0.86 * k;
+    for (const b of [HEAD, JAW]) swell(q, b, -0.2 * k);
+    body(q, p > 0.72 ? Math.sin(t * 62) * 0.16 : 0, -h * 0.12 * k, -h * 0.34 * k, 0, -0.05 * k);
+    turn(q, NECK, 0, 0.3 * k);
+    turn(q, HEAD, 0, -0.26 * k);
+    turn(q, JAW, 0, 0.4 * k);
+    return true;
+  }
+  if (fx === 'snap' && state === 'recover') {
+    const out = neckOut(o.st, o.rec);
+    straight(out);
+    const on = h * 0.3 * out;
+    // (so long that its teeth are where they have bitten)
+    const long = (o.far || 88) / F.scale - F.snout - F.bones[NECK][2] - on;
+    q[STRETCH] = Math.max(-0.6, Math.min(1.9, long / F.craneLong - 1)) * out;
+    // (let go at last: in again, quickly)
+    const pull = o.rec > 1.2 && out > 0.5 ? 1 : 0;
+    body(q, 0, -h * 0.06 * out, on - h * 0.12 * pull * Math.abs(Math.sin(t * 5)));
+    turn(q, NECK, 0.05 * Math.sin(t * 11) * pull, 0.5 * out);
+    turn(q, HEAD, 0, -0.42 * out, 0.2 * Math.sin(t * 9) * pull);
+    turn(q, JAW, 0, 0.9 * (1 - clamp(o.st * 9)) + 0.16 * out);
+    return true;
+  }
+  if (fx === 'spin' && (state === 'windup' || state === 'leap' || state === 'recover')) {
+    const k = o.shut ?? 1;
+    straight(k);
+    shut(k);
+    body(q, 0, state === 'leap' ? h * 0.1 * Math.abs(Math.sin(t * 23)) : 0, 0, o.spin || 0, 0.05 * Math.sin(t * 17) * k, 0.06 * Math.cos(t * 15) * k);
+    return true;
+  }
+  if (state === 'lie') {
+    straight(1);
+    shut(0.8, -0.5);
+    turn(q, NECK, 0, 0.52 + 0.03 * Math.sin(t * 0.9));
+    turn(q, HEAD, 0, -0.3);
+    return true;
+  }
+  if (state === 'yield' || state === 'leave') {
+    straight(1);
+    q[STRETCH] = -0.72;
+    return true;
+  }
+  return false;
+}
 function howl(q, F, k, t) {
   const h = F.leg;
   body(q, 0, -h * 0.03 * k, -h * 0.08 * k, 0, -0.12 * k);
@@ -442,11 +512,13 @@ export function solveBeast(q, F, heading, slope, size, out, at) {
     const T = euler(W[2], q[TURN + b * 3], q[TURN + b * 3 + 1], q[TURN + b * 3 + 2]);
     if (b === 0) mul(M[0], root, T);
     else {
-      put(J[b], M[a], R[b][0] - R[a][0], R[b][1] - R[a][1], R[b][2] - R[a][2]);
+      // ((3.2) at the end of a neck that is longer than it was)
+      const k = F.crane && a === NECK ? 1 + q[STRETCH] : 1;
+      put(J[b], M[a], (R[b][0] - R[a][0]) * k, (R[b][1] - R[a][1]) * k, (R[b][2] - R[a][2]) * k);
       for (let i = 0; i < 3; i++) J[b][i] += J[a][i];
       mul(M[b], M[a], T);
     }
-    keep(b, M[b], J[b], 1 + q[SWELL + b]);
+    keep(b, F.crane && b === NECK && q[STRETCH] ? longer(W[7], M[b], F.craneWay, q[STRETCH]) : M[b], J[b], 1 + q[SWELL + b]);
   }
   const loose = q[LOOSE];
   for (let n = 0; n < F.legs.length; n++) {
@@ -486,6 +558,15 @@ export function solveBeast(q, F, heading, slope, size, out, at) {
   if (F.heap && q[APART] > 0.001) apart(q[APART], F, H, size, out, at);
 }
 
+/** m, but so much longer along a (as its bone is shaped). */
+function longer(out, m, a, s) {
+  for (let i = 0; i < 3; i++) {
+    const along = (m[i * 3] * a[0] + m[i * 3 + 1] * a[1] + m[i * 3 + 2] * a[2]) * s;
+    for (let c = 0; c < 3; c++) out[i * 3 + c] = m[i * 3 + c] + along * a[c];
+  }
+  return out;
+}
+
 /** Its pieces, falling one after another to where each is to lie. F.heap[b]: { c: its middle, to, turn: [yaw, pitch, roll], late } */
 function apart(k, F, H, size, out, at) {
   const [T, R2, P, Z] = [W[3], W[4], V[0], V[1]];
@@ -519,6 +600,11 @@ function apart(k, F, H, size, out, at) {
 
 /** Work out what the solver needs of a beast's bones, once. */
 export function boned(F) {
+  if (F.crane) {
+    const d = [0, 1, 2].map((i) => F.bones[HEAD][i] - F.bones[NECK][i]);
+    F.craneLong = Math.hypot(...d);
+    F.craneWay = unit(d);
+  }
   F.limb = F.bones.map(() => false);
   for (const g of F.legs) {
     for (const b of [g.up, g.lo, g.foot]) if (b >= 0) F.limb[b] = true;

@@ -10,6 +10,7 @@
 // whose swing it borrows (STRIKES), if it has none of its own.
 
 import { yanAtBoard } from '../world/yanjiu.js';
+import { hsdEat, hsdEaten, MOST } from '../world/huashen.js';
 
 export const ITEMS = {
   // ── 藥草與材料 ──
@@ -298,6 +299,33 @@ export const ITEMS = {
   wuseshi: {
     name: '五色石', kind: 'material', sell: 260,
     desc: '補天坑裡的石頭，青赤黃白黑五種。輕輕一捏就碎，粉末細得像麵粉，沾在手上洗不掉。煉器的拿它填裂縫，說是「什麼破的地方都補得上」。',
+  },
+  // ── (3.2) 化神丹 (docs/3.2化神做法.md 六): what goes into it, and what it is (world/huashen.js; content/events/huashen.js) ──
+  xuanlian_hua: {
+    name: '玄蓮花', kind: 'herb', sell: 0, keep: true,
+    desc: '九葉玄蓮開的花，白的，夜裡自己會亮。一株一百年開一回，一回開三個月。摘下來以後，它就一直沒有謝。化神丹的主藥。',
+  },
+  xuan_lianzi: {
+    name: '玄蓮子', kind: 'herb', sell: 160,
+    use: { text: '你把蓮子含在嘴裡。很苦。苦到後來，心裡一點聲音也沒有了。', effects: [['mind', 12], ['insight', 2]] },
+    desc: '雲夢大澤的老黿從蓮蓬裡挑出來，推給你的一顆。種進泥裡，一百年以後開花。也可以吃。',
+  },
+  maiwang: {
+    name: '脈望', kind: 'material', sell: 0, keep: true,
+    desc: '一個圈，比銅錢大一點，像一根頭髮盤成的，沒有頭，也沒有尾。蠹魚吃書，吃到「神仙」兩個字，吃三回，就變成這個。燒不壞：火不知道該從哪裡燒起。',
+  },
+  huashen_pill: {
+    name: '化神丹', kind: 'pill', sell: 0, minRealm: 4,
+    // (the third: not swallowed, and not wasted)
+    refuse: (s) => (hsdEaten(s) >= MOST ? '你把丹藥放進嘴裡。什麼味道也沒有，像含著一口水。\n\n你把它吐出來，擦了擦，放回了盒子裡。壺底那一行字，說的是真的。' : null),
+    use: {
+      text: (s) =>
+        s.player.realm >= 5
+          ? '丹藥很重，沉到了底，就不動了。該它推開的那扇門，你早就走過去了。\n\n它想了想，化成了別的東西。'
+          : `丹藥很重，一直沉到底，又慢慢浮了上來。你聽見自己的心跳了一下。隔了很久，又跳了一下。\n\n${hsdEaten(s) > 1 ? '（衝擊化神，再多一成。第三顆是水，不用再煉了。）' : '（衝擊化神，從此多一成。衝不過去，也不會白吃。一生兩顆為止。）'}`,
+      effects: (s) => [hsdEat, ['mind', 5], ['sysexp', 20], ...(s.player.realm >= 5 ? [['xw_frac', 0.15]] : []), ['log', '吃了一顆化神丹']],
+    },
+    desc: '灰白色的丹藥，很小，很重。兩顆放在一起，會自己滾到一塊兒去。方子刻在候門坡那把鐵壺的壺底：「一生兩顆。第三顆是水。」',
   },
   xingsha: {
     name: '星砂', kind: 'material', sell: 140,

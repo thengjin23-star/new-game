@@ -604,6 +604,24 @@ const yunniang = {
         effects: [...told('yn_go_home', 'yun_niang', 8), ['mind', 4], ['sysexp', 15]],
       },
     },
+    {
+      // (3.2) 化神丹 (world/huashen.js; content/events/huashen.js): the three of them here have been through that gate
+      text: (s) => (s.player.realm >= 5 ? '「你那把壺的壺底，刻著什麼？」' : '「化神這一關，你是怎麼過的？」'),
+      show: (s) => s.player.realm >= 4 && !flag(s, 'recipe_huashen'),
+      out: {
+        text: (s) =>
+          `${s.player.realm >= 5 ? '「你現在才問。」雲娘說。' : '雲娘沒有馬上說。'}她把壺裡的水倒了，把壺翻過來，用袖子擦了擦壺底。\n\n煙灰底下，刻著幾行很小的字：\n\n九葉玄蓮一朵，要開著的。\n脈望一枚。\n五色石三塊。\n小火。\n\n最底下還有一行：一生兩顆，第三顆是水。\n\n「誰刻的？」\n\n「在這裡等過的人。」她說，「他說他用不著了，又怕後來的人要，就刻在天天用的東西上。」\n\n「你吃了幾顆？」\n\n「我沒有吃。」雲娘把壺翻回來，添了水，「那時候，這把壺還在別人手裡。」`,
+        effects: [...told('recipe_huashen', 'yun_niang', 6), ['insight', 1], ['sysexp', 20], ['log', '雲娘那把壺的壺底，刻著化神丹的方子：開著的玄蓮、脈望、五色石']],
+      },
+    },
+    {
+      text: '「這三樣，去哪裡找？」',
+      show: (s) => flag(s, 'recipe_huashen') && !flag(s, 'yn_three'),
+      out: {
+        text: '「蓮在雲夢大澤。」她說，「一株一百年開一回，開在夏天，開三個月。哪一年、哪一株，澤邊那戶打魚的記著。」\n\n「脈望在蠹穴。蠹魚吃書，吃到『神仙』兩個字，吃上三回，就變成那個。牠怕光。黑的地方抓不住牠，像抓一把頭髮。要把牠趕到光裡去。」\n\n「怎麼趕？」\n\n「從裡面，往外面。」\n\n「五色石，補天坑那些石頭人的肚子裡就有。」她想了想，「牠們走得慢。」',
+        effects: [...told('yn_three', 'yun_niang', 4), ['discover', 'yunmeng'], ['discover', 'duxue'], ['discover', 'butian'], ['sysexp', 10], ['log', '雲娘說：玄蓮在雲夢大澤，脈望在蠹穴，五色石在補天坑']],
+      },
+    },
     { text: '走開。', out: {} },
   ],
 };
@@ -691,6 +709,8 @@ const stove = {
     join([
       '一隻小小的泥爐，一把黑鐵壺。爐子裡沒有炭，燒的是從火堆裡借來的一點火。',
       `爐邊一排碗。${standing(s)}；倒扣著的，${flag(s, 'hm_bowls') ? `一共${turned(s)}隻。` : '有長長的一排。'}`,
+      // (3.2) 化神丹's 丹方 (yn_visit)
+      flag(s, 'recipe_huashen') ? '壺底那幾行字，又被煙燻黑了。' : s.player.realm >= 4 ? '水開了，壺在爐子上輕輕地晃。壺底好像刻著字，燻黑了，看不清。' : '',
     ]),
   choices: [
     {

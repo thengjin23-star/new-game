@@ -130,13 +130,16 @@ export function brew(s, id, hits) {
   if (hits >= (R.min || 1)) n = Math.max(1, R.out + (hits === 3 ? 1 : hits === 1 ? -1 : 0));
   if (id === 'zhuji_pill') n = hits >= 2 ? 1 + (hits === 3 && Math.random() < 0.3 ? 1 : 0) : 0;
   if (n) addItem(s, id, n, report);
+  // ((3.2) 化神丹: fire finds nowhere to begin on a ring, and the sky was mended with those stones)
+  else for (const k of R.spare || []) addItem(s, k, R.in[k], report);
   if (!hits) applyEffects(s, [['hp', -0.12]], {}, report);
   s.vars.brewed = (s.vars.brewed || 0) + (n ? 1 : 0);
   const name = ITEMS[id].name;
+  const left = R.spare && !n ? `\n\n你在灰裡扒了扒。${R.spare.map((k) => ITEMS[k].name).join('和')}都還在，涼的——火在它們身上，找不到一個起頭的地方。` : '';
   const text = !hits
-    ? '爐火猛地竄了起來——砰的一聲，爐蓋飛了出去。一爐藥材全成了焦炭，你被燎掉了半邊眉毛。'
+    ? '爐火猛地竄了起來——砰的一聲，爐蓋飛了出去。一爐藥材全成了焦炭，你被燎掉了半邊眉毛。' + left
     : !n
-      ? `火候差了一點。開爐時，爐底只有一團黏糊糊的藥渣，看不出是${name}。`
+      ? `火候差了一點。開爐時，爐底只有一團黏糊糊的藥渣，看不出是${name}。${left}`
       : `${grade}。開爐時一股藥香撲面而來，爐底躺著 ${n} 顆${name}${hits === 3 ? '，顆顆圓潤，丹紋清晰' : ''}。`;
   notice(s, `煉丹・${name}`, text, { chips: report.chips });
   return { grade, n };

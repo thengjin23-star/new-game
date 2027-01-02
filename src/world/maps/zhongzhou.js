@@ -16,6 +16,7 @@ import { fbm } from '../noise.js';
 import { jiaziCrowd, jiaziList, jiaziMore, lookingWest } from '../ferryman.js';
 import { liesHere } from '../stars.js';
 import { byPalace, palaceEmpty } from '../dayan.js';
+import { LOTUS, bloomAt } from '../huashen.js';
 import { afterNight, both, lives, mark, noOffice, not, since, until } from '../when.js';
 
 // ── the land ──
@@ -485,8 +486,14 @@ const POIS = [
   { id: 'bc_mouth', region: 'baicao', x: 2700, y: 3780, name: '谷口', verb: '查看', text: '谷口的石頭上刻著「百草谷」三個字。谷裡飄出來的風，帶著一股說不出的藥香。' },
   { id: 'bc_hall', region: 'baicao', x: 2620, y: 4120, name: '藥廬', verb: '看看', action: 'shop', shop: 'baicao', text: '谷裡的藥廬，門口晾著一排一排的藥草。一個背著藥簍的少年從裡頭跑出來，看了你一眼又跑了。' },
   // 雲夢大澤
-  { id: 'ym_hut', region: 'yunmeng', x: 3900, y: 3340, name: '漁屋', verb: '查看', text: '蘆葦邊一間高腳漁屋，屋簷下掛著魚網。門口一個老漁婆在補網，頭也不抬：「往裡走？別往裡走。」' },
+  { id: 'ym_hut', region: 'yunmeng', x: 3900, y: 3340, name: '漁屋', verb: '查看', text: '蘆葦邊一間高腳漁屋，屋簷下掛著魚網。門口有個人在補網，頭也不抬：「往裡走？別往裡走。」' },
   { id: 'ym_shore', region: 'yunmeng', x: 4000, y: 3560, name: '澤畔', verb: '查看', text: '大澤的水是黑的，霧貼著水面飄。遠處的水面上，冒起一串很大的氣泡。' },
+  // (3.2) a 九葉玄蓮 in flower, one summer in three, and what lies beside it (world/huashen.js; content/events/huashen.js ym_lotus)
+  ...LOTUS.flatMap((L, k) => [
+    { id: `ym_lotus_${k}`, region: 'yunmeng', x: L.at[0], y: L.at[1], name: '開花的玄蓮', verb: '走近', sprite: 'lotus_bloom', afloat: true, show: (s) => bloomAt(s) === k, glow: () => true, text: '黑的水面上，開著一朵白的花。' },
+    // (gone while it is up and after you: world/combat.js)
+    { id: `ym_yuan_${k}`, region: 'yunmeng', x: L.yuan[0], y: L.yuan[1], name: '大石頭', beast: 'lao_yuan', faces: L.at, show: (s) => bloomAt(s) === k && !s.rtFight },
+  ]),
   // 千畝靈田
   { id: 'lt_wheel', region: 'lingtian', x: 2550, y: 3532, name: '水車', verb: '查看', text: '一架大水車吱呀吱呀地轉，把渠裡的水一斗一斗地舀進田裡。田埂上的木牌寫著：謝。' },
   // 中州野地
@@ -668,7 +675,11 @@ const ambient = {
   longji: ['石頭縫裡透出一絲涼氣，帶著靈氣的味道。', '嶺上的石頭，一塊一塊像龍的鱗片。'],
   guandao_guan: ['關樓上的旗子被風吹得獵獵作響。', '官道上的車轍，一直通到關門底下，就斷了。'],
   baicao: ['谷裡的藥香濃得化不開。', '一個背著藥簍的少年從你身邊跑過去。'],
-  yunmeng: ['霧貼著水面飄，看不清三丈以外。', '水底下，有什麼東西慢慢游過去，帶起一道水紋。', '一隻水鳥從草叢裡驚起，叫聲像人哭。'],
+  yunmeng: [
+    '霧貼著水面飄，看不清三丈以外。', '水底下，有什麼東西慢慢游過去，帶起一道水紋。', '一隻水鳥從草叢裡驚起，叫聲像人哭。',
+    // (3.2) the summer one of them is open (world/huashen.js)
+    [(s) => `風裡有一股很淡的香味，從${LOTUS[bloomAt(s)]?.name}那頭飄過來。`, (s) => bloomAt(s) != null], ['水面上浮著一片很大的葉子，黑的，邊上捲起來，像一隻碗。', (s) => bloomAt(s) != null],
+  ],
   lingtian: ['靈稻的稻穗泛著淡淡的光，風一吹，像一片金色的水。', '田埂上的佃農抬頭看了你一眼，又低下頭去。'],
   zz_river: ['江水嘩嘩地流，看不見對岸。'],
   zz_wilds: ['頭頂上一道劍光掠過，眨眼就不見了。', '路邊的界碑上刻著一個字：謝。', '這裡的草，比東荒的綠。'],

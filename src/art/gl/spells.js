@@ -376,6 +376,11 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     }
     shed(x, y, 60, c, 0.25 * a);
   };
+  /** The same bite, but at the far end of its reach. */
+  const farOut = (f) => {
+    const d = f.reach * 0.86 - 22;
+    return { ...f, x: f.x + f.dir[0] * d, y: f.y + f.dir[1] * d };
+  };
   const jaws = (f, c) => {
     const x = f.x + f.dir[0] * 22;
     const y = f.y + f.dir[1] * 22;
@@ -571,6 +576,30 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     },
 
     bite: { dur: () => 0.34, born: (a, f) => jaws(f, [1, 0.95, 0.88]), draw: (a, p, f) => teeth(f, p, [1, 0.97, 0.9], 0) },
+    // (3.2) 老黿's: the jaws, far out at the end of its neck, and the marsh shaken off it all the way there…
+    snap: {
+      dur: () => 0.34,
+      born(a, f) {
+        const far = f.reach * 0.86;
+        const at = (k) => [f.x + f.dir[0] * far * k, f.y + f.dir[1] * far * k];
+        jaws(farOut(f), [1, 0.95, 0.88]);
+        for (let k = 1; k <= 4; k++) dropsOf(4, ...at(k / 4.3), { dh: 15, v: [20, 90], rise: [20, 90], wait: k * 0.012 });
+        const [x, y] = at(1);
+        ring(x, G(x, y) + 20, y, 92, 0.5, 0.32);
+      },
+      draw: (a, p, f) => teeth(farOut(f), p, [1, 0.97, 0.9], 0),
+    },
+    // …and shut up in its shell, off like a top: what it lay in, thrown out of its way (and as it goes: whirls)
+    spin: {
+      dur: () => 0.5,
+      born(a, f) {
+        const r = f.r || 60;
+        groundHoop(f.x, f.y, r * 0.5, r * 1.5, wet(f.x, f.y) ? FOAM : DUST, 0.4);
+        dustOf(10, f.x, f.y, { out: r * 0.5, v: [120, 220] });
+        chipsOf(9, f.x, f.y, { out: [r * 0.4, r * 0.7] });
+        ring(f.x, G(f.x, f.y) + 10, f.y, r * 1.8, 0.4, 0.4);
+      },
+    },
     frost: {
       dur: () => 0.4,
       born(a, f) {
@@ -1672,7 +1701,13 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
         }
         often('held', 6, () => toss({ at: now, life: 0.9, x: x + (rnd() - 0.5) * 24, h: g + 6, y: y + 4, vh: 8, r: 5, to: 13, shape: S.PUFF, c: SNOW, a: 0.4, seed: rnd() }));
       } else if (H.web) threads({ x, y, r: 30 }, 1, [0.95, 0.94, 0.9], 0, 1);
-      else if (H.root) coils(x, y, g, 2.4, 13, 24, 3, [0.32, 0.54, 0.22], [0.1, 0.2, 0.08], 0.4);
+      else if (H.jaws) {
+        // (its teeth in you, and it pulls)
+        const d = Math.hypot(x - H.by.x, y - H.by.y) || 1;
+        const dir = [(x - H.by.x) / d, (y - H.by.y) / d];
+        teeth({ x: x - dir[0] * 22, y: y - dir[1] * 22, dir, reach: 62 }, 0.36 + 0.03 * Math.sin(now * 13), [1, 0.97, 0.9], 0);
+        often('held', 9, () => toss({ at: now, life: 0.5, x: x + (rnd() - 0.5) * 18, h: g + 20, y: y + 4, vx: (rnd() - 0.5) * 50, vh: 40 + rnd() * 50, g: 380, floor: g + 1, r: 1.4, long: 2.4, shape: S.DROP, c: [0.72, 0.13, 0.1], a: 0.9, near: 24 }));
+      } else if (H.root) coils(x, y, g, 2.4, 13, 24, 3, [0.32, 0.54, 0.22], [0.1, 0.2, 0.08], 0.4);
       else coils(x, y, g, 2.6, 15 - Math.sin(now * 9), 30, 5, [0.44, 0.54, 0.36], [0.14, 0.19, 0.12], now * 0.4);
     }
   }
@@ -1770,9 +1805,33 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
         if (q > 0) sword(x, y, i, an, RAIN_UP + 26 * (1 - q) + 3 * Math.sin(now * 5 + i * 2 + zx), 0.85 * q, 0.7 * Math.sin(now * 60 + i) * p);
       }
     }
+    if ((b.state === 'windup' || b.state === 'leap') && BEAST_MOVES[b.move]?.fx === 'spin') whirls(b, g, wide);
     if (b.state === 'leap') often(`leap${b.uid}`, 34, () => {
       toss({ at: now, life: 0.5, x: b.x + (rnd() - 0.5) * wide, h: g + 3, y: b.y + (rnd() - 0.5) * 6, vh: 16, r: 5, to: 15, shape: S.PUFF, c: wet(b.x, b.y) ? FOAM : DUST, a: 0.42, seed: rnd() });
       if (rnd() < 0.5) toss({ at: now, life: 0.22, x: b.x + (rnd() - 0.5) * wide * 1.4, h: g + rnd() * tall, y: b.y, vx: -(b.aim?.[0] || 0) * 60, vy: -(b.aim?.[1] || 0) * 60, r: 1.1, long: 22, trail: 5, shape: S.STREAK, c: [0.96, 0.95, 0.9], a: 0.5, add: 0.2 });
+    });
+  }
+
+  /** (3.2) 老黿 in its shell, going round: the air torn in rings about it, water and mud off the rim of it the way it turns. */
+  function whirls(b, g, wide) {
+    const k = b.state === 'leap' ? 1 : clamp((b.st / (b.wind || 1)) * 1.7 - 0.5);
+    if (k <= 0) return;
+    const r = wide * 1.45;
+    for (let i = 0; i < 3; i++) {
+      const a0 = now * 20 + (i * TAU) / 3;
+      const pts = [];
+      for (let j = 7; j >= 0; j--) {
+        const a = a0 - j * 0.22;
+        pts.push([b.x + Math.sin(a) * r, g + 8 + i * 5, b.y + Math.cos(a) * r]);
+      }
+      drawn(pts, (q) => 0.4 + 2.6 * q, [0.92, 0.97, 1], 0.5 * k, { add: 0.35, near: 16 });
+    }
+    const on = wet(b.x, b.y);
+    often(`spin${b.uid}`, 48 * k, () => {
+      const a = rnd() * TAU;
+      const [sn, cs] = [Math.sin(a), Math.cos(a)];
+      const v = 130 + rnd() * 130;
+      toss({ at: now, life: 0.55, x: b.x + sn * r * 0.8, h: g + 7 + rnd() * 9, y: b.y + cs * r * 0.8, vx: sn * 50 + cs * v, vy: cs * 50 - sn * v, vh: 40 + rnd() * 90, g: 420, floor: g + 1, r: 1.2 + rnd() * 1.4, long: 2.6, trail: 0.7, shape: S.DROP, c: on || rnd() < 0.4 ? FOAM : [0.36, 0.31, 0.22], a: 0.9, near: 14 });
     });
   }
 

@@ -14,6 +14,7 @@ import { bolts } from '../art/skylive.js';
 import { seasonOf } from '../core/calendar.js';
 import { landTable } from '../world/maps/index.js';
 import { sunkCovers } from '../world/tide.js';
+import { maiOf } from '../world/maiwang.js';
 import { jiaziNight, JIAZI_SHORES } from '../world/ferryman.js';
 import { breakupNow, pactNow, testNow } from '../world/copies.js';
 import { palaceNow } from '../world/dayan.js';
@@ -367,6 +368,7 @@ export function frame(s, dt, view = {}) {
   feet(s);
   changes(s);
   birdCries(s, dt);
+  ringRolls(s);
   if (underEye()) eyeSounds(s, view.clock);
 }
 
@@ -397,6 +399,23 @@ function birdCries(s, dt) {
   if (on && !D.birds) happen({ gulls: 1e3 }, 1);
   else if (on) happen({ gulls: 0.9 }, dt);
   D.birds = on;
+}
+
+/** (3.2) 脈望 about somewhere: it ticks as it goes round on the stone, and rings when the light has it (world/maiwang.js). */
+function ringRolls(s) {
+  const m = maiOf(s);
+  const was = D.mai;
+  D.mai = m ? { m, state: m.state, turn: m.turn } : null;
+  if (!m || was?.m !== m) return;
+  const [dx, dy] = [m.x - s.world.x, m.y - s.world.y];
+  const d = Math.hypot(dx, dy);
+  if (d > 460) return;
+  const pan = Math.max(-0.85, Math.min(0.85, dx / 300));
+  const near = 1 / (1 + d / 150);
+  if (m.state !== was.state) {
+    if (m.state === 'stiff') FX.mai('stiff', pan, near);
+    else if (m.state === 'dart' || was.state === 'stiff') FX.mai('off', pan, near);
+  } else if (Math.floor(m.turn / 46) !== Math.floor(was.turn / 46)) FX.mai('tick', pan, near);
 }
 
 /** Each new thing in a fight, once: a blow, a cry, a spell, something loosed or left burning. */

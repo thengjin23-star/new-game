@@ -6,6 +6,7 @@ import { skySigns } from '../world/weather.js';
 import { refineMult } from './refine.js';
 import { guardOf, GUARD_EDGE } from '../world/guard.js';
 import { EDGE, WAYS, daoOf } from '../world/dao.js';
+import { EACH as HSD_EACH, hsdEaten } from '../world/huashen.js';
 
 export const REALMS = [
   { id: 'fan', name: '凡人', stages: [''], req: [12], base: 1, lifespan: 70, auto: false },
@@ -386,6 +387,12 @@ export function breakthroughInfo(s, { pills = 0, fate = false } = {}) {
         parts.push([`結嬰丹 ×${usable}`, usable * 0.12]);
         chance += usable * 0.12;
       }
+    }
+    // (3.2) 化神丹: those you have swallowed, for good (world/huashen.js)
+    if (p.realm === 4 && hsdEaten(s)) {
+      const v = hsdEaten(s) * HSD_EACH;
+      parts.push([`化神丹 ×${hsdEaten(s)}`, v]);
+      chance += v;
     }
     // (2.1) one keeping watch for you (world/guard.js), at a great gate from 金丹 on
     const g = p.realm >= 2 ? guardOf(s) : null;

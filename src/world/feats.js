@@ -12,6 +12,7 @@ import { GUIXU_NODES } from './maps/guixu.js';
 import { tqDay, tqOf, skyTouched, knocks } from './tianqing.js';
 import { FULL, YEAR_SEASONS, seasonsIn } from './fan.js';
 import { daoOf } from './dao.js';
+import { hsdEaten } from './huashen.js';
 
 /** 歸墟一帶's places (any of them been to: you came that far). */
 const GUIXU_IDS = Object.keys(GUIXU_NODES);
@@ -184,6 +185,10 @@ export const FEATS = [
   { id: 'fan_ten', name: '十年凡人', desc: '前前後後，做了十年的凡人。', test: (s) => seasonsIn(s) >= FULL },
   { id: 'dao_way', name: '成道', desc: '從前看過的東西，再看一次。看過三回，有一樣是你的了。', test: (s) => !!daoOf(s) },
   { id: 'dayan_last', name: '退朝', desc: '大衍走到了頭。你看見了。', test: (s) => !!s.vars.dayan && DAYAN_SEEN.some((id) => s.seen?.[id]) },
+  // (3.2) 化神 (docs/3.2化神做法.md)
+  { id: 'lotus_heart', name: '留一個蓮蓬', desc: '雲夢大澤的玄蓮開了。花瓣歸你，蓮蓬歸牠。', test: (s) => (s.vars.hsd?.shared || 0) > 0 },
+  { id: 'maiwang', name: '神仙三回', desc: '在蠹穴的光裡，撿起一個沒有頭也沒有尾的圈。', test: (s) => s.vars.hsd?.mai != null },
+  { id: 'two_pills', name: '第三顆是水', desc: '化神丹，吃滿了兩顆。', test: (s) => hsdEaten(s) >= 2 },
   { id: 'egg', name: '雙黃蛋', desc: '一個不認識的人，跟你說了一句話。走出幾步，他又說了一遍。', test: (s) => !!s.vars.copy?.said },
   { id: 'reborn', name: '再世', desc: '輪迴轉世，又活了一次。', test: (s) => (s.meta?.life || 1) >= 2 },
 ];

@@ -26,7 +26,10 @@ import { makeParticles, drawParticles, rgba, INK, PAPER } from './ink.js';
 import { fallOf, drawSkyVeil } from './sky.js';
 import { leanTo, roomFor } from './lean.js';
 import { moodOf } from './moods.js';
-import { drawActor, drawPose, ownTime, poseOf, drawSpeech } from './scenery.js';
+import { drawActor, drawBigBeast, drawPose, ownTime, poseOf, drawSpeech } from './scenery.js';
+import { maiOf } from '../world/maiwang.js';
+import { drawMai } from './maiwang.js';
+import { LYING } from './laoyuan.js';
 import * as CB from '../world/combat.js';
 import { paintBeast, paintHero, drawGroundMarks, drawCombatOverlay, mirrorOf, fleshly } from './combatfx.js';
 import { seasonOf } from '../core/calendar.js';
@@ -1396,6 +1399,7 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
       if (!E.poiVisible(s, p)) continue;
       const sprite = E.poiSprite(s, p);
       if (sprite) push(p.y - 1, 'prop', p, sprite);
+      if (p.beast) push(p.y, 'lying', p);
       if (p.crowd?.(s)) for (let n = 0; n < 9; n++) push(p.y + (p.crowdAt?.[1] || 0) + 6 + hash2(n, 1, p.x) * 50, 'crowd', p, n);
       if (p.festive?.(s)) push(p.y + 2, 'festive', p);
       if (p.camp?.(s)) for (let n = 0; n < 4; n++) push(p.y + 40 + n * 12, 'camp', p, n);
@@ -1422,6 +1426,8 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         push(ac.y, 'scene', ac, sc);
       }
     }
+    const mai = maiOf(s);
+    if (mai && mai.x > x0 - 20 && mai.x < x1 + 20 && mai.y > y0 - 10 && mai.y < y1 + 20) push(mai.y, 'mai', mai);
     for (const c of E.wildInWorld(s)) {
       if (c.x < x0 - 30 || c.x > x1 + 30 || c.y < y0 || c.y > y1 + 60) continue;
       push(c.y, 'wild', c);
@@ -1519,6 +1525,21 @@ export function createWorldView(canvas, { onFrame, idle } = {}) {
         }
         break;
       }
+      // (3.2) a beast that lies there and is taken for a stone; 脈望
+      case 'lying': {
+        const p = it.a;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        drawBigBeast(ctx, p.beast, { t, face: (p.faces?.[0] ?? p.x + 1) < p.x ? -1 : 1, pose: LYING });
+        ctx.restore();
+        break;
+      }
+      case 'mai':
+        ctx.save();
+        ctx.translate(it.a.x, it.a.y);
+        drawMai(ctx, it.a, t, { dark: !!it.a.dark });
+        ctx.restore();
+        break;
       case 'crowd': {
         const p = it.a;
         const n = it.b;

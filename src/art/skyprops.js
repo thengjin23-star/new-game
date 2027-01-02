@@ -615,6 +615,29 @@ const LIVE = {
       ctx.stroke();
     }
   },
+  // (3.2) 九葉玄蓮: rings going out from it over the water, and its own light, in and out like breath
+  lotus_bloom(ctx, t) {
+    ctx.lineWidth = 0.9;
+    for (let i = 0; i < 2; i++) {
+      const q = (t * 0.16 + i * 0.5) % 1;
+      ctx.strokeStyle = `rgba(206,228,236,${0.5 * (1 - q) * Math.min(1, q * 6)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, -13, 24 + 30 * q, 11 + 14 * q, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const k = 0.5 + 0.5 * Math.sin(t * 1.05);
+    const g = ctx.createRadialGradient(0, -31, 0, 0, -31, 25);
+    g.addColorStop(0, `rgba(255,255,244,${0.3 + 0.28 * k})`);
+    g.addColorStop(0.5, `rgba(232,244,240,${0.13 + 0.12 * k})`);
+    g.addColorStop(1, 'rgba(226,240,240,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-25, -56, 50, 50);
+    for (let i = 0; i < 4; i++) {
+      const q = (t * 0.13 + i * 0.25) % 1;
+      ctx.fillStyle = `rgba(255,255,240,${0.85 * Math.sin(q * Math.PI)})`;
+      ctx.fillRect(Math.sin(i * 2.6 + q * 4) * 11, -28 - q * 24, 1.2, 1.2);
+    }
+  },
   star(ctx, t) {
     twinkle(ctx, t, LIGHT, 12);
   },

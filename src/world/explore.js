@@ -17,6 +17,7 @@ import { stageScene, updateScenes, sceneTargets, sceneByUid, meetScene, scenesOf
 import { peopleNow, folkNow, folkChat, speak, updatePeople } from './people.js';
 import { STILL, twiceStep } from './twice.js';
 import { updateWild, wildNow, spawnCritter } from './wildlife.js';
+import { maiGone, maiStep, maiTarget } from './maiwang.js';
 import { sysGain } from './system.js';
 import { ITEMS, displayItem } from '../content/items.js';
 import { TWICE } from '../content/copied.js';
@@ -464,6 +465,7 @@ export function step(s, dt, input) {
     return;
   }
   updateWild(s, L, dt);
+  maiStep(s, dt, (kind, text) => L.feed.push({ kind, text }));
   // a fight goes on in the world as it is: the beasts out there, on this ground, on this clock
   const fight = updateCombat(s, dt, { input, feed: (kind, text) => L.feed.push({ kind, text }), signal: (x) => L.signals.push(x), scene: (id) => scenesOf(L).find((sc) => sc.def.id === id) || null });
   if (busy(s)) {
@@ -1823,6 +1825,8 @@ export function targetsNear(s, radius = 160) {
     add({ kind: 'folk', id: f.id, x: f.x, y: f.y, name: f.name || '路人', verb: '搭話', reach: REACH.folk, folk: f });
   }
   for (const t of sceneTargets(s, liveOf(s))) add(t);
+  const mai = maiTarget(s);
+  if (mai) add(mai);
   for (const t of beastTargets(s)) add(t);
   out.sort((a, b) => a.d / a.reach - b.d / b.reach);
   return out;
@@ -1966,6 +1970,7 @@ export function crossTo(s, from, told = false) {
     resume: null, goal: null, leap: null, landing: null, lastReveal: null, inAuto: new Set(), banner: null, heading: null, arriveLater: null,
     walkers: null, folk: null, critters: null, scenes: null, peopleClock: undefined, settled: true, leapPush: 0, chase: 0,
   });
+  maiGone(s);
   L.signals.push({ map: way.to });
   passHours(s, L, way.hours);
   if (s.dead) return true;
@@ -2031,6 +2036,11 @@ export function interact(s, t) {
   if (t.kind === 'folk') return chatFolk(s, L, t.folk);
   if (t.kind === 'scene') return meetScene(s, L, sceneByUid(L, t.id));
   if (t.kind === 'beast') return strikeAt(s, t.id);
+  // (3.2) 脈望, stiff in the light
+  if (t.kind === 'mai' && maiTarget(s)) {
+    maiGone(s);
+    return startEvent(s, 'mai_got');
+  }
 }
 
 /** Set an event's scene near you (tools and tests; the director does this as you walk). */

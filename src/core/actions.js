@@ -24,6 +24,7 @@ import { letterFrom } from '../content/lives.js';
 import { copyWake } from '../world/beats4.js';
 import { foxWake } from '../world/foxjie.js';
 import { cloudAway, cloudWaits } from '../world/leijie.js';
+import { LOTUS, lotusWake } from '../world/huashen.js';
 import { keeperOf } from '../world/speakers.js';
 import { ta } from '../world/heirs.js';
 import { hasCraft, smithCost } from '../world/fan.js';
@@ -190,6 +191,9 @@ export function wakers(s) {
   // (3.1) three days before 胡三娘's 雷劫, once (world/foxjie.js: turned off with the same switch)
   const fw = s.flags.wake_letters_off ? null : foxWake(s);
   if (fw) out.push({ at: fw.at, until: fw.until, why: 'fox', say: '叮——狐仙廟上空劫氣聚集，九月初九入夜落下。本系統建議宿主：出關。', mark: fw.mark });
+  // (3.2) three days before a lotus opens in 雲夢大澤: only if you asked for it there (world/huashen.js)
+  const tw = lotusWake(s);
+  if (tw) out.push({ at: tw.at, until: tw.until, why: 'lotus', say: `叮——雲夢大澤來信：${LOTUS[tw.spot].name}，玄蓮要開了。`, mark: tw.mark });
   const pw = pageWake(s);
   if (pw) {
     out.push({ at: pw.at, until: pw.until, why: 'page', say: wakeWords(s, pw.line), mark: () => { lineOf(s, pw.line).woke = true; } });
@@ -408,9 +412,15 @@ export function useItem(s, id) {
     notice(s, displayItem(s, id).name, '藥力太猛。你的境界還受不住它——等到元嬰，再吃。');
     return;
   }
+  // (3.2) no use to you any more: not taken either (化神丹, the third)
+  const no = it.refuse?.(s);
+  if (no) {
+    notice(s, displayItem(s, id).name, no);
+    return;
+  }
   const report = newReport();
   if (!it.keep) applyEffects(s, [['item', id, -1]], {}, report);
-  let effects = it.use.effects;
+  let effects = typeof it.use.effects === 'function' ? it.use.effects(s) : it.use.effects;
   if (it.dim) {
     const f = dimOf(s, id);
     if (f < 1) {
@@ -420,7 +430,8 @@ export function useItem(s, id) {
   }
   applyEffects(s, effects, {}, report);
   if (s.dead) return;
-  notice(s, displayItem(s, id).name, it.use.text || '你用了它。', { chips: report.chips, toasts: report.toasts });
+  const text = typeof it.use.text === 'function' ? it.use.text(s) : it.use.text;
+  notice(s, displayItem(s, id).name, text || '你用了它。', { chips: report.chips, toasts: report.toasts });
 }
 
 /** Put it on (or take it off): a weapon in your hand, a robe, a charm, a 法器. */

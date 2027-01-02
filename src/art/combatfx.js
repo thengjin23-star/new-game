@@ -20,6 +20,7 @@ import { INK, rgba } from './ink.js';
 import { BEAST_MOVES } from '../content/moves.js';
 import { SHENTONG } from '../content/shentong.js';
 import { FAXIANG_FADE } from '../world/combat.js';
+import { yuanPose } from './laoyuan.js';
 import { nameTag, drawTags, drawPops } from './tags.js';
 import { WHITE } from './wardrobe.js';
 
@@ -306,7 +307,7 @@ function figure(ctx, b, t, now, p) {
     if (st === 'windup') orb(ctx, face * (M?.shape === 'shot' ? 9 : 11), -22, p, now, SOUL);
     return;
   }
-  drawBigBeast(ctx, b.kind, { t: tt, face, moving, rush: st === 'leap' || (st === 'windup' && M?.shape === 'leap'), pose: SKY_POSE[b.kind]?.(b, st, M, p) });
+  drawBigBeast(ctx, b.kind, { t: tt, face, moving, rush: st === 'leap' || (st === 'windup' && M?.shape === 'leap'), pose: SKY_POSE[b.kind]?.(b, st, M, p, now) });
 }
 
 /** (3.0) 天傾's creatures: how each holds itself in what it is doing (skybeasts.js). after: just past its blow, coming back. */
@@ -318,6 +319,8 @@ const SKY_POSE = {
   }),
   xing_hai: (b, st, M, p) => (st === 'dead' ? { heap: b.bare ? 0 : Math.min(1, b.st / (b.R.burst?.after || 1.1)) } : { lift: M?.shape === 'fan' ? p : M?.shape === 'zone' ? p * 0.55 : 0 }),
   shi_lei: (b, st, M, p) => (st === 'dead' || st === 'hide' ? { heap: 1 } : { lift: M?.shape === 'fan' ? p : 0, stamp: M?.shape === 'ring' ? p : 0, toss: M?.shape === 'shot' ? p : 0 }),
+  // (3.2) its neck, in and out; shut up and spinning: art/laoyuan.js
+  lao_yuan: (b, st, M, p, now) => yuanPose(b, now),
   lei_shou: (b, st, M, p) => ({ drum: M?.rings ? Math.max(p, after(b, st, 0.4)) : 0, claw: M?.shape === 'fan' ? p : 0, rage: b.enraged }),
 };
 /** Those that come apart where they stand when they go down, not keel over. */
@@ -1884,6 +1887,17 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font, lit = null
       ctx.lineTo(cx + 7 * k, cy + 2 * k);
       ctx.stroke();
     }
+  } else if (me?.held?.jaws) {
+    // (3.2) 老黿's teeth in you
+    const k = unitAt(proj, w.x, w.y);
+    const [cx, cy] = proj(w.x, w.y, 13 + Math.sin(now * 13));
+    ctx.strokeStyle = 'rgba(255,250,240,0.95)';
+    ctx.lineWidth = 2.4 * px;
+    for (const m of [1, -1]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 12 * k, m > 0 ? 0.3 : Math.PI + 0.3, m > 0 ? Math.PI - 0.3 : Math.PI * 2 - 0.3);
+      ctx.stroke();
+    }
   } else if (me?.held) {
     const k = unitAt(proj, w.x, w.y);
     const sq = 1 - 0.08 * Math.sin(now * 9);
@@ -1913,6 +1927,22 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font, lit = null
       ctx.beginPath();
       ctx.arc(fx, fy, (3.2 - q * 2) * k * Math.max(1, px * 2), 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+  // (3.2) one shut up in its shell, going round: the air torn in rings about it
+  for (const b of C.beasts || []) {
+    if (lit || (b.state !== 'windup' && b.state !== 'leap') || BEAST_MOVES[b.move]?.fx !== 'spin') continue;
+    const on = b.state === 'leap' ? 1 : Math.max(0, Math.min(1, (b.st / (b.wind || 1)) * 1.7 - 0.5));
+    const k = unitAt(proj, b.x, b.y);
+    ctx.lineCap = 'round';
+    for (let n = 0; n < 3; n++) {
+      const [cx, cy] = proj(b.x, b.y, 6 + n * 6);
+      const a = -now * 20 + n * 2.1;
+      ctx.strokeStyle = `rgba(244,250,255,${0.7 * on})`;
+      ctx.lineWidth = (2.2 - n * 0.4) * px;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, (47 - n * 4) * k, (17 - n * 2) * k, 0, a, a + 1.3);
+      ctx.stroke();
     }
   }
   // over each of them: what it is, its realm, its blood
@@ -2784,6 +2814,43 @@ function drawFx(ctx, proj, px, f, now) {
       ctx.beginPath();
       ctx.arc(x, y + r * (1 - shut) * 0.6, r, Math.PI + 0.3, Math.PI * 2 - 0.3);
       ctx.stroke();
+      break;
+    }
+    case 'snap': {
+      // (3.2) 老黿's: the same, as large again, out at the end of its neck; drops shaken off all the way there
+      const far = f.reach * 0.86;
+      const [x, y] = proj(f.x + f.dir[0] * far, f.y + f.dir[1] * far, 15);
+      const shut = Math.min(1, p * 3.4);
+      ctx.strokeStyle = `rgba(255,250,240,${0.95 * (1 - p)})`;
+      ctx.lineWidth = 2.8 * px;
+      const r = 14 * k;
+      for (const m of [1, -1]) {
+        ctx.beginPath();
+        ctx.arc(x, y - m * r * (1 - shut) * 0.7, r, m > 0 ? 0.3 : Math.PI + 0.3, m > 0 ? Math.PI - 0.3 : Math.PI * 2 - 0.3);
+        ctx.stroke();
+      }
+      ctx.fillStyle = rgba(WATER, 0.8 * (1 - p));
+      for (let n = 0; n < 9; n++) {
+        const q = (n + 1) / 10;
+        const side = n % 2 ? 1 : -1;
+        const [dx, dy] = proj(f.x + f.dir[0] * far * q - f.dir[1] * side * (4 + 14 * p), f.y + f.dir[1] * far * q + f.dir[0] * side * (4 + 14 * p), 14 + 16 * p - 30 * p * p);
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.5 * px * Math.max(1, k), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'spin': {
+      // (3.2) …off like a top: what it lay in, thrown out in a wheel
+      const r = (f.r || 60) * (0.5 + 0.9 * p);
+      ctx.fillStyle = rgba(DUST, 0.75 * (1 - p));
+      for (let n = 0; n < 16; n++) {
+        const a = n * 0.393 + p * 1.6;
+        const [dx, dy] = proj(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r * 0.8, 20 * Math.sin(p * Math.PI));
+        ctx.beginPath();
+        ctx.arc(dx, dy, (2.6 - p) * px * Math.max(1, k), 0, Math.PI * 2);
+        ctx.fill();
+      }
       break;
     }
     case 'slashline': {
