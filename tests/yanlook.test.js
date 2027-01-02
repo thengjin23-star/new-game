@@ -10,6 +10,7 @@ import { GUARDS, guardAtThunder } from '../src/world/guard.js';
 import { LOOKS } from '../src/art/figures.js';
 import { drawCombatOverlay, drawGroundMarks, fleshly, paintBeast, personLook } from '../src/art/combatfx.js';
 import { lookOfAge, yearsOn } from '../src/art/wardrobe.js';
+import { knownSitter } from '../src/art/portrait/sitters.js';
 import { createEnv } from '../src/art/gl/env.js';
 import { createSpells } from '../src/art/gl/spells.js';
 import { continueEvent } from '../src/core/events.js';
@@ -88,7 +89,13 @@ test('beaten, his hair is white: there and then, at the board afterwards, and in
   const n = { ...s.npcs.yan_jiu, white: true };
   assert.ok(lookOfAge(n, s.day).white, 'at the board');
   assert.deepEqual(lookOfAge(n, s.day).robe, LOOKS.yan_jiu.robe, 'in the robe he always wore');
-  assert.equal(yearsOn(n, s.day), 1, 'and in his picture');
+  assert.equal(yearsOn(n, s.day), 1);
+  const t = { ...s, npcs: { ...s.npcs, yan_jiu: { ...s.npcs.yan_jiu, white: false } } };
+  assert.equal(knownSitter(t, 'yan_jiu').pic.key, 'yan_jiu');
+  t.npcs = { ...s.npcs, yan_jiu: n };
+  const now = knownSitter(t, 'yan_jiu');
+  assert.equal(now.pic?.key, 'yan_white', 'and in his picture');
+  assert.ok(Math.min(...now.hairCol) > 200, `and where there is no painting: ${now.hairCol}`);
   assert.ok(!lookOfAge(s.npcs.yan_jiu, 0).white);
 });
 

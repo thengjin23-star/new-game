@@ -1623,12 +1623,13 @@ export function startApp(root, { speed = 1, view = null } = {}) {
       ui.hudKeys.flags = flagKey;
       const el = $('.hud-flags');
       clear(el);
+      // (on a short page the row is cut off at its end: what cannot wait comes first)
       put(el, 
+        cloud ? h('span.pill.bad', { title: '跟著你走，最多七天' }, cloud) : null,
+        p.injury ? h('span.pill.bad', INJURY[p.injury].name) : null,
         h('span.pill.season', SEASON_NAME[seasonOf(s.day)]),
         wx.id !== 'clear' ? h('span.pill.weather', { title: '天氣' }, wx.name) : null,
         signs.map((k) => h('span.pill.sign.' + k, { title: SIGNS[k].desc }, SIGNS[k].name)),
-        cloud ? h('span.pill.bad', { title: '跟著你走，最多七天' }, cloud) : null,
-        p.injury ? h('span.pill.bad', INJURY[p.injury].name) : null,
         Object.keys(p.buffs).filter((b) => BUFFS[b]).map((b) => h('span.pill.good', BUFFS[b].name)),
       );
     }

@@ -21,7 +21,7 @@ export const headAt = (key) => {
 const pic = (key, more = {}) => (PAINTED[key] ? { key, ...PAINTED[key], file: `faces/${PAINTED[key].file}`, grey: 0, dye: null, ...more } : null);
 
 /** As they are only on one day: at their wedding, in their sickbed; (3.1) or from one day on (sitters.js DRESSED). */
-const DRESSED = { groom: { wang_er: 'groom' }, abed: { wang_er: 'wang_er_bed', song_he: 'song_he_bed' }, whole: { hu_sanniang: 'hu_whole' } };
+const DRESSED = { groom: { wang_er: 'groom' }, abed: { wang_er: 'wang_er_bed', song_he: 'song_he_bed' }, whole: { hu_sanniang: 'hu_whole' }, white: { yan_jiu: 'yan_white' } };
 
 /** Of the named, so old and so grey (wardrobe.js yearsOn); dressed: otherwise than every day. */
 export function pictureOf(id, age = 0, grey = 0, dressed = null) {
