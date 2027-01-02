@@ -680,6 +680,109 @@ function thunderRing(g, b, to, now, lw) {
   g.setLineDash([]);
 }
 
+/** (3.2) One of 衍九's stones, lying there: black, the light on it from the upper left. */
+function gostone(g, x, y, r, a = 1) {
+  const dot = (dx, dy, rx, ry, turn, c) => {
+    g.fillStyle = c;
+    g.beginPath();
+    g.ellipse(x + dx * r, y + dy * r, rx * r, ry * r, turn, 0, Math.PI * 2);
+    g.fill();
+  };
+  dot(0.16, 0.22, 1.1, 1.04, 0, `rgba(20,16,14,${0.34 * a})`);
+  dot(0, 0, 1, 0.96, 0, `rgba(26,25,32,${a})`);
+  dot(-0.1, -0.12, 0.72, 0.66, 0, `rgba(54,54,66,${0.8 * a})`);
+  dot(-0.32, -0.38, 0.32, 0.17, -0.6, `rgba(226,232,244,${0.72 * a})`);
+}
+
+/** (3.2) What is drawn round you when three of them are down (world/yanfight.js): the lines of a board, three sides shut, and the one that is not. */
+function cageMarks(g, G, now, lw) {
+  const age = now - G.t0;
+  const on = Math.min(1, age / 0.25);
+  const [cs, sn] = [Math.cos(G.open), Math.sin(G.open)];
+  const at = (a, b) => [G.x + cs * a - sn * b, G.y + sn * a + cs * b];
+  // the board: lines through the stones, and two to either side
+  g.strokeStyle = `rgba(30,26,22,${0.34 * on})`;
+  g.lineWidth = lw(1.1);
+  g.beginPath();
+  for (let k = -2; k <= 2; k++) {
+    const q = (k * G.r) / 3;
+    const h = Math.sqrt(G.r * G.r - q * q);
+    g.moveTo(...at(q, -h));
+    g.lineTo(...at(q, h));
+    g.moveTo(...at(-h, q));
+    g.lineTo(...at(h, q));
+  }
+  g.stroke();
+  // the sides that are shut, one stroke of ink from stone to stone
+  for (const [c, wide] of [[`rgba(24,22,28,${0.82 * on})`, 6], [rgba(RED, 0.85 * on), 1.6]]) {
+    g.strokeStyle = c;
+    g.lineWidth = lw(wide);
+    g.beginPath();
+    for (let i = 0; i <= 28; i++) {
+      const a = G.open + G.door + ((Math.PI * 2 - G.door * 2) * i * on) / 28;
+      const p = [G.x + Math.cos(a) * G.r, G.y + Math.sin(a) * G.r];
+      if (i) g.lineTo(...p);
+      else g.moveTo(...p);
+    }
+    g.stroke();
+  }
+  // the way out: three strokes of light, one after another, going the way you should
+  for (let k = 0; k < 3; k++) {
+    const f = (now * 1.5 + k / 3) % 1;
+    const d = G.r * (0.5 + 0.72 * f);
+    const a = Math.sin(f * Math.PI) * on;
+    const wing = 15 - 3 * f;
+    for (const [c, wide] of [[`rgba(40,34,26,${0.55 * a})`, 7], [`rgba(255,238,178,${0.98 * a})`, 3.6]]) {
+      g.strokeStyle = c;
+      g.lineWidth = lw(wide);
+      g.beginPath();
+      g.moveTo(...at(d - wing * 0.7, -wing));
+      g.lineTo(...at(d, 0));
+      g.lineTo(...at(d - wing * 0.7, wing));
+      g.stroke();
+    }
+  }
+  // the stones, one after another
+  G.stones.forEach(([x, y], k) => {
+    const q = Math.min(1, Math.max(0, (age - k * 0.08) / 0.12));
+    if (q > 0) gostone(g, x, y, 15 * (1.5 - 0.5 * q), q);
+  });
+}
+
+/** (3.2) The print of a hand, pressed into the ground: no lines in it. */
+function palmPrint(g, x, y, r, c) {
+  g.fillStyle = c;
+  for (const [dx, dy, rx, ry, turn] of [[0.02, 0.3, 0.44, 0.42, 0], [-0.3, -0.26, 0.11, 0.38, -0.1], [-0.07, -0.38, 0.115, 0.44, 0], [0.16, -0.34, 0.11, 0.41, 0.07], [0.37, -0.16, 0.095, 0.32, 0.2], [-0.5, 0.16, 0.12, 0.32, -0.75]]) {
+    g.beginPath();
+    g.ellipse(x + dx * r, y + dy * r, rx * r, ry * r, turn, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+/** (3.2) The board between you and him, when he has sat down to take half of it: wood, lines, and the game you never finished. */
+function gameBoard(g, x, y, lw) {
+  g.fillStyle = 'rgba(30,24,18,0.3)';
+  g.fillRect(x - 15, y - 9, 33, 24);
+  g.fillStyle = 'rgba(196,158,98,0.98)';
+  g.fillRect(x - 16, y - 12, 32, 24);
+  g.strokeStyle = 'rgba(70,48,26,0.75)';
+  g.lineWidth = lw(0.7);
+  g.beginPath();
+  for (let k = 0; k < 6; k++) {
+    g.moveTo(x - 13 + k * 5.2, y - 10);
+    g.lineTo(x - 13 + k * 5.2, y + 10);
+    g.moveTo(x - 13, y - 10 + k * 4);
+    g.lineTo(x + 13, y - 10 + k * 4);
+  }
+  g.stroke();
+  for (const [i, j, black] of [[1, 1, 1], [2, 1, 0], [2, 2, 1], [3, 2, 0], [1, 3, 1], [3, 3, 1], [4, 1, 0], [4, 4, 0], [2, 4, 1]]) {
+    g.fillStyle = black ? 'rgba(28,26,32,1)' : 'rgba(246,244,236,1)';
+    g.beginPath();
+    g.ellipse(x - 13 + i * 5.2, y - 10 + j * 4, 2, 1.7, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
 /**
  * The marks on the ground, in world units on g (its transform takes world
  * units to its pixels). u: one world unit's width in g's pixels — for strokes
@@ -719,6 +822,23 @@ export function drawGroundMarks(g, s, C, kit, u = 1, { round = false } = {}) {
   }
   // (3.1) the thunder that comes for 胡三娘
   if (C.guard) for (const b of C.guard.bolts) if (!b.done) thunderRing(g, b, b.who === 'you' ? [w.x, w.y] : [C.guard.she.x, C.guard.she.y], now, lw);
+  // (3.2) 衍九: his stones about you; his open hand, drawing you in; the board between you, when he has sat down
+  if (C.cage) cageMarks(g, C.cage, now, lw);
+  const yan = C.jie?.yan?.him;
+  if (yan && yan.state === 'windup' && BEAST_MOVES[yan.move]?.drag) {
+    const M = BEAST_MOVES[yan.move];
+    for (let k = 0; k < 4; k++) {
+      const f = (now * 0.9 + k / 4) % 1;
+      g.strokeStyle = `rgba(112,82,46,${0.6 * Math.sin(f * Math.PI)})`;
+      g.lineWidth = lw(1.2 + 2.4 * f);
+      ring(g, yan.x, yan.y, M.pull * (1 - f) + 16 * f);
+      g.stroke();
+    }
+  }
+  if (yan && C.jie.foe?.half && yan.state === 'sit') {
+    const d = Math.hypot(w.x - yan.x, w.y - yan.y) || 1;
+    gameBoard(g, yan.x + ((w.x - yan.x) / d) * 30, yan.y + ((w.y - yan.y) / d) * 26 + 6, lw);
+  }
   // (2.3) 墟底's whirl (world/combat.js whirlOf): a ring gathering on the ground about the deepest place (inside it, you
   // will be dragged toward the middle), then, while it drags, arms of silver water turning in
   const W = C.whirl;
@@ -1155,6 +1275,29 @@ export function drawGroundMarks(g, s, C, kit, u = 1, { round = false } = {}) {
       g.lineWidth = lw(3);
       ring(g, f.x, f.y, f.r * Math.min(1.1, 0.3 + p * 1.6));
       g.stroke();
+    }
+    // (3.2) 衍九's hand come down: the print of it in the ground, going; his fourth stone, and the ground cracked about it
+    if (f.kind === 'palm') {
+      const a = p < 0.12 ? p / 0.12 : 1 - (p - 0.12) / 0.88;
+      palmPrint(g, f.x, f.y, f.r * 0.92, `rgba(74,52,30,${0.62 * a})`);
+      g.strokeStyle = `rgba(150,112,62,${0.8 * (1 - p)})`;
+      g.lineWidth = lw(3.5 * (1 - p) + 0.5);
+      ring(g, f.x, f.y, f.r * Math.min(1.12, 0.5 + p * 1.5));
+      g.stroke();
+    }
+    if (f.kind === 'gostone') {
+      g.strokeStyle = `rgba(26,22,24,${0.8 * (1 - p)})`;
+      g.lineWidth = lw(2);
+      g.beginPath();
+      for (let n = 0; n < 9; n++) {
+        const an = n * 0.698 + 0.2;
+        const q = f.r * (0.55 + 0.4 * ((n * 7) % 5) / 5) * Math.min(1, p * 5);
+        g.moveTo(f.x + Math.cos(an) * 20, f.y + Math.sin(an) * 20);
+        g.lineTo(f.x + Math.cos(an + 0.1) * q * 0.6, f.y + Math.sin(an + 0.1) * q * 0.6);
+        g.lineTo(f.x + Math.cos(an - 0.06) * q, f.y + Math.sin(an - 0.06) * q);
+      }
+      g.stroke();
+      if (p > 0.16) gostone(g, f.x, f.y, 27, Math.min(1, (1 - p) * 2.4));
     }
     if (f.kind === 'thunder') {
       // 掌心雷: the ground lit white where it struck, then a scorch going grey
@@ -1606,6 +1749,25 @@ export function drawCombatOverlay(ctx, proj, px, s, C, look, t, font, lit = null
   if (!lit) for (const sh of C.shots) drawShot(ctx, proj, px, sh, now);
   // blows, bursts, cries
   for (const f of C.fx) if (!lit?.knows(f.kind)) drawFx(ctx, proj, px, f, now);
+  // (3.2) a bowl of 雲娘's tea, in your hands a moment: steam
+  const sip = C.sip === undefined ? 9 : now - C.sip;
+  if (!lit && sip >= 0 && sip < 1.5) {
+    const k = unitAt(proj, w.x, w.y);
+    const a = Math.min(1, sip / 0.15) * (1 - sip / 1.5);
+    const [bx, by] = proj(w.x + 7 * (w.face || 1), w.y + 1, 19);
+    ctx.fillStyle = `rgba(240,234,222,${a})`;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 4.4 * k, 2.6 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`;
+    ctx.lineWidth = 1.7 * px * Math.max(1, k);
+    for (let n = -1; n <= 1; n++) {
+      ctx.beginPath();
+      ctx.moveTo(bx + n * 2.6 * k, by - 3 * k);
+      for (let j = 1; j <= 4; j++) ctx.lineTo(bx + n * 2.6 * k + Math.sin(now * 5 + j * 1.3 + n) * 2 * k, by - (3 + j * (4 + 5 * sip)) * k);
+      ctx.stroke();
+    }
+  }
   // (1.3) whose door each ring of the red brush is on
   if (C.night?.strokes?.length) {
     ctx.textAlign = 'center';
@@ -2264,6 +2426,54 @@ function drawFx(ctx, proj, px, f, now) {
   const p = Math.min(1, (now - f.t0) / f.dur);
   const k = unitAt(proj, f.x, f.y);
   switch (f.kind) {
+    case 'palm': {
+      // (3.2) 衍九's hand: out of the cloud, down, and through the ground
+      const fall = Math.min(1, p / 0.16);
+      const a = p < 0.16 ? 0.9 : Math.max(0, 0.9 - (p - 0.16) * 3);
+      const r = f.r * 0.8 * k;
+      if (a > 0) {
+        const [hx, hy] = proj(f.x, f.y, 130 * (1 - fall) * (1 - fall));
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.scale(1, 0.72);
+        palmPrint(ctx, 0, 0, r * 1.06, `rgba(255,244,214,${0.5 * a})`);
+        palmPrint(ctx, 0, 0, r, `rgba(206,166,92,${a})`);
+        ctx.restore();
+      }
+      // what it throws up
+      const q = Math.max(0, (p - 0.12) / 0.88);
+      for (let n = 0; q > 0 && n < 9; n++) {
+        const an = n * 0.698 + f.x * 0.01;
+        const [dx, dy] = proj(f.x + Math.cos(an) * f.r * (0.7 + q * 0.5), f.y + Math.sin(an) * f.r * (0.7 + q * 0.5), 5 + 14 * q);
+        ctx.fillStyle = `rgba(186,154,108,${0.42 * (1 - q)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, (4 + 9 * q) * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'gostone': {
+      // (3.2) …and the fourth stone, from as high
+      const fall = Math.min(1, p / 0.16);
+      if (fall < 1) {
+        const [hx, hy] = proj(f.x, f.y, 190 * (1 - fall * fall));
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.scale(1, 0.8);
+        gostone(ctx, 0, 0, 27 * k, 1);
+        ctx.restore();
+      }
+      const q = Math.max(0, (p - 0.14) / 0.86);
+      for (let n = 0; q > 0 && n < 10; n++) {
+        const an = n * 0.628 + 0.3;
+        const [dx, dy] = proj(f.x + Math.cos(an) * f.r * (0.4 + q * 0.75), f.y + Math.sin(an) * f.r * (0.4 + q * 0.75), 4 + 10 * q);
+        ctx.fillStyle = `rgba(204,192,170,${0.5 * (1 - q)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, (4 + 8 * q) * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
     case 'swordring': {
       // (3.0) 不鞘's third: the light of one sword standing everywhere at once — thin white lines, straight up, all over the ground
       const fade = p < 0.18 ? p / 0.18 : 1 - (p - 0.18) / 0.82;

@@ -4,15 +4,18 @@
 // the 雷劫 they sit by, and when 衍九 comes, those who can fight get up (world/yanfight.js). (北原's 寒衣, at the knot of the
 // veins, is as she always was: core/cultivation.js.)
 
-/** Who can keep watch for you, and how much they must think of you. */
+/** Who can keep watch for you, how much they must think of you; jie: what they will do under 化神's 雷劫 (how it is done: world/yanfight.js). */
 export const GUARDS = {
-  su_qingyao: { favor: 40 },
-  ye_guhan: { favor: 40 },
-  xiao_qi: { favor: 30 },
-  deng_sou: { favor: 20 },
-  bu_qiao: { favor: 40 },
-  yun_niang: { favor: 30 },
+  su_qingyao: { favor: 40, jie: '雷劫的時候，她坐在你旁邊。有人走過來，她會站起來。' },
+  ye_guhan: { favor: 40, jie: '雷劫的時候，他坐在你旁邊。有人走過來，他的劍先出鞘。' },
+  xiao_qi: { favor: 30, jie: '雷劫的時候，他坐在你旁邊剝花生。有人走過來，先過他那隻手。' },
+  deng_sou: { favor: 20, jie: '雷劫的時候，他替你舉著燈。雷要落在哪裡，你早一點看得見。' },
+  bu_qiao: { favor: 40, jie: '雷劫的時候，他坐在你旁邊。走過來的要是熟人，他也會站起來。' },
+  yun_niang: { favor: 30, jie: '雷劫的時候，她在一邊燒水。每過一重雷，有一碗熱茶。' },
 };
+
+/** (3.2) What this one would do under the 雷劫, said beforehand (ui/app.js guardCard). */
+export const guardAtThunder = (id) => GUARDS[id]?.jie || '';
 
 /** How much a guardian adds at a great gate. */
 export const GUARD_EDGE = 0.06;

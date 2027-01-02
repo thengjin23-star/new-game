@@ -48,6 +48,7 @@ const DUST = [0.93, 0.87, 0.75];
 const FOAM = [0.93, 1.0, 1.04];
 const EARTH = [0.56, 0.47, 0.36];
 const STONE = [0.62, 0.58, 0.53];
+const OCHRE = [0.86, 0.66, 0.36];
 const SMOKE = [0.34, 0.31, 0.32];
 const INK = [0.08, 0.07, 0.1];
 const RED = [0.84, 0.13, 0.1];
@@ -200,6 +201,80 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
     const hilt = [x + lx, g + up + tall, y + ly];
     along(S.SWORD, hilt, [x - lx * 0.2, g + up - 9, y - ly * 0.2], 8.5, [0.8, 0.92, 1], al, { near: 3 });
     if (falls) along(S.STREAK, [x + lx * 2.6, g + up + tall * 2.8, y + ly * 2.6], hilt, 6, [0.7, 0.86, 1], 0.6 * al, { add: 0.8, m1: 1, near: 2 });
+  }
+
+  /** A bowl of tea in your hands, a moment (world/yanfight.js tea). */
+  function steam(w, age) {
+    const g = G(w.x, w.y);
+    const at = [w.x + 7 * (w.face || 1), g + 27, w.y + 4];
+    const a = clamp(age / 0.15) * (1 - clamp((age - 0.8) / 0.5));
+    face(S.DROP, ...at, 4.6, [0.94, 0.92, 0.86], a, { tall: 0.55, near: 20 });
+    often('steam', 26, () => toss({ at: now, life: 0.9, x: at[0] + (rnd() - 0.5) * 5, h: at[1] + 3, y: at[2], vx: (rnd() - 0.5) * 8, vh: 24 + rnd() * 16, r: 2.4, to: 8, shape: S.PUFF, c: [1, 1, 1], a: 0.5, add: 0.2, soft: 0.2, seed: rnd(), near: 22 }));
+    shed(w.x, w.y, 90, EMBER, 0.5 * a);
+  }
+
+  // ── 衍九's stones ──
+
+  /** One of them, `up` above the ground: a lens of black, polished; r: how wide; near: how far before what stands there (you are not to be lost behind the fourth). */
+  function stone(x, y, r, up, al, near = 20) {
+    const g = G(x, y);
+    lay(S.GLOW, x + 3, y + 3, r * (1.5 + up / 160), [0.05, 0.05, 0.07], 0.55 * al * (1 - clamp(up / 260)), { add: 0 });
+    face(S.GO, x, g + r * 0.44 + up, y, r, [0.1, 0.1, 0.135], al, { tall: 0.8, near });
+  }
+  /** Three of them about you, the sides they shut, and the one they do not (combat's C.cage: world/yanfight.js). */
+  function caged(Q) {
+    const age = now - Q.t0;
+    const on = clamp(age / 0.3);
+    // (what is on the ground is lost where the grass is deep: the stroke that shuts them stands over it, and so do the arrows)
+    const pts = [];
+    for (let i = 0; i <= 18; i++) {
+      const a = Q.open + Q.door + ((TAU - Q.door * 2) * i * on) / 18;
+      const [x, y] = [Q.x + Math.cos(a) * Q.r, Q.y + Math.sin(a) * Q.r];
+      pts.push([x, G(x, y) + 13, y]);
+    }
+    drawn(pts.map(([x, h, y]) => [x, h - 7, y]), 9, INK, 0.34 * on, { near: 10 });
+    drawn(pts, 3.4, INK, 0.86 * on, { near: 14 });
+    drawn(pts, 1.1, [0.8, 0.16, 0.12], 0.9 * on, { near: 16 });
+    Q.stones.forEach(([x, y], k) => {
+      const q = clamp((age - k * 0.08) / 0.12);
+      if (q > 0) stone(x, y, 16, 150 * (1 - q * q), q);
+    });
+    const [cs, sn] = [Math.cos(Q.open), Math.sin(Q.open)];
+    for (let k = 0; k < 3; k++) {
+      const f = (now * 1.5 + k / 3) % 1;
+      const d = Q.r * (0.5 + 0.72 * f);
+      const al = Math.sin(f * Math.PI) * on;
+      const [x, y] = [Q.x + cs * d, Q.y + sn * d];
+      const tip = [x, G(x, y) + 14, y];
+      for (const m of [-1, 1]) {
+        const end = [x - cs * 11 - sn * 15 * m, tip[1], y - sn * 11 + cs * 15 * m];
+        along(S.STREAK, end, tip, 3.6, INK, 0.5 * al, { m1: 2, near: 14 });
+        along(S.STREAK, end, tip, 2, [1, 0.9, 0.62], al, { m1: 2, add: 0.6, near: 18 });
+      }
+    }
+    often('caged', 30 * on, () => {
+      const a = Q.open + Q.door + rnd() * (TAU - Q.door * 2);
+      const [x, y] = [Q.x + Math.cos(a) * Q.r, Q.y + Math.sin(a) * Q.r];
+      toss({ at: now, life: 0.5 + rnd() * 0.3, x, h: G(x, y) + 10, y, vh: 40 + rnd() * 50, r: 1.6 + rnd() * 1.6, to: 0.6, long: 4, shape: S.STREAK, c: INK, a: 0.75, soft: 0.2, near: 12 });
+    });
+    often('wayout', 16 * on, () => {
+      const a = Q.open + (rnd() - 0.5) * Q.door;
+      const d = Q.r * (0.45 + rnd() * 0.3);
+      const [x, y] = [Q.x + Math.cos(a) * d, Q.y + Math.sin(a) * d];
+      toss({ at: now, life: 0.5, x, h: G(x, y) + 6 + rnd() * 10, y, vx: Math.cos(Q.open) * 150, vy: Math.sin(Q.open) * 150, r: 1.3, long: 12, shape: S.STREAK, c: [1, 0.9, 0.6], add: 0.7, soft: 0.25, near: 16 });
+    });
+  }
+  /** His open hand: whatever is loose on the ground goes to it. */
+  function drawnIn(b, M) {
+    const p = clamp(b.st / (b.wind || 1));
+    often(`draws${b.uid}`, 60 * (0.4 + 0.6 * p), () => {
+      const a = rnd() * TAU;
+      const d = 90 + rnd() * (M.pull - 90);
+      const [x, y] = [b.x + Math.cos(a) * d, b.y + Math.sin(a) * d];
+      const v = 190 + 150 * p;
+      toss({ at: now, life: Math.min(0.55, (d - 20) / v), x, h: G(x, y) + 4 + rnd() * 14, y, vx: -Math.cos(a) * v, vy: -Math.sin(a) * v, r: 1.3 + rnd(), long: 11, shape: S.STREAK, c: rnd() < 0.5 ? OCHRE : [0.5, 0.4, 0.28], a: 0.8, soft: 0.25, near: 12 });
+    });
+    face(S.PALM, b.x, G(b.x, b.y) + 30, b.y + 6, 15 + 5 * Math.sin(now * 7), OCHRE, 0.75 * p, { add: 0.35, m0: 1, near: 24 });
   }
 
   // ── bits often thrown ──
@@ -1148,6 +1223,53 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
         shed(x, y, 150, GOLD, 0.9 * al);
       },
     },
+    // (3.2) 衍九's hand, out of the cloud and into the ground: no lines in it
+    palm: {
+      dur: () => 0.95,
+      born(a, f) {
+        const d = { wait: [0.1, 0.16] };
+        dustOf(20, f.x, f.y, { out: f.r * 0.35, v: [f.r * 1.6, f.r * 2.8], r: [6, 11], to: 24, c: OCHRE, ...d });
+        chipsOf(10, f.x, f.y, { out: [f.r * 0.2, f.r * 0.7], ...d });
+        groundHoop(f.x, f.y, f.r * 0.3, f.r * 1.35, GOLD, 0.5, { at: now + 0.12, m1: 0.1, a: 0.8 });
+        ring(f.x, G(f.x, f.y) + 8, f.y, f.r * 3, 0.9, 0.6);
+      },
+      draw(a, p, f, age) {
+        const g = G(f.x, f.y);
+        const fall = clamp(age / 0.13);
+        // the print that is left
+        if (fall >= 1) lay(S.PALM, f.x, f.y, f.r * 0.98, [0.24, 0.16, 0.1], 0.72 * (1 - clamp((p - 0.3) / 0.7)), { turn: Math.PI, m0: 1, seed: a.seed });
+        const al = fall < 1 ? 0.95 : 1 - clamp((age - 0.13) / 0.22);
+        if (al > 0) {
+          const up = 150 * (1 - fall * fall);
+          for (let k = 2; k >= 0; k--) lay(S.PALM, f.x, f.y, f.r * (1 - 0.05 * k), OCHRE, al * (k ? 0.24 : 0.96), { turn: Math.PI, m0: 1, add: 0.22, up: 9 + up + k * 16 * (1 - fall), air: true, near: 30, seed: a.seed });
+          shed(f.x, f.y, f.r * 2.6, GOLD, 0.8 * al);
+        }
+      },
+    },
+    // …and the fourth stone
+    gostone: {
+      dur: () => 1.1,
+      born(a, f) {
+        const d = { wait: [0.11, 0.17] };
+        dustOf(18, f.x, f.y, { out: 16, v: [f.r * 1.9, f.r * 3], r: [6, 10], to: 22, ...d });
+        chipsOf(14, f.x, f.y, { out: [10, f.r * 0.4], ...d });
+        ring(f.x, G(f.x, f.y) + 8, f.y, f.r * 3.6, 1.1, 0.6);
+      },
+      draw(a, p, f, age) {
+        const fall = clamp(age / 0.12);
+        const g = G(f.x, f.y);
+        const al = 1 - clamp((p - 0.62) / 0.38);
+        // (cracks run out from under it)
+        if (fall >= 1) for (let i = 0; i < 9; i++) {
+          const an = i * 0.698 + a.seed * 2;
+          const far = f.r * (0.55 + 0.4 * ((i * 7) % 5) / 5) * eased(clamp((age - 0.12) / 0.12));
+          const [x, y] = [f.x + Math.cos(an) * far, f.y + Math.sin(an) * far];
+          along(S.STREAK, [f.x + Math.cos(an) * 14, g + 2, f.y + Math.sin(an) * 14], [x, G(x, y) + 2, y], 2.6, INK, 0.75 * al, { m1: 1, near: 8 });
+        }
+        stone(f.x, f.y, 27, 210 * (1 - fall * fall), al, fall < 1 ? 20 : 2);
+        if (fall < 1) along(S.STREAK, [f.x, g + 60 + 420 * (1 - fall), f.y], [f.x, g + 14 + 210 * (1 - fall * fall), f.y], 20, INK, 0.5, { m1: 1, near: 6 });
+      },
+    },
     tongue: {
       dur: (f) => f.dur,
       born: () => {},
@@ -1786,6 +1908,10 @@ export function createSpells(env, { still = false, topOf = () => null } = {}) {
       }
       for (const pl of C.pools || []) if (!far(pl.x, pl.y)) ground(pl);
       for (const b of C.guard?.bolts || []) if (!b.done && !far(b.x, b.y)) thunderRing(b);
+      if (C.cage) caged(C.cage);
+      const yan = C.jie?.yan?.him;
+      if (yan?.state === 'windup' && BEAST_MOVES[yan.move]?.drag) drawnIn(yan, BEAST_MOVES[yan.move]);
+      if (C.sip !== undefined && now - C.sip < 1.3 && now >= C.sip) steam(w, now - C.sip);
       if (!w.swim) yours(w, o.lift || 0);
       for (const b of C.beasts || []) if (!far(b.x, b.y)) theirs(b);
       for (const q of o.nature || []) nature(q, o.seat);

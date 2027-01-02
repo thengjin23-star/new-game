@@ -66,7 +66,7 @@ import { KE } from '../content/wuxing.js';
 import * as END from '../world/ending.js';
 import { refineLevel, refineMult } from '../core/refine.js';
 import * as BM from '../core/benming.js';
-import { guardsFor, guardOf, setGuard } from '../world/guard.js';
+import { guardAtThunder, guardsFor, guardOf, setGuard } from '../world/guard.js';
 import { cloudAway, cloudDays, cloudWaits, jieGoal } from '../world/leijie.js';
 import { shenKnown, shenChoices, shenOf, setShen } from '../world/shentong.js';
 import { SHENTONG } from '../content/shentong.js';
@@ -1388,10 +1388,10 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     const stained = me.stain > 0;
     // ((3.0) thunder in what bit you: you cannot step aside till it passes)
     const numb = me.numb > 0;
-    set($('.cbt-state'), 'textContent', C.trial ? '試煉' : watch ? `血月・${watch.name}・墨 ${watch.ink}/${watch.inkMax}` : numb ? '麻・閃不開' : me.poison ? '中毒' : stained ? '墨漬・靈力不回' : pressed ? '境界壓制' : on ? '戰鬥中' : '');
+    set($('.cbt-state'), 'textContent', C.trial ? '試煉' : watch ? `血月・${watch.name}・墨 ${watch.ink}/${watch.inkMax}` : numb ? '麻・閃不開' : me.poison ? '中毒' : stained ? '墨漬・靈力不回' : CB.jieLine(s) || (pressed ? '境界壓制' : on ? '戰鬥中' : ''));
     const bad = pressed || !!me.poison || stained || numb || !!watch;
     $('.cbt-state').classList.toggle('bad', bad);
-    $('.cbt-state').classList.toggle('plain', !bad && !C.trial);
+    $('.cbt-state').classList.toggle('plain', !bad && !C.trial && !C.jie);
     hpBar.classList.toggle('poison', !!me.poison);
     const boss = on ? CB.bossOf(s) : null;
     const bossEl = $('.cbt-boss');
@@ -1544,6 +1544,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     else if (sig.combat === 'spar') combatBanner('切磋', '負');
     else if (sig.combat === 'phase' && sig.enraged) combatBanner(sig.name, '狂暴');
     else if (sig.combat === 'escaped') combatBanner('', '已脫離戰鬥');
+    // (3.2) whoever comes down out of the thunder (world/yanfight.js)
+    else if (sig.combat === 'comes') combatBanner(sig.how === 'fight' ? '第三重雷' : '在你旁邊坐了下來', sig.name);
   }
 
   function combatBanner(sub, name) {
@@ -2576,6 +2578,8 @@ export function startApp(root, { speed = 1, view = null } = {}) {
     return h('section.card.guard',
       h('h3', '護法'),
       h('p.muted.small', '請一個信得過的人在外面守著：大境界突破時機率 +6%，閉關時不會被妖獸打擾。心魔劫照舊一個人打。'),
+      // (3.2) before the gate of 化神: what they would do under its thunder
+      s.player.realm === 4 && cur ? h('p.small', guardAtThunder(cur)) : null,
       h('div.btn-row', [null, ...can].map((id) =>
         h('button.btn.small' + (cur === id ? '.on' : ''), { type: 'button', onclick: () => { setGuard(s, id); persist(); renderLayer(); } }, id ? s.npcs[id].name : '不用'))),
     );

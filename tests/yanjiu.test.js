@@ -171,24 +171,63 @@ test('with him there it goes on longer, and no longer than that', () => {
 
 // ── what the thunder makes of him ──
 
-test('he is in the book, and the thunder knows him: one bolt of every volley is for where he stands', () => {
+test('he is in the book, and the thunder knows him: one bolt of every volley is for where he stands; the great ones fall on one of you at a time', () => {
   const s = fighting();
   // (what was coming down already, when he came, was meant for you alone; and he has walked since)
   let seen = cloudOf(s).zones;
   let volleys = 0;
-  through(s, 12, (C) => {
+  const great = [];
+  through(s, 30, (C) => {
     const c = cloudOf(s);
     const b = him(s);
+    if (b?.side === 'foe') b.hp = b.maxHp;
     if (c?.state !== 'windup' || !c.zones || c.zones === seen || !b) return;
     seen = c.zones;
     volleys++;
     const M = BEAST_MOVES[c.move];
-    assert.equal(c.zones.length, (M.count || 1) + 1, 'one more than there would have been');
     const last = c.zones.at(-1);
-    assert.ok(Math.hypot(last[0] - b.x, last[1] - b.y) < 12, 'under his feet');
+    const his = Math.hypot(last[0] - b.x, last[1] - b.y) < 12;
     assert.ok(C.on);
+    if (M.count > 1) {
+      assert.equal(c.zones.length, M.count + 1, 'one more than there would have been');
+      assert.ok(his, 'under his feet');
+    } else {
+      assert.equal(c.zones.length, 1);
+      great.push(his ? 'his' : 'yours');
+    }
   });
-  assert.ok(volleys >= 3, `${volleys}`);
+  assert.ok(volleys >= 6, `${volleys}`);
+  assert.ok(great.length >= 3, `${great}`);
+  great.forEach((g, k) => assert.equal(g, k % 2 ? 'yours' : 'his', `turn and turn about: ${great}`));
+});
+
+/** He is at it (his hand going up), and a bolt is marked where he stands; you so far off. Returns whether it got him. */
+function caught(s, far) {
+  const b = makes(s, 'yj_zhang');
+  const w = s.world;
+  const c = cloudOf(s);
+  const a = Math.atan2(b.y - w.y, b.x - w.x);
+  Object.assign(b, { x: w.x + Math.cos(a) * far, y: w.y + Math.sin(a) * far });
+  const M = BEAST_MOVES.leiyu;
+  Object.assign(c, { state: 'windup', st: 0, move: 'leiyu', wind: M.windup, zones: [[b.x, b.y]], rec: 1, enraged: false });
+  const had = b.hp;
+  const at = [b.x, b.y];
+  const did = { stayed: true };
+  play(s, M.windup + 0.2, () => null, (x) => {
+    whole(x);
+    if (Math.hypot(b.x - at[0], b.y - at[1]) > 20) did.stayed = false;
+  });
+  return { hit: b.hp < had, ...did };
+}
+
+test('you near him, he has eyes for nothing else: the bolt has him in the middle of it. You far off, he looks up, lets his hand drop, and walks', () => {
+  const near = caught(fighting(), 90);
+  assert.ok(near.hit && near.stayed, JSON.stringify(near));
+  const s = fighting();
+  E.takeFeed(s);
+  const far = caught(s, 230);
+  assert.ok(!far.hit && !far.stayed, JSON.stringify(far));
+  assert.match(E.takeFeed(s).map((f) => f.text).join('\n'), /抬頭/, 'and you are told what you saw');
 });
 
 /** A bolt comes down on him: he cannot step out of it. Returns what it took, as a share of his blood. */
@@ -230,6 +269,40 @@ test('the thunder can kill him. The stone is all there is left', () => {
   assert.doesNotMatch(words(s), BAD);
   finish(s);
   assert.equal(s.player.items.yan_stone, 1);
+});
+
+test('the thunder has the last of him, but most of it was your doing: he owns himself beaten by you', () => {
+  for (const mine of [true, false]) {
+    const s = fighting();
+    const b = him(s);
+    Object.assign(b, { maxHp: 9000, hp: 9000 });
+    // (blows of your own, till he is down to this much)
+    const to = mine ? 2500 : 7000;
+    play(s, 30, () => null, (x) => {
+      whole(x);
+      hush(x);
+      Object.assign(b, { state: 'stun', st: 0, stunT: 1, x: x.world.x + 24, y: x.world.y });
+      CB.attackCmd(x);
+      return b.hp <= to;
+    });
+    assert.ok(b.hp > 0 && b.hp <= to);
+    play(s, 60, () => null, (x) => {
+      whole(x);
+      if (b.side !== 'foe' || !him(x)) return true;
+      const c = cloudOf(x);
+      if (c.state !== 'windup') for (const id of Object.keys(c.cds)) c.cds[id] = 0;
+      c.hp = c.maxHp * 0.3;
+      Object.assign(b, { state: 'stun', st: 0, stunT: 1, kb: null });
+      CB.attackRelease(x);
+      CB.combatOf(x).me.auto = false;
+      return false;
+    });
+    if (mine) {
+      assert.equal(b.state, 'sit');
+      assert.equal(s.jie.yj, 'sat');
+      assert.notEqual(s.npcs.yan_jiu.alive, false);
+    } else assert.equal(s.vars.yj.end?.how, 'stone');
+  }
 });
 
 /** Hit him, close to, till something comes of it. */

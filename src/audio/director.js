@@ -402,9 +402,14 @@ function birdCries(s, dt) {
 /** Each new thing in a fight, once: a blow, a cry, a spell, something loosed or left burning. */
 function fightSounds(s) {
   const C = CB.combatOf(s);
-  if (!C.fx.length && !C.pops.length && !C.shots.length && !C.pools.length) return;
+  if (!C.fx.length && !C.pops.length && !C.shots.length && !C.pools.length && !C.cage) return;
   const w = s.world;
   const pan = (x) => Math.max(-0.85, Math.min(0.85, (x - w.x) / 520));
+  // ((3.2) 衍九's stones about you: world/yanfight.js)
+  if (C.cage && !D.seen.has(C.cage)) {
+    D.seen.add(C.cage);
+    FX.stones(pan(C.cage.x));
+  }
   const near = (x, y) => 1 / (1 + Math.hypot(x - w.x, y - w.y) / 600);
   for (const f of C.fx) {
     if (D.seen.has(f)) continue;
@@ -510,6 +515,7 @@ export function signal(sig) {
   else if (sig.combat === 'won') FX.fightWon();
   else if (sig.combat === 'phase' && sig.enraged) FX.rage();
   else if (sig.combat === 'escaped') FX.escaped();
+  else if (sig.combat === 'comes') FX.comes(sig.how === 'fight');
 }
 
 /** The outcome of a choice in a story. */

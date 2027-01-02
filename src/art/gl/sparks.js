@@ -29,9 +29,10 @@ export const SHAPE = {
   SHELL: 14, // a round shell of light. m0: a blow rippling over it (0…1)
   CIRCLE: 15, // a 法陣. m0: how far it has turned
   BEAM: 16, // a shaft of light from -U up to +U
-  PALM: 17, // the print of a hand, its fingers at +V
+  PALM: 17, // the print of a hand, its fingers at +V. m0: 1 = there are no lines in it
   HALO: 18, // a thin ring of light with rays, as behind the head of a figure in a temple
   BLAZE: 19, // a ball of fire: white-hot, then red, then smoke (ph)
+  GO: 21, // a stone of the game, lying: a lens, black (c) and polished
   BRUSH: 20, // one stroke of a great brush from -U down to its tip at +U, dry above and wet where it is pressed. m0: 1 = cut off clean, no tip; m1: 1 = as broad all along; ph: how far it has been wiped away, from above
 };
 
@@ -336,10 +337,20 @@ void main() {
     d = max(d, round_(t, vec2(0.0), vec2(0.13, 0.36)));
     a = smoothstep(0.0, 0.1, d);
     float rim = 1.0 - smoothstep(0.02, 0.34, d);
-    float whorl = line(fract(length(p - vec2(0.0, -0.36)) * 6.0 - ph * 2.0) - 0.5, 0.1) * step(0.2, d);
+    float whorl = line(fract(length(p - vec2(0.0, -0.36)) * 6.0 - ph * 2.0) - 0.5, 0.1) * step(0.2, d) * (1.0 - vMore.x);
     a *= 0.62 + 0.38 * rim + 0.2 * whorl;
-    vec3 deep = mix(col * vec3(0.92, 0.66, 0.42), col, vNight);
+    vec3 deep = mix(col * vec3(0.92, 0.66, 0.42), col, max(vNight, vMore.x));
     col = mix(deep, WHITE, rim * mix(0.5, 0.6, vNight) + 0.2 * whorl) * (1.0 + rim * 0.9 * mix(0.4, 1.0, vNight));
+  } else if (id == ${SHAPE.GO}) {
+    a = edge(1.0 - r);
+    float z = sqrt(max(0.0, 1.0 - r * r));
+    vec3 n = normalize(vec3(p * 0.85, z + 0.18));
+    float lit = max(0.0, dot(n, normalize(vec3(-0.34, 0.5, 0.8))));
+    // (slate, rubbed smooth: a small hard light, a broad soft one about it, and the sky along its upper edge)
+    float shine = pow(lit, 60.0) * 0.95 + pow(lit, 9.0) * 0.26;
+    col = col * (0.5 + 1.1 * lit) * mix(vLit, vec3(1.0), 0.4);
+    col *= 0.45 + 0.55 * smoothstep(0.0, 0.14, 1.0 - r);
+    col += vec3(0.86, 0.92, 1.0) * mix(vLit, vec3(1.0), 0.5) * (shine + 0.22 * smoothstep(0.7, 0.93, r) * smoothstep(0.97, 0.9, r) * smoothstep(0.1, 0.9, p.y - p.x * 0.3));
   } else if (id == ${SHAPE.HALO}) {
     float th = atan(p.y, p.x);
     float ray = pow(abs(cos(th * 9.0 + seed * 3.0)), 14.0) * smoothstep(0.62, 0.7, r) * (1.0 - smoothstep(0.72, 1.0, r));

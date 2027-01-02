@@ -2,7 +2,7 @@
 // are as many ends to it as there are ways through it: he owns himself beaten (yj_sat), leaves a star in your hand (yj_star), or
 // a stone on the ground (yj_stone); promised his star taken through the gate after all that, he goes ahead to 雷澤 and waits for
 // you there by the water (yj_leize). To one who is past the thunder already: 「晚了一步。」 (yj_late). And 候門坡 with one fewer at the
-// fire (hm_less; hm_first2, if you never saw him there). The rules: world/yanjiu.js; the fight: world/yanfight.js.
+// fire (hm_less; if you never saw him there: events/houmen.js hm_first). The rules: world/yanjiu.js; the fight: world/yanfight.js.
 //
 // What he wants is not to live. He was fifty years an emperor who read each morning what he would say that day; he read 「帝笑」,
 // and laughed, and has wondered since who that was. Behind the gate nothing is written: if he laughs there, it is he.

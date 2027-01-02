@@ -349,6 +349,13 @@ export function fightingPeople(s) {
   return new Set(beastsOf(s).filter((b) => (b.story || b.def.guarded || b.def.flesh) && b.npcId && b.state !== 'vanished').map((b) => b.npcId));
 }
 
+/** (3.2) Under the 雷劫: which 重 of it this is, and how many breaths are left of it (for the line beneath your name). */
+export function jieLine(s) {
+  const b = combatOf(s).jie?.foe;
+  if (!b?.def.cloud || !alive(b)) return '';
+  return `${'一二三四'[b.phase] || '四'}重雷・${Math.max(1, Math.ceil((b.hp / b.maxHp) * b.def.cloud))}息`;
+}
+
 /** The boss you are fighting, if it is one (for the bar across the top): its blood, the marks where it changes, its rage. */
 export function bossOf(s) {
   const C = combatOf(s);
@@ -763,6 +770,8 @@ function hurtBeast(s, C, b, base, io, { kind = 'phys', by = null, el = null, blo
   const dmg = Math.max(1, Math.round(base * roll * (crit ? 1.6 : 1) * b.taken * spirit * wet * wx * (sneak ? 1.5 : 1) * fa * tinder * wash * plate * glare));
   b.hp -= dmg;
   b.flashT = C.t;
+  // ((3.2) whose doing it is, when he goes down: world/yanfight.js)
+  if (b.def.yields) b.byHand = (b.byHand || 0) + dmg;
   // ((2.2) one of the 海市之主's likenesses under a lantern: struck by your hand, it goes up in smoke — and takes some
   // of your 靈力 with it)
   if (b.K.fake && !by && kind !== 'burn') {
@@ -2536,7 +2545,8 @@ function targetFor(s, C, b) {
   let bd = Math.hypot(w.x - b.x, w.y - b.y) * 0.85;
   for (const a of beastsOf(s, C)) {
     if (a.side !== 'ally' || !alive(a) || a.def.guarded) continue;
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    // ((3.2) 衍九: whoever gets up for you stands in his way)
+    const d = Math.hypot(a.x - b.x, a.y - b.y) * (b.def.yields ? 0.65 : 1);
     if (d < bd) {
       bd = d;
       best = a;
@@ -3738,10 +3748,9 @@ export function startTrial(s) {
   return true;
 }
 
-/** Open ground this far off, with nothing between it and you (the way you face first), or null. */
-export function openGround(s, me, dist) {
+/** Open ground this far off, with nothing between it and you (the way you face first; or that way: a0), or null. */
+export function openGround(s, me, dist, a0 = Math.atan2(me.dir[1], me.dir[0])) {
   const w = s.world;
-  const a0 = Math.atan2(me.dir[1], me.dir[0]);
   for (let k = 0; k < 16; k++) {
     const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
     const x = w.x + Math.cos(a) * dist;

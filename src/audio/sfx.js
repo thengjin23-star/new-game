@@ -399,6 +399,26 @@ export function effect(kind, pan = 0, near = 1, of = null) {
     case 'zen':
       bell('zhong', 48, t, o({ vel: 0.55 * v }));
       break;
+    case 'sun':
+      // 大日輪: a gong, and the fire going round
+      bell('zhong', 43, t, o({ vel: 0.6 * v }));
+      whoosh(t, o({ from: 300, to: 1500, dur: 0.6, vel: 0.26 * v, peak: 0.35 }));
+      crackle(t + 0.1, o({ dur: 0.5, count: 9, vel: 0.16 * v }));
+      break;
+    // (3.2) 衍九: the air pressed down, and a hand in the ground (three of them at once are one); a stone as big as a millstone
+    // laid on a board as wide as the field
+    case 'palm':
+      if (!every('fx:palm', 0.12)) break;
+      whoosh(t, o({ from: 900, to: 200, dur: 0.14, vel: 0.24 * v, q: 0.6 }));
+      sweep(t + 0.11, o({ from: 105, to: 32, dur: 0.38, vel: 0.62 * v }));
+      burst(t + 0.11, o({ type: 'lowpass', hz: 260, q: 0.6, vel: 0.55 * v, len: 0.3 }));
+      break;
+    case 'gostone':
+      burst(t + 0.11, o({ hz: 1750, q: 3, vel: 0.75 * v, len: 0.03 }));
+      sweep(t + 0.112, o({ from: 420, to: 190, dur: 0.07, vel: 0.5 * v }));
+      sweep(t + 0.115, o({ from: 92, to: 36, dur: 0.42, vel: 0.5 * v }));
+      burst(t + 0.13, o({ type: 'lowpass', hz: 420, q: 0.6, vel: 0.3 * v, len: 0.25 }));
+      break;
     // (3.0) 天傾: shards of a star coming down; the star in a thing of stone, going out all at once; 不鞘's third stroke;
     // light, bitten off; and what 天蠹 cry with
     case 'starfall':
@@ -550,6 +570,28 @@ export function knock(back = false) {
 }
 
 /** A stone laid on a board. */
+/** (3.2) Three stones about you, one after another: a board you did not know you were standing on. */
+export function stones(pan = 0) {
+  if (!ctx()) return;
+  const t = t0();
+  for (let k = 0; k < 3; k++) {
+    burst(t + 0.1 + k * 0.08, S({ hz: 2000 - k * 180, q: 3, vel: 0.5, len: 0.02, pan }));
+    sweep(t + 0.102 + k * 0.08, S({ from: 470 - k * 50, to: 250, dur: 0.05, vel: 0.34, pan }));
+  }
+}
+
+/** (3.2) Somebody comes down out of the thunder: three notes of a 琴, low, and a stone laid down (if it is a fight: a fourth, and a drum). */
+export function comes(fight) {
+  if (!ctx()) return;
+  const t = t0();
+  [[50, 0], [57, 0.34], [55, 0.68]].forEach(([m, at]) => pluck('guqin', m, t + at, S({ vel: 0.8, dur: 2.6 })));
+  burst(t + 1.1, S({ hz: 2100, q: 3, vel: 0.7, len: 0.018 }));
+  sweep(t + 1.102, S({ from: 500, to: 300, dur: 0.05, vel: 0.36 }));
+  if (!fight) return;
+  pluck('guqin', 43, t + 1.16, S({ vel: 0.95, dur: 3 }));
+  drum('dagu', t + 1.18, S({ vel: 0.55 }));
+}
+
 export function chess() {
   if (!ctx()) return;
   const t = t0();

@@ -3686,6 +3686,8 @@ canvas.fu-canvas {
 
 .cbt-state {
   margin-left: auto;
+  flex: none;
+  white-space: nowrap;
   font-size: 12px;
   color: var(--ink-2);
   padding: 0 8px;
@@ -3703,9 +3705,6 @@ canvas.fu-canvas {
   .cbt-who {
     flex-wrap: wrap;
     row-gap: 3px;
-  }
-  .cbt-state {
-    white-space: nowrap;
   }
   .cbt-state.plain {
     display: none;
